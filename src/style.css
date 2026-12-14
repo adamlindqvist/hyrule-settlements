@@ -5,6 +5,8 @@
     Georgia,
     serif;
   color: #fff3cb;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
   --bottom: max(env(safe-area-inset-bottom), clamp(16px, 2.7vh, 34px));
   --tray: min(64vw, calc(100vw - 6 * var(--size) - 2 * var(--gutter) - 84px), 1080px);
   --tray-h: clamp(72px, calc(var(--tray) * 0.132), 146px);

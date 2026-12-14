@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="34%" r="78%">
+      <stop offset="0" stop-color="#46664a"/>
+      <stop offset="0.65" stop-color="#193c33"/>
+      <stop offset="1" stop-color="#112d27"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff3bf"/>
+      <stop offset="0.67" stop-color="#dfb466"/>
+      <stop offset="1" stop-color="#ffeda6"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <g fill="url(#gold)">
+    <!-- tower -->
+    <path d="M236 116 276 186H196z"/>
+    <rect x="206" y="192" width="60" height="152"/>
+    <!-- left house -->
+    <path d="M110 268 164 214 218 268z"/>
+    <rect x="124" y="274" width="80" height="70"/>
+    <!-- right house -->
+    <path d="M262 250 328 192 394 250z"/>
+    <rect x="278" y="256" width="100" height="88"/>
+    <!-- ground -->
+    <rect x="96" y="356" width="320" height="12" rx="6"/>
+    <!-- star -->
+    <path d="M370 112 377 131 396 138 377 145 370 164 363 145 344 138 363 131z"/>
+  </g>
+  <g fill="#193c33">
+    <path d="M226 344v-34a10 10 0 0 1 20 0v34z"/>
+    <rect x="228" y="222" width="16" height="22" rx="8"/>
+    <path d="M154 344v-30a10 10 0 0 1 20 0v30z"/>
+    <rect x="298" y="276" width="22" height="22" rx="3"/>
+    <rect x="336" y="276" width="22" height="22" rx="3"/>
+    <path d="M318 344v-26a10 10 0 0 1 20 0v26z"/>
+  </g>
+</svg>

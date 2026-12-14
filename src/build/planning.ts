@@ -260,11 +260,21 @@ export function checkRoad(w: World, points: Point[]) {
       )
     )
       return 'Dra vägen runt byggnaden'
-    for (const f of nearby(w, p)) if (distance(f, p) < radius(f) + width - 0.06) return blocked(f)
     if (p.deck !== null && bridgeSections(w).some((q) => distance(p, q) < bridgeWidth * 2))
       return 'En annan bro är i vägen'
   }
   return ''
+}
+
+// Trees and boulders along a new road are cleared when it is built.
+export function roadClearing(w: World, points: Point[]) {
+  const ids = new Set<number>()
+  if (points.length < 2) return []
+  for (const p of roadProfile(points)) {
+    const width = p.deck === null ? halfPath : bridgeWidth
+    for (const f of nearby(w, p)) if (distance(f, p) < radius(f) + width - 0.06) ids.add(f.id)
+  }
+  return [...ids]
 }
 
 function nearestRoad(w: World, p: Point, range: number) {

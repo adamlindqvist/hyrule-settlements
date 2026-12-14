@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import {
   align,
   checkRoad,
+  roadClearing,
   checkWall,
   snapWall,
   wallRuns,
@@ -165,7 +166,11 @@ export const useGame = create<State>((set, get) => {
         const runs = wallRuns(action.points).map((wall) => ({ ...wall, id: id() }))
         commit({ buildings: [...world.buildings, ...runs] })
       } else if (action.points.length >= 2 && !checkRoad(world, action.points)) {
-        commit({ roads: [...world.roads, { kind: 'road', id: id(), points: action.points }] })
+        const cleared = roadClearing(world, action.points)
+        commit({
+          roads: [...world.roads, { kind: 'road', id: id(), points: action.points }],
+          ...(cleared.length && { removed: [...world.removed, ...cleared] }),
+        })
       }
     },
     cancel: () => set({ action: explore, selection: null }),

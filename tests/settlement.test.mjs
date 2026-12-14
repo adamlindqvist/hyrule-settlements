@@ -10,6 +10,7 @@ import {
   align,
   path,
   checkRoad,
+  roadClearing,
   snapWaypoint,
   features,
   distance,
@@ -144,7 +145,11 @@ test('road previews support bends, waypoint undo, connections, validation and re
   assert.equal(game().world.roads.length, 0)
   game().undo()
   assert.equal(game().world, w)
-  assert.match(checkRoad(w, [point(-11, -11), point(-11, -7)]), /träd/)
+  const through = [point(-11, -11), point(-11, -7)]
+  assert.equal(checkRoad(w, through), '')
+  const cleared = roadClearing(w, through)
+  assert.ok(cleared.length > 0)
+  assert.equal(roadClearing({ ...w, removed: cleared }, through).length, 0)
 })
 test('snap aligns to road direction or adjacent entrances and can be disabled', () => {
   const w = emptyWorld()

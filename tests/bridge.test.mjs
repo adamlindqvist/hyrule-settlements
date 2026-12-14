@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three'
-import { checkRoad, emptyWorld, hasBridge, itemName, roadProfile } from '../src/build/planning.ts'
+import { checkRoad, roadClearing, emptyWorld, hasBridge, itemName, roadProfile } from '../src/build/planning.ts'
 import { roadMesh } from '../src/build/roads.ts'
 import { population } from '../src/life/routines.ts'
 import { bank } from '../src/world/field.ts'
@@ -21,13 +21,12 @@ test('water waypoints need a dry start and finish, and a dry path stays dirt', (
   assert.equal(checkRoad(world, [west, east]), '')
   assert.equal(hasBridge([west, east]), true)
   assert.equal(hasBridge([{ x: 0, z: -6 }, west]), false)
-  assert.match(
-    checkRoad(world, [
-      { x: 3, z: -13 },
-      { x: 19, z: -13 },
-    ]),
-    /sten/,
-  )
+  const rocky = [
+    { x: 3, z: -13 },
+    { x: 19, z: -13 },
+  ]
+  assert.equal(checkRoad(world, rocky), '')
+  assert.ok(roadClearing(world, rocky).length > 0)
   assert.match(
     checkRoad({ ...world, roads: [{ kind: 'road', id: 'r', points: crossing }] }, crossing),
     /bro/,

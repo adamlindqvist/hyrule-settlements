@@ -138,15 +138,6 @@ export function Hud() {
   const editing = useGame((s) => s.action.mode !== 'explore')
   return (
     <>
-      <header>
-        <img src={`${import.meta.env.BASE_URL}crest.svg`} alt="" />
-        <h1>Byar i Hyrule</h1>
-        <div className="place">
-          <span />
-          Hyrules slätt
-          <span />
-        </div>
-      </header>
       <Compass />
       <CameraPanel />
       <Toolbar />

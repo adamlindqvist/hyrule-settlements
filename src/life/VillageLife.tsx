@@ -1,0 +1,227 @@
+import { useFrame } from '@react-three/fiber'
+import { useEffect, useMemo } from 'react'
+import {
+  CircleGeometry,
+  DoubleSide,
+  InstancedMesh,
+  Matrix4,
+  MeshBasicMaterial,
+  MeshLambertMaterial,
+  Object3D,
+} from 'three'
+import { useGame } from '../store'
+import { doorGeometry } from '../build/models'
+import { distance } from '../build/planning'
+import { smooth } from '../world/field'
+import { figure, type Part } from './figures'
+import { population, sample, type Routine } from './routines'
+
+const parts: Part[] = [
+  'local',
+  'baker',
+  'farmer',
+  'carrier',
+  'smith',
+  'traveler',
+  'arm',
+  'boot',
+  'hammer',
+  'hoe',
+  'bucket',
+  'dog',
+  'hen',
+  'sheep',
+  'paw',
+  'tail',
+  'hoof',
+  'claw',
+  'muzzle',
+]
+const sides = [-1, 1]
+
+// One batch per distinct part, shared across every settlement. Poses are
+// composed in local space so a tool follows its hand through the entire swing.
+function createCast(capacity: number) {
+  const paint = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide })
+  const shade = new MeshBasicMaterial({
+    transparent: true,
+    opacity: 0.29,
+    depthWrite: false,
+    color: '#362216',
+  })
+  const meshes = new Map<Part | 'shadow' | 'door', InstancedMesh>()
+  const door = new InstancedMesh(doorGeometry(), paint, capacity)
+  meshes.set('door', door)
+  const open = new Map<string, number>()
+  for (const name of parts) {
+    const count =
+      name === 'hoof' || name === 'paw'
+        ? 4
+        : name === 'boot' || name === 'arm' || name === 'claw'
+          ? 2
+          : 1
+    meshes.set(name, new InstancedMesh(figure(name), paint, capacity * count))
+  }
+  meshes.set(
+    'shadow',
+    new InstancedMesh(new CircleGeometry(1, 10).rotateX(-Math.PI / 2), shade, capacity),
+  )
+  for (const mesh of meshes.values()) {
+    mesh.frustumCulled = false
+    mesh.receiveShadow = mesh.material === paint
+    mesh.count = 0
+  }
+  const pose = new Object3D(),
+    root = new Matrix4(),
+    upper = new Matrix4(),
+    hand = new Matrix4()
+  function part(
+    key: Part,
+    parent: Matrix4,
+    x: number,
+    y: number,
+    z: number,
+    pitch = 0,
+    yaw = 0,
+    roll = 0,
+  ) {
+    pose.position.set(x, y, z)
+    pose.rotation.set(pitch, yaw, roll, 'YXZ')
+    pose.scale.setScalar(1)
+    pose.updateMatrix()
+    pose.matrix.premultiply(parent)
+    const mesh = meshes.get(key)!
+    mesh.setMatrixAt(mesh.count++, pose.matrix)
+    return pose.matrix
+  }
+  function draw(person: Routine, time: number, camera: { x: number; y: number; z: number }) {
+    const p = sample(person, time)
+    if (person.role === 'local' || person.role === 'baker') {
+      const swing =
+        p.activity === 'inside'
+          ? 1 - smooth(0, 0.42, Math.min(p.elapsed, p.remaining))
+          : 1 - smooth(0.94, 1.64, distance(p, person.steps[0].from))
+      open.set(person.owner, Math.max(open.get(person.owner) ?? 0, swing))
+    }
+    if (p.activity === 'inside' || (p.x - camera.x) ** 2 + (p.z - camera.z) ** 2 > 125 ** 2) return
+    const { role, scale } = person
+    const animal = role === 'dog' || role === 'hen' || role === 'sheep'
+    const t = time + person.phase
+    const walking = p.activity === 'walk'
+    const moving = walking ? 1 : 0
+    const wave = Math.sin(p.stride * (animal ? 9 : 6.4)) * moving
+    const work = p.activity === 'work' ? smooth(0, 0.24, Math.min(p.elapsed, p.remaining)) : 0
+    const bob = Math.abs(wave) * 0.039 + 0.008 * Math.sin(t * 3)
+    const look = walking ? 0 : 0.12 * Math.sin(t * 2.7)
+    pose.position.set(p.x, p.y, p.z)
+    pose.rotation.set(0, p.heading, 0)
+    pose.scale.setScalar(scale)
+    pose.updateMatrix()
+    root.copy(pose.matrix)
+    const width = role === 'hen' ? 0.23 : role === 'dog' ? 0.29 : role === 'sheep' ? 0.4 : 0.31
+    pose.position.set(0, 0.024, 0)
+    pose.rotation.set(0, 0, 0)
+    pose.scale.set(width, 1, role === 'sheep' ? 0.6 : role === 'dog' ? 0.5 : width * 0.78)
+    pose.updateMatrix()
+    const shadow = meshes.get('shadow')!
+    shadow.setMatrixAt(shadow.count++, pose.matrix.premultiply(root))
+
+    if (role === 'hen') {
+      const peck = work * Math.max(0, Math.sin(t * 8)) ** 3
+      part('hen', root, 0, 0.303 + bob - 0.09 * peck, 0, peck * 1.14 + wave * 0.1, look)
+      for (const s of sides) part('claw', root, 0.087 * s, 0.166, 0, s * wave * 0.66)
+    } else if (role === 'dog' || role === 'sheep') {
+      const dog = role === 'dog',
+        h = dog ? 0.382 : 0.57
+      part(role, root, 0, h + bob, 0, 0.046 * wave, look * 0.4)
+      if (dog) part('tail', root, 0, h + 0.07 + bob, -0.296, 0, Math.sin(t * 10) * 0.86)
+      else {
+        const graze = work * (0.78 + 0.2 * Math.sin(t * 5))
+        part('muzzle', root, 0, h + 0.08 + bob - graze * 0.34, 0.545, graze * 1.1, look)
+      }
+      for (const s of sides)
+        for (const end of sides)
+          part(
+            dog ? 'paw' : 'hoof',
+            root,
+            s * (dog ? 0.13 : 0.205),
+            dog ? 0.27 : 0.354,
+            end * (dog ? 0.219 : 0.34),
+            wave * s * end * 0.59,
+          )
+    } else {
+      const beat = 0.5 - 0.5 * Math.cos(t * (role === 'smith' ? 7.7 : 4.2))
+      const lean = role === 'farmer' ? 0.21 + beat * 0.34 : role === 'smith' ? 0.18 * beat : 0.26 * beat
+      upper.copy(
+        part(role, root, 0, 0.483 + bob, 0, work * lean + moving * 0.064, look * 0.7, wave * 0.04),
+      )
+      for (const s of sides) {
+        part('boot', root, s * 0.102, 0.483, 0, wave * s * 0.55)
+        const arm = -0.17 - wave * s * 0.46
+        const reach =
+          role === 'smith'
+            ? -2.66 + beat * 0.82
+            : role === 'farmer'
+              ? -1.73 + beat * 0.57
+              : -1.54 + beat * 0.7
+        const swing = arm + work * (reach - arm) * (s === 1 ? 1 : 0.68)
+        hand.copy(part('arm', upper, 0.25 * s, 0.406, 0, swing, 0, s * 0.105))
+        if (s !== 1) continue
+        if (role === 'smith') part('hammer', hand, 0, -0.366, 0.02, 1.4)
+        if (role === 'farmer') part('hoe', hand, 0, -0.366, 0.02, 0.53)
+        if (role === 'carrier') part('bucket', hand, 0.074, -0.363, 0.036, -swing - work * lean)
+      }
+    }
+  }
+  return {
+    meshes: Array.from(meshes.values()),
+    draw,
+    drawDoors(people: Routine[], moving?: string | null) {
+      for (const r of people) {
+        const swing = open.get(r.owner)
+        if (!r.door || swing === undefined || r.owner === moving) continue
+        open.delete(r.owner)
+        const { x, y, z, heading } = r.door
+        pose.position.set(x, y, z)
+        pose.rotation.set(0, heading - 1.54 * swing, 0)
+        pose.scale.setScalar(1)
+        pose.updateMatrix()
+        door.setMatrixAt(door.count++, pose.matrix)
+      }
+    },
+    dispose() {
+      for (const mesh of meshes.values()) {
+        mesh.geometry.dispose()
+        mesh.dispose()
+      }
+      paint.dispose()
+      shade.dispose()
+    },
+  }
+}
+
+export function VillageLife() {
+  const world = useGame((s) => s.world)
+  const moving = useGame((s) => (s.action.mode === 'build' ? s.action.moving : null))
+  const people = useMemo(() => population(world), [world])
+  const capacity = 2 ** Math.ceil(Math.log2(Math.max(8, people.length)))
+  const cast = useMemo(() => createCast(capacity), [capacity])
+  useEffect(() => () => cast.dispose(), [cast])
+  useFrame(({ clock, camera }) => {
+    for (const mesh of cast.meshes) mesh.count = 0
+    for (const person of people)
+      if (person.owner !== moving) cast.draw(person, clock.elapsedTime, camera.position)
+    cast.drawDoors(people, moving)
+    for (const mesh of cast.meshes) {
+      mesh.visible = mesh.count > 0
+      if (mesh.visible) mesh.instanceMatrix.needsUpdate = true
+    }
+  })
+  return (
+    <group>
+      {cast.meshes.map((mesh) => (
+        <primitive key={mesh.uuid} object={mesh} />
+      ))}
+    </group>
+  )
+}

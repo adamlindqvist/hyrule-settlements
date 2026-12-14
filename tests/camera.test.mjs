@@ -1,0 +1,291 @@
+import { test, afterEach } from 'node:test'
+import assert from 'node:assert/strict'
+import { BoxGeometry, DoubleSide, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene } from 'three'
+import { modelGeometry } from '../src/build/models.ts'
+import { footing } from '../src/build/planning.ts'
+import { bindInput, home, orbit, pan, reset, target, zoom } from '../src/input.ts'
+import { cameraFloor, height, LIMIT, landscape, WORLD_SEED } from '../src/world/field.ts'
+import { useGame } from '../src/store.ts'
+import { degree, limits, viewPose } from '../src/view.ts'
+
+globalThis.window = new EventTarget()
+const canvas = Object.assign(new EventTarget(), {
+  clientWidth: 1180,
+  clientHeight: 820,
+  style: {},
+  getBoundingClientRect: () => ({ left: 0, top: 0, width: 1180, height: 820 }),
+  setPointerCapture() {},
+})
+const camera = new PerspectiveCamera(55, 1180 / 820, 0.25, 640)
+camera.position.set(-2, 14, 24)
+camera.rotation.x = -0.4
+camera.updateMatrixWorld()
+const scene = new Scene()
+const release = bindInput(canvas, camera, scene, new Set())
+function pointer(type, id, x, y, button = 0) {
+  canvas.dispatchEvent(
+    Object.assign(new Event('pointer' + type), { pointerId: id, clientX: x, clientY: y, button }),
+  )
+}
+function pair() {
+  pointer('down', 1, 390, 400)
+  pointer('down', 2, 790, 400)
+}
+afterEach(() => {
+  window.dispatchEvent(new Event('blur'))
+  useGame.getState().resetWorld()
+  Object.assign(target, home)
+})
+test('pinch zooms with no residual rotation or tilt', () => {
+  pair()
+  pointer('move', 1, 290, 397)
+  pointer('move', 2, 890, 404)
+  assert.ok(target.distance < home.distance * 0.75)
+  assert.equal(target.pitch, home.pitch)
+  assert.equal(target.heading, home.heading)
+})
+test('twist rotates in place', () => {
+  pair()
+  pointer('move', 1, 590, 200)
+  pointer('move', 2, 590, 600)
+  assert.ok(Math.abs(target.heading - Math.PI / 2) < 0.05)
+  assert.equal(target.pitch, home.pitch)
+  assert.equal(target.distance, home.distance)
+})
+test('spreading two fingers with a little upward drift zooms without tilting', () => {
+  pair()
+  pointer('move', 1, 295, 377)
+  pointer('move', 2, 885, 377)
+  assert.ok(target.distance < home.distance * 0.75)
+  assert.equal(target.pitch, home.pitch)
+})
+test('two fingers tilt without panning and can return smoothly to one finger', () => {
+  pair()
+  pointer('move', 1, 390, 260)
+  pointer('move', 2, 790, 260)
+  assert.ok(target.pitch > home.pitch)
+  assert.equal(target.heading, home.heading)
+  assert.equal(target.distance, home.distance)
+  assert.equal(target.x, home.x)
+  pointer('up', 2, 790, 260)
+  pointer('move', 1, 510, 260)
+  assert.ok(target.x < home.x)
+  pointer('up', 1, 510, 260)
+})
+test('camera stays inside its limits and reset takes the short route to north', () => {
+  pan(5000, 5000)
+  zoom(200)
+  orbit(2 * Math.PI + 0.2, 10)
+  assert.equal(target.x, LIMIT)
+  assert.equal(target.z, -LIMIT)
+  assert.equal(target.pitch, Math.PI / 2)
+  assert.equal(target.distance, limits.distance[1])
+  reset()
+  assert.deepEqual(target, { ...home, heading: Math.PI * 2 })
+})
+test('ending a gesture preserves selection, tapping empty ground clears it', () => {
+  const tree = { id: 1, x: 2, z: 3, scale: 1, kind: 'Oak' }
+  useGame.getState().select(tree)
+  pair()
+  pointer('up', 1, 390, 400)
+  pointer('up', 2, 790, 400)
+  assert.equal(useGame.getState().selection, tree)
+  pointer('down', 1, 390, 400)
+  pointer('up', 1, 390, 400)
+  assert.equal(useGame.getState().selection, null)
+})
+test('camera stays clear of tall landmarks and hills', () => {
+  assert.ok(cameraFloor(-4, -133) > 34)
+  assert.ok(cameraFloor(-57, -95) > 27)
+  for (let x = -140; x <= 140; x += 8) {
+    for (let z = -140; z <= 140; z += 8) {
+      assert.ok(cameraFloor(x, z) > Math.max(0, height(x, z)) + 0.89)
+    }
+  }
+})
+test('zoom across the full range keeps the manually chosen lens angle and framing', () => {
+  const world = useGame.getState().world
+  for (const degrees of [5, 15, 22.5, 45, 72, 90]) {
+    const pitch = degrees * degree
+    Object.assign(target, { pitch, heading: 1.32, fov: 43 })
+    const original = viewPose(target, 1.7, world)
+    for (const factor of [0.01, 2, 2, 2, 2, 2, 0.5, 0.4, 0.25]) {
+      zoom(factor)
+      const pose = viewPose(target, 1.7, world)
+      assert.equal(pose.pitch, pitch)
+      assert.equal(pose.heading, 1.32)
+      assert.equal(target.fov, 43)
+      assert.equal(pose.offset, original.offset)
+      assert.ok(pose.y >= cameraFloor(pose.x, pose.z))
+    }
+  }
+})
+test('the eye clears a building and trees without tilting down', () => {
+  const world = useGame.getState().world
+  const v = { ...home, pitch: 5 * degree, distance: 5 }
+  const z = v.z + 5 * Math.cos(v.pitch)
+  const b = { id: 'home', kind: 'manor', x: v.x, z, rotation: 0 }
+  const aboveHouse = viewPose(v, 1.7, { ...world, buildings: [b] })
+  assert.ok(aboveHouse.y > footing(b).top + 6.4)
+  assert.equal(aboveHouse.pitch, v.pitch)
+  const tree = { x: -11, z: -9 }
+  const aboveTree = viewPose({ ...v, x: tree.x, z: tree.z - 5 * Math.cos(v.pitch) }, 1.7, world)
+  assert.ok(aboveTree.y > height(tree.x, tree.z) + 5)
+  assert.equal(aboveTree.pitch, v.pitch)
+})
+test('an asymmetric pinch cannot drag the tilt with it', () => {
+  pair()
+  pointer('move', 1, 270, 240)
+  pointer('move', 2, 805, 378)
+  assert.ok(target.distance < home.distance)
+  assert.equal(target.pitch, home.pitch)
+})
+test('forest and rocks are repeatable for the same seed', () => {
+  const scene = landscape(WORLD_SEED)
+  assert.ok(scene.length > 100)
+  assert.deepEqual(scene, landscape(WORLD_SEED))
+  assert.notDeepEqual(scene, landscape(WORLD_SEED + 1))
+})
+function previewCottage(t) {
+  const game = useGame.getState
+  game().choose('cottage')
+  game().position(home)
+  const start = game().action.preview
+  const model = new Mesh(modelGeometry(start.kind), new MeshBasicMaterial({ side: DoubleSide }))
+  model.name = 'placement'
+  model.position.set(start.x, footing(start).top - 0.1, start.z)
+  scene.add(model)
+  model.updateMatrixWorld()
+  t.after(() => {
+    scene.remove(model)
+    model.geometry.dispose()
+    model.material.dispose()
+  })
+  return start
+}
+test('a terrain tap leaves the preview in place and a terrain drag pans across the model', (t) => {
+  const start = previewCottage(t)
+  pointer('down', 1, 330, 365)
+  pointer('up', 1, 330, 365)
+  assert.equal(useGame.getState().action.preview, start)
+  assert.deepEqual(target, home)
+  pointer('down', 1, 450, 365)
+  pointer('move', 1, 590, 365)
+  pointer('move', 1, 635, 365)
+  pointer('up', 1, 635, 365)
+  assert.ok(target.x < home.x)
+  assert.equal(useGame.getState().action.preview, start)
+})
+test('dragging scenery in front of the preview pans instead of grabbing through it', (t) => {
+  const start = previewCottage(t)
+  const obstacle = new Mesh(new BoxGeometry(4, 6, 4))
+  obstacle.position.set(-2, 6, 3)
+  obstacle.userData.item = { kind: 'Oak' }
+  scene.add(obstacle)
+  obstacle.updateMatrixWorld()
+  t.after(() => {
+    scene.remove(obstacle)
+    obstacle.geometry.dispose()
+    obstacle.material.dispose()
+  })
+  pointer('down', 1, 590, 365)
+  pointer('move', 1, 680, 365)
+  pointer('up', 1, 680, 365)
+  assert.ok(target.x < home.x)
+  assert.equal(useGame.getState().action.preview, start)
+})
+test('a drag starting on the building moves only the preview, even outside its outline', (t) => {
+  const game = useGame.getState
+  const start = previewCottage(t)
+  pointer('down', 1, 590, 365)
+  pointer('move', 1, 625, 365)
+  pointer('move', 1, 680, 365)
+  pointer('up', 1, 680, 365)
+  const dragged = game().action.preview
+  assert.ok(dragged.x > start.x + 3)
+  assert.deepEqual(target, home)
+  pair()
+  pointer('move', 1, 340, 390)
+  pointer('move', 2, 840, 410)
+  pointer('up', 1, 340, 390)
+  pointer('move', 2, 845, 413)
+  pointer('up', 2, 845, 413)
+  assert.ok(target.distance < home.distance)
+  assert.deepEqual(game().action.preview, dragged)
+  assert.equal(game().world.buildings.length, 0)
+})
+// Simulate a pointerdown bubbling from a toolbar thumbnail. The canvas
+// captures that same pointer for the remainder of the gesture.
+function grabThumbnail(kind) {
+  const tray = {
+    getBoundingClientRect: () => ({ left: 220, right: 960, top: 690, bottom: 800 }),
+  }
+  const button = { dataset: { building: kind }, closest: () => tray }
+  const event = Object.assign(new Event('pointerdown'), {
+    button: 0,
+    pointerId: 1,
+    clientX: 350,
+    clientY: 750,
+  })
+  Object.defineProperty(event, 'target', { value: { closest: () => button } })
+  window.dispatchEvent(event)
+}
+test('drag from a thumbnail previews while held, release waits for confirmation', () => {
+  const game = useGame.getState
+  grabThumbnail('cottage')
+  pointer('move', 1, 565, 410)
+  const start = game().action.preview
+  assert.equal(start.kind, 'cottage')
+  assert.equal(game().world.buildings.length, 0)
+  pointer('move', 1, 610, 410)
+  assert.ok(game().action.preview.x > start.x)
+  pointer('up', 1, 620, 410)
+  assert.deepEqual(target, home)
+  assert.equal(game().action.problem, '')
+  assert.equal(game().history.length, 0)
+  assert.equal(game().world.buildings.length, 0)
+  game().confirm()
+  assert.equal(game().world.buildings.length, 1)
+  grabThumbnail('well')
+  pointer('move', 1, 620, 410)
+  assert.match(game().action.problem, /byggnad/)
+  pointer('up', 1, 620, 410)
+  game().confirm()
+  assert.equal(game().world.buildings.length, 1)
+})
+test('dropping on the palette, in the sky or losing touch cancels the draft', () => {
+  const game = useGame.getState
+  for (const [event, y] of [
+    ['up', 730],
+    ['up', 0],
+    ['cancel', 410],
+  ]) {
+    grabThumbnail('farm')
+    pointer('move', 1, 590, 410)
+    assert.ok(game().action.preview)
+    pointer(event, 1, 590, y)
+    assert.equal(game().action.mode, 'explore')
+    assert.equal(game().history.length, 0)
+  }
+})
+test('short tap previews at focus and pinch during pickup preserves the plot', () => {
+  const game = useGame.getState
+  grabThumbnail('well')
+  pointer('up', 1, 350, 750)
+  assert.deepEqual(game().action.raw, { x: target.x, z: target.z })
+  grabThumbnail('forge')
+  pointer('move', 1, 590, 410)
+  const plot = game().action.preview
+  pointer('down', 2, 790, 410)
+  pointer('move', 1, 440, 410)
+  pointer('up', 2, 790, 410)
+  pointer('up', 1, 440, 410)
+  assert.ok(target.distance < home.distance)
+  assert.equal(game().action.preview, plot)
+  assert.equal(game().history.length, 0)
+})
+test('cleanup detaches wheel handlers', () => {
+  release()
+  canvas.dispatchEvent(Object.assign(new Event('wheel'), { deltaY: 127 }))
+  assert.deepEqual(target, home)
+})

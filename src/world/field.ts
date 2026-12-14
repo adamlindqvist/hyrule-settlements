@@ -1,0 +1,159 @@
+import { MathUtils } from 'three'
+
+export const WORLD_SEED = 12763
+export const LIMIT = 78
+export const SEA = 0
+export const { lerp, clamp } = MathUtils
+export const smooth = (lo: number, hi: number, x: number) => MathUtils.smoothstep(x, lo, hi)
+export function random(seed: number) {
+  return () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed / 4294967296
+  }
+}
+
+// A deep bend passes the clearing, then turns back towards the castle.
+export function channel(z: number) {
+  const bend = 8.5 * smooth(-42, -23, z) * (1 - smooth(-7, 10, z))
+  return (
+    bend + 12 + 9 * Math.sin(z * 0.092 + 0.5) + 5 * Math.sin(z * 0.045 + 0.28) + 2.2 * Math.sin(z * 0.16)
+  )
+}
+export function bank(x: number, z: number) {
+  const width = 4.65 + 1.1 * Math.cos(z * 0.16) + 0.75 * Math.sin(z * 0.25)
+  return Math.abs(x - channel(z)) - width + 0.32 * Math.cos(x * 1.12 + z * 0.8)
+}
+
+const hills = [
+  [-26, -15, 14, 4],
+  [-48, -42, 17, 5],
+  [30, -32, 23, 5],
+  [46, 8, 19, 6],
+  [-25, 31, 20, 4],
+  [-65, 10, 26, 6],
+  [36, 56, 24, 7],
+  [-8, -70, 26, 4],
+  [75, -58, 30, 7],
+  [-74, 70, 30, 8],
+  [-15, 89, 29, 8],
+]
+export function height(x: number, z: number) {
+  const d = bank(x, z)
+  if (d < -1) return -0.95
+  let h =
+    1.55 +
+    0.52 * Math.sin(x * 0.087 + z * 0.075) +
+    0.35 * Math.sin(z * 0.21 - x * 0.066) +
+    0.14 * Math.sin(x * 0.37 + z * 0.12) +
+    0.07 * Math.cos(z * 0.43 + x * 0.24)
+  for (const [a, b, r, rise] of hills) {
+    const t = 1 - ((x - a) ** 2 + (z - b) ** 2) / (r * r)
+    if (t > 0) h += rise * t * t
+  }
+  // A gently undulating meadow on the western riverbank for the first village.
+  const clearing = (1 - smooth(5, 14, Math.abs(x + 2))) * (1 - smooth(9, 20, Math.abs(z + 8)))
+  h = lerp(h, 1.65 + 0.12 * Math.cos(x * 0.3 + z * 0.12), clearing * 0.72)
+  h +=
+    smooth(55, 125, Math.hypot(x, z)) *
+    (6 + 3.2 * Math.cos(z * 0.105 + x * 0.064) + 2.7 * Math.sin(x * 0.12 - z * 0.11))
+  // Keep the decorative rock shelves above the surrounding hills.
+  const castle = smooth(21, 38, Math.hypot(x + 4, z + 133))
+  const tower = smooth(15, 27, Math.hypot(x + 63, z + 98))
+  h = lerp(Math.min(4, h), h, Math.min(castle, tower))
+  return lerp(clamp(0.43 * d, -0.95, 0.6), h, smooth(0.25, 7, d))
+}
+
+// A wide orbit can carry the eye beyond the playable area, even though its
+// focus is bounded. Ease over the outlying landmarks before reaching them.
+export function cameraFloor(x: number, z: number) {
+  const ground = Math.max(SEA, height(x, z)) + 0.9
+  if (z > -64) return ground
+  return Math.max(
+    ground,
+    36 * (1 - smooth(8, 41, Math.hypot(x + 4, z + 133))),
+    31 * (1 - smooth(4, 33, Math.hypot(x + 57, z + 95))),
+    42 * (1 - smooth(9, 60, Math.hypot(x - 88, z + 173))),
+  )
+}
+
+export type Feature = {
+  x: number
+  z: number
+  scale: number
+  kind: 'Oak' | 'Pine' | 'Boulder'
+  id: number
+}
+export function landscape(seed: number) {
+  const rand = random(seed)
+  const items: Feature[] = []
+  function add(x: number, z: number, scale: number, kind: Feature['kind']) {
+    if (bank(x, z) < (kind === 'Boulder' ? -0.95 : 1.55)) return
+    if (kind !== 'Boulder' && Math.hypot(x, z) > 65) {
+      if (z < -87 && (Math.abs(x) < 27 || Math.abs(x + 58) < 19)) return
+      scale *= 0.73
+    }
+    items.push({ x, z, scale, kind, id: items.length })
+  }
+  const oak = (x: number, z: number, s: number) => add(x, z, s, 'Oak')
+  oak(-12.4, 1, 1.42)
+  oak(-17.8, -1, 1.07)
+  oak(-11, -9, 0.8)
+  oak(-7, -23, 1)
+  oak(-10, -24, 0.72)
+  oak(12, -18, 1.04)
+  oak(15, -21, 0.79)
+  oak(27, -7, 1.5)
+  oak(18, 3, 1.1)
+  oak(10, 9, 1.15)
+  oak(-9, 12, 1.35)
+  const groves = [
+    [-24, -13, 11],
+    [-22, -44, 11],
+    [30, -37, 12],
+    [39, -13, 13],
+    [-43, 17, 17],
+    [-53, -35, 14],
+    [52, 28, 15],
+    [36, 55, 14],
+    [-16, 64, 18],
+    [-55, 46, 9],
+    [-31, -68, 12],
+    [64, -58, 19],
+  ]
+  for (const [cx, cz, size] of groves) {
+    for (let i = 0; i < 29; i++) {
+      const a = rand() * 6.28,
+        r = Math.sqrt(rand()) * size
+      add(
+        cx + Math.cos(a) * r,
+        cz + Math.sin(a) * r,
+        0.62 + rand() * 0.63,
+        rand() < 0.25 ? 'Pine' : 'Oak',
+      )
+    }
+  }
+  for (let i = 0; i < 1580; i++) {
+    const x = (rand() - 0.5) * 295,
+      z = (rand() - 0.5) * 295
+    const radius = Math.hypot(x, z)
+    if (radius < 32 || (radius < 78 && rand() < 0.74)) continue
+    add(x, z, 0.55 + rand() * 0.84, rand() < 0.33 ? 'Pine' : 'Oak')
+  }
+  for (const [x, z, s] of [
+    [-7, 4, 1.22],
+    [-5.7, 4.4, 0.51],
+    [6, 1, 0.77],
+    [3.8, -15.6, 0.57],
+    [-10.5, -5, 0.9],
+    [5, 7, 0.55],
+  ])
+    add(x, z, s, 'Boulder')
+  for (let i = 0; i < 218; i++) {
+    const z = rand() * 190 - 95
+    const x = i % 2 ? rand() * 190 - 95 : channel(z) + (rand() < 0.5 ? -1 : 1) * (3.6 + rand() * 2.2)
+    if (Math.hypot(x, z) < 15 && bank(x, z) > 1) continue
+    for (let j = 0; j < 3; j++)
+      add(x + rand() * 2, z + rand() * 1.2, (j === 0 ? 0.52 : 0.16) + rand() * 0.6, 'Boulder')
+  }
+  return items
+}

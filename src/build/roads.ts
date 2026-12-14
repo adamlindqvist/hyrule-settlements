@@ -1,0 +1,154 @@
+import { BufferGeometry, BufferAttribute, Color } from 'three'
+import { Batch, type Point as Vertex } from '../world/geometry.ts'
+import { height } from '../world/field.ts'
+import { bridgeWidth, halfPath, roadProfile, type Section, type Point } from './planning.ts'
+
+function vertex(p: Section, side: number, up: number): Vertex {
+  return [p.x + p.nx * side, p.deck! + up, p.z + p.nz * side]
+}
+
+// Extrude a beam between two cross-sections, including around bends.
+function beam(
+  batch: Batch,
+  a: Section,
+  b: Section,
+  side: number,
+  width: number,
+  y: number,
+  depth: number,
+  top: string,
+  edge: string,
+) {
+  const l = side - width / 2,
+    r = side + width / 2
+  const al = vertex(a, l, y),
+    ar = vertex(a, r, y),
+    bl = vertex(b, l, y),
+    br = vertex(b, r, y)
+  const u = vertex(a, l, y - depth),
+    v = vertex(a, r, y - depth),
+    w = vertex(b, l, y - depth),
+    x = vertex(b, r, y - depth)
+  batch.quad(al, ar, br, bl, top)
+  batch.quad(u, w, x, v, edge)
+  batch.quad(al, bl, w, u, edge)
+  batch.quad(ar, v, x, br, edge)
+  batch.quad(al, u, v, ar, edge)
+  batch.quad(bl, br, x, w, edge)
+}
+
+const boards = ['#cf8a49', '#e4a95c', '#d89951', '#c7803e', '#e7ae65']
+const oak = '#8f4c27',
+  dark = '#5b321e',
+  trim = '#b36b34'
+const amber = new Color('#ffd15a').multiplyScalar(2.4)
+
+function bridge(batch: Batch, line: Section[], start: number, end: number) {
+  const bays = Math.max(1, Math.round((end - start) / 8))
+  for (let i = start; i < end; i++) {
+    const a = line[i],
+      b = line[i + 1]
+    // Narrow seams reveal the darker timber under the planks.
+    const lip = { ...b, x: b.x - b.nz * 0.016, z: b.z + b.nx * 0.016 }
+    beam(
+      batch,
+      a,
+      lip,
+      0,
+      bridgeWidth * 2 + 0.024 * Math.sin(i * 4),
+      0,
+      0.064,
+      boards[i % boards.length],
+      trim,
+    )
+  }
+  // Planks have individual seams, but rails and supporting beams can span
+  // several planks unless the road bends sharply.
+  for (let i = start; i < end; ) {
+    const a = line[i]
+    let j = i + 1
+    while (j < end && j - i < 4 && a.nx * line[j + 1].nx + a.nz * line[j + 1].nz > 0.992) j++
+    const b = line[j]
+    beam(batch, a, b, 0, bridgeWidth * 2, -0.035, 0.2, dark, oak)
+    for (const sign of [-1, 1]) {
+      beam(batch, a, b, sign * 0.81, 0.145, 0.82, 0.135, '#e1a359', oak)
+      beam(batch, a, b, sign * 0.81, 0.085, 0.43, 0.083, trim, trim)
+      beam(batch, a, b, sign * 0.75, 0.18, -0.18, 0.21, oak, dark)
+    }
+    i = j
+  }
+  for (let i = 0; i <= bays; i++) {
+    const p = line[start + Math.round((i * (end - start)) / bays)]
+    const yaw = Math.atan2(p.nx, p.nz)
+    const endPost = i === 0 || i === bays
+    const pier = endPost || i % 2 === 0
+    if (pier) batch.box(p.x, p.deck! - 0.3, p.z, 0.3, 0.23, 2.1, dark, 0, yaw)
+    for (const sign of [-1, 1]) {
+      const [x, y, z] = vertex(p, sign * 0.81, 0)
+      const foot = pier ? -1.15 : y - 0.18
+      const size = endPost ? 0.235 : 0.17
+      batch.box(x, (foot + y + 0.96) / 2, z, size, y + 0.96 - foot, size, oak, 0, yaw)
+      batch.box(x, y + 0.91, z, size + 0.07, 0.12, size + 0.07, trim, 0, yaw)
+      if (pier) batch.box(x, y - 0.41, z, 0.32, 0.18, 0.32, '#474656', 0, yaw)
+      if (endPost) {
+        batch.box(x, y + 1, z, 0.32, 0.09, 0.32, '#303749', 0, yaw)
+        batch.column(x, y + 1.04, z, 0.148, 0.148, 0.28, 6, amber)
+        batch.column(x, y + 1.32, z, 0.244, 0.052, 0.178, 6, '#24577b')
+        batch.column(x, y + 1.48, z, 0.069, 0.018, 0.108, 6, '#ffb134')
+      }
+    }
+  }
+}
+
+export function roadMesh(points: Point[]) {
+  const line = roadProfile(points)
+  const wood = new Batch()
+  const pos: number[] = [],
+    indices: number[] = [],
+    color: number[] = []
+  function add(x: number, z: number, edge: boolean, deck: number | null = null) {
+    pos.push(x, deck ?? Math.max(0, height(x, z)) + 0.047, z)
+    color.push(...(edge ? [0.74, 0.47, 0.16] : [1, 0.675, 0.25]))
+  }
+  for (let i = 0; i < line.length; i++) {
+    const p = line[i]
+    if (p.deck !== null && (i === 0 || line[i - 1].deck === null)) {
+      let end = i
+      while (end + 1 < line.length && line[end + 1].deck !== null) end++
+      bridge(wood, line, i, end)
+    }
+    const w = halfPath + 0.031 * Math.sin(p.x * 3 - p.z * 4)
+    for (let j = 0; j < 5; j++) {
+      const side = (j - 2) * 0.5 * w
+      add(p.x + p.nx * side, p.z + p.nz * side, j === 0 || j === 4, p.deck)
+      const k = i * 5 + j
+      if (i && j && (p.deck === null || line[i - 1].deck === null))
+        indices.push(k - 6, k - 5, k - 1, k - 5, k, k - 1)
+    }
+  }
+  for (const p of [line[0], line.at(-1)!]) {
+    if (p.deck !== null) continue
+    const center = pos.length / 3
+    add(p.x, p.z, false)
+    for (let i = 0; i <= 16; i++) {
+      const a = (i * Math.PI) / 8
+      add(p.x + halfPath * Math.cos(a), p.z + halfPath * Math.sin(a), true)
+      if (i) indices.push(center, center + i + 1, center + i)
+    }
+  }
+  // Keep the entire road selectable as one object and one draw call.
+  function combine(earth: number[], timber: number[]) {
+    const data = new Float32Array(earth.length + timber.length)
+    data.set(earth)
+    data.set(timber, earth.length)
+    return new BufferAttribute(data, 3)
+  }
+  const first = pos.length / 3
+  for (let i = 0; i < wood.positions.length / 3; i++) indices.push(first + i)
+  const geo = new BufferGeometry()
+  geo.setAttribute('position', combine(pos, wood.positions))
+  geo.setAttribute('color', combine(color, wood.colors))
+  geo.setIndex(indices)
+  geo.computeVertexNormals()
+  return geo
+}

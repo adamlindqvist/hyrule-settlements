@@ -1,0 +1,232 @@
+import { useGame } from '../store'
+import { features, path, contains, type World } from '../build/planning'
+import { useEffect, useMemo, useLayoutEffect } from 'react'
+import { useFrame } from '@react-three/fiber'
+import {
+  BufferAttribute,
+  Color,
+  DoubleSide,
+  Matrix4,
+  InstancedMesh,
+  MeshLambertMaterial,
+  Object3D,
+} from 'three'
+import { height, bank, random, type Feature } from './field'
+import { Batch, tau } from './geometry'
+
+function model(kind: Feature['kind'], variant: number, distant: boolean) {
+  const b = new Batch(),
+    rand = random(149 + variant * 71)
+  if (kind === 'Oak') {
+    const bark = '#805331'
+    b.column(0, -0.35, 0, 0.4, 0.19, 2.77, 6, bark, 0.09, 0.04)
+    if (!distant)
+      for (let j = 0; j < 4; j++) {
+        const a = j * 1.77
+        b.column(0.06, 1.05 + rand() * 0.65, 0, 0.17, 0.092, 1.27, 5, bark, Math.sin(a), Math.cos(a))
+      }
+    const colors = [
+      ['#559c32', '#82bd28', '#abd530'],
+      ['#429745', '#6fba33', '#96ce2c'],
+      ['#6ea82a', '#9acc28', '#ccde36'],
+      ['#318446', '#5fa538', '#85be37'],
+    ][variant]
+    if (distant) b.blob(0, 3.35, 0, 2.2, 2.04, 2.1, 6, colors[1], rand)
+    else {
+      for (let j = 0; j < 5; j++) {
+        const a = (j * tau) / 5
+        b.blob(
+          Math.sin(a) * 1.02,
+          2.95 + rand() * 0.45,
+          Math.cos(a) * 1.03,
+          1.38,
+          1.1 + rand() * 0.43,
+          1.34,
+          6,
+          colors[j % 2],
+          rand,
+        )
+      }
+      b.blob(0.08, 4.07, 0, 1.73, 1.42, 1.71, 7, colors[1], rand)
+      b.blob(-0.58, 4.52, 0.16, 1.09, 1.05, 1.19, 6, colors[2], rand)
+    }
+  } else if (kind === 'Pine') {
+    b.column(0, -0.36, 0, 0.27, 0.12, 2.35, 6, '#724630')
+    for (let i = 0; i < 3; i++)
+      b.column(
+        0,
+        1 + i * 1.15,
+        0,
+        1.63 - i * 0.32,
+        0,
+        3 - i * 0.19,
+        8,
+        ['#226946', '#30834a', '#4c9a48'][i],
+      )
+  } else {
+    b.blob(0, 0.1, 0, 1.24, 0.84 + rand() * 0.4, 0.92, 6, '#aba998', rand)
+  }
+  return b.geometry()
+}
+
+const wind = { value: 0 }
+function breeze(shader: Parameters<MeshLambertMaterial['onBeforeCompile']>[0]) {
+  shader.uniforms.wind = wind
+  shader.vertexShader =
+    'uniform float wind;\n' +
+    shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      `
+    #include <begin_vertex>
+    #ifdef USE_INSTANCING
+      float sway = sin(wind*1.45 + instanceMatrix[3].x*.62 + instanceMatrix[3].z*.14);
+      transformed.x += .014*sway*max(0.,position.y-1.6);
+    #else
+      float tip = gl_VertexID % 3 == 2 || color.r > .9 ? 1. : 0.;
+      transformed.x += .051*sin(wind*2.15+position.x*1.1+position.z*.48)*tip;
+    #endif
+  `,
+    )
+}
+function grove(features: Feature[]) {
+  const groups = new Map<string, Feature[]>()
+  for (const f of features) {
+    const far = Math.hypot(f.x, f.z) > 95
+    const key = f.kind + (far ? 'far' : 'near') + (f.id % (f.kind === 'Oak' ? 4 : 2))
+    if (!groups.has(key)) groups.set(key, [])
+    groups.get(key)!.push(f)
+  }
+  const standIn = new Object3D()
+  return Array.from(groups, ([key, list]) => {
+    const kind = list[0].kind,
+      far = key.includes('far')
+    const geometry = model(kind, Number(key.slice(-1)), far)
+    const material = new MeshLambertMaterial({ vertexColors: true, flatShading: true })
+    if (kind !== 'Boulder') material.onBeforeCompile = breeze
+    const mesh = new InstancedMesh(geometry, material, list.length)
+    mesh.castShadow = !far
+    mesh.receiveShadow = !far
+    const rand = random(663)
+    list.forEach(({ x, z, scale }, i) => {
+      standIn.position.set(x, height(x, z) - 0.06, z)
+      standIn.scale.set(scale, scale * (0.86 + 0.25 * rand()), scale)
+      standIn.rotation.y = rand() * tau
+      standIn.updateMatrix()
+      mesh.setMatrixAt(i, standIn.matrix)
+      mesh.setColorAt(i, new Color().setScalar(0.85 + rand() * 0.23))
+    })
+    mesh.userData.base = mesh.instanceMatrix.array.slice()
+    mesh.userData.features = list
+    return mesh
+  })
+}
+
+function meadow() {
+  const b = new Batch(),
+    rand = random(74653)
+  for (let i = 0; i < 10900; i++) {
+    const x = (rand() - 0.5) * 176,
+      z = (rand() - 0.5) * 176
+    if (bank(x, z) < 0.68) continue
+    const flowers = rand() < 0.115,
+      nearWater = bank(x, z) < 2.5
+    const color = rand() < 0.42 ? '#ffd337' : rand() < 0.38 ? '#ff9137' : '#fffce8'
+    const size = 0.12 + rand() * 0.21 + (nearWater ? 0.24 : 0)
+    for (let j = 0; j < (flowers ? 7 : 4); j++) {
+      const u = x + (rand() - 0.5) * (flowers ? 2 : 0.42),
+        v = z + (rand() - 0.5) * (flowers ? 1.25 : 0.42)
+      const y = height(u, v) - 0.045,
+        h = size * (0.65 + rand() * 0.6)
+      const a = rand() * tau,
+        dx = Math.sin(a) * 0.091,
+        dz = Math.cos(a) * 0.091
+      const end = u + Math.cos(a) * h * 0.59
+      b.tri(
+        [u - dx, y, v - dz],
+        [u + dx, y, v + dz],
+        [end, y + h, v],
+        nearWater ? '#649831' : rand() < 0.5 ? '#c5de40' : '#80b935',
+      )
+      if (flowers) {
+        const w = 0.063 + rand() * 0.062
+        b.tri([end - w, y + h, v], [end + w, y + h, v], [end, y + h + w * 1.12, v - w], color)
+        b.tri([end - w, y + h, v], [end + w, y + h, v], [end, y + h - w * 0.59, v + w * 0.54], color)
+      }
+    }
+  }
+  return b.geometry()
+}
+
+// Mask decorative grass under confirmed plots and paths without regenerating
+// the seeded meadow or changing its terrain.
+function grassMask(grass: ReturnType<typeof meadow>, world: World) {
+  const pos = grass.getAttribute('position')
+  if (!grass.index) grass.setIndex(new BufferAttribute(new Uint32Array(pos.count), 1))
+  const index = grass.index!
+  const occupied = new Set<number>()
+  const key = (x: number, z: number) => Math.round(x * 6) * 2048 + Math.round(z * 6)
+  for (const road of world.roads)
+    for (const p of path(road.points)) {
+      const k = key(p.x, p.z)
+      for (let dx = -4; dx <= 4; dx++)
+        for (let dz = -4; dz <= 4; dz++) if (dx * dx + dz * dz <= 18) occupied.add(k + dx * 2048 + dz)
+    }
+  for (const b of world.buildings) {
+    for (let i = -28; i <= 28; i++)
+      for (let j = -28; j <= 28; j++) {
+        const p = { x: b.x + i / 6, z: b.z + j / 6 }
+        if (contains(b, p, 0.11)) occupied.add(key(p.x, p.z))
+      }
+  }
+  let count = 0
+  for (let i = 0; i < pos.count; i += 3) {
+    if (occupied.has(key(pos.getX(i), pos.getZ(i)))) continue
+    index.setX(count++, i)
+    index.setX(count++, i + 1)
+    index.setX(count++, i + 2)
+  }
+  index.needsUpdate = true
+  grass.setDrawRange(0, count)
+}
+
+export function Vegetation() {
+  const world = useGame((s) => s.world)
+  const trees = useMemo(() => grove(features(world.seed)), [world.seed])
+  const grass = useMemo(meadow, [])
+  useLayoutEffect(() => {
+    const removed = new Set(world.removed)
+    const hidden = new Matrix4().makeTranslation(0, -500, 0)
+    for (const tree of trees) {
+      tree.instanceMatrix.array.set(tree.userData.base)
+      tree.userData.features.forEach((f: Feature, i: number) => {
+        if (removed.has(f.id)) tree.setMatrixAt(i, hidden)
+      })
+      tree.instanceMatrix.needsUpdate = true
+    }
+  }, [trees, world.removed])
+  useLayoutEffect(() => grassMask(grass, world), [grass, world])
+  useEffect(
+    () => () => {
+      grass.dispose()
+      for (const tree of trees) {
+        tree.geometry.dispose()
+        tree.material.dispose()
+        tree.dispose()
+      }
+    },
+    [trees, grass],
+  )
+  useFrame(({ clock }) => {
+    wind.value = clock.elapsedTime
+  })
+  return (
+    <>
+      {trees.map((mesh) => (
+        <primitive key={mesh.uuid} object={mesh} />
+      ))}
+      <mesh geometry={grass} receiveShadow>
+        <meshLambertMaterial side={DoubleSide} vertexColors onBeforeCompile={breeze} />
+      </mesh>
+    </>
+  )
+}

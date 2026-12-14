@@ -1,0 +1,171 @@
+import { Batch } from '../world/geometry.ts'
+import type { Role } from './routines.ts'
+
+const leather = '#673618',
+  sole = '#382126',
+  cream = '#fff2ca',
+  brass = '#ffc449'
+const skin = '#ffbb7a',
+  fur = '#cc6522',
+  wool = '#fffae5'
+const coats = {
+  farmer: '#4e992d',
+  smith: '#593335',
+  local: '#1381b8',
+  traveler: '#228675',
+  carrier: '#ab4171',
+  baker: '#d6452c',
+}
+
+// Figures face +Z. Bodies pivot at the waist, limbs at the shoulder or hip.
+function villager(b: Batch, role: keyof typeof coats) {
+  const coat = coats[role],
+    smith = role === 'smith'
+  const hair = smith ? '#41201e' : role === 'local' ? '#e79227' : '#843713'
+  const face = smith || role === 'traveler' ? '#c87847' : skin
+  const hat = role === 'farmer' || role === 'traveler'
+  b.column(0, -0.09, 0, 0.255, 0.2, 0.27, 8, coat)
+  b.column(0, 0.12, 0, 0.21, 0.255, 0.34, 8, coat)
+  b.column(0, 0.1, 0, 0.233, 0.228, 0.08, 8, leather)
+  b.box(0, 0.14, 0.22, 0.11, 0.09, 0.04, brass)
+  b.column(0, 0.43, 0, 0.26, 0.19, 0.1, 8, smith ? '#db5925' : cream)
+  if (role === 'traveler') {
+    b.box(0, 0.3, -0.25, 0.43, 0.45, 0.23, leather)
+    b.box(0, 0.54, -0.27, 0.55, 0.15, 0.2, '#d39243')
+    for (const s of [-1, 1]) b.box(s * 0.15, 0.36, -0.26, 0.055, 0.53, 0.26, '#49241a')
+  }
+  if (smith || role === 'baker' || role === 'carrier') {
+    const apron = smith ? '#a15026' : '#fff3c9'
+    b.box(0, 0.15, 0.224, 0.31, 0.54, 0.05, apron)
+    b.box(0, 0.07, 0.258, 0.21, 0.13, 0.025, smith ? leather : '#efb96a')
+  }
+  b.column(0, 0.51, 0, 0.233, 0.296, 0.38, 9, face)
+  b.column(0, 0.84, -0.02, 0.316, 0.22, 0.16, 9, hair)
+  b.box(0, 0.73, -0.18, 0.45, 0.38, 0.18, hair)
+  for (const s of [-1, 1]) {
+    b.box(s * 0.108, 0.69, 0.244, 0.045, 0.077, 0.035, '#291c24')
+    b.box(s * 0.265, 0.69, -0.018, 0.11, 0.125, 0.09, face, s * 0.52)
+    b.box(s * 0.222, 0.82, 0.133, 0.094, 0.173, 0.119, hair)
+    b.box(s * 0.163, 0.62, 0.206, 0.072, 0.038, 0.055, '#e4794b')
+  }
+  if (smith) {
+    b.column(0, 0.455, 0.05, 0.15, 0.285, 0.17, 8, hair)
+    b.box(0, 0.58, 0.22, 0.3, 0.08, 0.15, hair)
+  } else if (role === 'carrier' || role === 'baker') {
+    b.column(0, 0.9, -0.04, 0.325, 0.19, 0.19, 8, role === 'carrier' ? coat : cream)
+    b.column(0, 0.63, -0.27, 0.095, 0.126, 0.3, 7, hair)
+  } else if (hat) {
+    const color = role === 'farmer' ? '#ffca4c' : '#c56831'
+    b.column(0, 0.89, 0, 0.46, 0.34, 0.072, 10, color)
+    b.column(0, 0.95, 0, 0.293, 0.14, 0.22, 9, color)
+    b.column(0, 0.946, 0, 0.31, 0.272, 0.076, 9, role === 'farmer' ? '#cb4726' : '#643729')
+  } else {
+    b.column(0, 0.92, 0, 0.302, 0.19, 0.159, 9, coat, 0, -0.066)
+    b.column(0, 1.072, -0.065, 0.19, 0, 0.06, 9, coat, 0, -0.22)
+  }
+}
+
+function dog(b: Batch) {
+  b.box(0, 0, 0, 0.38, 0.35, 0.68, fur)
+  b.box(0, -0.068, 0.29, 0.34, 0.26, 0.21, cream)
+  b.box(0, 0.13, 0.23, 0.411, 0.105, 0.23, '#dd2520')
+  b.box(0, 0.295, 0.31, 0.45, 0.37, 0.38, fur)
+  b.box(0, 0.236, 0.53, 0.29, 0.171, 0.18, cream)
+  b.box(0, 0.29, 0.627, 0.115, 0.077, 0.06, sole)
+  b.box(0, 0.39, 0.508, 0.081, 0.21, 0.027, cream)
+  for (const s of [-1, 1]) {
+    b.column(s * 0.153, 0.44, 0.31, 0.13, 0.02, 0.25, 5, fur, 0.064 * s)
+    b.box(s * 0.124, 0.34, 0.51, 0.052, 0.067, 0.024, sole)
+  }
+}
+
+function hen(b: Batch) {
+  b.column(0, -0.15, 0, 0.132, 0.233, 0.2, 8, cream)
+  b.column(0, 0.05, 0, 0.233, 0.122, 0.13, 8, wool)
+  b.box(0, 0.215, 0.151, 0.234, 0.232, 0.218, wool)
+  b.box(0, 0.348, 0.149, 0.086, 0.117, 0.187, '#ef3017')
+  b.box(0, 0.196, 0.299, 0.114, 0.084, 0.108, brass)
+  b.box(0, 0.124, -0.21, 0.154, 0.228, 0.133, '#6b4034')
+  for (const s of [-1, 1]) {
+    b.box(s * 0.19, 0, 0, 0.112, 0.158, 0.195, '#e9b470')
+    b.box(s * 0.092, 0.254, 0.257, 0.041, 0.042, 0.027, sole)
+  }
+}
+
+export type Part =
+  | Role
+  | 'arm'
+  | 'boot'
+  | 'hammer'
+  | 'bucket'
+  | 'hoe'
+  | 'paw'
+  | 'tail'
+  | 'hoof'
+  | 'claw'
+  | 'muzzle'
+export function figure(part: Part) {
+  const b = new Batch()
+  switch (part) {
+    case 'arm':
+      b.column(0, -0.298, 0, 0.086, 0.112, 0.347, 7, cream)
+      b.column(0, -0.39, 0.02, 0.079, 0.082, 0.14, 7, skin)
+      break
+    case 'boot':
+      b.box(0, -0.159, 0, 0.146, 0.33, 0.16, '#48405c')
+      b.box(0, -0.37, 0.027, 0.168, 0.219, 0.234, leather)
+      b.box(0, -0.453, 0.04, 0.18, 0.068, 0.256, sole)
+      break
+    case 'hammer':
+      b.box(0, 0, 0.144, 0.068, 0.07, 0.55, leather)
+      b.box(0, 0, 0.404, 0.164, 0.28, 0.191, '#607387')
+      break
+    case 'hoe':
+      b.box(0, -0.112, 0.12, 0.061, 0.935, 0.065, '#a55b26')
+      b.box(0, -0.559, 0.191, 0.258, 0.064, 0.182, '#4c525e')
+      break
+    case 'bucket':
+      b.column(0, -0.405, 0, 0.123, 0.177, 0.276, 8, '#a6612d')
+      b.column(0, -0.162, 0, 0.176, 0.18, 0.055, 8, '#464352')
+      b.column(0, -0.111, 0, 0.14, 0.14, 0.023, 8, '#4acbec')
+      for (const s of [-1, 1]) b.box(0, -0.073, s * 0.096, 0.031, 0.208, 0.03, sole, -s * 0.52)
+      break
+    case 'dog':
+      dog(b)
+      break
+    case 'paw':
+      b.box(0, -0.115, 0, 0.1, 0.25, 0.103, fur)
+      b.box(0, -0.23, 0.016, 0.115, 0.079, 0.146, cream)
+      break
+    case 'tail':
+      b.column(0, 0, 0, 0.076, 0.107, 0.21, 6, fur, 0, -0.15)
+      b.column(0, 0.2, -0.15, 0.111, 0.05, 0.145, 6, cream, 0, -0.068)
+      break
+    case 'hen':
+      hen(b)
+      break
+    case 'claw':
+      b.box(0, -0.08, 0, 0.044, 0.171, 0.052, '#ee821d')
+      break
+    case 'sheep':
+      for (const z of [-0.29, 0, 0.29]) {
+        b.column(0, -0.29, z, 0.226, 0.385, 0.39, 9, wool)
+        b.column(0, 0.1, z, 0.385, 0.242, 0.24, 9, wool)
+      }
+      break
+    case 'muzzle':
+      b.box(0, -0.01, 0.135, 0.372, 0.388, 0.357, '#493031')
+      b.column(0, 0.168, 0.1, 0.259, 0.17, 0.119, 8, wool)
+      for (const s of [-1, 1]) {
+        b.box(s * 0.232, 0.1, 0.14, 0.18, 0.093, 0.105, '#352932', s * -0.39)
+        b.box(s * 0.11, 0.057, 0.316, 0.057, 0.065, 0.032, cream)
+      }
+      break
+    case 'hoof':
+      b.box(0, -0.175, 0, 0.127, 0.356, 0.14, '#483331')
+      break
+    default:
+      villager(b, part)
+  }
+  return b.geometry()
+}

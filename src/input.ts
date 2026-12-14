@@ -1,0 +1,344 @@
+import { PerspectiveCamera, Raycaster, Scene, Vector2, Vector3 } from 'three'
+import { clamp, LIMIT, height } from './world/field.ts'
+import { useGame } from './store.ts'
+
+import { type Model, type Point } from './build/planning.ts'
+import { home, target } from './save.ts'
+import { limits } from './view.ts'
+export { home, target }
+export function reset() {
+  // Always take the shorter arc back to north.
+  Object.assign(target, home, { heading: Math.round(target.heading / (2 * Math.PI)) * Math.PI * 2 })
+  useGame.getState().select(null)
+}
+export function zoom(by: number) {
+  target.distance = clamp(target.distance * by, ...limits.distance)
+}
+export function pan(side: number, forward: number) {
+  const c = Math.cos(target.heading),
+    s = Math.sin(target.heading)
+  target.x = clamp(target.x + side * c - forward * s, -LIMIT, LIMIT)
+  target.z = clamp(target.z - side * s - forward * c, -LIMIT, LIMIT)
+}
+export function orbit(horizontal: number, vertical: number) {
+  target.heading += horizontal
+  target.pitch = clamp(target.pitch + vertical, ...limits.pitch)
+}
+// A short tap or keyboard activation picks up the model at the camera focus.
+export function pickBuilding(kind: Model) {
+  const game = useGame.getState()
+  if (game.action.mode === 'build' && game.action.kind === kind) return game.cancel()
+  game.choose(kind)
+  game.position(target)
+}
+
+// Ignore tiny changes in the other two axes during a deliberate gesture.
+function threshold(value: number, slop: number) {
+  return Math.sign(value) * Math.max(0, Math.abs(value) - slop)
+}
+function pinch(a: Finger, b: Finger) {
+  const origin = { ...target }
+  const span = () => Math.max(24, Math.hypot(a.x - b.x, a.y - b.y))
+  const angle = () => Math.atan2(b.y - a.y, b.x - a.x)
+  const startSpan = span(),
+    startA = a.y,
+    startB = b.y,
+    ax = a.x,
+    bx = b.x
+  let mode: 'tilt' | 'pinch' | undefined
+  let previousAngle = angle(),
+    turn = 0
+  return (height: number) => {
+    const currentAngle = angle(),
+      delta = currentAngle - previousAngle
+    turn += Math.atan2(Math.sin(delta), Math.cos(delta))
+    previousAngle = currentAngle
+    const scale = threshold(Math.log(startSpan / span()), 0.024)
+    const dyA = startA - a.y,
+      dyB = startB - b.y
+    // Both fingers must slide together to tilt. An off-centre pinch often
+    // moves one finger much farther than the other, especially on iPad.
+    const together = Math.sign(dyA) === Math.sign(dyB) && Math.min(Math.abs(dyA), Math.abs(dyB)) > 10
+    const vertical = Math.abs(dyA + dyB) > Math.abs(a.x - ax) + Math.abs(b.x - bx)
+    if (!mode && together && vertical && Math.abs(dyA + dyB) > 2 * Math.abs(dyA - dyB)) mode = 'tilt'
+    if (
+      !mode &&
+      (Math.abs(scale) > 0.05 || Math.abs(turn) > 0.09) &&
+      Math.hypot(a.x - ax, dyA) > 3 &&
+      Math.hypot(b.x - bx, dyB) > 3
+    )
+      mode = 'pinch'
+    if (mode === 'tilt') {
+      target.distance = origin.distance
+      target.heading = origin.heading
+      target.pitch = clamp(
+        origin.pitch + (threshold((dyA + dyB) / 2, 10) / height) * 1.6,
+        ...limits.pitch,
+      )
+    } else {
+      target.distance = clamp(origin.distance * Math.exp(scale), ...limits.distance)
+      target.heading = origin.heading + threshold(turn, 0.045)
+    }
+  }
+}
+
+type Finger = {
+  x: number
+  y: number
+  startX: number
+  startY: number
+  button: number
+  drag: boolean
+  grip?: Point & { y: number }
+  source?: { kind: Model; tray: HTMLElement }
+}
+const ray = new Raycaster()
+const direction = new Vector3()
+const previous = new Vector3()
+function aim(e: PointerEvent, canvas: HTMLCanvasElement, camera: PerspectiveCamera) {
+  const rect = canvas.getBoundingClientRect()
+  ray.setFromCamera(
+    new Vector2(
+      (2 * (e.clientX - rect.left)) / rect.width - 1,
+      1 - (2 * (e.clientY - rect.top)) / rect.height,
+    ),
+    camera,
+  )
+}
+function worldHit(scene: Scene) {
+  const roots = scene.children.filter(
+    (m) => m.userData.features || m.userData.item || m.name === 'terrain',
+  )
+  return ray.intersectObjects(roots, false)[0]
+}
+function interact(
+  e: PointerEvent,
+  canvas: HTMLCanvasElement,
+  camera: PerspectiveCamera,
+  scene: Scene,
+  drag = false,
+  grip?: Point & { y: number },
+) {
+  aim(e, canvas, camera)
+  const state = useGame.getState()
+  if (grip && state.action.mode === 'build') {
+    // Keep the grabbed screen point anchored to the model, including its roof.
+    if (ray.ray.direction.y < -0.01) {
+      const point = ray.ray.at((grip.y - ray.ray.origin.y) / ray.ray.direction.y, new Vector3())
+      state.position({ x: point.x + grip.x, z: point.z + grip.z })
+    }
+    return
+  }
+  if (state.action.mode !== 'explore') {
+    // March over the same analytic field used for construction. Picking the
+    // terrain mesh directly would test a quarter million triangles per drag.
+    const point = new Vector3()
+    const above = (d: number) => {
+      ray.ray.at(d, point)
+      return point.y > Math.max(0, height(point.x, point.z))
+    }
+    for (let d = 0.5; d <= 280; d += 0.5) {
+      if (above(d)) continue
+      let low = d - 0.5,
+        high = d
+      for (let i = 0; i < 9; i++) {
+        const mid = (low + high) * 0.5
+        if (above(mid)) low = mid
+        else high = mid
+      }
+      state.position({ x: point.x, z: point.z }, drag)
+      return true
+    }
+    return
+  }
+  const hit = worldHit(scene)
+  state.select(hit?.object.userData.item ?? hit?.object.userData.features?.[hit.instanceId!] ?? null)
+}
+export function bindInput(
+  canvas: HTMLCanvasElement,
+  camera: PerspectiveCamera,
+  scene: Scene,
+  keys: Set<string>,
+) {
+  const pointers = new Map<number, Finger>()
+  let multiTouch = false
+  let gesture: ReturnType<typeof pinch> | undefined
+  const controller = new AbortController()
+  const opts = { passive: false, signal: controller.signal }
+  const prevent = (e: Event) => e.preventDefault()
+  const clear = () => {
+    if ([...pointers.values()].some((p) => p.source && p.drag) && !multiTouch)
+      useGame.getState().cancel()
+    pointers.clear()
+    gesture = undefined
+    keys.clear()
+    canvas.style.cursor = 'grab'
+  }
+  function down(e: PointerEvent, source?: Finger['source']) {
+    if (pointers.size >= 2 || useGame.getState().help) return
+    e.preventDefault()
+    canvas.setPointerCapture(e.pointerId)
+    const { clientX: x, clientY: y } = e
+    if (!pointers.size) multiTouch = false
+    const finger: Finger = { x, y, startX: x, startY: y, button: e.button, drag: false, source }
+    const { action } = useGame.getState()
+    if (!source && action.mode === 'build' && action.preview && pointers.size === 0 && e.button === 0) {
+      const model = scene.getObjectByName('placement')
+      aim(e, canvas, camera)
+      const hit = model && ray.intersectObject(model, false)[0]
+      // Check once at pickup so scenery in front of the preview still pans.
+      if (
+        hit &&
+        ray.ray.direction.y < -0.01 &&
+        hit.distance <= (worldHit(scene)?.distance ?? Infinity)
+      ) {
+        const { point } = hit
+        finger.grip = { x: action.preview.x - point.x, y: point.y, z: action.preview.z - point.z }
+      }
+    }
+    pointers.set(e.pointerId, finger)
+    if (pointers.size === 2) {
+      const [a, b] = pointers.values()
+      multiTouch = true
+      a.drag = b.drag = true
+      gesture = pinch(a, b)
+    }
+    canvas.style.cursor = 'grabbing'
+  }
+  // Transfer capture from the thumbnail to the canvas. Subsequent events use
+  // the same ray and two-finger gesture handling as an in-world drag.
+  function pickup(e: PointerEvent) {
+    if (pointers.size || e.button !== 0) return
+    const button = (e.target as Element)?.closest?.<HTMLButtonElement>('button[data-building]')
+    const tray = button?.closest<HTMLElement>('.palette')
+    if (button && tray) down(e, { kind: button.dataset.building as Model, tray })
+  }
+  function carry(e: PointerEvent, source: NonNullable<Finger['source']>) {
+    const game = useGame.getState()
+    if (game.action.mode !== 'build' || game.action.kind !== source.kind) return
+    const { left, right, top, bottom } = source.tray.getBoundingClientRect()
+    const overTray = e.clientX >= left && e.clientX <= right && e.clientY >= top && e.clientY <= bottom
+    if (!overTray && interact(e, canvas, camera, scene, true)) return true
+    // Hide the previous valid plot while hovering over the tray or sky.
+    if (game.action.preview) game.choose(source.kind)
+    return false
+  }
+  function project(out: Vector3, x: number, y: number) {
+    out
+      .set((2 * x) / canvas.clientWidth - 1, 1 - (2 * y) / canvas.clientHeight, 0.5)
+      .unproject(camera)
+      .sub(camera.position)
+    // Keep a useful drag speed even when starting above the horizon.
+    const forward = out.dot(camera.getWorldDirection(directionScratch))
+    const yComponent = -out.y / forward
+    const minSlope = Math.min(0.33, Math.max(0.12, Math.sin(target.pitch) * 0.85))
+    const distance = target.distance * Math.max(0.12, Math.sin(target.pitch))
+    out.multiplyScalar(distance / (forward * Math.max(minSlope, yComponent)))
+    if (yComponent < minSlope) {
+      const extra = (minSlope - yComponent) * distance * 5
+      out.x -= Math.sin(target.heading) * extra
+      out.z -= Math.cos(target.heading) * extra
+    }
+    return out
+  }
+  const directionScratch = new Vector3()
+  function move(e: PointerEvent) {
+    const p = pointers.get(e.pointerId)
+    if (!p) return
+    const x = e.clientX,
+      y = e.clientY
+    if (!p.drag && Math.hypot(x - p.startX, y - p.startY) < 5) return
+    const dx = x - p.x,
+      dy = y - p.y,
+      h = canvas.clientHeight
+    if (p.source && !p.drag) useGame.getState().choose(p.source.kind)
+    p.drag = true
+    if (gesture) {
+      p.x = x
+      p.y = y
+      gesture(h)
+    } else if (p.source) {
+      if (!multiTouch) carry(e, p.source)
+    } else if (p.button === 2) {
+      orbit((-dx / h) * 3.5, (-dy / h) * 1.35)
+    } else if (!p.button && (p.grip || useGame.getState().action.mode === 'road')) {
+      // Decide on pointer-down. A pan that crosses the model stays a pan.
+      if (!multiTouch) interact(e, canvas, camera, scene, true, p.grip)
+    } else {
+      project(previous, p.x, p.y)
+      project(direction, x, y)
+      target.x = clamp(target.x + previous.x - direction.x, -LIMIT, LIMIT)
+      target.z = clamp(target.z + previous.z - direction.z, -LIMIT, LIMIT)
+    }
+    p.x = x
+    p.y = y
+  }
+  function up(e: PointerEvent) {
+    const p = pointers.get(e.pointerId)
+    if (!p) return
+    if (p.source && !multiTouch) {
+      if (e.type !== 'pointerup') {
+        if (p.drag) useGame.getState().cancel()
+      } else if (!p.drag) pickBuilding(p.source.kind)
+      else if (carry(e, p.source) === false) useGame.getState().cancel()
+    } else if (!p.drag && !p.button && !p.grip && e.type === 'pointerup') {
+      const { action } = useGame.getState()
+      if (action.mode !== 'build' || !action.preview) interact(e, canvas, camera, scene)
+    }
+    pointers.delete(e.pointerId)
+    gesture = undefined
+    if (!pointers.size) canvas.style.cursor = 'grab'
+  }
+  window.addEventListener('pointerdown', pickup, opts)
+  canvas.addEventListener('pointerdown', down, opts)
+  canvas.addEventListener('pointermove', move, opts)
+  for (const name of ['pointerup', 'pointercancel', 'lostpointercapture'] as const)
+    canvas.addEventListener(name, up, opts)
+  for (const name of ['contextmenu', 'gesturestart', 'gesturechange', 'gestureend', 'selectstart'])
+    canvas.addEventListener(name, prevent, opts)
+  canvas.addEventListener(
+    'wheel',
+    (e) => {
+      e.preventDefault()
+      zoom(
+        Math.exp(clamp(e.deltaY * (e.deltaMode ? 16 : 1) * (e.ctrlKey ? 0.009 : 0.0016), -0.38, 0.38)),
+      )
+    },
+    opts,
+  )
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      const game = useGame.getState()
+      if (
+        game.help ||
+        (e.target instanceof HTMLInputElement && (e.code.startsWith('Arrow') || e.code === 'Enter'))
+      )
+        return
+      if ((e.metaKey || e.ctrlKey) && e.code === 'KeyZ') {
+        e.preventDefault()
+        game.undo()
+        return
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey) return
+      if (e.code === 'Escape') game.cancel()
+      if (e.code === 'KeyR') {
+        if (game.action.mode === 'build') game.rotate(-Math.PI / 8)
+        else reset()
+      }
+      if (e.code === 'Enter' && !(e.target instanceof HTMLButtonElement)) game.confirm()
+      keys.add(e.code)
+    },
+    opts,
+  )
+  window.addEventListener('keyup', (e) => keys.delete(e.code), opts)
+  window.addEventListener('blur', clear, opts)
+  const unsubscribe = useGame.subscribe(({ help }) => {
+    if (help) clear()
+  })
+  return () => {
+    unsubscribe()
+    controller.abort()
+    clear()
+  }
+}

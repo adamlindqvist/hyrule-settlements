@@ -1,0 +1,256 @@
+import { create } from 'zustand'
+import {
+  align,
+  checkRoad,
+  distance,
+  emptyWorld,
+  inspect,
+  snapWaypoint,
+  type World,
+  type Item,
+  type Model,
+  type Point,
+  type Tool,
+  type Structure,
+} from './build/planning.ts'
+import { home, initial, SAVE_KEY, target, type Save } from './save.ts'
+
+type Interaction =
+  | { mode: 'explore' }
+  | {
+      mode: 'build'
+      kind: Model
+      moving?: string
+      angle: number
+      raw: Point | null
+      preview: Structure | null
+      problem: string
+      snapped: boolean
+    }
+  | { mode: 'road'; points: Point[]; problem: string }
+type State = {
+  world: World
+  history: World[]
+  selection: Item | null
+  action: Interaction
+  snap: boolean
+  help: boolean
+  saveFailed: boolean
+  select: (item: Item | null) => void
+  showHelp: (help: boolean) => void
+  choose: (tool: Tool) => void
+  position: (p: Point, adjustLast?: boolean) => void
+  rotate: (by: number) => void
+  toggleSnap: () => void
+  confirm: () => void
+  cancel: () => void
+  move: () => void
+  remove: () => void
+  undo: () => void
+  resetWorld: () => void
+}
+const explore = { mode: 'explore' } as const
+const id = () => Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8)
+export const useGame = create<State>((set, get) => {
+  function commit(patch: Partial<World>) {
+    const { world, history } = get()
+    set({
+      world: { ...world, ...patch },
+      history: [...history.slice(-23), world],
+      selection: null,
+      action: explore,
+    })
+  }
+  function position(p: Point, adjustLast = false) {
+    const { world, action, snap } = get()
+    if (action.mode === 'build') {
+      const raw = { x: p.x, z: p.z }
+      const original = { ...raw, kind: action.kind, id: action.moving ?? '', rotation: action.angle }
+      const preview = snap ? align(world, original) : original
+      set({
+        action: {
+          ...action,
+          raw,
+          preview,
+          snapped: preview !== original,
+          problem: inspect(world, preview),
+        },
+      })
+    } else if (action.mode === 'road') {
+      const point = snap ? snapWaypoint(world, p) : p
+      const points = adjustLast ? action.points.slice(0, -1) : action.points.slice()
+      if (points.length && distance(points.at(-1)!, point) < 0.35) return
+      points.push(point)
+      set({ action: { mode: 'road', points, problem: checkRoad(world, points) } })
+    }
+  }
+  return {
+    world: initial?.world ?? emptyWorld(),
+    history: initial?.history ?? [],
+    selection: null,
+    action: explore,
+    snap: initial?.snap ?? true,
+    help: false,
+    saveFailed: false,
+    select: (selection) => set({ selection }),
+    showHelp: (help) => set({ help }),
+    choose: (kind) =>
+      set({
+        selection: null,
+        action:
+          kind === 'road'
+            ? { mode: 'road', points: [], problem: '' }
+            : {
+                mode: 'build',
+                kind,
+                angle: target.heading,
+                raw: null,
+                preview: null,
+                problem: '',
+                snapped: false,
+              },
+      }),
+    position,
+    rotate: (by) => {
+      const { world, action } = get()
+      if (action.mode !== 'build') return
+      const angle = (action.preview?.rotation ?? action.angle) + by
+      const preview = action.preview ? { ...action.preview, rotation: angle } : null
+      set({
+        action: {
+          ...action,
+          angle,
+          preview,
+          snapped: false,
+          problem: preview ? inspect(world, preview) : '',
+        },
+      })
+    },
+    toggleSnap: () => {
+      const { action, snap } = get()
+      set({ snap: !snap })
+      if (action.mode === 'build' && action.raw) position(action.raw)
+    },
+    confirm: () => {
+      const { world, action } = get()
+      if (action.mode === 'explore' || action.problem) return
+      if (action.mode === 'build') {
+        const b = action.preview
+        if (!b || inspect(world, b)) return
+        commit({
+          buildings: action.moving
+            ? world.buildings.map((o) => (o.id === b.id ? b : o))
+            : [...world.buildings, { ...b, id: id() }],
+        })
+      } else if (action.points.length >= 2 && !checkRoad(world, action.points)) {
+        commit({ roads: [...world.roads, { kind: 'road', id: id(), points: action.points }] })
+      }
+    },
+    cancel: () => set({ action: explore, selection: null }),
+    move: () => {
+      const b = get().selection
+      if (!b || !('rotation' in b)) return
+      set({
+        selection: null,
+        action: {
+          mode: 'build',
+          kind: b.kind,
+          angle: b.rotation,
+          moving: b.id,
+          preview: b,
+          raw: { x: b.x, z: b.z },
+          problem: '',
+          snapped: false,
+        },
+      })
+    },
+    remove: () => {
+      const { world, selection: b } = get()
+      if (!b) return
+      if ('rotation' in b) commit({ buildings: world.buildings.filter((o) => o.id !== b.id) })
+      else if (b.kind === 'road') commit({ roads: world.roads.filter((o) => o.id !== b.id) })
+      else commit({ removed: [...world.removed, b.id] })
+    },
+    undo: () => {
+      const { world, action, history } = get()
+      if (action.mode === 'road' && action.points.length) {
+        const points = action.points.slice(0, -1)
+        set({ action: { ...action, points, problem: checkRoad(world, points) } })
+      } else if (action.mode !== 'explore') get().cancel()
+      else if (history.length)
+        set({ world: history.at(-1), history: history.slice(0, -1), selection: null })
+    },
+    resetWorld: () => {
+      Object.assign(target, home)
+      set({
+        world: emptyWorld(),
+        history: [],
+        selection: null,
+        action: explore,
+        help: false,
+        snap: true,
+      })
+    },
+  }
+})
+
+// Only a confirmed new plot emits construction feedback. Loading, moving or
+// undoing demolition can also mount a building mesh, without building anything.
+export function onConstruction(emit: (building: Structure) => void) {
+  return useGame.subscribe(({ world }, before) => {
+    if (
+      before.action.mode === 'build' &&
+      !before.action.moving &&
+      world.buildings.length === before.world.buildings.length + 1
+    )
+      emit(world.buildings.at(-1)!)
+  })
+}
+
+let timer: ReturnType<typeof setTimeout> | undefined
+export function flushSave() {
+  clearTimeout(timer)
+  const { world, history, snap } = useGame.getState()
+  const save: Save = { version: 2, world, history, camera: target, snap }
+  try {
+    // When storage is nearly full, preserve the current village first.
+    // The full undo stack stays available in memory for the current session.
+    while (true) {
+      try {
+        window.localStorage.setItem(SAVE_KEY, JSON.stringify(save))
+        break
+      } catch (error) {
+        if (
+          !(error instanceof DOMException) ||
+          error.name !== 'QuotaExceededError' ||
+          !save.history.length
+        )
+          throw error
+        save.history = save.history.slice(Math.ceil(save.history.length / 2))
+      }
+    }
+    if (useGame.getState().saveFailed) useGame.setState({ saveFailed: false })
+  } catch {
+    useGame.setState({ saveFailed: true })
+  }
+}
+export function scheduleSave() {
+  clearTimeout(timer)
+  timer = setTimeout(flushSave, 380)
+}
+export function connectStorage() {
+  const unsub = useGame.subscribe((next, prev) => {
+    if (next.world !== prev.world || next.snap !== prev.snap) scheduleSave()
+  })
+  const visibility = () => {
+    if (document.hidden) flushSave()
+  }
+  document.addEventListener('visibilitychange', visibility)
+  window.addEventListener('pagehide', flushSave)
+  return () => {
+    clearTimeout(timer)
+    unsub()
+    document.removeEventListener('visibilitychange', visibility)
+    window.removeEventListener('pagehide', flushSave)
+  }
+}

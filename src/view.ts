@@ -1,0 +1,71 @@
+import {
+  bridgeSections,
+  catalog,
+  footing,
+  nearby,
+  transform,
+  type Structure,
+  type World,
+} from './build/planning.ts'
+import { cameraFloor, height, smooth } from './world/field.ts'
+
+export const degree = Math.PI / 180
+export const limits = {
+  pitch: [5 * degree, Math.PI / 2],
+  distance: [5, 96],
+  fov: [32, 80],
+} as const
+
+// Start at the original scenic viewpoint, expressed in real orbit units.
+export const home = { x: -2, z: -6, pitch: 22.5 * degree, heading: 0, distance: 33.8, fov: 55 }
+export type View = typeof home
+
+// Translate older saves' zoom-dependent controls into their actual view.
+export function legacyView(c: Omit<View, 'fov'>): View {
+  const scenic = (1 - smooth(0.79, 1.29, c.pitch)) * (1 - smooth(28, 72, c.distance))
+  const pitch = c.pitch - 0.392 * scenic
+  return { ...c, pitch, distance: (c.distance * Math.sin(c.pitch)) / Math.sin(pitch), fov: home.fov }
+}
+
+const roof = { cottage: 5, manor: 6.5, well: 3.6, farm: 3, forge: 4.8 }
+const tops = new WeakMap<Structure, number>()
+
+// Only lift the eye locally when it's actually crossing an obstacle. Never
+// change the direction of the lens in response to terrain or zoom.
+export function viewPose(view: View, focusY: number, world: World) {
+  const { pitch, heading, distance } = view
+  const radius = distance * Math.cos(pitch)
+  const x = view.x + Math.sin(heading) * radius
+  const z = view.z + Math.cos(heading) * radius
+  const base = cameraFloor(x, z)
+  let y = Math.max(base, focusY + distance * Math.sin(pitch))
+  if (y < 4.2) {
+    for (const p of bridgeSections(world)) {
+      if (Math.abs(p.x - x) > 3.2 || Math.abs(p.z - z) > 3.2) continue
+      const d = Math.hypot(p.x - x, p.z - z)
+      y = Math.max(y, base + (p.deck + 1.98 - base) * (1 - smooth(1.3, 3.2, d)))
+    }
+  }
+  if (y < base + 11) {
+    for (const b of world.buildings) {
+      if (Math.abs(b.x - x) > 8 || Math.abs(b.z - z) > 8) continue
+      const local = transform({ x: 0, z: 0 }, -b.rotation, x - b.x, z - b.z)
+      const plot = catalog[b.kind]
+      const gap = Math.max(Math.abs(local.x) - plot.width / 2, Math.abs(local.z) - plot.depth / 2)
+      if (gap > 3) continue
+      if (!tops.has(b)) tops.set(b, footing(b).top + roof[b.kind] + 0.4)
+      y = Math.max(y, base + (tops.get(b)! - base) * (1 - smooth(0.35, 3, gap)))
+    }
+    for (const f of nearby(world, { x, z })) {
+      const d = Math.hypot(f.x - x, f.z - z)
+      const r = f.scale * (f.kind === 'Oak' ? 2.45 : f.kind === 'Pine' ? 1.7 : 1.25)
+      if (d > r + 2.3) continue
+      const top = height(f.x, f.z) + f.scale * (f.kind === 'Boulder' ? 1.4 : 7.1) + 0.4
+      y = Math.max(y, base + (top - base) * (1 - smooth(r, r + 2.3, d)))
+    }
+  }
+  // Frame the skyline at landscape angles and centre overhead views.
+  const offset =
+    0.205 * smooth(5 * degree, home.pitch, pitch) * (1 - smooth(home.pitch, 68 * degree, pitch))
+  return { x, y, z, pitch, heading, offset }
+}

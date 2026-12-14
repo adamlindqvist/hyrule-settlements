@@ -1,0 +1,76 @@
+# Hyrule Settlements
+
+A browser-based, miniature village builder. Explore a seeded landscape, place buildings and connect them with dirt roads. Construction is instant and free. Villagers and animals appear as you build.
+
+![Villagers in a player-built settlement in Hyrule Field](docs/village.png)
+
+New games start with an open meadow. The village above was built using the toolbar during playtesting.
+
+## Run locally
+
+Use Node.js 24 and npm. Run `npm ci`, then `npm run dev`. For an iPad on the same Wi-Fi, run `npm run dev -- --host 0.0.0.0` and open the Network URL printed by Vite in Safari. The game uses WebGL 2. All models and thumbnails are generated locally, and the font is bundled.
+
+Run `npm test` to check gestures, placement rules, editing, roads and persistence. Run `npm run build` for type checking and the static production build in `dist/`. Use `npm run preview` to serve the build locally.
+
+## Build a village
+
+1. Drag a house, blacksmith, well or farm from the bottom toolbar onto the meadow. The preview follows your finger or pointer. Release to adjust it, or drag back onto the toolbar to cancel. A short tap on a thumbnail previews the building at the camera's focus. Use the curved arrows to turn it in 22.5° steps.
+2. A green footprint indicates a valid site. The marker on the front shows the entrance. A red preview explains what's in the way. Cancel to select and remove individual trees or rocks. The checkmark confirms placement.
+3. Choose **Dirt Road**. Tap twice for a straight path or add more waypoints for a curve. Drag the last waypoint to adjust it. The undo arrow removes the last point. Confirm to finish.
+4. With **Snap on**, buildings align to roads and nearby fronts. When drawing a road, tap the ground at a building's entrance or near an existing road to connect to it. Switch snapping off for free placement.
+5. Select a building to move, rotate or demolish it. Select a road, tree or boulder to remove it. Undo reverses the most recent change.
+
+## Cross the river
+
+Choose **Dirt Road** and tap dry land on each bank. The water crossing becomes an arched timber bridge automatically. You can add intermediate waypoints in the river for a curved crossing. Both ends must reach dry land, and the route needs room for its railings. Check the preview and confirm once it turns green.
+
+Villagers and dogs use the deck. Select either the bridge or its approach to remove the whole road. Undo restores both together.
+
+[View a completed river crossing](docs/bridge.png)
+
+## Village life
+
+- A small house has one resident and a large house has two. They step outside, use nearby roads or stroll in the yard, and return home. Dogs explore the area.
+- A farmer tends both rows of crops. Hens peck around the gate, and sheep graze where there is room.
+- The blacksmith visits the hearth and works at the anvil. A water carrier makes trips to the well.
+- Each road brings travelers who follow its curves. Longer paths also attract dogs and additional walkers.
+
+These are ambient routines. Characters need no resources and never block construction or selection. Existing saves populate automatically. The settlement determines the cast and routes, and the animation clock restarts on reload.
+
+## Controls
+
+| Action | Touch | Desktop |
+| --- | --- | --- |
+| Pan while exploring or previewing a building | Drag the ground with one finger | Left drag on the ground, middle drag, WASD |
+| Move a building preview | Drag the building itself | Left drag on the building itself |
+| Zoom | Pinch or spread | Mouse wheel |
+| Rotate camera | Twist with two fingers | Right drag horizontally, Q / E |
+| Tilt | Drag two fingers vertically | Right drag vertically, up / down arrows |
+| Select | Tap an object | Click an object |
+| Rotate building | Tap a curved arrow | Click a curved arrow or press R |
+| Clear selection or cancel | Tap open ground to deselect or × to cancel | Click open ground to deselect or press Escape |
+| Undo | Tap the return arrow | Ctrl Z or ⌘ Z |
+| Face north | Tap the compass | Click the compass |
+| Reset camera | Tap the circular arrow | Click the circular arrow or press R in exploration |
+
+Use the sliders button below the compass to adjust tilt (5°–90°), direction, zoom and field of view (32°–80°). **Low**, **45°** and **Overhead** change only the tilt. Zoom keeps the chosen angle, including in a straight-down view. The camera can lift over scenery to keep the lens clear.
+
+Two-finger camera gestures remain available during construction. Start a fresh two-finger gesture to switch between tilting and pinching. The gamepad button opens the controls guide.
+
+## Local saves
+
+Confirmed changes, the last 24 edits, world seed, snapping preference and camera are saved in this browser's localStorage under `hyrule-settlements`. Reopen the same URL on the same device to continue. Different devices, browsers, hostnames and ports have independent saves. A warning appears if storage fails. Changes to a preview remain temporary.
+
+**Controls → Reset world** asks for confirmation before removing the settlement and undo history. This also restores removed natural objects and the original camera.
+
+## Project layout
+
+- `src/world/field.ts` defines the height function, river course, seed and natural object locations.
+- `src/world/Terrain.tsx`, `Vegetation.tsx` and `Landmarks.tsx` build and animate the field. Vegetation uses instancing. Scenery uses batched, vertex-coloured geometry and a cached shadow map.
+- `src/build/planning.ts` defines the catalog, rotated footprints, terrain tests, snapping and road sampling.
+- `src/build/roads.ts` combines dirt paths, bridge decking, rails, supports and lanterns into one mesh per road. The saved waypoints determine the same bridge height for walkers and the mesh.
+- `src/build/models.ts` creates the geometry used by both `Settlement.tsx` and `thumbnails.ts`. The latter renders the six toolbar illustrations once in the game's WebGL context.
+- `src/life/routines.ts` plans walks and work stops from the confirmed plots and road curves. `VillageLife.tsx` animates the doors and instanced figure parts from `figures.ts`.
+- `src/input.ts` handles gestures and picking. `CameraController.tsx` smooths camera movement and applies terrain clearance in the render loop.
+- `src/store.ts` manages the committed world, undo stack and transient interactions. `src/save.ts` checks the versioned save before restore.
+- `src/Hud.tsx` and `src/build/Toolbar.tsx` render the DOM interface.

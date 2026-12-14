@@ -1,0 +1,95 @@
+import { useFrame, useThree } from '@react-three/fiber'
+import { useEffect, useRef } from 'react'
+import { PerspectiveCamera, Vector3 } from 'three'
+import { height, lerp } from './world/field'
+import { viewPose } from './view'
+import { bindInput, home, orbit, pan, target } from './input'
+import { useGame, connectStorage, scheduleSave } from './store'
+
+const viewKeys = Object.keys(home) as (keyof typeof home)[]
+
+export function CameraController() {
+  const camera = useThree((s) => s.camera) as PerspectiveCamera
+  const scene = useThree((s) => s.scene)
+  const canvas = useThree((s) => s.gl.domElement)
+  const size = useThree((s) => s.size)
+  const current = useRef({ ...target })
+  const keys = useRef(new Set<string>())
+  const markerPoint = useRef(new Vector3())
+  const slowFrames = useRef(0)
+  const elevation = useRef(Math.max(1.7, height(target.x, target.z)))
+  const projection = useRef({ width: 0, height: 0, offset: 0 })
+  useEffect(connectStorage, [])
+  useEffect(() => bindInput(canvas, camera, scene, keys.current), [camera, scene, canvas])
+
+  useFrame(({ performance }, delta) => {
+    const dt = Math.min(0.06, delta)
+    const axis = (positive: string, negative: string) =>
+      Number(keys.current.has(positive)) - Number(keys.current.has(negative))
+    const speed = dt * target.distance * 0.52
+    pan(axis('KeyD', 'KeyA') * speed, axis('KeyW', 'KeyS') * speed)
+    orbit(axis('KeyE', 'KeyQ') * dt * 1.52, axis('ArrowUp', 'ArrowDown') * dt)
+    const v = current.current
+    const response = 1 - Math.exp(-dt * 12.5)
+    let moving = false
+    for (const k of viewKeys) {
+      if (Math.abs(v[k] - target[k]) > 0.0001) {
+        moving = true
+        v[k] = lerp(v[k], target[k], response)
+      } else v[k] = target[k]
+    }
+    if (moving) scheduleSave()
+    slowFrames.current = delta > 0.022 ? slowFrames.current + 1 : 0
+    if (moving && (slowFrames.current > 2 || performance.current < 1)) performance.regress()
+    const { x, z, heading, fov } = v
+    elevation.current = lerp(elevation.current, Math.max(1.7, height(x, z)), 1 - Math.exp(-dt * 6))
+    const pose = viewPose(v, elevation.current, useGame.getState().world)
+    camera.position.set(pose.x, pose.y, pose.z)
+    camera.rotation.set(-pose.pitch, heading, 0, 'YXZ')
+    const { offset } = pose
+    const last = projection.current
+    if (
+      camera.fov !== fov ||
+      last.offset !== offset ||
+      last.width !== size.width ||
+      last.height !== size.height
+    ) {
+      camera.fov = fov
+      projection.current = { width: size.width, height: size.height, offset }
+      camera.setViewOffset(size.width, size.height, 0, -offset * size.height, size.width, size.height)
+    }
+    camera.updateMatrixWorld()
+    const compass = document.getElementById('compass-ring')
+    if (compass) {
+      const rotation = 'rotate(' + heading + 'rad)'
+      if (compass.style.transform !== rotation) compass.style.transform = rotation
+    }
+    const { selection } = useGame.getState()
+    const marker = document.getElementById('selection')
+    if (selection && marker) {
+      const { x: sx, z: sz } =
+        selection.kind === 'road' ? selection.points[Math.floor(selection.points.length / 2)] : selection
+      const lift =
+        'scale' in selection
+          ? selection.scale * (selection.kind === 'Boulder' ? 1.31 : 5.97)
+          : selection.kind === 'road'
+            ? 0.4
+            : selection.kind === 'farm'
+              ? 2.9
+              : selection.kind === 'well'
+                ? 3.6
+                : selection.kind === 'manor'
+                  ? 6.5
+                  : 5
+      const p = markerPoint.current.set(sx, height(sx, sz) + lift, sz).project(camera)
+      marker.style.visibility = p.z > 1 || p.z < 0 ? 'hidden' : 'visible'
+      marker.style.transform =
+        'translate(' +
+        (1 + p.x) * size.width * 0.5 +
+        'px,' +
+        (1 - p.y) * size.height * 0.5 +
+        'px) translate(-50%,-100%)'
+    }
+  })
+  return null
+}

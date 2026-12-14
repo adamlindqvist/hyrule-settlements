@@ -296,7 +296,7 @@ nav {
   height: var(--tray-h);
   bottom: var(--bottom);
   display: grid;
-  grid-template-columns: repeat(9, 1fr);
+  grid-template-columns: repeat(10, 1fr);
   box-sizing: border-box;
   padding: calc(var(--tray-h) * 0.084) calc(var(--tray) * 0.043);
   isolation: isolate;
@@ -538,6 +538,21 @@ button:disabled {
 }
 .management svg {
   width: 1.18em;
+}
+.management .boats {
+  display: flex;
+  align-items: center;
+  gap: 0.2em;
+  white-space: nowrap;
+}
+.management .boats b {
+  min-width: 1.4em;
+  text-align: center;
+  color: #ffdb87;
+}
+.management .boats button {
+  min-width: 36px;
+  font-size: 1.2em;
 }
 .management .remove {
   padding: 0 0.4em;

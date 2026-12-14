@@ -36,6 +36,12 @@ Villagers and dogs use the deck. Select either the bridge or its approach to rem
 
 [View a completed river crossing](docs/bridge.png)
 
+## Harbour and fishing boats
+
+Drag **Hamn** to a riverbank. With **Fäst på**, the smokehouse turns its back to the river and settles on the waterline, with the jetty reaching straight out into deep water. Rocks and trees on the quay and jetty are cleared when you confirm. The jetty must reach deep water, and it cannot cross a bridge or come too close to another jetty.
+
+Select a harbour and use **− / +** to choose its fishing boats. Two boats tie up at the jetty head, and up to two more lie at anchor beside it where the river is wide enough. Each boat carries a seated fisher who casts a rod at the fishing spot. Each boat leaves its mooring, sails up- or downstream to its own fishing spot, stays a while and rows back. Boats turn before bridges and other jetties. A fishmonger carries the catch from the jetty head to the smokehouse. Undo reverses a change in the number of boats.
+
 ## Village life
 
 - A small house has one resident and a large house has two. They step outside, use nearby roads or stroll in the yard, and return home. Dogs explore the area.
@@ -77,7 +83,8 @@ Confirmed changes, the last 24 edits, world seed, snapping preference and camera
 - `src/world/Terrain.tsx`, `Vegetation.tsx` and `Landmarks.tsx` build and animate the field. Vegetation uses instancing. Scenery uses batched, vertex-coloured geometry and a cached shadow map.
 - `src/build/planning.ts` defines the catalog, rotated footprints, terrain tests, snapping and road sampling.
 - `src/build/roads.ts` combines dirt paths, bridge decking, rails, supports and lanterns into one mesh per road. The saved waypoints determine the same bridge height for walkers and the mesh.
-- `src/build/models.ts` creates the geometry used by both `Settlement.tsx` and `thumbnails.ts`. The latter renders the six toolbar illustrations once in the game's WebGL context.
+- `src/build/models.ts` creates the geometry used by both `Settlement.tsx` and `thumbnails.ts`. The latter renders the toolbar illustrations once in the game's WebGL context.
+- `src/life/fleet.ts` plans each fishing boat's voyage along the river. `FishingBoats.tsx` animates them.
 - `src/life/routines.ts` plans walks and work stops from the confirmed plots and road curves. `VillageLife.tsx` animates the doors and instanced figure parts from `figures.ts`.
 - `src/input.ts` handles gestures and picking. `CameraController.tsx` smooths camera movement and applies terrain clearance in the render loop.
 - `src/store.ts` manages the committed world, undo stack and transient interactions. `src/save.ts` checks the versioned save before restore.

@@ -3,6 +3,9 @@ import {
   align,
   checkRoad,
   roadClearing,
+  harborClearing,
+  boatCount,
+  berths,
   checkWall,
   snapWall,
   wallRuns,
@@ -51,6 +54,7 @@ type State = {
   cancel: () => void
   move: () => void
   remove: () => void
+  setBoats: (count: number) => void
   undo: () => void
   resetWorld: () => void
 }
@@ -160,7 +164,8 @@ export const useGame = create<State>((set, get) => {
           return pieces ? pieces.map((piece) => ({ ...piece, id: id() })) : [o]
         })
         if (!action.moving) buildings.push({ ...b, id: id() })
-        commit({ buildings })
+        const cleared = harborClearing(world, b)
+        commit({ buildings, ...(cleared.length && { removed: [...world.removed, ...cleared] }) })
       } else if (action.mode === 'wall') {
         if (action.points.length < 2 || checkWall(world, action.points)) return
         const runs = wallRuns(action.points).map((wall) => ({ ...wall, id: id() }))
@@ -197,6 +202,15 @@ export const useGame = create<State>((set, get) => {
       if ('rotation' in b) commit({ buildings: world.buildings.filter((o) => o.id !== b.id) })
       else if (b.kind === 'road') commit({ roads: world.roads.filter((o) => o.id !== b.id) })
       else commit({ removed: [...world.removed, b.id] })
+    },
+    setBoats: (count) => {
+      const { world, selection: b } = get()
+      if (!b || !('rotation' in b) || b.kind !== 'harbor') return
+      const boats = Math.min(berths(b), Math.max(1, Math.round(count)))
+      if (boats === boatCount(b)) return
+      const next = { ...b, boats }
+      commit({ buildings: world.buildings.map((o) => (o.id === b.id ? next : o)) })
+      set({ selection: next })
     },
     undo: () => {
       const { world, action, history } = get()

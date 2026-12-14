@@ -36,6 +36,7 @@ export const roof = {
   well: 3.6,
   farm: 3,
   forge: 4.8,
+  harbor: 3.4,
 }
 const tops = new WeakMap<Structure, number>()
 

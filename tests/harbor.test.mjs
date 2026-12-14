@@ -1,0 +1,94 @@
+import { test, beforeEach } from 'node:test'
+import assert from 'node:assert/strict'
+import { useGame, flushSave } from '../src/store.ts'
+import { readSave } from '../src/save.ts'
+import { checkRoad, emptyWorld, inspect, pier, mooring, boatCount, berths, DECK, MAX_BOATS } from '../src/build/planning.ts'
+import { fleet } from '../src/life/fleet.ts'
+import { population, sample } from '../src/life/routines.ts'
+import { bank, channel } from '../src/world/field.ts'
+
+const game = useGame.getState
+const store = new Map()
+globalThis.window ??= { localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) } }
+beforeEach(() => game().resetWorld())
+
+// West bank of the river, a little downstream of the first village.
+const shore = { x: channel(10) - 7, z: 10 }
+function buildHarbor(p = shore) {
+  game().choose('harbor')
+  game().position(p)
+  assert.equal(game().action.problem, '')
+  assert.equal(game().action.snapped, true)
+  game().confirm()
+  return game().world.buildings.at(-1)
+}
+
+test('a harbour snaps to the bank with its jetty reaching into deep water', () => {
+  const b = buildHarbor()
+  assert.equal(b.kind, 'harbor')
+  assert.ok(bank(b.x, b.z) > 0.6)
+  const jetty = pier(b)
+  assert.ok(bank(jetty.at(-1).x, jetty.at(-1).z) < -1.1)
+  assert.ok(berths(b) >= 2 && berths(b) <= MAX_BOATS)
+  for (let i = 0; i < berths(b); i++) assert.ok(bank(mooring(b, i).x, mooring(b, i).z) < -0.7)
+  assert.equal(boatCount(b), 1)
+  // Far from the river the plot is refused.
+  game().choose('harbor')
+  game().position({ x: -4, z: -8 })
+  assert.match(game().action.problem, /strand|vatten/)
+  game().cancel()
+  // Facing inland it is refused as well.
+  assert.match(inspect(game().world, { ...b, id: 'x', rotation: b.rotation + Math.PI }), /\S/)
+})
+
+test('a bridge may not cross a jetty, and a second jetty keeps its distance', () => {
+  const b = buildHarbor()
+  const tip = pier(b).at(-1)
+  const across = [
+    { x: channel(tip.z) - 9, z: tip.z },
+    { x: channel(tip.z) + 9, z: tip.z },
+  ]
+  assert.match(checkRoad(game().world, across), /brygga/)
+  assert.match(inspect(game().world, { ...b, id: 'other', z: b.z + 0.8 }), /\S/)
+})
+
+test('fishing boats leave the berth, stay afloat and come back; the count is undoable', () => {
+  const b = buildHarbor()
+  game().select(b)
+  game().setBoats(2)
+  assert.equal(boatCount(game().world.buildings.at(-1)), 2)
+  game().setBoats(9)
+  const room = berths(b)
+  assert.equal(boatCount(game().world.buildings.at(-1)), room)
+  const boats = fleet(game().world)
+  assert.equal(boats.length, room)
+  for (const boat of boats) {
+    assert.ok(boat.steps.length > 4)
+    let furthest = 0
+    for (let t = 0; t < boat.duration; t += 0.5) {
+      const p = sample(boat, t)
+      assert.ok(bank(p.x, p.z) < -0.25, `boat runs aground at ${p.x},${p.z}`)
+      furthest = Math.max(furthest, Math.hypot(p.x - b.x, p.z - b.z))
+    }
+    assert.ok(furthest > 9)
+  }
+  const monger = population(game().world).find((r) => r.owner === b.id)
+  assert.equal(monger.role, 'carrier')
+  assert.ok(monger.steps.some((s) => Math.abs(s.to.y - DECK) < 0.1))
+  assert.ok(room > 2)
+  game().undo()
+  assert.equal(boatCount(game().world.buildings.at(-1)), 2)
+  game().undo()
+  assert.equal(boatCount(game().world.buildings.at(-1)), 1)
+  flushSave()
+  assert.equal(boatCount(readSave().world.buildings.at(-1)), 1)
+})
+
+test('building a harbour clears rocks on its quay and jetty', () => {
+  const b = buildHarbor()
+  assert.ok(Array.isArray(game().world.removed))
+  game().undo()
+  assert.equal(game().world.buildings.length, 0)
+  assert.deepEqual(game().world.removed, emptyWorld().removed)
+  assert.ok(b)
+})

@@ -12,6 +12,7 @@ import {
   type World,
 } from '../build/planning.ts'
 import { houseDepth } from '../build/models.ts'
+import { DECK, PIER } from '../build/planning.ts'
 import { height, lerp, random, smooth } from '../world/field.ts'
 
 export type Role =
@@ -36,9 +37,9 @@ type Step = {
   activity: Activity
   stride: number
 }
-export type Routine = {
+export type Routine<R extends string = Role> = {
   owner: string
-  role: Role
+  role: R
   steps: Step[]
   duration: number
   phase: number
@@ -56,7 +57,14 @@ function seed(id: string) {
 
 // Bake short loops when the settlement changes. Walking is timed by distance,
 // so a long road takes longer to travel and curves don't change the gait.
-function routine(owner: string, role: Role, points: Spot[], speed: number, phase: number, scale = 1) {
+export function routine<R extends string = Role>(
+  owner: string,
+  role: R,
+  points: Spot[],
+  speed: number,
+  phase: number,
+  scale = 1,
+) {
   const steps: Step[] = []
   let current = points[0],
     duration = 0,
@@ -82,7 +90,7 @@ function routine(owner: string, role: Role, points: Spot[], speed: number, phase
   function wait(seconds: number, activity: Activity, heading: number) {
     add(current, seconds, activity, heading)
   }
-  function finish(): Routine {
+  function finish(): Routine<R> {
     return { owner, role, steps, duration, phase: phase * duration, scale }
   }
   return { walk, wait, finish }
@@ -247,6 +255,22 @@ function atBuilding(w: World, b: Structure, people: Routine[]) {
     }
     const pasture = yard(w, b, front, side, 3.8)
     if (pasture.length > 1) people.push(outing(b.id, 'sheep', pasture, 0.58, rand(), facingOut))
+  } else if (b.kind === 'harbor') {
+    // A fishmonger carries the catch from the jetty head to the smokehouse.
+    const deck = DECK + 0.025
+    const drop = Math.max(0, floor - DECK)
+    const reach = Math.max(1, drop * 0.8)
+    const quay = local(1.05, -1.25, 0.12),
+      top = local(0, -1.55, 0.12)
+    const foot = { ...transform(b, b.rotation, 0, -1.7 - reach - 0.15), y: deck }
+    const head = { ...transform(b, b.rotation, 0, -1.7 - PIER + 0.45), y: deck }
+    const trip = [front, local(1.05, 1.75, 0.12), quay, top, foot, head]
+    const monger = routine(b.id, 'carrier', trip, 0.95, rand())
+    for (const p of trip.slice(1)) monger.walk(p)
+    monger.wait(3.4, 'work', b.rotation + Math.PI)
+    for (let i = trip.length - 2; i >= 0; i--) monger.walk(trip[i])
+    monger.wait(2.2, 'rest', b.rotation)
+    people.push(monger.finish())
   } else if (b.kind === 'forge') {
     const anvil = local(-0.24, 0.64, 0.235),
       hearth = local(0.87, 1.15, 0.235)
@@ -299,7 +323,7 @@ export function population(w: World) {
   return people
 }
 
-export function sample(r: Routine, time: number) {
+export function sample(r: Routine<string>, time: number) {
   const t = (time + r.phase) % r.duration
   let lo = 0,
     hi = r.steps.length - 1

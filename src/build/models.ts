@@ -12,6 +12,7 @@ const timber = '#794122',
 const stone = ['#948782', '#b8aba0', '#d3c4ab', '#a19a91']
 const red = ['#c0441e', '#e85a25', '#fc712f', '#df4824']
 const blue = ['#244e78', '#3379a1', '#429bb7', '#326992']
+type V3 = [number, number, number]
 const straw = ['#d68516', '#f5b22d', '#ffcb43', '#e69623']
 
 // All buildings face local +Z, with the highest point of the plot at y=0.
@@ -264,6 +265,171 @@ class Workshop extends Batch {
     this.box(-1.11, 0.77, 0.91, 0.79, 0.14, 0.47, '#474456')
     this.pennant(-1.1, 2.44, 1.62, 0.92)
   }
+  // A smokehouse for the catch on a stone quay. The quay runs deep so it
+  // still meets the riverbed where the bank drops steeply into the water.
+  harborBase() {
+    const d = 3.4
+    this.box(0, -1.62, 0, 4.2, 3.3, d, '#7d7269')
+    for (let i = 0; i < 6; i++) {
+      this.box(-1.75 + i * 0.7, -0.08, -d / 2, 0.68, 0.32, 0.1, stone[i % 4])
+      this.box(-1.75 + i * 0.7, -0.42, -d / 2, 0.68, 0.32, 0.1, stone[(i + 2) % 4])
+      this.box(2.1, -0.08, -1.42 + i * 0.57, 0.1, 0.32, 0.55, stone[(i + 1) % 4])
+      this.box(-2.1, -0.08, -1.42 + i * 0.57, 0.1, 0.32, 0.55, stone[(i + 3) % 4])
+    }
+    for (let i = 0; i < 7; i++) this.box(-1.8 + i * 0.6, 0.08, -0.25, 0.58, 0.04, 2.9, '#a98d6b')
+    // Smokehouse
+    const sx = -0.6
+    this.box(sx, 0.85, 0.2, 2.5, 1.7, 2, plaster)
+    for (const x of [-1.22, 1.22])
+      for (const z of [-0.98, 0.98]) this.box(sx + x, 0.85, 0.2 + z, 0.16, 1.72, 0.16, timber)
+    for (const z of [-0.8, 1.2]) this.box(sx, 1.68, z, 2.6, 0.14, 0.12, timber)
+    this.roof(sx, 1.7, 0.2, 2.9, 1.05, 2.5, blue)
+    this.chimney(sx - 0.75, 2.3, -0.35)
+    this.door(sx, 1.22)
+    this.panel(sx, 1.22)
+    this.window(sx + 1.27, 1.05, 0.2, true)
+    // Drying rack with nets and a few hanging fish
+    const rx = 1.5
+    for (const z of [-0.9, 1.1]) this.box(rx, 0.75, z, 0.1, 1.5, 0.1, timber)
+    this.box(rx, 1.48, 0.1, 0.09, 0.09, 2.15, oak)
+    for (let i = 0; i < 9; i++) this.box(rx, 1.05, -0.78 + i * 0.22, 0.03, 0.8, 0.02, '#4a5a5c')
+    for (let i = 0; i < 4; i++) this.box(rx, 1.15, -0.6 + i * 0.5, 0.05, 0.42, 0.09, '#b9c3c6')
+    this.box(rx, 0.7, 0.1, 0.035, 0.05, 2, '#4a5a5c')
+    // Barrels and crates
+    for (const [x, z] of [
+      [1.25, 1.45],
+      [1.75, 1.35],
+    ])
+      this.column(x, 0.1, z, 0.23, 0.22, 0.52, 8, oak)
+    this.box(-1.8, 0.3, -1.2, 0.5, 0.42, 0.5, '#9b6a3a')
+    this.box(-1.65, 0.68, -1.2, 0.4, 0.34, 0.42, '#b47a45')
+    this.lantern(1.95, 1.6, 1.6)
+    this.box(1.95, 0.9, 1.6, 0.08, 1.6, 0.08, dark)
+  }
+  // The jetty deck is level at y=0 and reaches out along local -Z from z=0.
+  // It is wide enough for a villager to pass the lantern at its head.
+  jetty(length = 4.6) {
+    const n = Math.round(length / 0.26)
+    for (let i = 0; i < n; i++)
+      this.box(0, -0.04, -(i + 0.5) * (length / n), 1.62, 0.08, length / n - 0.035, i % 3 ? oak : '#b97a45')
+    for (const s of [-1, 1]) this.box(s * 0.74, -0.13, -length / 2, 0.13, 0.13, length, timber)
+    const piles = Math.round(length / 1.15)
+    for (let i = 0; i <= piles; i++) {
+      const z = -0.15 - (i * (length - 0.3)) / piles
+      for (const s of [-1, 1])
+        this.column(s * 0.76, -1.9, z, 0.1, 0.09, i === piles ? 2.45 : 1.9, 6, '#5d3a24')
+    }
+    this.lantern(0.76, 0.98, -length + 0.15)
+    for (const s of [-1, 1]) {
+      this.column(s * 0.76, 0.3, -length * 0.55, 0.11, 0.1, 0.3, 6, '#5d3a24')
+      this.column(s * 0.76, 0.38, -length * 0.55, 0.13, 0.13, 0.06, 8, '#d9c79a')
+    }
+  }
+  // A flight of steps from the quay down to the jetty, one unit tall and deep.
+  stair() {
+    const n = 5
+    for (let i = 0; i < n; i++)
+      this.box(0, (n - i - 0.5) / n - 0.5 / n, -(i + 0.5) / n, 1.4, 1 / n, 1 / n, i % 2 ? oak : '#b97a45')
+    for (const s of [-1, 1]) this.box(s * 0.72, 0.5, -0.5, 0.08, 0.08, 1.41, timber)
+  }
+  harbor() {
+    this.harborBase()
+    this.translate(() => this.jetty(), 0, -0.08, -1.7)
+  }
+  translate(draw: () => void, x: number, y: number, z: number) {
+    const from = this.positions.length
+    draw()
+    for (let i = from; i < this.positions.length; i += 3) {
+      this.positions[i] += x
+      this.positions[i + 1] += y
+      this.positions[i + 2] += z
+    }
+  }
+  // A clinker-built sailing dinghy sized for one seated villager. It faces
+  // +Z with the waterline at y=0; the fisher is drawn with the village cast.
+  fishingBoat() {
+    const top: [number, number][] = [
+      [0.55, -1.35],
+      [0.66, -0.6],
+      [0.64, 0.35],
+      [0.43, 1.05],
+      [0, 1.6],
+    ]
+    type V = [number, number, number]
+    const ring = (y: number, k: number) => {
+      const half = top.map(([x, z]) => [x * k, y, z * (0.82 + 0.18 * k)] as V)
+      return [...half, ...half.slice(0, -1).reverse().map(([x, y, z]) => [-x, y, z] as V)]
+    }
+    const strakes = [ring(-0.16, 0.5), ring(0.1, 0.82), ring(0.3, 0.95), ring(0.5, 1)]
+    const paint = ['#5a3420', '#2f6f92', '#a4602f', '#c27a3d']
+    for (let j = 0; j < 3; j++) {
+      const lo = strakes[j],
+        hi = strakes[j + 1]
+      for (let i = 0; i < lo.length - 1; i++) this.quad(lo[i], lo[i + 1], hi[i + 1], hi[i], paint[j + 1])
+      this.quad(lo.at(-1)!, lo[0], hi[0], hi.at(-1)!, '#7a4526')
+    }
+    const keel = strakes[0]
+    for (let i = 1; i < keel.length - 1; i++) this.tri(keel[0], keel[i + 1], keel[i], paint[0])
+    // Gunwale rails, floorboards, thwarts and the catch
+    for (const s of [-1, 1])
+      for (let i = 0; i < 4; i++) {
+        const [x0, z0] = top[i],
+          [x1, z1] = top[i + 1]
+        const dx = x1 - x0,
+          dz = z1 - z0
+        this.box(
+          (s * (x0 + x1)) / 2,
+          0.52,
+          (z0 + z1) / 2,
+          Math.hypot(dx, dz) + 0.04,
+          0.07,
+          0.09,
+          '#e8d2a0',
+          0,
+          Math.atan2(-dz, s * dx),
+        )
+      }
+    this.box(0, 0.5, -1.33, 1.12, 0.07, 0.09, '#e8d2a0')
+    // A watertight floor across the whole hull, well above the waterline, so
+    // the river never shows through as the boat bobs and rolls.
+    const floor = ring(0.13, 0.86)
+    for (let i = 1; i < floor.length - 1; i++) this.tri(floor[0], floor[i], floor[i + 1], '#9a6c3e')
+    for (let i = -2; i <= 2; i++) this.box(i * 0.2, 0.15, -0.05, 0.17, 0.03, 2.2 - Math.abs(i) * 0.35, '#b88a55')
+    this.box(0, 0.27, -0.55, 1.26, 0.07, 0.36, oak)
+    this.box(0, 0.33, 0.55, 1.22, 0.07, 0.26, oak)
+    this.box(0.25, 0.12, 1.05, 0.42, 0.26, 0.36, '#8a6a43')
+    for (let i = 0; i < 3; i++) this.box(0.13 + i * 0.12, 0.27, 1.05, 0.09, 0.05, 0.28, '#b9c3c6')
+    this.column(-0.3, 0, 1.0, 0.16, 0.14, 0.12, 8, '#d9c79a')
+    // Mast with a small gaff sail, clear above the fisher's head
+    this.column(0, 0, 0.55, 0.05, 0.04, 2.65, 6, timber)
+    this.box(0, 2.52, 0.2, 0.05, 0.05, 0.85, timber, 0, Math.PI / 2 + 0.25)
+    this.quad([0.01, 0.95, 0.5], [0.01, 2.42, 0.5], [0.01, 2.62, -0.18], [0.01, 1.78, -0.12], '#d8603a')
+    this.box(0, 1.78, 0.2, 0.04, 0.04, 0.7, timber, 0, Math.PI / 2 + 0.01)
+  }
+  // Rod and line for a boat that is fishing, in the same frame as the boat.
+  tackle() {
+    const stick = (a: V3, b: V3, t: number, color: string) => {
+      const dx = b[0] - a[0],
+        dy = b[1] - a[1],
+        dz = b[2] - a[2]
+      const flat = Math.hypot(dx, dz)
+      this.box(
+        (a[0] + b[0]) / 2,
+        (a[1] + b[1]) / 2,
+        (a[2] + b[2]) / 2,
+        Math.hypot(flat, dy),
+        t,
+        t,
+        color,
+        Math.atan2(dy, flat),
+        Math.atan2(-dz, dx),
+      )
+    }
+    const tip: V3 = [2.05, 1.75, 0.35]
+    stick([0.05, 0.5, -0.12], tip, 0.045, '#6b3f22')
+    this.box(tip[0], tip[1] / 2, tip[2], 0.014, tip[1], 0.014, '#f4f1e4')
+    this.column(tip[0], -0.04, tip[2], 0.07, 0.05, 0.12, 8, '#e8452a')
+  }
   farm() {
     const rand = random(55)
     this.foundation(0, 0, 6.12, 4.63)
@@ -494,6 +660,25 @@ export function modelGeometry(kind: Tool, closed = true) {
   if (kind === 'cottage' || kind === 'manor') b.house(kind === 'manor', closed)
   else b[kind]()
   return b.geometry()
+}
+
+export function harborGeometry() {
+  const parts = { base: new Workshop(), jetty: new Workshop(), stair: new Workshop() }
+  parts.base.harborBase()
+  parts.jetty.jetty()
+  parts.stair.stair()
+  return {
+    base: parts.base.geometry(),
+    jetty: parts.jetty.geometry(),
+    stair: parts.stair.geometry(),
+  }
+}
+export function boatGeometry() {
+  const hull = new Workshop(),
+    rod = new Workshop()
+  hull.fishingBoat()
+  rod.tackle()
+  return { hull: hull.geometry(), tackle: rod.geometry() }
 }
 
 export function wallGeometry(item: Structure) {

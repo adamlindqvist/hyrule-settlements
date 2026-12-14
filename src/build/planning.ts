@@ -2,9 +2,24 @@ import { CatmullRomCurve3, Vector3 } from 'three'
 import { bank, clamp, height, landscape, LIMIT, WORLD_SEED, type Feature } from '../world/field.ts'
 
 export type Point = { x: number; z: number }
-export type Model = 'cottage' | 'manor' | 'forge' | 'well' | 'farm' | 'wall' | 'tower' | 'gate'
+export type Model =
+  | 'cottage'
+  | 'manor'
+  | 'forge'
+  | 'well'
+  | 'farm'
+  | 'harbor'
+  | 'wall'
+  | 'tower'
+  | 'gate'
 export type Tool = Model | 'road'
-export type Structure = Point & { id: string; kind: Model; rotation: number; length?: number }
+export type Structure = Point & {
+  id: string
+  kind: Model
+  rotation: number
+  length?: number
+  boats?: number
+}
 export type Road = { id: string; kind: 'road'; points: Point[] }
 export type Item = Feature | Structure | Road
 export type World = { seed: number; buildings: Structure[]; roads: Road[]; removed: number[] }
@@ -18,6 +33,7 @@ export const catalog = {
   forge: definition('forge', 'Smedja', 4.9, 4, 0.83),
   well: definition('well', 'Brunn', 2.45, 2.4, 0.49),
   farm: definition('farm', 'Bondgård', 6.4, 5, 0.75),
+  harbor: definition('harbor', 'Hamn', 4.2, 3.4, 2.1),
   wall: definition('wall', 'Mur', 4.5, 1, 0.85),
   tower: definition('tower', 'Vakttorn', 3, 3, 0.95),
   gate: definition('gate', 'Port', 4.5, 1.8, 0.68),
@@ -28,6 +44,7 @@ export const tools: Tool[] = [
   'forge',
   'well',
   'farm',
+  'harbor',
   'road',
   'wall',
   'tower',
@@ -217,10 +234,71 @@ function blocksPassage(b: Structure, p: Point, pad: number) {
   return Math.abs(side) + pad > 1.18
 }
 
+// A harbour stands on the bank with its jetty reaching out behind it (local -Z)
+// into the river. Its fishing boats moor at the far end.
+export const PIER = 4.6
+export const DECK = 0.42 // World height of the jetty deck above the river.
+export const MAX_BOATS = 4
+export const boatCount = (b: Structure) => clamp(Math.round(b.boats ?? 1), 1, berths(b))
+export function pier(b: Structure) {
+  const start = catalog.harbor.depth / 2
+  const n = Math.ceil(PIER / 0.4)
+  return Array.from({ length: n + 1 }, (_, i) =>
+    transform(b, b.rotation, 0, -start - (PIER * i) / n),
+  )
+}
+// Two boats tie up either side of the jetty head. Further boats lie at
+// anchor off the head, up- and downstream, where the bank leaves room.
+const BERTHS = [
+  [1.72, 1.6],
+  [-1.72, 1.6],
+  [3.5, 1.2],
+  [-3.5, 1.2],
+]
+export function mooring(b: Structure, i = 0) {
+  const [x, back] = BERTHS[i]
+  return transform(b, b.rotation, x, -catalog.harbor.depth / 2 - PIER + back)
+}
+// Bow and stern of a moored boat, which lies parallel to the jetty.
+function berthClear(b: Structure, i: number) {
+  return [-1.4, 0, 1.6].every((d) => {
+    const p = transform(mooring(b, i), b.rotation, 0, -d)
+    return bank(p.x, p.z) < -0.7 && Math.max(Math.abs(p.x), Math.abs(p.z)) < LIMIT - 1
+  })
+}
+export function berths(b: Structure) {
+  let n = 0
+  while (n < MAX_BOATS && berthClear(b, n)) n++
+  return Math.max(1, n)
+}
+function piers(w: World, except = '') {
+  return w.buildings.filter((o) => o.kind === 'harbor' && o.id !== except).flatMap(pier)
+}
+function checkPier(w: World, b: Structure) {
+  const jetty = pier(b)
+  const tip = jetty.at(-1)!
+  if (jetty.some((p) => Math.max(Math.abs(p.x), Math.abs(p.z)) > LIMIT - 1))
+    return 'Utanför byggområdet'
+  if (bank(tip.x, tip.z) > -1.1 || !berthClear(b, 0) || !berthClear(b, 1))
+    return 'Vänd bryggan mot djupt vatten'
+  for (const p of jetty) {
+    if (w.buildings.some((o) => o.id !== b.id && o.kind !== 'harbor' && contains(o, p, 0.5)))
+      return 'En annan byggnad är i vägen'
+    if (bridgeSections(w).some((q) => distance(p, q) < bridgeWidth + 1.3)) return 'Bron är i vägen'
+    if (piers(w, b.id).some((q) => distance(p, q) < 2.2)) return 'En annan brygga är i vägen'
+  }
+  return ''
+}
+
 export function inspect(w: World, b: Structure) {
   const { top, bottom, wet, outside } = footing(b)
   if (outside) return 'Utanför byggområdet'
-  if (wet) return 'Välj fast mark'
+  // The harbour's stone quay may stand in the shallows; its front must be dry.
+  if (b.kind === 'harbor') {
+    const front = [-1, 0, 1].map((s) => transform(b, b.rotation, s * 1.9, catalog.harbor.depth / 2))
+    if (front.some((p) => bank(p.x, p.z) < 0.35) || bank(b.x, b.z) < 0.6)
+      return 'Ställ boden på stranden'
+  } else if (wet) return 'Välj fast mark'
   if (b.kind === 'wall') {
     const width = footprint(b).width
     const n = Math.ceil(width / 1.5)
@@ -231,10 +309,12 @@ export function inspect(w: World, b: Structure) {
       if (span.top - span.bottom > catalog.wall.relief) return 'Marken lutar för mycket'
       for (const f of nearby(w, center)) if (contains(b, f, radius(f))) return blocked(f)
     }
-  } else if (top - bottom > catalog[b.kind].relief) return 'Marken lutar för mycket'
+  } else if (top - Math.max(bottom, b.kind === 'harbor' ? 0 : -Infinity) > catalog[b.kind].relief)
+    return 'Marken lutar för mycket'
   if (w.buildings.some((o) => o.id !== b.id && overlap(b, o) && !joined(b, o)))
     return 'En annan byggnad är i vägen'
-  for (const f of nearby(w, b)) if (contains(b, f, radius(f))) return blocked(f)
+  if (b.kind !== 'harbor')
+    for (const f of nearby(w, b)) if (contains(b, f, radius(f))) return blocked(f)
   for (const road of w.roads)
     if (
       roadProfile(road.points).some((p) =>
@@ -242,6 +322,7 @@ export function inspect(w: World, b: Structure) {
       )
     )
       return 'Håll vägen fri'
+  if (b.kind === 'harbor') return checkPier(w, b)
   return ''
 }
 
@@ -262,6 +343,8 @@ export function checkRoad(w: World, points: Point[]) {
       return 'Dra vägen runt byggnaden'
     if (p.deck !== null && bridgeSections(w).some((q) => distance(p, q) < bridgeWidth * 2))
       return 'En annan bro är i vägen'
+    if (p.deck !== null && piers(w).some((q) => distance(p, q) < bridgeWidth + 1.3))
+      return 'En brygga är i vägen'
   }
   return ''
 }
@@ -274,6 +357,16 @@ export function roadClearing(w: World, points: Point[]) {
     const width = p.deck === null ? halfPath : bridgeWidth
     for (const f of nearby(w, p)) if (distance(f, p) < radius(f) + width - 0.06) ids.add(f.id)
   }
+  return [...ids]
+}
+
+// Like a road, a harbour clears the rocks and trees on its quay and jetty.
+export function harborClearing(w: World, b: Structure) {
+  if (b.kind !== 'harbor') return []
+  const ids = new Set<number>()
+  for (const f of nearby(w, b)) if (contains(b, f, radius(f))) ids.add(f.id)
+  for (const p of pier(b))
+    for (const f of nearby(w, p)) if (distance(f, p) < radius(f) + 1.7) ids.add(f.id)
   return [...ids]
 }
 
@@ -341,6 +434,7 @@ export function align(w: World, b: Structure) {
     }
     return placed
   }
+  if (b.kind === 'harbor') return shore(b)
   const setback = catalog[b.kind].depth / 2 + halfPath + 0.12
   const road = nearestRoad(w, b, setback + 1)
   if (road && Math.abs(distance(b, road.point) - setback) < 1) {
@@ -361,6 +455,25 @@ export function align(w: World, b: Structure) {
     if (Math.abs(a.x) < 0.54) return { ...b, ...transform(o, o.rotation, 0, a.z), rotation: o.rotation }
   }
   return b
+}
+
+// Turn the jetty straight out across the current and seat the shed's back
+// edge on the waterline. Far from the river the harbour stays where it is.
+function shore(b: Structure) {
+  const e = 0.05
+  let placed = b
+  for (let i = 0; i < 4; i++) {
+    const gx = bank(placed.x + e, placed.z) - bank(placed.x - e, placed.z)
+    const gz = bank(placed.x, placed.z + e) - bank(placed.x, placed.z - e)
+    const g = Math.hypot(gx, gz) || 1
+    const water = { x: -gx / g, z: -gz / g }
+    const rotation = Math.atan2(-water.x, -water.z)
+    const back = transform(placed, rotation, 0, -catalog.harbor.depth / 2)
+    const step = bank(back.x, back.z) + 0.1
+    if (i === 0 && Math.abs(step) > 4) return b
+    placed = { ...placed, rotation, x: placed.x + water.x * step, z: placed.z + water.z * step }
+  }
+  return placed
 }
 
 // Short outdoor walks use the same obstacle index as plot validation.

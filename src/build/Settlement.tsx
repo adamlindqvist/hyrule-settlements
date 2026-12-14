@@ -1,12 +1,13 @@
 import { useFrame, useThree } from '@react-three/fiber'
-import { memo, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
-import { BufferGeometry, EdgesGeometry, DoubleSide, Group, InstancedMesh, Object3D } from 'three'
+import { Fragment, memo, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { BufferGeometry, EdgesGeometry, DoubleSide, Group, InstancedMesh, Mesh, Object3D } from 'three'
 import { useGame } from '../store'
 import { height } from '../world/field'
 import { roadMesh } from './roads'
-import { modelGeometry, wallGeometry } from './models'
+import { harborGeometry, modelGeometry, wallGeometry } from './models'
 import {
   catalog,
+  DECK,
   wallRuns,
   splitWall,
   footing,
@@ -14,6 +15,7 @@ import {
   roadProfile,
   transform,
   tools,
+  PIER,
   type Point,
   type Structure,
   type Tool,
@@ -21,6 +23,7 @@ import {
 } from './planning'
 import { renderCatalog } from './thumbnails'
 import { ConstructionEffect } from './ConstructionEffect'
+import { Boats } from '../life/FishingBoats'
 
 function plotHeight(b: Structure) {
   return Math.max(0, footing(b).top) - 0.1
@@ -49,8 +52,56 @@ const Building = memo(function Building({
   )
 })
 
-function BuildingPreview({ geometry }: { geometry: BufferGeometry }) {
+type HarborParts = ReturnType<typeof harborGeometry>
+// The jetty stays level just above the river, wherever the quay stands. A
+// flight of steps, stretched to fit, climbs from the deck to the quay.
+function stairPose(b: Structure) {
+  const drop = Math.max(0.05, plotHeight(b) - DECK)
+  return { drop, reach: Math.max(1, drop * 0.8), base: transform(b, b.rotation, 0, -1.7) }
+}
+const Jetty = memo(function Jetty({
+  item,
+  parts,
+  selected,
+}: {
+  item: Structure
+  parts: HarborParts
+  selected: boolean
+}) {
+  const { drop, reach, base } = useMemo(() => stairPose(item), [item])
+  const emissive = selected ? '#744700' : 'black'
+  const deck = transform(item, item.rotation, 0, -1.7 - reach)
+  return (
+    <>
+      <mesh
+        geometry={parts.jetty}
+        position={[deck.x, DECK, deck.z]}
+        rotation-y={item.rotation}
+        scale-z={(PIER - reach) / PIER}
+        userData={{ item }}
+        castShadow
+        receiveShadow
+      >
+        <meshLambertMaterial vertexColors side={DoubleSide} emissive={emissive} />
+      </mesh>
+      <mesh
+        geometry={parts.stair}
+        position={[base.x, DECK, base.z]}
+        rotation-y={item.rotation}
+        scale={[1, drop, reach]}
+        userData={{ item }}
+        castShadow
+        receiveShadow
+      >
+        <meshLambertMaterial vertexColors side={DoubleSide} emissive={emissive} />
+      </mesh>
+    </>
+  )
+})
+
+function BuildingPreview({ geometry, jetty }: { geometry: BufferGeometry; jetty?: BufferGeometry }) {
   const group = useRef<Group>(null!)
+  const pier = useRef<Mesh>(null)
   const edges = useMemo(() => new EdgesGeometry(geometry, 44), [geometry])
   useEffect(() => () => edges.dispose(), [edges])
   const last = useRef<Structure | null>(null)
@@ -65,6 +116,7 @@ function BuildingPreview({ geometry }: { geometry: BufferGeometry }) {
     last.current = b
     group.current.position.set(b.x, plotHeight(b), b.z)
     group.current.rotation.y = b.rotation
+    pier.current?.position.setY(DECK - plotHeight(b))
   })
   if (!action) return null
   const { width: w, depth: d } = catalog[action]
@@ -80,6 +132,18 @@ function BuildingPreview({ geometry }: { geometry: BufferGeometry }) {
           emissiveIntensity={0.21}
         />
       </mesh>
+      {jetty && (
+        <mesh ref={pier} geometry={jetty} position-z={-1.7} renderOrder={2}>
+          <meshLambertMaterial
+            transparent
+            opacity={0.54}
+            side={DoubleSide}
+            color={color}
+            emissive={color}
+            emissiveIntensity={0.21}
+          />
+        </mesh>
+      )}
       <lineSegments geometry={edges} renderOrder={3}>
         <lineBasicMaterial
           transparent
@@ -263,9 +327,11 @@ function Chimneys({ buildings, moving }: { buildings: Structure[]; moving?: stri
   const stacks = useMemo(
     () =>
       buildings.flatMap((b) => {
-        if (b.id === moving || !['cottage', 'manor', 'forge'].includes(b.kind)) return []
+        if (b.id === moving || !['cottage', 'manor', 'forge', 'harbor'].includes(b.kind)) return []
         const [x, y, z] =
-          b.kind === 'forge'
+          b.kind === 'harbor'
+            ? [-1.35, 3.38, -0.35]
+            : b.kind === 'forge'
             ? [0.93, 4.51, -0.76]
             : b.kind === 'cottage'
               ? [-0.9724, 4.7, -0.54]
@@ -316,10 +382,14 @@ export function Settlement() {
     }),
     [],
   )
+  const harbor = useMemo(harborGeometry, [])
   useLayoutEffect(() => {
     renderCatalog(gl, models)
-    return () => [...Object.values(models), ...Object.values(houses)].forEach((model) => model.dispose())
-  }, [gl, models, houses])
+    return () =>
+      [...Object.values(models), ...Object.values(houses), ...Object.values(harbor)].forEach((model) =>
+        model.dispose(),
+      )
+  }, [gl, models, houses, harbor])
   return (
     <>
       {world.roads.map((road) => (
@@ -335,15 +405,30 @@ export function Settlement() {
         (b) =>
           b.kind !== 'wall' &&
           b.id !== moving && (
-            <Building
-              key={b.id}
-              geometry={b.kind === 'cottage' || b.kind === 'manor' ? houses[b.kind] : models[b.kind]}
-              item={b}
-              selected={selected === b.id}
-            />
+            <Fragment key={b.id}>
+              <Building
+                geometry={
+                  b.kind === 'cottage' || b.kind === 'manor'
+                    ? houses[b.kind]
+                    : b.kind === 'harbor'
+                      ? harbor.base
+                      : models[b.kind]
+                }
+                item={b}
+                selected={selected === b.id}
+              />
+              {b.kind === 'harbor' && <Jetty item={b} parts={harbor} selected={selected === b.id} />}
+            </Fragment>
           ),
       )}
-      {kind && kind !== 'wall' && <BuildingPreview key={kind} geometry={models[kind]} />}
+      {kind && kind !== 'wall' && (
+        <BuildingPreview
+          key={kind}
+          geometry={kind === 'harbor' ? harbor.base : models[kind]}
+          jetty={kind === 'harbor' ? harbor.jetty : undefined}
+        />
+      )}
+      <Boats />
       <Chimneys buildings={world.buildings} moving={moving} />
       <ConstructionEffect />
       <RoadPreview />

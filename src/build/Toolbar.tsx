@@ -1,7 +1,7 @@
 import { memo } from 'react'
 import { pickBuilding } from '../input'
 import { useGame } from '../store'
-import { tools, nameOf, hasBridge, itemName, type Tool } from './planning'
+import { tools, nameOf, hasBridge, itemName, boatCount, berths, type Tool } from './planning'
 import { useThumbnails } from './thumbnails'
 
 const paths = {
@@ -64,7 +64,7 @@ export function Toolbar() {
   const snapped = useGame((s) => s.action.mode === 'build' && s.action.snapped)
   const canUndo = useGame((s) => s.history.length > 0)
   const failed = useGame((s) => s.saveFailed)
-  const { move, rotate, cancel, confirm, undo, toggleSnap, remove } = useGame.getState()
+  const { move, rotate, cancel, confirm, undo, toggleSnap, remove, setBoats } = useGame.getState()
   const hint =
     problem ||
     (mode === 'wall'
@@ -87,7 +87,11 @@ export function Toolbar() {
             ? snapped
               ? 'Porten är inpassad'
               : 'Dra porten till en mur eller väg'
-            : tool === 'tower'
+            : tool === 'harbor'
+              ? snapped
+                ? 'Hamnen är inpassad mot stranden'
+                : 'Dra hamnen till en strand'
+              : tool === 'tower'
               ? snapped
                 ? 'Vakttornet är inpassat'
                 : 'Dra tornet till en mur eller ett fritt läge'
@@ -189,6 +193,26 @@ export function Toolbar() {
                 Rotera
               </button>
             </>
+          )}
+          {'rotation' in selection && selection.kind === 'harbor' && (
+            <span className="boats" role="group" aria-label="Fiskebåtar">
+              <button
+                aria-label="Färre båtar"
+                disabled={boatCount(selection) <= 1}
+                onClick={() => setBoats(boatCount(selection) - 1)}
+              >
+                −
+              </button>
+              <b aria-live="polite">{boatCount(selection)}</b>
+              <button
+                aria-label="Fler båtar"
+                disabled={boatCount(selection) >= berths(selection)}
+                onClick={() => setBoats(boatCount(selection) + 1)}
+              >
+                +
+              </button>
+              {boatCount(selection) === 1 ? 'båt' : 'båtar'}
+            </span>
           )}
           <button className="remove" onClick={remove}>
             <Icon type="remove" />

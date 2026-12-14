@@ -1,0 +1,109 @@
+import { useFrame } from '@react-three/fiber'
+import { useEffect, useMemo } from 'react'
+import { DoubleSide, InstancedMesh, Matrix4, MeshLambertMaterial, Object3D } from 'three'
+import { useGame } from '../store'
+import { boatGeometry } from '../build/models'
+import { smooth } from '../world/field'
+import { figure } from './figures'
+import { fleet, WATERLINE } from './fleet'
+import { sample } from './routines'
+
+// A fisher sits on the stern thwart, facing the bow. Same proportions as the
+// villagers ashore: the waist is the pivot, the arms hang from the shoulders.
+const SEAT = { y: 0.33, z: -0.55 }
+
+function createFleetMeshes(capacity: number) {
+  const paint = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide })
+  const boat = boatGeometry()
+  const hull = new InstancedMesh(boat.hull, paint, capacity)
+  const tackle = new InstancedMesh(boat.tackle, paint, capacity)
+  const body = new InstancedMesh(figure('fisher'), paint, capacity)
+  const arms = new InstancedMesh(figure('arm'), paint, capacity * 2)
+  const meshes = [hull, tackle, body, arms]
+  for (const mesh of meshes) {
+    mesh.frustumCulled = false
+    mesh.castShadow = mesh === hull
+    mesh.receiveShadow = true
+    mesh.count = 0
+  }
+  const pose = new Object3D(),
+    root = new Matrix4(),
+    upper = new Matrix4()
+  function local(parent: Matrix4, x: number, y: number, z: number, pitch = 0, roll = 0) {
+    pose.position.set(x, y, z)
+    pose.rotation.set(pitch, 0, roll, 'YXZ')
+    pose.scale.setScalar(1)
+    pose.updateMatrix()
+    return pose.matrix.premultiply(parent)
+  }
+  return {
+    meshes,
+    draw(p: ReturnType<typeof sample>, t: number, i: number) {
+      const sway = p.activity === 'walk' ? 0.6 : 1
+      pose.position.set(p.x, WATERLINE + 0.02 + 0.03 * Math.sin(t * 1.9 + i * 1.7) * sway, p.z)
+      pose.rotation.set(
+        0.035 * Math.sin(t * 1.3 + i) * sway,
+        p.heading,
+        0.06 * Math.sin(t * 1.1 + i * 2.3) * sway,
+        'YXZ',
+      )
+      pose.scale.setScalar(1)
+      pose.updateMatrix()
+      root.copy(pose.matrix)
+      hull.setMatrixAt(hull.count++, root)
+      // Ease the rod out once the boat has settled at its fishing spot.
+      const fishing =
+        p.activity === 'work' ? smooth(0, 0.8, Math.min(p.elapsed, p.remaining)) : 0
+      const look = 0.15 * Math.sin(t * 0.7 + i)
+      upper.copy(local(root, 0, SEAT.y, SEAT.z, 0.05 * Math.sin(t * 1.6 + i), look * 0.3))
+      body.setMatrixAt(body.count++, upper)
+      if (fishing > 0.5) tackle.setMatrixAt(tackle.count++, root)
+      const tug = fishing * 0.12 * Math.max(0, Math.sin(t * 2.3 + i)) ** 4
+      for (const s of [-1, 1]) {
+        // Hands rest on the knees while sailing and grip the rod while fishing.
+        const rest = -0.55,
+          reach = -1.15 - tug
+        const pitch = rest + (reach - rest) * fishing
+        const roll = s * (0.105 + (s > 0 ? 0 : 0.25) * fishing)
+        arms.setMatrixAt(arms.count++, local(upper, 0.25 * s, 0.406, 0, pitch, roll))
+      }
+    },
+    dispose() {
+      boat.hull.dispose()
+      boat.tackle.dispose()
+      body.geometry.dispose()
+      arms.geometry.dispose()
+      for (const mesh of meshes) mesh.dispose()
+      paint.dispose()
+    },
+  }
+}
+
+// Fishing boats ride the current with a gentle bob and roll. They are
+// ambient, like the villagers: never picked, never in the way of building.
+export function Boats() {
+  const world = useGame((s) => s.world)
+  const moving = useGame((s) => (s.action.mode === 'build' ? s.action.moving : null))
+  const boats = useMemo(() => fleet(world), [world])
+  const capacity = 2 ** Math.ceil(Math.log2(Math.max(4, boats.length)))
+  const cast = useMemo(() => createFleetMeshes(capacity), [capacity])
+  useEffect(() => () => cast.dispose(), [cast])
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime
+    for (const mesh of cast.meshes) mesh.count = 0
+    boats.forEach((boat, i) => {
+      if (boat.owner !== moving) cast.draw(sample(boat, t), t, i)
+    })
+    for (const mesh of cast.meshes) {
+      mesh.visible = mesh.count > 0
+      if (mesh.visible) mesh.instanceMatrix.needsUpdate = true
+    }
+  })
+  return (
+    <group>
+      {cast.meshes.map((mesh) => (
+        <primitive key={mesh.uuid} object={mesh} />
+      ))}
+    </group>
+  )
+}

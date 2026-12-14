@@ -16,6 +16,7 @@ const coats = {
   traveler: '#228675',
   carrier: '#ab4171',
   baker: '#d6452c',
+  fisher: '#f0b631',
 }
 
 // Figures face +Z. Bodies pivot at the waist, limbs at the shoulder or hip.
@@ -24,7 +25,7 @@ function villager(b: Batch, role: keyof typeof coats) {
     smith = role === 'smith'
   const hair = smith ? '#41201e' : role === 'local' ? '#e79227' : '#843713'
   const face = smith || role === 'traveler' ? '#c87847' : skin
-  const hat = role === 'farmer' || role === 'traveler'
+  const hat = role === 'farmer' || role === 'traveler' || role === 'fisher'
   b.column(0, -0.09, 0, 0.255, 0.2, 0.27, 8, coat)
   b.column(0, 0.12, 0, 0.21, 0.255, 0.34, 8, coat)
   b.column(0, 0.1, 0, 0.233, 0.228, 0.08, 8, leather)
@@ -60,10 +61,17 @@ function villager(b: Batch, role: keyof typeof coats) {
     b.column(0, 0.89, 0, 0.36, 0.36, 0.063, 8, brass)
     b.column(0, 1.08, 0, 0.12, 0.062, 0.18, 7, '#e24826', 0, -0.17)
   } else if (hat) {
-    const color = role === 'farmer' ? '#ffca4c' : '#c56831'
-    b.column(0, 0.89, 0, 0.46, 0.34, 0.072, 10, color)
-    b.column(0, 0.95, 0, 0.293, 0.14, 0.22, 9, color)
-    b.column(0, 0.946, 0, 0.31, 0.272, 0.076, 9, role === 'farmer' ? '#cb4726' : '#643729')
+    if (role === 'fisher') {
+      // A sou'wester: a rounded crown and a brim that is longer at the back.
+      b.column(0, 0.88, -0.05, 0.42, 0.38, 0.07, 10, '#f0b631', 0, -0.06)
+      b.column(0, 0.93, 0, 0.32, 0.18, 0.2, 9, '#f6c443')
+      b.column(0, 0.94, 0, 0.325, 0.31, 0.05, 9, '#d18f1c')
+    } else {
+      const color = role === 'farmer' ? '#ffca4c' : '#c56831'
+      b.column(0, 0.89, 0, 0.46, 0.34, 0.072, 10, color)
+      b.column(0, 0.95, 0, 0.293, 0.14, 0.22, 9, color)
+      b.column(0, 0.946, 0, 0.31, 0.272, 0.076, 9, role === 'farmer' ? '#cb4726' : '#643729')
+    }
   } else {
     b.column(0, 0.92, 0, 0.302, 0.19, 0.159, 9, coat, 0, -0.066)
     b.column(0, 1.072, -0.065, 0.19, 0, 0.06, 9, coat, 0, -0.22)
@@ -99,6 +107,7 @@ function hen(b: Batch) {
 
 export type Part =
   | Role
+  | 'fisher'
   | 'arm'
   | 'boot'
   | 'hammer'

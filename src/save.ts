@@ -1,4 +1,4 @@
-import { catalog, type Point, type World } from './build/planning.ts'
+import { catalog, MAX_BOATS, type Point, type World } from './build/planning.ts'
 import { LIMIT } from './world/field.ts'
 
 import { home, legacyView, limits } from './view.ts'
@@ -19,6 +19,7 @@ function validWorld(w: World) {
       (b) =>
         Object.hasOwn(catalog, b.kind) &&
         (b.kind !== 'wall' || (Number.isFinite(b.length) && b.length! > 0 && b.length! <= 3 * LIMIT)) &&
+        (b.boats === undefined || (Number.isInteger(b.boats) && b.boats >= 1 && b.boats <= MAX_BOATS)) &&
         validPoint(b) &&
         Number.isFinite(b.rotation) &&
         typeof b.id === 'string',

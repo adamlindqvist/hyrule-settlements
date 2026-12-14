@@ -33,9 +33,9 @@ const Palette = memo(function Palette({ tool }: { tool?: Tool }) {
         <button
           key={kind}
           aria-pressed={kind === tool}
-          data-building={kind === 'road' ? undefined : kind}
+          data-building={kind === 'road' || kind === 'wall' ? undefined : kind}
           onClick={(event) => {
-            if (kind === 'road') return kind === tool ? cancel() : choose(kind)
+            if (kind === 'road' || kind === 'wall') return kind === tool ? cancel() : choose(kind)
             // Pointer gestures are captured by the canvas. Keep keyboard and
             // assistive activation available without replaying a drop as a click.
             if (event.detail === 0) pickBuilding(kind)
@@ -52,15 +52,13 @@ export function Toolbar() {
   const selection = useGame((s) => s.selection)
   const mode = useGame((s) => s.action.mode)
   const tool = useGame((s) =>
-    s.action.mode === 'build' ? s.action.kind : s.action.mode === 'road' ? 'road' : undefined,
+    s.action.mode === 'build' ? s.action.kind : s.action.mode === 'explore' ? undefined : s.action.mode,
   )
   const problem = useGame((s) => (s.action.mode !== 'explore' ? s.action.problem : ''))
   const ready = useGame((s) =>
-    s.action.mode === 'build'
-      ? !!s.action.preview
-      : s.action.mode === 'road' && s.action.points.length > 1,
+    s.action.mode === 'build' ? !!s.action.preview : 'points' in s.action && s.action.points.length > 1,
   )
-  const points = useGame((s) => (s.action.mode === 'road' ? s.action.points.length : 0))
+  const points = useGame((s) => ('points' in s.action ? s.action.points.length : 0))
   const crossing = useGame((s) => s.action.mode === 'road' && hasBridge(s.action.points))
   const snap = useGame((s) => s.snap)
   const snapped = useGame((s) => s.action.mode === 'build' && s.action.snapped)
@@ -69,19 +67,33 @@ export function Toolbar() {
   const { move, rotate, cancel, confirm, undo, toggleSnap, remove } = useGame.getState()
   const hint =
     problem ||
-    (mode === 'road'
+    (mode === 'wall'
       ? points === 0
-        ? 'Börja på fast mark'
+        ? 'Dra ut en mur eller markera startpunkten'
         : points === 1
-          ? 'Dra vägen över vattnet för att bygga en bro'
-          : crossing
-            ? 'Bro · Lägg till en punkt eller bekräfta'
-            : 'Lägg till en punkt eller bekräfta'
-      : !ready
-        ? 'Dra ut på marken'
-        : snapped
-          ? 'Inpassad · Dra för att flytta byggnaden'
-          : 'Dra för att flytta byggnaden')
+          ? 'Markera nästa hörn'
+          : 'Lägg till ett hörn eller bekräfta'
+      : mode === 'road'
+        ? points === 0
+          ? 'Börja på fast mark'
+          : points === 1
+            ? 'Dra vägen över vattnet för att bygga en bro'
+            : crossing
+              ? 'Bro · Lägg till en punkt eller bekräfta'
+              : 'Lägg till en punkt eller bekräfta'
+        : !ready
+          ? 'Dra ut på marken'
+          : tool === 'gate'
+            ? snapped
+              ? 'Porten är inpassad'
+              : 'Dra porten till en mur eller väg'
+            : tool === 'tower'
+              ? snapped
+                ? 'Vakttornet är inpassat'
+                : 'Dra tornet till en mur eller ett fritt läge'
+              : snapped
+                ? 'Inpassad · Dra för att flytta byggnaden'
+                : 'Dra för att flytta byggnaden')
   return (
     <>
       {failed && (
@@ -96,8 +108,13 @@ export function Toolbar() {
       )}
       {tool && (
         <>
-          <div className={mode === 'build' ? 'hint jewel building-hint' : 'hint jewel'}>
-            <button className="magnet" aria-pressed={snap} onClick={toggleSnap} title="Slå på eller av automatisk inpassning">
+          <div className="hint jewel">
+            <button
+              className="magnet"
+              aria-pressed={snap}
+              onClick={toggleSnap}
+              title="Slå på eller av automatisk inpassning"
+            >
               <Icon type="snap" />
               Fäst {snap ? 'på' : 'av'}
             </button>

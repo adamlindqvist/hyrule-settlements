@@ -58,6 +58,7 @@ const desktop = [
   ['Placera', 'Dra ut en byggnad från verktygsfältet och bekräfta'],
   ['Justera', 'Dra för att flytta byggnaden och tryck på R för att rotera'],
   ['Väg', 'Klicka på båda stränderna för att bygga en bro'],
+  ['Mur', 'Markera hörnen och bekräfta. Dra ut en port eller ett vakttorn på muren.'],
   ['Hantera', 'Klicka på en byggnad, en väg, ett träd eller en sten'],
   ['Ångra', '⌘ Z eller Ctrl Z'],
   ['Återställ vy', 'Tryck på R eller på återställningsknappen'],
@@ -70,6 +71,7 @@ const touch = [
   ['Placera', 'Dra ut en byggnad från verktygsfältet och bekräfta'],
   ['Justera', 'Dra byggnaden eller tryck på en rotationsknapp'],
   ['Väg', 'Tryck på båda stränderna för att bygga en bro'],
+  ['Mur', 'Markera hörnen och bekräfta. Dra ut en port eller ett vakttorn på muren.'],
   ['Hantera', 'Tryck på en byggnad, en väg, ett träd eller en sten'],
   ['Återställ vy', 'Tryck på återställningsknappen'],
 ]
@@ -96,14 +98,11 @@ function Controls() {
         <button className="close" aria-label="Stäng spelkontroller" onClick={() => show(false)}>
           ×
         </button>
-        <img src="/crest.svg" alt="" width="58" />
+        <img src={`${import.meta.env.BASE_URL}crest.svg`} alt="" width="58" />
         {resetting ? (
           <>
             <h2 id="help-title">Återställ världen?</h2>
-            <p>
-              Alla byggnader och vägar tas bort. Träd och stenar återställs.
-              Ångrahistoriken rensas.
-            </p>
+            <p>Alla byggnader och vägar tas bort. Träd och stenar återställs. Ångrahistoriken rensas.</p>
             <div className="choices">
               <button onClick={() => setResetting(false)}>Avbryt</button>
               <button className="danger jewel" onClick={resetWorld}>
@@ -140,7 +139,7 @@ export function Hud() {
   return (
     <>
       <header>
-        <img src="/crest.svg" alt="" />
+        <img src={`${import.meta.env.BASE_URL}crest.svg`} alt="" />
         <h1>Byar i Hyrule</h1>
         <div className="place">
           <span />

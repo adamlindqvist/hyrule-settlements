@@ -22,7 +22,17 @@ export const catalog = {
   tower: definition('tower', 'Vakttorn', 3, 3, 0.95),
   gate: definition('gate', 'Port', 4.5, 1.8, 0.68),
 }
-export const tools: Tool[] = ['cottage', 'manor', 'forge', 'well', 'farm', 'road', 'wall', 'tower', 'gate']
+export const tools: Tool[] = [
+  'cottage',
+  'manor',
+  'forge',
+  'well',
+  'farm',
+  'road',
+  'wall',
+  'tower',
+  'gate',
+]
 export function nameOf(kind: Item['kind']) {
   if (kind === 'road') return 'Grusväg'
   if (kind === 'Oak') return 'Ek'
@@ -198,13 +208,12 @@ export function nearby(w: World, p: Point) {
   return result
 }
 const radius = (f: Feature) => f.scale * (f.kind === 'Boulder' ? 1.12 : 0.84)
-const blocked = (f: Feature) =>
-  f.kind === 'Boulder' ? 'Ta bort stenen först' : 'Ta bort trädet först'
+const blocked = (f: Feature) => (f.kind === 'Boulder' ? 'Ta bort stenen först' : 'Ta bort trädet först')
 // Only the two pillars of an open gate obstruct pedestrians and dirt roads.
 function blocksPassage(b: Structure, p: Point, pad: number) {
-  if (!contains(b,p,pad)) return false
+  if (!contains(b, p, pad)) return false
   if (b.kind !== 'gate') return true
-  const side = (p.x-b.x)*Math.cos(b.rotation) - (p.z-b.z)*Math.sin(b.rotation)
+  const side = (p.x - b.x) * Math.cos(b.rotation) - (p.z - b.z) * Math.sin(b.rotation)
   return Math.abs(side) + pad > 1.18
 }
 
@@ -213,16 +222,18 @@ export function inspect(w: World, b: Structure) {
   if (outside) return 'Utanför byggområdet'
   if (wet) return 'Välj fast mark'
   if (b.kind === 'wall') {
-    const n = Math.ceil(footprint(b).width / 1.5)
-    for (let i=0; i<n; i++) {
-      const length = footprint(b).width / n
-      const center = transform(b, b.rotation, (i+0.5-n/2)*length, 0)
-      const span = footing({...b, ...center, length})
+    const width = footprint(b).width
+    const n = Math.ceil(width / 1.5)
+    const length = width / n
+    for (let i = 0; i < n; i++) {
+      const center = transform(b, b.rotation, (i + 0.5 - n / 2) * length, 0)
+      const span = footing({ ...b, ...center, length })
       if (span.top - span.bottom > catalog.wall.relief) return 'Marken lutar för mycket'
-      for (const f of nearby(w,center)) if (contains(b,f,radius(f))) return blocked(f)
+      for (const f of nearby(w, center)) if (contains(b, f, radius(f))) return blocked(f)
     }
   } else if (top - bottom > catalog[b.kind].relief) return 'Marken lutar för mycket'
-  if (w.buildings.some((o) => o.id !== b.id && overlap(b, o) && !joined(b,o))) return 'En annan byggnad är i vägen'
+  if (w.buildings.some((o) => o.id !== b.id && overlap(b, o) && !joined(b, o)))
+    return 'En annan byggnad är i vägen'
   for (const f of nearby(w, b)) if (contains(b, f, radius(f))) return blocked(f)
   for (const road of w.roads)
     if (
@@ -243,7 +254,12 @@ export function checkRoad(w: World, points: Point[]) {
   for (const p of roadProfile(points)) {
     const width = p.deck === null ? halfPath : bridgeWidth
     if (Math.max(Math.abs(p.x), Math.abs(p.z)) + width > LIMIT) return 'Utanför byggområdet'
-    if (w.buildings.some((b) => p.deck === null ? blocksPassage(b,p,width-0.05) : contains(b,p,width))) return 'Dra vägen runt byggnaden'
+    if (
+      w.buildings.some((b) =>
+        p.deck === null ? blocksPassage(b, p, width - 0.05) : contains(b, p, width),
+      )
+    )
+      return 'Dra vägen runt byggnaden'
     for (const f of nearby(w, p)) if (distance(f, p) < radius(f) + width - 0.06) return blocked(f)
     if (p.deck !== null && bridgeSections(w).some((q) => distance(p, q) < bridgeWidth * 2))
       return 'En annan bro är i vägen'
@@ -278,7 +294,7 @@ export function snapWaypoint(w: World, point: Point) {
   for (const b of w.buildings) {
     if (b.kind === 'wall') continue
     if (b.kind === 'gate') {
-      if (contains(b,point,0.12)) return {x:b.x,z:b.z}
+      if (contains(b, point, 0.12)) return { x: b.x, z: b.z }
       continue
     }
     const door = entrance(b, halfPath + 0.07)
@@ -292,22 +308,24 @@ export function align(w: World, b: Structure) {
   if (b.kind === 'wall') return b
   if (b.kind === 'gate' || b.kind === 'tower') {
     if (b.kind === 'gate') {
-      const hit = nearestRoad(w,b,1.3)
-      if (hit) return {...b,...hit.point,rotation:hit.angle+Math.PI/2}
+      const hit = nearestRoad(w, b, 1.3)
+      if (hit) return { ...b, ...hit.point, rotation: hit.angle + Math.PI / 2 }
     }
-    let best = 1.32, placed = b
+    let best = 1.32,
+      placed = b
     for (const wall of w.buildings) {
       if (wall.kind !== 'wall') continue
-      const half = footprint(wall).width/2
-      const side = catalog[b.kind].width/2
-      const local = transform({x:0,z:0},-wall.rotation,b.x-wall.x,b.z-wall.z)
-      const offsets = [-half-side,half+side]
-      if (half >= side) offsets.push(clamp(local.x,-half+side,half-side))
-      for(const x of offsets) {
-        const d = Math.hypot(x-local.x,local.z)
-        if(d<best) {
-          best=d
-          placed = {...b,...transform(wall,wall.rotation,x,0),rotation:wall.rotation}
+      const half = footprint(wall).width / 2
+      const side = catalog[b.kind].width / 2
+      const local = transform({ x: 0, z: 0 }, -wall.rotation, b.x - wall.x, b.z - wall.z)
+      const offsets = [-half - side, half + side]
+      if (b.kind === 'tower') offsets.push(-half, half)
+      if (half >= side) offsets.push(clamp(local.x, -half + side, half - side))
+      for (const x of offsets) {
+        const d = Math.hypot(x - local.x, local.z)
+        if (d < best) {
+          best = d
+          placed = { ...b, ...transform(wall, wall.rotation, x, 0), rotation: wall.rotation }
         }
       }
     }
@@ -346,65 +364,96 @@ export function walkable(w: World, p: Point, owner: string) {
 }
 
 function joints(b: Structure) {
-  if(b.kind!=='wall' && b.kind!=='gate' && b.kind!=='tower') return []
-  const half=footprint(b).width/2
-  const points=[transform(b,b.rotation,-half,0),transform(b,b.rotation,half,0)]
-  if(b.kind==='tower') points.push(transform(b,b.rotation,0,-half),transform(b,b.rotation,0,half))
+  if (b.kind !== 'wall' && b.kind !== 'gate' && b.kind !== 'tower') return []
+  const half = footprint(b).width / 2
+  const points = [transform(b, b.rotation, -half, 0), transform(b, b.rotation, half, 0)]
+  if (b.kind === 'tower')
+    points.push(transform(b, b.rotation, 0, -half), transform(b, b.rotation, 0, half))
   return points
 }
 
 export function snapWall(w: World, p: Point, points: Point[]) {
-  let nearest=1.28, result=p
-  function consider(q:Point) {
-    const d=distance(p,q)
-    if(d<nearest) {nearest=d; result=q}
+  let nearest = 1.28,
+    result = p
+  function consider(q: Point) {
+    const d = distance(p, q)
+    if (d < nearest) {
+      nearest = d
+      result = q
+    }
   }
-  for(const b of w.buildings) for(const q of joints(b)) consider(q)
-  if(points.length>=3) consider(points[0])
+  for (const b of w.buildings) for (const q of joints(b)) consider(q)
+  if (points.length >= 3) consider(points[0])
   return result
 }
 
-export function wallBetween(a:Point,b:Point,id:string):Structure {
-  return {kind:'wall',id,x:(a.x+b.x)/2,z:(a.z+b.z)/2,length:distance(a,b),rotation:Math.atan2(a.z-b.z,b.x-a.x)}
+export function wallBetween(a: Point, b: Point, id: string): Structure {
+  return {
+    kind: 'wall',
+    id,
+    x: (a.x + b.x) / 2,
+    z: (a.z + b.z) / 2,
+    length: distance(a, b),
+    rotation: Math.atan2(a.z - b.z, b.x - a.x),
+  }
 }
-export function wallRuns(points:Point[]) {
-  return points.slice(1).map((p,i)=>wallBetween(points[i],p,'preview-'+i))
+export function wallRuns(points: Point[]) {
+  return points.slice(1).map((p, i) => wallBetween(points[i], p, 'preview-' + i))
 }
 
 // Cut the opening only on confirmation. The preview uses the same side pieces.
-export function splitWall(wall:Structure, insert:Structure) {
-  if(wall.kind!=='wall'|| (insert.kind!=='gate' && insert.kind!=='tower')) return
-  if(Math.abs(Math.sin(insert.rotation-wall.rotation))>0.001) return
-  const local=transform({x:0,z:0},-wall.rotation,insert.x-wall.x,insert.z-wall.z)
-  const half=footprint(wall).width/2, side=catalog[insert.kind].width/2
-  if(Math.abs(local.z)>0.001 || Math.abs(local.x)+side>half+0.001) return
-  const [a,b]=joints(wall), [l,r]=joints({...insert,rotation:wall.rotation})
-  return [wallBetween(a,l,wall.id),wallBetween(r,b,wall.id+'-end')].filter(s=>s.length!>0.01)
+export function splitWall(wall: Structure, insert: Structure) {
+  if (wall.kind !== 'wall' || (insert.kind !== 'gate' && insert.kind !== 'tower')) return
+  const [a, b] = joints(wall)
+  // A corner tower trims each run meeting at its centre, including diagonals.
+  if (insert.kind === 'tower' && (distance(a, insert) < 0.001 || distance(b, insert) < 0.001)) {
+    const angle = insert.rotation - wall.rotation
+    const radius =
+      (catalog.tower.width * 0.5) / Math.max(Math.abs(Math.sin(angle)), Math.abs(Math.cos(angle)))
+    const half = footprint(wall).width / 2
+    if (half * 2 <= radius) return []
+    return [
+      distance(a, insert) < 0.001
+        ? wallBetween(transform(wall, wall.rotation, -half + radius, 0), b, wall.id)
+        : wallBetween(a, transform(wall, wall.rotation, half - radius, 0), wall.id),
+    ]
+  }
+  if (Math.abs(Math.sin(insert.rotation - wall.rotation)) > 0.001) return
+  const local = transform({ x: 0, z: 0 }, -wall.rotation, insert.x - wall.x, insert.z - wall.z)
+  const half = footprint(wall).width / 2,
+    side = catalog[insert.kind].width / 2
+  if (Math.abs(local.z) > 0.001 || Math.abs(local.x) + side > half + 0.001) return
+  const [l, r] = joints({ ...insert, rotation: wall.rotation })
+  return [wallBetween(a, l, wall.id), wallBetween(r, b, wall.id + '-end')].filter(
+    (s) => s.length! > 0.01,
+  )
 }
 
 // Shared ends can meet at a corner, but a new run may not double back
 // through the previous run or through a tower.
-function joined(a:Structure,b:Structure):boolean {
-  if(a.kind!=='wall') return b.kind==='wall' && joined(b,a)
-  if(splitWall(a,b)) return true
-  const ends = joints(a), other = joints(b)
-  for(const [i,p] of ends.entries()) for(const [j,q] of other.entries()) {
-    if(distance(p,q)>0.055) continue
-    const to = ends[1-i]
-    const away = b.kind==='wall' ? other[1-j] : b
-    const dot = ((to.x-p.x)*(away.x-q.x)+(to.z-p.z)*(away.z-q.z))
-    return dot < distance(p,to)*distance(q,away)*(b.kind==='wall'?0.55:-0.35)
-  }
+function joined(a: Structure, b: Structure): boolean {
+  if (a.kind !== 'wall') return b.kind === 'wall' && (!!splitWall(b, a) || joined(b, a))
+  const ends = joints(a),
+    other = joints(b)
+  for (const [i, p] of ends.entries())
+    for (const [j, q] of other.entries()) {
+      if (distance(p, q) > 0.055) continue
+      const to = ends[1 - i]
+      const away = b.kind === 'wall' ? other[1 - j] : b
+      const dot = (to.x - p.x) * (away.x - q.x) + (to.z - p.z) * (away.z - q.z)
+      return dot < distance(p, to) * distance(q, away) * (b.kind === 'wall' ? 0.55 : -0.35)
+    }
   return false
 }
 
 export function checkWall(w: World, points: Point[]) {
-  const runs=wallRuns(points)
-  for(const [i,b] of runs.entries()){
-    if(b.length!<0.7) return 'Gör muren lite längre'
-    const problem=inspect(w,b)
-    if(problem) return problem
-    for(let j=0;j<i;j++) if(overlap(b,runs[j]) && !joined(b,runs[j])) return 'Muren korsar sig själv'
+  const runs = wallRuns(points)
+  for (const [i, b] of runs.entries()) {
+    if (b.length! < 0.7) return 'Gör muren lite längre'
+    const problem = inspect(w, b)
+    if (problem) return problem
+    for (let j = 0; j < i; j++)
+      if (overlap(b, runs[j]) && !joined(b, runs[j])) return 'Muren korsar sig själv'
   }
   return ''
 }

@@ -15,6 +15,7 @@ import { houseDepth } from '../build/models.ts'
 import { height, lerp, random, smooth } from '../world/field.ts'
 
 export type Role =
+  | 'guard'
   | 'local'
   | 'baker'
   | 'traveler'
@@ -172,12 +173,24 @@ function outing(
 }
 
 function atBuilding(w: World, b: Structure, people: Routine[]) {
+  if (b.kind === 'wall' || b.kind === 'gate') return
   const rand = random(seed(b.id))
   const floor = footing(b).top - 0.1
   const local = (x: number, z: number, y: number) => ({
     ...transform(b, b.rotation, x, z),
     y: floor + y,
   })
+  if (b.kind === 'tower') {
+    const left = local(-0.88, 0.82, 4.51),
+      right = local(0.88, 0.82, 4.51)
+    const guard = routine(b.id, 'guard', [left], 0.72, rand(), 0.93)
+    guard.wait(3.8, 'rest', b.rotation - 0.52)
+    guard.walk(right)
+    guard.wait(4.5, 'rest', b.rotation + 0.52)
+    guard.walk(left)
+    people.push(guard.finish())
+    return
+  }
   // A second plot can sit almost flush with an entrance. Stay on the
   // doorstep if there is no clear strip of ground immediately outside.
   const threshold = entrance(b)

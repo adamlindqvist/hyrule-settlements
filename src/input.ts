@@ -2,7 +2,7 @@ import { PerspectiveCamera, Raycaster, Scene, Vector2, Vector3 } from 'three'
 import { clamp, LIMIT, height } from './world/field.ts'
 import { useGame } from './store.ts'
 
-import { type Model, type Point } from './build/planning.ts'
+import { footprint, type Model, type Point, type World } from './build/planning.ts'
 import { home, target } from './save.ts'
 import { limits } from './view.ts'
 export { home, target }
@@ -95,7 +95,36 @@ type Finger = {
 const ray = new Raycaster()
 const direction = new Vector3()
 const previous = new Vector3()
-function aim(e: PointerEvent, canvas: HTMLCanvasElement, camera: PerspectiveCamera) {
+// Use the wall's centre plane so a drop halfway up the stonework also
+// connects, even while the preview is carving out a temporary opening.
+function wallHit(world: World, ground: Vector3) {
+  const { origin, direction } = ray.ray
+  let nearest = origin.distanceTo(ground) + 0.01
+  let result: Point = ground
+  for (const wall of world.buildings) {
+    if (wall.kind !== 'wall') continue
+    const s = Math.sin(wall.rotation),
+      c = Math.cos(wall.rotation)
+    const den = direction.x * s + direction.z * c
+    if (Math.abs(den) < 0.001) continue
+    const t = ((wall.x - origin.x) * s + (wall.z - origin.z) * c) / den
+    if (t < 0 || t >= nearest) continue
+    const x = origin.x + t * direction.x,
+      z = origin.z + t * direction.z
+    if (Math.abs((x - wall.x) * c - (z - wall.z) * s) > footprint(wall).width / 2 + 0.12) continue
+    const y = origin.y + t * direction.y - height(x, z)
+    if (y >= -0.1 && y <= 3.15) {
+      nearest = t
+      result = { x, z }
+    }
+  }
+  return result
+}
+function aim(
+  e: Pick<PointerEvent, 'clientX' | 'clientY'>,
+  canvas: HTMLCanvasElement,
+  camera: PerspectiveCamera,
+) {
   const rect = canvas.getBoundingClientRect()
   ray.setFromCamera(
     new Vector2(
@@ -112,7 +141,7 @@ function worldHit(scene: Scene) {
   return ray.intersectObjects(roots, false)[0]
 }
 function interact(
-  e: PointerEvent,
+  e: Pick<PointerEvent, 'clientX' | 'clientY'>,
   canvas: HTMLCanvasElement,
   camera: PerspectiveCamera,
   scene: Scene,
@@ -146,7 +175,10 @@ function interact(
         if (above(mid)) low = mid
         else high = mid
       }
-      state.position({ x: point.x, z: point.z }, drag)
+      const a = state.action
+      const onWall = state.snap && a.mode === 'build' && (a.kind === 'gate' || a.kind === 'tower')
+      const hit = onWall ? wallHit(state.world, point) : point
+      state.position({ x: hit.x, z: hit.z }, drag && !(a.mode === 'wall' && a.points.length === 1))
       return true
     }
     return
@@ -252,6 +284,16 @@ export function bindInput(
       dy = y - p.y,
       h = canvas.clientHeight
     if (p.source && !p.drag) useGame.getState().choose(p.source.kind)
+    const action = useGame.getState().action
+    if (
+      !p.source &&
+      !p.drag &&
+      !multiTouch &&
+      !p.button &&
+      action.mode === 'wall' &&
+      !action.points.length
+    )
+      interact({ clientX: p.startX, clientY: p.startY }, canvas, camera, scene)
     p.drag = true
     if (gesture) {
       p.x = x
@@ -261,7 +303,10 @@ export function bindInput(
       if (!multiTouch) carry(e, p.source)
     } else if (p.button === 2) {
       orbit((-dx / h) * 3.5, (-dy / h) * 1.35)
-    } else if (!p.button && (p.grip || useGame.getState().action.mode === 'road')) {
+    } else if (
+      !p.button &&
+      (p.grip || useGame.getState().action.mode === 'road' || useGame.getState().action.mode === 'wall')
+    ) {
       // Decide on pointer-down. A pan that crosses the model stays a pan.
       if (!multiTouch) interact(e, canvas, camera, scene, true, p.grip)
     } else {

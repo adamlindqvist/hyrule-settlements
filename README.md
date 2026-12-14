@@ -20,6 +20,14 @@ Run `npm test` to check gestures, placement rules, editing, roads and persistenc
 4. With **Snap on**, buildings align to roads and nearby fronts. When drawing a road, tap the ground at a building's entrance or near an existing road to connect to it. Switch snapping off for free placement.
 5. Select a building to move, rotate or demolish it. Select a road, tree or boulder to remove it. Undo reverses the most recent change.
 
+## Walls, watchtowers and gates
+
+Choose **Mur** and drag on the ground or tap successive corners. Tap near the starting point to close the perimeter. The undo arrow takes back the last point. Confirm once to build the entire line, then select individual sections to move, rotate or remove them.
+
+With **Fäst på**, drag **Vakttorn** to a wall or corner, or **Port** to a straight section of wall or a dirt road. Confirm to cut the opening. Undo restores the previous wall. A lookout patrols the platform in each tower. The gate stays open so villagers and dogs can follow **Grusväg** through the arch.
+
+[View the watchtowers and gate](docs/fortifications.png)
+
 ## Cross the river
 
 Choose **Dirt Road** and tap dry land on each bank. The water crossing becomes an arched timber bridge automatically. You can add intermediate waypoints in the river for a curved crossing. Both ends must reach dry land, and the route needs room for its railings. Check the preview and confirm once it turns green.

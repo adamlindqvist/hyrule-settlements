@@ -2,6 +2,10 @@ import { create } from 'zustand'
 import {
   align,
   checkRoad,
+  checkWall,
+  snapWall,
+  wallRuns,
+  splitWall,
   distance,
   emptyWorld,
   inspect,
@@ -27,7 +31,7 @@ type Interaction =
       problem: string
       snapped: boolean
     }
-  | { mode: 'road'; points: Point[]; problem: string }
+  | { mode: 'road' | 'wall'; points: Point[]; problem: string }
 type State = {
   world: World
   history: World[]
@@ -66,22 +70,34 @@ export const useGame = create<State>((set, get) => {
     if (action.mode === 'build') {
       const raw = { x: p.x, z: p.z }
       const original = { ...raw, kind: action.kind, id: action.moving ?? '', rotation: action.angle }
-      const preview = snap ? align(world, original) : original
+      const moved = action.moving && world.buildings.find((o) => o.id === action.moving)
+      const model = moved && moved.kind === 'wall' ? { ...original, length: moved.length } : original
+      const preview = snap ? align(world, model) : model
       set({
         action: {
           ...action,
           raw,
           preview,
-          snapped: preview !== original,
+          snapped: preview !== model,
           problem: inspect(world, preview),
         },
       })
-    } else if (action.mode === 'road') {
-      const point = snap ? snapWaypoint(world, p) : p
+    } else if (action.mode === 'road' || action.mode === 'wall') {
       const points = adjustLast ? action.points.slice(0, -1) : action.points.slice()
+      const point = !snap
+        ? p
+        : action.mode === 'wall'
+          ? snapWall(world, p, points)
+          : snapWaypoint(world, p)
       if (points.length && distance(points.at(-1)!, point) < 0.35) return
       points.push(point)
-      set({ action: { mode: 'road', points, problem: checkRoad(world, points) } })
+      set({
+        action: {
+          mode: action.mode,
+          points,
+          problem: action.mode === 'wall' ? checkWall(world, points) : checkRoad(world, points),
+        },
+      })
     }
   }
   return {
@@ -98,8 +114,8 @@ export const useGame = create<State>((set, get) => {
       set({
         selection: null,
         action:
-          kind === 'road'
-            ? { mode: 'road', points: [], problem: '' }
+          kind === 'road' || kind === 'wall'
+            ? { mode: kind, points: [], problem: '' }
             : {
                 mode: 'build',
                 kind,
@@ -137,11 +153,17 @@ export const useGame = create<State>((set, get) => {
       if (action.mode === 'build') {
         const b = action.preview
         if (!b || inspect(world, b)) return
-        commit({
-          buildings: action.moving
-            ? world.buildings.map((o) => (o.id === b.id ? b : o))
-            : [...world.buildings, { ...b, id: id() }],
+        const buildings = world.buildings.flatMap((o) => {
+          if (o.id === b.id) return [b]
+          const pieces = splitWall(o, b)
+          return pieces ? pieces.map((piece) => ({ ...piece, id: id() })) : [o]
         })
+        if (!action.moving) buildings.push({ ...b, id: id() })
+        commit({ buildings })
+      } else if (action.mode === 'wall') {
+        if (action.points.length < 2 || checkWall(world, action.points)) return
+        const runs = wallRuns(action.points).map((wall) => ({ ...wall, id: id() }))
+        commit({ buildings: [...world.buildings, ...runs] })
       } else if (action.points.length >= 2 && !checkRoad(world, action.points)) {
         commit({ roads: [...world.roads, { kind: 'road', id: id(), points: action.points }] })
       }
@@ -173,9 +195,15 @@ export const useGame = create<State>((set, get) => {
     },
     undo: () => {
       const { world, action, history } = get()
-      if (action.mode === 'road' && action.points.length) {
+      if ((action.mode === 'road' || action.mode === 'wall') && action.points.length) {
         const points = action.points.slice(0, -1)
-        set({ action: { ...action, points, problem: checkRoad(world, points) } })
+        set({
+          action: {
+            ...action,
+            points,
+            problem: action.mode === 'wall' ? checkWall(world, points) : checkRoad(world, points),
+          },
+        })
       } else if (action.mode !== 'explore') get().cancel()
       else if (history.length)
         set({ world: history.at(-1), history: history.slice(0, -1), selection: null })
@@ -199,9 +227,9 @@ export const useGame = create<State>((set, get) => {
 export function onConstruction(emit: (building: Structure) => void) {
   return useGame.subscribe(({ world }, before) => {
     if (
-      before.action.mode === 'build' &&
-      !before.action.moving &&
-      world.buildings.length === before.world.buildings.length + 1
+      (before.action.mode === 'wall' || (before.action.mode === 'build' && !before.action.moving)) &&
+      world.buildings !== before.world.buildings &&
+      world.buildings.length
     )
       emit(world.buildings.at(-1)!)
   })

@@ -1,7 +1,8 @@
 import { Color } from 'three'
 import { Batch, tau } from '../world/geometry.ts'
-import { random } from '../world/field.ts'
-import type { Tool } from './planning'
+import { random, height } from '../world/field.ts'
+import { transform, footprint, type Structure, type Tool } from './planning.ts'
+const ashlar = ['#b2a593', '#c4b598', '#a39b93', '#d6c6ab', '#bcb7ab']
 
 const timber = '#794122',
   oak = '#a46032',
@@ -311,6 +312,157 @@ class Workshop extends Batch {
     this.column(-2.14, 2.14, -1.68, 0.245, 0.27, 0.44, 7, '#eaa44d')
     this.column(-2.14, 2.55, -1.68, 0.53, 0.22, 0.3, 9, '#ffcc42')
   }
+  // Stone courses step with the terrain. The recessed core fills the joints.
+  wall(length = 4.5, rise: (x: number) => number = () => 0) {
+    const n = Math.max(1, Math.round(length / 1.1))
+    const step = length / n
+    for (let i = 0; i < n; i++) {
+      const x = -length / 2 + (i + 0.5) * step,
+        y = rise(x)
+      this.box(x, y + 0.85, 0, step, 3, 0.82, '#756d6a')
+      for (let row = 0; row < 5; row++) {
+        const color = ashlar[(row * 7 + i * 3 + Math.floor(i / 3)) % ashlar.length]
+        const level = y + row * 0.49 + 0.035
+        if (row % 2 && step > 0.63) {
+          for (const k of [-1, 1])
+            this.box(
+              x + (k * step) / 4,
+              level,
+              0,
+              step / 2 - 0.017,
+              0.471,
+              0.904,
+              k === 1 ? color : ashlar[(i + row) % 5],
+            )
+        } else this.box(x, level, 0, step - 0.018, 0.471, 0.91, color)
+      }
+      this.box(x, y + 2.32, 0, step, 0.14, 0.96, '#837976')
+      this.box(x, y + 2.48, 0, step - 0.01, 0.2, 1.08, '#e1cda8')
+      this.box(x, y + 2.8, 0, step * 0.58, 0.47, 0.93, ashlar[(i + 1) % 5])
+      this.box(x, y + 3.06, 0, step * 0.64, 0.12, 1.01, '#f5dfb9')
+    }
+  }
+  spire(x: number, y: number, r: number, h: number, colors: string[]) {
+    this.column(x, y - 0.15, 0, r * 1.01, r, 0.16, 4, dark)
+    for (let j = 0; j < 4; j++) {
+      const bottom = r * (1 - j / 4),
+        top = r * (0.75 - j / 4)
+      this.column(
+        x,
+        y + (j * h) / 4,
+        0,
+        bottom + 0.095,
+        top + 0.04,
+        h / 4 + 0.025,
+        4,
+        colors[(j + 1) % 4],
+      )
+    }
+    this.column(x, y + h, 0, 0.14, 0.035, 0.28, 7, gold)
+  }
+  lantern(x: number, y: number, z: number) {
+    this.box(x, y + 0.27, z, 0.085, 0.32, 0.08, dark)
+    this.box(x, y, z, 0.24, 0.32, 0.24, '#ffb724')
+    this.column(x, y - 0.12, z, 0.146, 0.146, 0.25, 8, new Color('#ffcb5b').multiplyScalar(2))
+    this.column(x, y + 0.16, z, 0.25, 0.09, 0.14, 6, '#354658')
+    this.column(x, y - 0.23, z, 0.12, 0.21, 0.09, 6, '#354658')
+  }
+  tower() {
+    this.foundation(0, 0, 2.95, 2.95)
+    this.box(0, 2.12, 0, 2.57, 4.14, 2.57, '#b3a998')
+    for (let i = 0; i < 9; i++) {
+      const y = 0.36 + i * 0.44
+      for (const s of [-1, 1])
+        for (const t of [-1, 1]) {
+          this.box(
+            s * 1.09,
+            y,
+            t * 1.09,
+            i % 2 ? 0.55 : 0.73,
+            0.422,
+            i % 2 ? 0.73 : 0.55,
+            ashlar[(i + (s + t) + 5) % 5],
+          )
+        }
+    }
+    for (const y of [0.46, 2.4, 4.04]) this.box(0, y, 0, 2.92, 0.16, 2.92, '#e4d1aa')
+    this.door(0, 1.29)
+    this.panel(0, 1.29)
+    for (const s of [-1, 1]) {
+      this.box(1.3 * s, 3.21, 0, 0.06, 0.8, 0.32, dark)
+      this.box(1.34 * s, 3.21, 0, 0.03, 0.62, 0.17, '#ffbd42')
+      this.box(0, 3.21, s * 1.3, 0.32, 0.8, 0.06, dark)
+      for (const t of [-1, 1]) {
+        this.box(s * 1.34, 5.08, t * 1.34, 0.18, 2.88, 0.18, timber)
+        this.box(s * 1.43, 3.99, t * 1.37, 0.17, 0.91, 0.17, oak, -s * 0.61)
+      }
+      for (const y of [4.67, 5.09, 6.17]) {
+        this.box(0, y, s * 1.35, 2.89, 0.13, 0.16, oak)
+        this.box(s * 1.35, y, 0, 0.16, 0.13, 2.89, oak)
+      }
+      for (const j of [-0.71, 0, 0.71]) {
+        this.box(j, 4.78, s * 1.35, 0.088, 0.72, 0.088, timber)
+        this.box(s * 1.35, 4.78, j, 0.088, 0.72, 0.088, timber)
+      }
+    }
+    this.box(0, 4.28, 0, 3.37, 0.25, 3.37, timber)
+    this.box(0, 4.44, 0, 3.44, 0.12, 3.44, oak)
+    this.pennant(0, 4.04, 1.79, 1.16)
+    this.lantern(1.32, 5.74, 1.5)
+    this.spire(0, 6.48, 2.55, 1.74, blue)
+    this.column(0, 8.28, 0, 0.043, 0.043, 0.99, 6, timber)
+    this.column(0, 9.23, 0, 0.087, 0, 0.16, 6, gold)
+    this.tri([0, 9.19, 0], [0, 8.62, 0], [1.35, 8.94, 0.15], '#f24b25')
+    this.tri([0, 8.62, 0], [1.35, 8.94, 0.15], [0.61, 8.88, 0.08], '#ffbc34')
+  }
+  gate() {
+    for (const sign of [-1, 1]) {
+      const x = sign * 1.74
+      this.foundation(x, 0, 1.12, 1.72)
+      this.box(x, 2, 0, 1.01, 3.8, 1.55, '#857b73')
+      for (let j = 0; j < 9; j++) {
+        this.box(x, j * 0.427 + 0.3, 0, 1.04, 0.414, 1.59, ashlar[(j * 3 + 1) % 5])
+      }
+      for (const y of [0.47, 2.21, 3.84]) this.box(x, y, 0, 1.19, 0.156, 1.76, '#e4cea9')
+      this.spire(x, 4.08, 1.42, 0.96, red)
+      for (const s of [-1, 1]) {
+        this.box(x, 2.94, s * 0.94, 0.13, 0.13, 0.53, timber)
+        this.lantern(x, 2.54, s * 1.08)
+        this.box(sign * 1.21, 1.2, s * 0.38, 0.085, 2.22, 0.68, oak)
+        for (const y of [0.55, 1.83]) this.box(sign * 1.16, y, s * 0.38, 0.067, 0.13, 0.68, dark)
+      }
+    }
+    // A real open tunnel, with a keystone and a lifted wooden grille.
+    const n = 11
+    for (let j = 0; j < n; j++) {
+      const angle = (Math.PI * (j + 0.5)) / n
+      const x = 1.42 * Math.cos(angle),
+        y = 2.14 + 1.42 * Math.sin(angle)
+      this.box(
+        x,
+        y,
+        0,
+        0.49,
+        j === 5 ? 0.58 : 0.44,
+        j === 5 ? 1.66 : 1.55,
+        j === 5 ? '#ffe1a3' : ashlar[(j * 3) % 5],
+        angle - Math.PI / 2,
+      )
+    }
+    for (let i = -5; i <= 5; i++) {
+      const x = i * 0.213
+      const y = 2.16 + Math.sqrt(1.21 ** 2 - x * x)
+      this.box(x, (y + 3.84) / 2, 0, 0.215, 3.84 - y, 1.26, '#98897c')
+      this.box(x, y - 0.09, 0, 0.095, 0.52, 0.105, dark)
+    }
+    this.box(0, 3.81, 0, 2.65, 0.22, 1.54, timber)
+    for (let j = -1; j <= 1; j++) {
+      this.box(j * 0.89, 3.98, 0, 0.875, 0.21, 1.52, '#d7c3a6')
+      this.box(j * 0.89, 4.26, 0, 0.47, 0.42, 1.34, ashlar[j + 2])
+      this.box(j * 0.89, 4.5, 0, 0.54, 0.1, 1.46, '#f1dbb5')
+    }
+    this.pennant(0, 3.93, 0.91, 0.94)
+  }
   road() {
     const rand = random(733)
     const curve = (t: number) => 1.2 * Math.sin(t * 5.7 - 2.85)
@@ -342,5 +494,14 @@ export function modelGeometry(kind: Tool, closed = true) {
   const b = new Workshop()
   if (kind === 'cottage' || kind === 'manor') b.house(kind === 'manor', closed)
   else b[kind]()
+  return b.geometry()
+}
+
+export function wallGeometry(item: Structure) {
+  const b = new Workshop()
+  b.wall(footprint(item).width, (x) => {
+    const p = transform(item, item.rotation, x, 0)
+    return height(p.x, p.z) - 0.1
+  })
   return b.geometry()
 }

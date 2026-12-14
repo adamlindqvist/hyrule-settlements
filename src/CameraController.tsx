@@ -2,7 +2,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef } from 'react'
 import { PerspectiveCamera, Vector3 } from 'three'
 import { height, lerp } from './world/field'
-import { viewPose } from './view'
+import { viewPose, roof } from './view'
 import { bindInput, home, orbit, pan, target } from './input'
 import { useGame, connectStorage, scheduleSave } from './store'
 
@@ -74,13 +74,7 @@ export function CameraController() {
           ? selection.scale * (selection.kind === 'Boulder' ? 1.31 : 5.97)
           : selection.kind === 'road'
             ? 0.4
-            : selection.kind === 'farm'
-              ? 2.9
-              : selection.kind === 'well'
-                ? 3.6
-                : selection.kind === 'manor'
-                  ? 6.5
-                  : 5
+            : roof[selection.kind]
       const p = markerPoint.current.set(sx, height(sx, sz) + lift, sz).project(camera)
       marker.style.visibility = p.z > 1 || p.z < 0 ? 'hidden' : 'visible'
       marker.style.transform =

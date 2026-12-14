@@ -1,6 +1,6 @@
 import {
   bridgeSections,
-  catalog,
+  footprint,
   footing,
   nearby,
   transform,
@@ -27,7 +27,16 @@ export function legacyView(c: Omit<View, 'fov'>): View {
   return { ...c, pitch, distance: (c.distance * Math.sin(c.pitch)) / Math.sin(pitch), fov: home.fov }
 }
 
-const roof = { cottage: 5, manor: 6.5, well: 3.6, farm: 3, forge: 4.8 }
+export const roof = {
+  wall: 3.1,
+  tower: 9.1,
+  gate: 5.2,
+  cottage: 5,
+  manor: 6.5,
+  well: 3.6,
+  farm: 3,
+  forge: 4.8,
+}
 const tops = new WeakMap<Structure, number>()
 
 // Only lift the eye locally when it's actually crossing an obstacle. Never
@@ -48,11 +57,16 @@ export function viewPose(view: View, focusY: number, world: World) {
   }
   if (y < base + 11) {
     for (const b of world.buildings) {
-      if (Math.abs(b.x - x) > 8 || Math.abs(b.z - z) > 8) continue
+      const range = b.kind === 'wall' ? footprint(b).width / 2 + 4 : 8
+      if (Math.abs(b.x - x) > range || Math.abs(b.z - z) > range) continue
       const local = transform({ x: 0, z: 0 }, -b.rotation, x - b.x, z - b.z)
-      const plot = catalog[b.kind]
+      const plot = footprint(b)
       const gap = Math.max(Math.abs(local.x) - plot.width / 2, Math.abs(local.z) - plot.depth / 2)
       if (gap > 3) continue
+      if (b.kind === 'wall') {
+        y = Math.max(y, base + (roof.wall - 0.4) * (1 - smooth(0.35, 3, gap)))
+        continue
+      }
       if (!tops.has(b)) tops.set(b, footing(b).top + roof[b.kind] + 0.4)
       y = Math.max(y, base + (tops.get(b)! - base) * (1 - smooth(0.35, 3, gap)))
     }

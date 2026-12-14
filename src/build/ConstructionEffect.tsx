@@ -4,7 +4,7 @@ import { Color, InstancedMesh, MeshBasicMaterial, Object3D, Vector3 } from 'thre
 import { onConstruction, useGame } from '../store'
 import { height, random, smooth } from '../world/field'
 import { Batch, tau, type Point } from '../world/geometry'
-import { catalog, transform, type Structure } from './planning'
+import { footprint, transform, type Structure } from './planning'
 
 const puffs = 36
 const glints = 12
@@ -31,7 +31,7 @@ function gleam() {
 }
 
 function burst(building: Structure) {
-  const { width, depth } = catalog[building.kind]
+  const { width, depth } = footprint(building)
   const rand = random(Math.floor(building.x * 431 + building.z * 317))
   const size = Math.min(1.15, Math.sqrt(width * depth) / 4)
   // Distribute pairs of large and small clouds along the rotated foundation.

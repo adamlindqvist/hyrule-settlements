@@ -17,6 +17,7 @@ import { figure, type Part } from './figures'
 import { population, sample, type Routine } from './routines'
 
 const parts: Part[] = [
+  'guard',
   'local',
   'baker',
   'farmer',

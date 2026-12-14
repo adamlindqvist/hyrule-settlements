@@ -9,6 +9,7 @@ const skin = '#ffbb7a',
   fur = '#cc6522',
   wool = '#fffae5'
 const coats = {
+  guard: '#255ca1',
   farmer: '#4e992d',
   smith: '#593335',
   local: '#1381b8',
@@ -54,6 +55,10 @@ function villager(b: Batch, role: keyof typeof coats) {
   } else if (role === 'carrier' || role === 'baker') {
     b.column(0, 0.9, -0.04, 0.325, 0.19, 0.19, 8, role === 'carrier' ? coat : cream)
     b.column(0, 0.63, -0.27, 0.095, 0.126, 0.3, 7, hair)
+  } else if (role === 'guard') {
+    b.column(0, 0.87, 0, 0.355, 0.28, 0.24, 8, '#546580')
+    b.column(0, 0.89, 0, 0.36, 0.36, 0.063, 8, brass)
+    b.column(0, 1.08, 0, 0.12, 0.062, 0.18, 7, '#e24826', 0, -0.17)
   } else if (hat) {
     const color = role === 'farmer' ? '#ffca4c' : '#c56831'
     b.column(0, 0.89, 0, 0.46, 0.34, 0.072, 10, color)

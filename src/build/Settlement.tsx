@@ -4,9 +4,11 @@ import { BufferGeometry, EdgesGeometry, DoubleSide, Group, InstancedMesh, Object
 import { useGame } from '../store'
 import { height } from '../world/field'
 import { roadMesh } from './roads'
-import { modelGeometry } from './models'
+import { modelGeometry, wallGeometry } from './models'
 import {
   catalog,
+  wallRuns,
+  splitWall,
   footing,
   hasBridge,
   roadProfile,
@@ -161,13 +163,107 @@ function RoadPreview() {
   )
 }
 
+function Wall({
+  item,
+  selected,
+  preview,
+  invalid,
+}: {
+  item: Structure
+  selected?: boolean
+  preview?: boolean
+  invalid?: boolean
+}) {
+  // Earlier spans keep the same coordinates while the last endpoint moves.
+  const { x, z, rotation, length } = item
+  const geo = useMemo(
+    () => wallGeometry({ x, z, rotation, length, id: '', kind: 'wall' }),
+    [x, z, rotation, length],
+  )
+  useEffect(() => () => geo.dispose(), [geo])
+  return (
+    <mesh
+      name={preview ? 'placement' : undefined}
+      geometry={geo}
+      position={[item.x, 0, item.z]}
+      rotation-y={item.rotation}
+      userData={preview ? {} : { item }}
+      castShadow={!preview}
+      receiveShadow
+    >
+      {preview ? (
+        <meshLambertMaterial
+          transparent
+          opacity={0.75}
+          side={DoubleSide}
+          color={invalid ? '#ff5140' : '#a7f060'}
+        />
+      ) : (
+        <meshLambertMaterial vertexColors side={DoubleSide} emissive={selected ? '#744700' : 'black'} />
+      )}
+    </mesh>
+  )
+}
+
+function Walls({
+  walls,
+  selected,
+  moving,
+}: {
+  walls: Structure[]
+  selected?: string | number
+  moving?: string | null
+}) {
+  const insert = useGame((s) =>
+    s.action.mode === 'build' &&
+    !s.action.problem &&
+    (s.action.kind === 'tower' || s.action.kind === 'gate')
+      ? s.action.preview
+      : null,
+  )
+  return (
+    <>
+      {walls.map((wall) => {
+        if (wall.id === moving) return null
+        const cut = insert && splitWall(wall, insert)
+        if (cut) return cut.map((piece) => <Wall key={piece.id} item={piece} />)
+        return <Wall key={wall.id} item={wall} selected={selected === wall.id} />
+      })}
+    </>
+  )
+}
+
+function WallPreview() {
+  const action = useGame((s) =>
+    s.action.mode === 'wall' || (s.action.mode === 'build' && s.action.kind === 'wall')
+      ? s.action
+      : null,
+  )
+  if (!action) return null
+  if (action.mode === 'build')
+    return action.preview && <Wall item={action.preview} preview invalid={!!action.problem} />
+  return (
+    <>
+      {wallRuns(action.points).map((run) => (
+        <Wall key={run.id} item={run} preview invalid={!!action.problem} />
+      ))}
+      {action.points.map(({ x, z }, i) => (
+        <mesh key={i} position={[x, height(x, z) + (action.points.length === 1 ? 0.25 : 3.18), z]}>
+          <cylinderGeometry args={[0.26, 0.31, 0.24, 10]} />
+          <meshBasicMaterial color={action.problem ? '#ff4c34' : '#fff4c4'} />
+        </mesh>
+      ))}
+    </>
+  )
+}
+
 function Chimneys({ buildings, moving }: { buildings: Structure[]; moving?: string | null }) {
   const plumes = useRef<InstancedMesh>(null!)
   const puff = useMemo(() => new Object3D(), [])
   const stacks = useMemo(
     () =>
       buildings.flatMap((b) => {
-        if (b.id === moving || b.kind === 'well' || b.kind === 'farm') return []
+        if (b.id === moving || !['cottage', 'manor', 'forge'].includes(b.kind)) return []
         const [x, y, z] =
           b.kind === 'forge'
             ? [0.93, 4.51, -0.76]
@@ -229,8 +325,15 @@ export function Settlement() {
       {world.roads.map((road) => (
         <RoadStrip key={road.id} points={road.points} item={road} selected={selected === road.id} />
       ))}
+      <Walls
+        walls={world.buildings.filter((b) => b.kind === 'wall')}
+        moving={moving}
+        selected={selected}
+      />
+      <WallPreview />
       {world.buildings.map(
         (b) =>
+          b.kind !== 'wall' &&
           b.id !== moving && (
             <Building
               key={b.id}
@@ -240,7 +343,7 @@ export function Settlement() {
             />
           ),
       )}
-      {kind && <BuildingPreview key={kind} geometry={models[kind]} />}
+      {kind && kind !== 'wall' && <BuildingPreview key={kind} geometry={models[kind]} />}
       <Chimneys buildings={world.buildings} moving={moving} />
       <ConstructionEffect />
       <RoadPreview />

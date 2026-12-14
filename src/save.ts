@@ -18,6 +18,7 @@ function validWorld(w: World) {
     w.buildings.every(
       (b) =>
         Object.hasOwn(catalog, b.kind) &&
+        (b.kind !== 'wall' || (Number.isFinite(b.length) && b.length! > 0 && b.length! <= 3 * LIMIT)) &&
         validPoint(b) &&
         Number.isFinite(b.rotation) &&
         typeof b.id === 'string',

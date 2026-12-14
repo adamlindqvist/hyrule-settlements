@@ -24,7 +24,7 @@ Run `npm test` to check gestures, placement rules, editing, roads and persistenc
 
 Choose **Mur** and drag on the ground or tap successive corners. Tap near the starting point to close the perimeter. The undo arrow takes back the last point. Confirm once to build the entire line, then select individual sections to move, rotate or remove them.
 
-With **Fäst på**, drag **Vakttorn** to a wall or corner, or **Port** to a straight section of wall or a dirt road. Confirm to cut the opening. Undo restores the previous wall. A lookout patrols the platform in each tower. The gate stays open so villagers and dogs can follow **Grusväg** through the arch.
+With **Fäst på**, drag **Vakttorn** to a wall or corner, or **Port** to a straight section of wall or a dirt road. Confirm to cut the opening. Undo restores the previous wall. A lookout patrols the platform in each tower. The oak doors swing open automatically for approaching villagers and animals from either side. They close after the last one passes. Draw **Grusväg** through the arch to bring travelers to the gate.
 
 [View the watchtowers and gate](docs/fortifications.png)
 

@@ -428,11 +428,9 @@ class Workshop extends Batch {
       for (const s of [-1, 1]) {
         this.box(x, 2.94, s * 0.94, 0.13, 0.13, 0.53, timber)
         this.lantern(x, 2.54, s * 1.08)
-        this.box(sign * 1.21, 1.2, s * 0.38, 0.085, 2.22, 0.68, oak)
-        for (const y of [0.55, 1.83]) this.box(sign * 1.16, y, s * 0.38, 0.067, 0.13, 0.68, dark)
       }
     }
-    // A real open tunnel, with a keystone and a lifted wooden grille.
+    // The fixed grille ends above the swing of the two oak leaves.
     const n = 11
     for (let j = 0; j < n; j++) {
       const angle = (Math.PI * (j + 0.5)) / n
@@ -453,8 +451,9 @@ class Workshop extends Batch {
       const x = i * 0.213
       const y = 2.16 + Math.sqrt(1.21 ** 2 - x * x)
       this.box(x, (y + 3.84) / 2, 0, 0.215, 3.84 - y, 1.26, '#98897c')
-      this.box(x, y - 0.09, 0, 0.095, 0.52, 0.105, dark)
+      this.box(x, (y + 2.26) / 2, -0.56, 0.07, y - 2.26, 0.095, timber)
     }
+    this.box(0, 2.32, -0.56, 2.5, 0.14, 0.16, dark)
     this.box(0, 3.81, 0, 2.65, 0.22, 1.54, timber)
     for (let j = -1; j <= 1; j++) {
       this.box(j * 0.89, 3.98, 0, 0.875, 0.21, 1.52, '#d7c3a6')
@@ -503,5 +502,24 @@ export function wallGeometry(item: Structure) {
     const p = transform(item, item.rotation, x, 0)
     return height(p.x, p.z) - 0.1
   })
+  return b.geometry()
+}
+
+// Local origin is the hinge. Mirror the same leaf for the other pillar.
+export function gateLeafGeometry() {
+  const b = new Batch()
+  b.box(0.58, 0.79, 0, 1.16, 2.85, 0.085, dark)
+  for (let i = 0; i < 5; i++) {
+    b.box((i + 0.5) * 0.232, 0.79, 0, 0.221, 2.85, 0.13, i % 2 ? '#a25026' : '#be7135')
+  }
+  for (const side of [-1, 1]) {
+    for (const y of [0.38, 1.91]) {
+      b.box(0.575, y, side * 0.084, 1.15, 0.152, 0.07, '#404052')
+      for (const x of [0.12, 0.54, 1.02]) b.box(x, y, side * 0.13, 0.068, 0.068, 0.04, gold)
+    }
+    b.box(0.54, 1.14, side * 0.082, 0.14, 1.69, 0.06, timber, -0.51)
+    b.box(0.974, 1.11, side * 0.087, 0.217, 0.217, 0.07, '#404052', Math.PI / 4)
+    b.box(0.974, 1.11, side * 0.15, 0.128, 0.128, 0.093, gold)
+  }
   return b.geometry()
 }

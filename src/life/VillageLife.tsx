@@ -1,6 +1,8 @@
 import { useFrame } from '@react-three/fiber'
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import {
+  type BufferGeometry,
+  type Mesh,
   CircleGeometry,
   DoubleSide,
   InstancedMesh,
@@ -10,9 +12,10 @@ import {
   Object3D,
 } from 'three'
 import { useGame } from '../store'
-import { doorGeometry } from '../build/models'
-import { distance } from '../build/planning'
+import { doorGeometry, gateLeafGeometry } from '../build/models'
+import { distance, footing, transform, type Structure } from '../build/planning'
 import { smooth } from '../world/field'
+import { advanceGate } from './gates'
 import { figure, type Part } from './figures'
 import { population, sample, type Routine } from './routines'
 
@@ -95,8 +98,12 @@ function createCast(capacity: number) {
     mesh.setMatrixAt(mesh.count++, pose.matrix)
     return pose.matrix
   }
-  function draw(person: Routine, time: number, camera: { x: number; y: number; z: number }) {
-    const p = sample(person, time)
+  function draw(
+    person: Routine,
+    p: ReturnType<typeof sample>,
+    time: number,
+    camera: { x: number; y: number; z: number },
+  ) {
     if (person.role === 'local' || person.role === 'baker') {
       const swing =
         p.activity === 'inside'
@@ -201,28 +208,93 @@ function createCast(capacity: number) {
   }
 }
 
+type Visitors = ReturnType<typeof sample>[]
+
+function GateDoors({
+  item,
+  visitors,
+  geometry,
+}: {
+  item: Structure
+  visitors: Visitors
+  geometry: BufferGeometry
+}) {
+  const selected = useGame((s) => s.selection?.id === item.id)
+  const left = useRef<Mesh>(null!),
+    right = useRef<Mesh>(null!)
+  const motion = useRef({ progress: 0, hold: 0 })
+  const floor = useMemo(() => Math.max(0, footing(item).top) - 0.1, [item])
+  useFrame((_, dt) => {
+    const swing = advanceGate(motion.current, item, floor, visitors, dt)
+    left.current.rotation.y = item.rotation - swing
+    right.current.rotation.y = item.rotation + swing
+  })
+  // Keep the leaves pickable as part of the gate, including while moving.
+  return (
+    <>
+      {sides.map((side) => {
+        const hinge = transform(item, item.rotation, side * 1.17, -0.56)
+        return (
+          <mesh
+            key={side}
+            ref={side < 0 ? left : right}
+            geometry={geometry}
+            scale-x={-side}
+            position={[hinge.x, floor, hinge.z]}
+            userData={{ item }}
+            receiveShadow
+          >
+            <meshLambertMaterial
+              vertexColors
+              side={DoubleSide}
+              emissive={selected ? '#744700' : 'black'}
+            />
+          </mesh>
+        )
+      })}
+    </>
+  )
+}
+
 export function VillageLife() {
   const world = useGame((s) => s.world)
   const moving = useGame((s) => (s.action.mode === 'build' ? s.action.moving : null))
   const people = useMemo(() => population(world), [world])
+  const gates = useMemo(
+    () => world.buildings.filter((b) => b.kind === 'gate' && b.id !== moving),
+    [world.buildings, moving],
+  )
+  const leaf = useMemo(gateLeafGeometry, [])
+  useEffect(() => () => leaf.dispose(), [leaf])
+  const visitors = useMemo<Visitors>(() => [], [])
   const capacity = 2 ** Math.ceil(Math.log2(Math.max(8, people.length)))
   const cast = useMemo(() => createCast(capacity), [capacity])
   useEffect(() => () => cast.dispose(), [cast])
   useFrame(({ clock, camera }) => {
     for (const mesh of cast.meshes) mesh.count = 0
-    for (const person of people)
-      if (person.owner !== moving) cast.draw(person, clock.elapsedTime, camera.position)
+    visitors.length = 0
+    for (const person of people) {
+      if (person.owner === moving) continue
+      const pose = sample(person, clock.elapsedTime)
+      if (gates.length && pose.activity !== 'inside') visitors.push(pose)
+      cast.draw(person, pose, clock.elapsedTime, camera.position)
+    }
     cast.drawDoors(people, moving)
     for (const mesh of cast.meshes) {
       mesh.visible = mesh.count > 0
       if (mesh.visible) mesh.instanceMatrix.needsUpdate = true
     }
-  })
+  }, -1) // Sample once before the gate animations read this frame's positions.
   return (
-    <group>
-      {cast.meshes.map((mesh) => (
-        <primitive key={mesh.uuid} object={mesh} />
+    <>
+      {gates.map((item) => (
+        <GateDoors key={item.id} item={item} visitors={visitors} geometry={leaf} />
       ))}
-    </group>
+      <group>
+        {cast.meshes.map((mesh) => (
+          <primitive key={mesh.uuid} object={mesh} />
+        ))}
+      </group>
+    </>
   )
 }

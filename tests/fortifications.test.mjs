@@ -104,10 +104,16 @@ test('gates align across existing roads, with room for traffic but no walls thro
   assert.equal(checkWall(game().world, [end, point(-1, -11)]), '')
   assert.ok(checkWall({ ...emptyWorld(), buildings: [gate] }, [point(-1, -11), point(-1, -2)]))
 })
-test('walls reject water, trees, occupied sites, crossings and doubled-back segments', () => {
+test('long walls clear trees and rocks at both ends in a single undoable edit', () => {
+  const before = game().world
+  build('wall', point(-12.4, 1), point(6, 1))
+  assert.equal(game().world.removed.length, 2)
+  game().undo()
+  assert.equal(game().world, before)
+})
+test('walls reject water, occupied sites, crossings and doubled-back segments', () => {
   const w = emptyWorld()
   assert.match(checkWall(w, [point(9, -6), point(25, -6)]), /fast mark/)
-  assert.match(checkWall(w, [point(-12.4, 1), point(6, 1)]), /träd/)
   assert.ok(checkWall(w, [point(-5, -8), point(2, -3), point(-5, -3), point(2, -8)]))
   assert.ok(checkWall(w, [left, right, left]))
   build('wall', left, right)

@@ -1,6 +1,7 @@
 import { useGame } from '../store'
 import { camps, campRadius } from './camps'
-import { features, roadProfile, contains, type World } from '../build/planning'
+import { buildingClearing, features, roadProfile, contains, wallRuns, type World } from '../build/planning'
+import { useShallow } from 'zustand/react/shallow'
 import { useEffect, useMemo, useLayoutEffect } from 'react'
 import { useFrame } from '@react-three/fiber'
 import {
@@ -201,10 +202,19 @@ function grassMask(grass: ReturnType<typeof meadow>, world: World) {
 
 export function Vegetation() {
   const world = useGame((s) => s.world)
+  // Keep the ghost visible and grabbable through trees. Only confirmation
+  // changes the saved landscape, so moving away or cancelling restores them.
+  const clearing = useGame(useShallow(({ world, action }) => {
+    if (action.mode === 'build' && action.preview && !action.problem)
+      return buildingClearing(world, [action.preview])
+    if (action.mode === 'wall' && !action.problem)
+      return buildingClearing(world, wallRuns(action.points))
+    return []
+  }))
   const trees = useMemo(() => grove(features(world.seed)), [world.seed])
   const grass = useMemo(meadow, [])
   useLayoutEffect(() => {
-    const removed = new Set(world.removed)
+    const removed = new Set([...world.removed, ...clearing])
     const hidden = new Matrix4().makeTranslation(0, -500, 0)
     for (const tree of trees) {
       tree.instanceMatrix.array.set(tree.userData.base)
@@ -213,7 +223,7 @@ export function Vegetation() {
       })
       tree.instanceMatrix.needsUpdate = true
     }
-  }, [trees, world.removed])
+  }, [trees, world.removed, clearing])
   useLayoutEffect(() => grassMask(grass, world), [grass, world])
   useEffect(
     () => () => {

@@ -18,7 +18,8 @@ const straw = ['#d68516', '#f5b22d', '#ffcb43', '#e69623']
 // All buildings face local +Z, with the highest point of the plot at y=0.
 class Workshop extends Batch {
   foundation(x: number, z: number, w: number, d: number) {
-    this.box(x, -0.45, z, w, 1.35, d, '#796e60')
+    // Keep the upper edge in place and extend the footing into sloping ground.
+    this.box(x, -0.6, z, w, 1.65, d, '#796e60')
     const n = Math.ceil(w / 0.65)
     for (let i = 0; i < n; i++)
       for (const side of [-1, 1]) {

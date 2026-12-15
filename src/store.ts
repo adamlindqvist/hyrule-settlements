@@ -2,9 +2,10 @@ import { create } from 'zustand'
 import { clearBuiltCamps } from './world/camps.ts'
 import {
   align,
+  freePlot,
   checkRoad,
   roadClearing,
-  harborClearing,
+  buildingClearing,
   boatCount,
   berths,
   checkWall,
@@ -15,7 +16,8 @@ import {
   distance,
   emptyWorld,
   inspect,
-  snapWaypoint,
+  extendRoad,
+  resizeDoorsteps,
   type RoadWidth,
   type World,
   type Item,
@@ -89,7 +91,7 @@ export const useGame = create<State>((set, get) => {
       const raw = { x: p.x, z: p.z }
       const original = { ...raw, kind: action.kind, id: action.moving ?? '', rotation: action.angle }
       const moved = action.moving && world.buildings.find((o) => o.id === action.moving)
-      const model = moved && moved.kind === 'wall' ? { ...original, length: moved.length } : original
+      const model = moved ? { ...moved, ...original } : original
       const preview = snap ? align(world, model) : model
       set({
         action: {
@@ -116,10 +118,8 @@ export const useGame = create<State>((set, get) => {
       const fixed = action.checkpoints.at(-1) ?? 1
       if (drag && points.length > fixed && distance(points.at(-2)!, points.at(-1)!) < 1.2)
         points.pop()
-      const point = snap ? snapWaypoint(world, p, action.width) : p
-      if (points.length && distance(points.at(-1)!, point) < 0.35) return
-      points.push(point)
-      set({ action: { ...action, points, problem: checkRoad(world, points, action.width) } })
+      const next = extendRoad(world, points, p, snap, action.width)
+      if (next) set({ action: { ...action, ...next } })
     }
   }
   return {
@@ -157,16 +157,17 @@ export const useGame = create<State>((set, get) => {
       set({ action: { ...action, checkpoints, samples: undefined } })
     },
     rotate: (by) => {
-      const { world, action } = get()
+      const { world, action, snap } = get()
       if (action.mode !== 'build') return
       const angle = (action.preview?.rotation ?? action.angle) + by
-      const preview = action.preview ? { ...action.preview, rotation: angle } : null
+      const rotated = action.preview ? { ...action.preview, rotation: angle } : null
+      const preview = rotated && snap ? freePlot(world, rotated) : rotated
       set({
         action: {
           ...action,
           angle,
           preview,
-          snapped: false,
+          snapped: preview !== rotated,
           problem: preview ? inspect(world, preview) : '',
         },
       })
@@ -177,9 +178,10 @@ export const useGame = create<State>((set, get) => {
       if (action.mode === 'build' && action.raw) position(action.raw)
     },
     setRoadWidth: (width) => {
-      const { world, action, selection } = get()
+      const { world, action, selection, snap } = get()
       if (action.mode === 'road') {
-        set({ action: { ...action, width, problem: checkRoad(world, action.points, width) } })
+        const points = snap ? resizeDoorsteps(world, action.points, action.width, width) : action.points
+        set({ action: { ...action, points, width, problem: checkRoad(world, points, width) } })
       } else if (selection?.kind === 'road') {
         set({
           action: width === (selection.width ?? 1)
@@ -200,12 +202,16 @@ export const useGame = create<State>((set, get) => {
           return pieces ? pieces.map((piece) => ({ ...piece, id: id() })) : [o]
         })
         if (!action.moving) buildings.push({ ...b, id: id() })
-        const cleared = harborClearing(world, b)
+        const cleared = buildingClearing(world, [b])
         commit({ buildings, ...(cleared.length && { removed: [...world.removed, ...cleared] }) })
       } else if (action.mode === 'wall') {
         if (action.points.length < 2 || checkWall(world, action.points)) return
         const runs = wallRuns(action.points).map((wall) => ({ ...wall, id: id() }))
-        commit({ buildings: [...world.buildings, ...runs] })
+        const cleared = buildingClearing(world, runs)
+        commit({
+          buildings: [...world.buildings, ...runs],
+          ...(cleared.length && { removed: [...world.removed, ...cleared] }),
+        })
       } else {
         const width = action.width ?? 1
         const original = action.mode === 'resize' && selection?.kind === 'road' ? selection : null

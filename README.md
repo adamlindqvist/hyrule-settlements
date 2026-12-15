@@ -15,9 +15,9 @@ Run `npm test` to check gestures, placement rules, editing, roads and persistenc
 ## Build a village
 
 1. Drag a house, blacksmith, well or farm from the bottom toolbar onto the meadow. The preview follows your finger or pointer. Release to adjust it, or drag back onto the toolbar to cancel. A short tap on a thumbnail previews the building at the camera's focus. Use the curved arrows to turn it in 22.5° steps.
-2. A green footprint indicates a valid site. The marker on the front shows the entrance. A red preview explains what's in the way. Cancel to select and remove individual trees or rocks. The checkmark confirms placement.
+2. A green footprint indicates a valid site. The marker on the front shows the entrance. Buildings can stand on gentle slopes. A red preview explains what's in the way. Trees and rocks under a valid building or wall preview disappear temporarily. Confirm with the checkmark to clear the site and build. Cancel restores the scenery, and Undo after building restores the whole previous scene.
 3. Choose **Grusväg** and pick **Stig** (0.6×), **Grusväg** (1×) or **Landsväg** (2×). Press and drag to paint a path. You can change its width until you confirm. Release and drag again to continue from the last endpoint. Undo (Ctrl/⌘ Z) removes one stroke at a time. Confirm to finish.
-4. With **Snap on**, buildings align to roads and nearby fronts. When drawing a road, drag past a building's entrance or near an existing road to connect to it. Switch snapping off for free placement.
+4. With **Fäst på**, buildings align to roads and nearby fronts. If a plot is occupied, the preview looks for free space nearby. Tap the same house again after building to try the space beside it. Draw past entrances to connect a road to them, even with a quick swipe. Switch to **Fäst av** for exact placement.
 5. Select a building to move, rotate or demolish it. Select a road to preview a different width along its entire length, including bridges. Confirm a green preview or cancel to keep the original width. You can also remove roads, trees and boulders. Undo reverses the most recent change.
 
 Overlapping dirt roads share a continuous surface. Turn **Fäst** off to paint slightly overlapping strokes side by side for a square or a wider stretch. Tap the same spot again to cycle through the roads at a junction. Each road keeps its own width and can be removed separately.
@@ -40,7 +40,7 @@ Villagers and dogs use the deck. Select either the bridge or its approach to rem
 
 ## Harbour and fishing boats
 
-Drag **Hamn** to a riverbank. With **Fäst på**, the smokehouse turns its back to the river and settles on the waterline, with the jetty reaching straight out into deep water. Rocks and trees on the quay and jetty are cleared when you confirm. The jetty must reach deep water, and it cannot cross a bridge or come too close to another jetty.
+Drag **Hamn** near the river. With **Fäst på**, the preview finds a nearby stretch of open shoreline and turns the jetty towards deep water. Rocks and trees on the quay and jetty are cleared when you confirm. The jetty must reach deep water, and it cannot cross a bridge or come too close to another jetty.
 
 Select a harbour and use **− / +** to choose its fishing boats. Two boats tie up at the jetty head, and up to two more lie at anchor beside it where the river is wide enough. Each boat carries a seated fisher who casts a rod at the fishing spot. Each boat leaves its mooring, sails up- or downstream to its own fishing spot, stays a while and rows back. Boats turn before bridges and other jetties. A fishmonger carries the catch from the jetty head to the smokehouse. Undo reverses a change in the number of boats.
 

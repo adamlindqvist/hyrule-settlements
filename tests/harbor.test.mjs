@@ -2,7 +2,7 @@ import { test, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { useGame, flushSave } from '../src/store.ts'
 import { readSave } from '../src/save.ts'
-import { checkRoad, emptyWorld, inspect, pier, mooring, boatCount, berths, DECK, MAX_BOATS } from '../src/build/planning.ts'
+import { checkRoad, distance, emptyWorld, inspect, pier, mooring, boatCount, berths, DECK, MAX_BOATS } from '../src/build/planning.ts'
 import { fleet } from '../src/life/fleet.ts'
 import { population, sample } from '../src/life/routines.ts'
 import { bank, channel } from '../src/world/field.ts'
@@ -39,6 +39,30 @@ test('a harbour snaps to the bank with its jetty reaching into deep water', () =
   game().cancel()
   // Facing inland it is refused as well.
   assert.match(inspect(game().world, { ...b, id: 'x', rotation: b.rotation + Math.PI }), /\S/)
+})
+
+test('dropping in the river finds open shoreline, even when the nearest site is occupied', () => {
+  const river = { x: channel(10), z: 10 }
+  const first = buildHarbor(river)
+  const second = buildHarbor(river)
+  assert.ok(distance(first, second) > 4)
+  for (const b of [first, second]) {
+    assert.ok(distance(b, river) <= 7)
+    assert.equal(inspect(game().world, b), '')
+  }
+  game().undo()
+  assert.deepEqual(game().world.buildings, [first])
+})
+
+test('harbours reach the bank from inland and respect manual placement', () => {
+  const inland = { x: 12, z: 10 }
+  game().choose('harbor')
+  game().position(inland)
+  assert.equal(game().action.problem, '')
+  assert.ok(distance(game().action.preview, inland) > 4)
+  game().toggleSnap()
+  assert.equal(distance(game().action.preview, inland), 0)
+  assert.ok(game().action.problem)
 })
 
 test('a bridge may not cross a jetty, and a second jetty keeps its distance', () => {

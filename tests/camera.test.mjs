@@ -2,7 +2,7 @@ import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { BoxGeometry, DoubleSide, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene } from 'three'
 import { modelGeometry } from '../src/build/models.ts'
-import { footing } from '../src/build/planning.ts'
+import { footing, overlap } from '../src/build/planning.ts'
 import { bindInput, home, orbit, pan, reset, target, zoom } from '../src/input.ts'
 import { cameraFloor, height, LIMIT, landscape, WORLD_SEED } from '../src/world/field.ts'
 import { useGame } from '../src/store.ts'
@@ -248,10 +248,14 @@ test('drag from a thumbnail previews while held, release waits for confirmation'
   assert.equal(game().world.buildings.length, 1)
   grabThumbnail('well')
   pointer('move', 1, 620, 410)
-  assert.match(game().action.problem, /byggnad/)
+  assert.equal(game().action.problem, '')
+  const well = game().action.preview
+  assert.ok(!overlap(well, game().world.buildings[0]))
   pointer('up', 1, 620, 410)
-  game().confirm()
   assert.equal(game().world.buildings.length, 1)
+  game().confirm()
+  assert.equal(game().world.buildings.length, 2)
+  assert.deepEqual(game().world.buildings[1], { ...well, id: game().world.buildings[1].id })
 })
 test('dropping on the palette, in the sky or losing touch cancels the draft', () => {
   const game = useGame.getState
@@ -267,6 +271,22 @@ test('dropping on the palette, in the sky or losing touch cancels the draft', ()
     assert.equal(game().action.mode, 'explore')
     assert.equal(game().history.length, 0)
   }
+})
+test('a second tap on the cottage thumbnail puts the preview beside the first house', () => {
+  const game = useGame.getState
+  grabThumbnail('cottage')
+  pointer('up', 1, 350, 750)
+  game().confirm()
+  const first = game().world.buildings[0]
+  grabThumbnail('cottage')
+  pointer('up', 1, 350, 750)
+  const { preview, problem } = game().action
+  assert.equal(problem, '')
+  assert.equal(preview.z, first.z)
+  assert.ok(!overlap(first, preview))
+  assert.equal(game().world.buildings.length, 1)
+  game().cancel()
+  assert.deepEqual(game().world.buildings, [first])
 })
 test('short tap previews at focus and pinch during pickup preserves the plot', () => {
   const game = useGame.getState

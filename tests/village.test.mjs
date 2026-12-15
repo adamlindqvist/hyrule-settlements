@@ -69,9 +69,12 @@ test('a road can pass behind the farm and reach three entrances in the opening v
   game().confirm()
   const { roads, buildings } = game().world
   assert.equal(roads.length, 1)
-  assert.equal(roads[0].points.length, 5)
-  for (const [i, b] of buildings.slice(0, 3).entries()) {
-    assert.ok(distance(roads[0].points[i * 2], entrance(b, halfPath + 0.07)) < 0.01)
-  }
+  // Nearby touch samples can merge into one entrance waypoint.
+  const indices = buildings.slice(0, 3).map((b) =>
+    roads[0].points.findIndex((p) => distance(p, entrance(b, halfPath + 0.07)) < 0.01),
+  )
+  assert.equal(indices[0], 0)
+  assert.ok(indices[0] < indices[1] && indices[1] < indices[2])
+  assert.equal(indices[2], roads[0].points.length - 1)
   unbind()
 })

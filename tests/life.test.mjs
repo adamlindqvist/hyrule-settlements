@@ -10,13 +10,12 @@ import {
   transform,
   walkable,
 } from '../src/build/planning.ts'
-import { height } from '../src/world/field.ts'
 import { useGame } from '../src/store.ts'
 
 const plot = (kind, x = -3, z = -7, rotation = 0) => ({ kind, x, z, rotation, id: kind })
 const at = (building) => population({ ...emptyWorld(), buildings: [building] })
 
-test('every construction type adds its own animated occupants, even in isolation', () => {
+test('village buildings add their own animated occupants, even in isolation', () => {
   assert.deepEqual(population(emptyWorld()), [])
   const roles = (kind) => at(plot(kind)).map((r) => r.role)
   assert.ok(roles('cottage').includes('dog'))
@@ -56,7 +55,7 @@ test('workers use the rotated plots, and household members come and go through t
   }
 })
 
-test('a curved road gains a traveler and dog, and a nearby household uses its actual route', () => {
+test('a curved road changes a household walk without adding people or animals', () => {
   const b = plot('cottage', -6, -10)
   const road = {
     kind: 'road',
@@ -66,19 +65,10 @@ test('a curved road gains a traveler and dog, and a nearby household uses its ac
   const world = { ...emptyWorld(), buildings: [b], roads: [road] }
   const group = population(world)
   assert.deepEqual(group, population(JSON.parse(JSON.stringify(world))))
-  const travelers = group.filter((r) => r.owner === road.id)
-  assert.deepEqual(
-    travelers.map((r) => r.role),
-    ['traveler', 'dog'],
-  )
+  assert.deepEqual(population({ ...world, buildings: [] }), [])
+  assert.deepEqual(group.map((r) => r.role), at(b).map((r) => r.role))
+  assert.ok(group.every((r) => r.owner === b.id))
   const line = path(road.points)
-  for (const traveler of travelers) {
-    for (let t = 0; t < traveler.duration; t += 0.12) {
-      const p = sample(traveler, t)
-      assert.ok(line.some((pt) => distance(pt, p) < 0.31))
-      assert.ok(Math.abs(height(p.x, p.z) - p.y) < 0.1)
-    }
-  }
   assert.ok(group[0].steps.some((s) => distance(s.to, line.at(-1)) < 0.32))
   assert.ok(at(b)[0].steps.every((s) => distance(s.to, line.at(-1)) > 0.32))
 })

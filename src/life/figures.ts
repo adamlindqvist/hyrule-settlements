@@ -13,9 +13,9 @@ const coats = {
   farmer: '#4e992d',
   smith: '#593335',
   local: '#1381b8',
-  traveler: '#228675',
   carrier: '#ab4171',
   baker: '#d6452c',
+  merchant: '#883e94',
   fisher: '#f0b631',
 }
 
@@ -24,19 +24,14 @@ function villager(b: Batch, role: keyof typeof coats) {
   const coat = coats[role],
     smith = role === 'smith'
   const hair = smith ? '#41201e' : role === 'local' ? '#e79227' : '#843713'
-  const face = smith || role === 'traveler' ? '#c87847' : skin
-  const hat = role === 'farmer' || role === 'traveler' || role === 'fisher'
+  const face = smith ? '#c87847' : skin
+  const hat = role === 'farmer' || role === 'fisher'
   b.column(0, -0.09, 0, 0.255, 0.2, 0.27, 8, coat)
   b.column(0, 0.12, 0, 0.21, 0.255, 0.34, 8, coat)
   b.column(0, 0.1, 0, 0.233, 0.228, 0.08, 8, leather)
   b.box(0, 0.14, 0.22, 0.11, 0.09, 0.04, brass)
   b.column(0, 0.43, 0, 0.26, 0.19, 0.1, 8, smith ? '#db5925' : cream)
-  if (role === 'traveler') {
-    b.box(0, 0.3, -0.25, 0.43, 0.45, 0.23, leather)
-    b.box(0, 0.54, -0.27, 0.55, 0.15, 0.2, '#d39243')
-    for (const s of [-1, 1]) b.box(s * 0.15, 0.36, -0.26, 0.055, 0.53, 0.26, '#49241a')
-  }
-  if (smith || role === 'baker' || role === 'carrier') {
+  if (smith || role === 'merchant' || role === 'baker' || role === 'carrier') {
     const apron = smith ? '#a15026' : '#fff3c9'
     b.box(0, 0.15, 0.224, 0.31, 0.54, 0.05, apron)
     b.box(0, 0.07, 0.258, 0.21, 0.13, 0.025, smith ? leather : '#efb96a')
@@ -111,6 +106,8 @@ export type Part =
   | 'arm'
   | 'boot'
   | 'hammer'
+  | 'produce'
+  | 'catch'
   | 'bucket'
   | 'hoe'
   | 'paw'
@@ -137,6 +134,24 @@ export function figure(part: Part) {
     case 'hoe':
       b.box(0, -0.112, 0.12, 0.061, 0.935, 0.065, '#a55b26')
       b.box(0, -0.559, 0.191, 0.258, 0.064, 0.182, '#4c525e')
+      break
+    case 'produce':
+    case 'catch':
+      b.box(0, 0, 0, 0.49, 0.19, 0.34, '#985228')
+      for (const s of [-1, 1]) {
+        b.box(0, 0.07, s * 0.17, 0.51, 0.08, 0.035, '#ebad5e')
+        if (part === 'produce') {
+          b.column(s * 0.11, 0.08, 0, 0.113, 0.075, 0.12, 6, s < 0 ? '#e74921' : '#93cc26')
+        } else {
+          b.box(0, 0.128, s * 0.077, 0.29, 0.08, 0.1, '#86cdeb')
+          b.tri(
+            [-0.09, 0.14, s * 0.077],
+            [-0.22, 0.14, s * 0.077 - 0.07],
+            [-0.22, 0.14, s * 0.077 + 0.07],
+            '#487ab2',
+          )
+        }
+      }
       break
     case 'bucket':
       b.column(0, -0.405, 0, 0.123, 0.177, 0.276, 8, '#a6612d')

@@ -35,6 +35,7 @@ export const roof = {
   manor: 6.5,
   well: 3.6,
   farm: 3,
+  market: 2.9,
   forge: 4.8,
   harbor: 3.4,
 }

@@ -8,6 +8,7 @@ export type Model =
   | 'forge'
   | 'well'
   | 'farm'
+  | 'market'
   | 'harbor'
   | 'wall'
   | 'tower'
@@ -18,6 +19,7 @@ export type Structure = Point & {
   kind: Model
   rotation: number
   length?: number
+  strokeId?: string
   boats?: number
 }
 export const roadWidths = [
@@ -45,6 +47,7 @@ export const catalog = {
   forge: definition('forge', 'Smedja', 4.9, 4, 1.1),
   well: definition('well', 'Brunn', 2.45, 2.4, 0.7),
   farm: definition('farm', 'Bondgård', 6.4, 5, 1),
+  market: definition('market', 'Marknadstorg', 7.6, 5.2, 1),
   harbor: definition('harbor', 'Hamn', 4.2, 3.4, 2.1),
   wall: definition('wall', 'Mur', 4.5, 1, 1),
   tower: definition('tower', 'Vakttorn', 3, 3, 1.15),
@@ -57,6 +60,7 @@ export const tools: Tool[] = [
   'well',
   'farm',
   'harbor',
+  'market',
   'road',
   'wall',
   'tower',
@@ -480,16 +484,51 @@ function passingDoors(w: World, a: Point, b: Point, width?: RoadWidth) {
   return doors.sort((p, q) => progress(p) - progress(q))
 }
 
+// Project onto the nearest of 16 world directions, independent of camera yaw.
+export function anglePoint(start: Point, tip: Point): Point {
+  const x = tip.x - start.x, z = tip.z - start.z
+  const step = Math.PI / 8
+  const index = Math.round(Math.atan2(z, x) / step)
+  if (index % 8 === 0) return { x: tip.x, z: start.z }
+  if (index % 4 === 0) return { x: start.x, z: tip.z }
+  if (index % 2 === 0) {
+    const sign = Math.sign(x * z)
+    const offset = (x + sign * z) / 2
+    return { x: start.x + offset, z: start.z + sign * offset }
+  }
+  const dx = Math.cos(index * step), dz = Math.sin(index * step)
+  const length = x * dx + z * dz
+  return { x: start.x + dx * length, z: start.z + dz * length }
+}
+
+// Keep the road spline's rounding local to a turn, even on very long runs.
+function supportTurn(points: Point[], corner: number) {
+  const center = points[corner]
+  function toward(p: Point) {
+    const length = distance(center, p)
+    if (length < 1.6) return []
+    const t = 0.8 / length
+    return [{ x: center.x + (p.x - center.x) * t, z: center.z + (p.z - center.z) * t }]
+  }
+  points.splice(corner, 1, ...toward(points[corner - 1]), center, ...toward(points[corner + 1]))
+}
+
 export function extendRoad(
   w: World, previous: Point[], raw: Point, snap: boolean, width?: RoadWidth, snapWorld = w,
+  constrain = false,
 ) {
-  const point = snap ? snapWaypoint(snapWorld, raw, width) : raw
   const last = previous.at(-1)
+  const target = snap ? snapWaypoint(snapWorld, raw, width) : raw
+  const tip = last && constrain ? anglePoint(last, raw) : raw
+  const point = target === raw ? tip : target
   if (last && distance(last, point) < 0.35) return
   const doors = snap && last ? passingDoors(w, last, point, width) : []
-  const route = (points: Point[]) => ({ points, problem: checkRoad(w, points, width) })
+  function route(points: Point[]) {
+    if (constrain && previous.length >= 2) supportTurn(points, previous.length - 1)
+    return { points, problem: checkRoad(w, points, width) }
+  }
   const proposed = route([...previous, ...doors, point])
-  if (!proposed.problem || (!doors.length && point === raw)) return proposed
+  if (!proposed.problem || (!doors.length && point === tip)) return proposed
 
   // A spline between two doorsteps can bow into the buildings. Shorten long
   // spans with a midpoint to keep the curve closer to the straight segment.
@@ -504,13 +543,13 @@ export function extendRoad(
     const smoother = route(supported)
     if (!smoother.problem) return smoother
   }
-  // Never turn a valid freehand stroke red just to reach a door.
+  // Never turn a valid stroke red just to reach a door.
   if (doors.length) {
     const direct = route([...previous, point])
     if (!direct.problem) return direct
   }
-  const freehand = route([...previous, raw])
-  return freehand.problem ? proposed : freehand
+  const fallback = route([...previous, tip])
+  return fallback.problem ? proposed : fallback
 }
 
 // Search outwards from the finger, at most about one large plot away.
@@ -682,7 +721,7 @@ export function snapWall(w: World, p: Point, points: Point[]) {
 
 // Simplify the stroke so straight stretches stay long enough for gates.
 // Split at the largest deviation, skipping corners that create tiny runs.
-export function wallCorners(samples: Point[]) {
+export function strokeCorners(samples: Point[]) {
   if (samples.length < 3) return samples
   const corners = [samples[0]]
   function trace(start: number, end: number) {
@@ -721,6 +760,11 @@ export function wallBetween(a: Point, b: Point, id: string): Structure {
     rotation: Math.atan2(a.z - b.z, b.x - a.x),
   }
 }
+// Older saves contain individual walls with no stroke information.
+export function sameWallStroke(a: Structure, b: Structure) {
+  return a.kind === 'wall' && b.kind === 'wall' && (a.strokeId ?? a.id) === (b.strokeId ?? b.id)
+}
+
 export function wallRuns(points: Point[]) {
   return points.slice(1).map((p, i) => wallBetween(points[i], p, 'preview-' + i))
 }

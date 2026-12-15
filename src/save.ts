@@ -22,6 +22,7 @@ function validWorld(w: World) {
       (b) =>
         Object.hasOwn(catalog, b.kind) &&
         (b.kind !== 'wall' || (Number.isFinite(b.length) && b.length! > 0 && b.length! <= 3 * LIMIT)) &&
+        (b.strokeId === undefined || (b.kind === 'wall' && typeof b.strokeId === 'string' && b.strokeId.length > 0)) &&
         (b.boats === undefined || (Number.isInteger(b.boats) && b.boats >= 1 && b.boats <= MAX_BOATS)) &&
         validPoint(b) &&
         Number.isFinite(b.rotation) &&

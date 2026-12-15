@@ -9,6 +9,7 @@ import {
   catalog,
   DECK,
   wallRuns,
+  sameWallStroke,
   splitWall,
   footing,
   hasBridge,
@@ -303,6 +304,7 @@ function Walls({
   selected?: string | number
   moving?: string | null
 }) {
+  const selectedWall = walls.find(wall => wall.id === selected)
   const insert = useGame((s) =>
     s.action.mode === 'build' &&
     !s.action.problem &&
@@ -316,7 +318,7 @@ function Walls({
         if (wall.id === moving) return null
         const cut = insert && splitWall(wall, insert)
         if (cut) return cut.map((piece) => <Wall key={piece.id} item={piece} />)
-        return <Wall key={wall.id} item={wall} selected={selected === wall.id} />
+        return <Wall key={wall.id} item={wall} selected={selectedWall && sameWallStroke(wall, selectedWall)} />
       })}
     </>
   )

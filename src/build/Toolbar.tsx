@@ -32,6 +32,7 @@ const Palette = memo(function Palette({ tool }: { tool?: Tool }) {
         <button
           key={kind}
           aria-pressed={kind === tool}
+          aria-label={nameOf(kind)}
           data-building={kind === 'road' || kind === 'wall' ? undefined : kind}
           onClick={(event) => {
             if (kind === 'road' || kind === 'wall') return kind === tool ? cancel() : choose(kind)
@@ -41,7 +42,7 @@ const Palette = memo(function Palette({ tool }: { tool?: Tool }) {
           }}
         >
           {images[kind] && <img src={images[kind]} draggable="false" alt="" />}
-          <span>{nameOf(kind)}</span>
+          <span>{kind === 'market' ? 'Torg' : nameOf(kind)}</span>
         </button>
       ))}
     </section>
@@ -111,11 +112,11 @@ export function Toolbar() {
     problem ||
     (mode === 'wall'
       ? !ready
-        ? 'Håll ner och dra för att måla en mur'
+        ? 'Dra muren i steg om 22,5°'
         : 'Dra en ny del eller bekräfta muren'
       : mode === 'road'
         ? !ready
-          ? 'Håll ner och dra för att måla en väg'
+          ? 'Dra vägen i steg om 22,5°'
           : crossing
             ? 'Dra en ny del eller bekräfta bron'
             : 'Dra en ny del eller bekräfta vägen'
@@ -229,7 +230,7 @@ export function Toolbar() {
           ) : (
             <button className="remove" onClick={remove}>
               <Icon type="remove" />
-              {'rotation' in selection ? 'Riv' : 'Ta bort'}
+              {selection.kind === 'wall' ? 'Riv muren' : 'rotation' in selection ? 'Riv' : 'Ta bort'}
             </button>
           )}
           <button

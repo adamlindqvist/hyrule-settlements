@@ -64,7 +64,7 @@ test('a rotated gate clears its passage immediately if reloaded mid-crossing', (
   assert.equal(advanceGate(shut(), rot, floor, [at(2.8)], 0.1), 0)
 })
 
-test('actual dog and traveler routines each open the gate before reaching it, in both directions', () => {
+test('a resident opens the gate on the way out and back home', () => {
   const road = {
     kind: 'road',
     id: 'crossing',
@@ -73,11 +73,10 @@ test('actual dog and traveler routines each open the gate before reaching it, in
       { x: -2, z: 2 },
     ],
   }
-  const visitors = population({ ...emptyWorld(), buildings: [gate], roads: [road] })
-  assert.deepEqual(
-    visitors.map((v) => v.role),
-    ['traveler', 'dog'],
-  )
+  const house = { kind: 'cottage', id: 'home', x: -2, z: -16.5, rotation: 0 }
+  const visitors = population({ ...emptyWorld(), buildings: [gate, house], roads: [road] })
+    .filter((r) => r.role !== 'dog')
+  assert.equal(visitors.length, 1)
   for (const person of visitors) {
     const motion = shut()
     const directions = new Set()

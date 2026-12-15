@@ -128,9 +128,9 @@ test('the tower lookout stays on the deck and the gate has an open passage', () 
   const people = population(game().world)
   assert.deepEqual(
     people.map((p) => p.role),
-    ['guard', 'guard', 'traveler', 'dog'],
+    ['guard', 'guard'],
   )
-  for (const guard of people.slice(0, 2)) {
+  for (const guard of people) {
     const tower = game().world.buildings.find((b) => b.id === guard.owner)
     for (let i = 0; i < 20; i++) {
       const p = sample(guard, i)
@@ -218,4 +218,56 @@ test('a single drag draws a wall, then a drop above its foot snaps a gate into i
   assert.ok(Math.abs(game().action.preview.z - game().world.buildings[0].z) < 0.2)
   assert.equal(game().action.problem, '')
   unbind()
+})
+
+test('demolition and undo follow each drag across bends and touching walls after reload', (t) => {
+  const corner = point(3, -8)
+  const joint = point(3, -2)
+  game().choose('wall')
+  for (const p of [point(-6, -8), corner, joint]) game().position(p, true)
+  game().finishStroke()
+  game().position(joint)
+  game().position(point(-5, -2), true)
+  game().finishStroke()
+  game().confirm()
+  assert.equal(game().history.length, 2)
+  assert.equal(game().world.buildings.length, 3)
+
+  const previous = globalThis.window
+  t.after(() => { globalThis.window = previous })
+  let raw
+  globalThis.window = { localStorage: { getItem: () => raw, setItem: (_, s) => (raw = s) } }
+  flushSave()
+  const { world, history } = readSave()
+  useGame.setState({ world, history })
+  game().select(world.buildings[1])
+  game().remove()
+  assert.deepEqual(game().world.buildings, [world.buildings[2]])
+  game().undo()
+  assert.deepEqual(game().world, world)
+  game().undo()
+  assert.deepEqual(game().world.buildings, world.buildings.slice(0, 2))
+  game().undo()
+  assert.deepEqual(game().world, emptyWorld())
+})
+
+test('demolition includes both sides of a gate and leaves the gate standing', () => {
+  build('wall', left, right)
+  build('gate', center)
+  const before = game().world
+  assert.equal(before.buildings.length, 3)
+  game().select(before.buildings[1])
+  game().remove()
+  assert.deepEqual(game().world.buildings.map(b => b.kind), ['gate'])
+  game().undo()
+  assert.deepEqual(game().world, before)
+})
+
+test('legacy walls without stroke IDs are removed individually', () => {
+  const a = wallBetween(left, center, 'a')
+  const b = wallBetween(center, right, 'b')
+  useGame.setState({ world: { ...emptyWorld(), buildings: [a, b] } })
+  game().select(b)
+  game().remove()
+  assert.deepEqual(game().world.buildings, [a])
 })

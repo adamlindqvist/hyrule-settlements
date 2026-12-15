@@ -11,7 +11,7 @@ import {
   type Structure,
   type World,
 } from '../build/planning.ts'
-import { houseDepth } from '../build/models.ts'
+import { houseDepth, marketStalls } from '../build/models.ts'
 import { DECK, PIER } from '../build/planning.ts'
 import { height, lerp, random, smooth } from '../world/field.ts'
 
@@ -19,7 +19,7 @@ export type Role =
   | 'guard'
   | 'local'
   | 'baker'
-  | 'traveler'
+  | 'merchant'
   | 'smith'
   | 'farmer'
   | 'carrier'
@@ -44,6 +44,7 @@ export type Routine<R extends string = Role> = {
   duration: number
   phase: number
   scale: number
+  delivery?: { cargo: 'produce' | 'catch'; pickup: number; dropoff: number }
   door?: Spot & { heading: number }
 }
 const ground = (p: Point, lift = 0.035): Spot => ({ ...p, y: height(p.x, p.z) + lift })
@@ -106,7 +107,7 @@ function clear(w: World, b: Structure, a: Point, end: Point) {
   return true
 }
 
-function roadStep(p: Section, side = 0): Spot {
+function roadStep(p: Section, side: number): Spot {
   const x = p.x + side * p.nx,
     z = p.z + side * p.nz
   return { x, z, y: p.deck === null ? height(x, z) + 0.065 : p.deck + 0.018 }
@@ -168,6 +169,7 @@ function outing(
   phase: number,
   heading: number,
   scale = 1,
+  shopHeading?: number,
 ) {
   const loop = routine(owner, role, route, speed, phase, scale)
   const home = role === 'local' || role === 'baker'
@@ -176,10 +178,61 @@ function outing(
     loop.walk(route[i])
     if (graze) loop.wait(1.7 + i * 0.3, 'work', facing(route[i - 1], route[i]))
   }
-  loop.wait(1.6, graze ? 'work' : 'rest', heading + 1.2)
+  if (shopHeading !== undefined) loop.wait(2.4, 'work', shopHeading)
+  else loop.wait(1.6, graze ? 'work' : 'rest', heading + 1.2)
   for (let i = route.length - 2; i >= 0; i--) loop.walk(route[i])
   loop.wait(home ? 2.8 : 1.3, home ? 'inside' : graze ? 'work' : 'rest', heading)
   return loop.finish()
+}
+
+// Connect two front steps by a single road, or cross a short clear stretch of grass.
+function marketTrip(w: World, source: Structure, front: Spot, side: number) {
+  if (!walkable(w, front, source.id)) return
+  const markets = w.buildings
+    .filter((b) => b.kind === 'market')
+    .sort((a, b) => distance(front, a) - distance(front, b))
+  for (const market of markets) {
+    const end = entrance(market, 0.55)
+    if (!clear(w, market, entrance(market), end)) continue
+    const floor = footing(market).top + 0.18
+    const stall = marketStalls[side + 1]
+    const heading = market.rotation + Math.PI
+    const destination = [
+      ground(end, 0.06),
+      { ...entrance(market), y: floor },
+      { ...transform(market, market.rotation, stall.x + side * 0.43, stall.z + 1.42), y: floor },
+    ]
+    for (const road of w.roads) {
+      const line = roadProfile(road.points, road.width)
+      function access(b: Structure, start: Point) {
+        let best = 2.4,
+          index = -1
+        for (const [i, p] of line.entries()) {
+          const d = distance(p, start)
+          if (d < best && p.deck === null && clear(w, b, start, p)) {
+            best = d
+            index = i
+          }
+        }
+        return index
+      }
+      const a = access(source, front),
+        b = access(market, end)
+      if (a < 0 || b < 0 || a === b) continue
+      const path = line.slice(Math.min(a, b), Math.max(a, b) + 1)
+      if (a > b) path.reverse()
+      return { route: [...path.map((p) => roadStep(p, 0)), ...destination], heading }
+    }
+    const length = distance(front, end)
+    if (length <= 14 && clear(w, market, end, front) && clear(w, source, front, end)) {
+      const path: Spot[] = []
+      for (let i = 1; i < length; i++)
+        path.push(
+          ground({ x: lerp(front.x, end.x, i / length), z: lerp(front.z, end.z, i / length) }),
+        )
+      return { route: [...path, ...destination], heading }
+    }
+  }
 }
 
 function atBuilding(w: World, b: Structure, people: Routine[]) {
@@ -190,6 +243,29 @@ function atBuilding(w: World, b: Structure, people: Routine[]) {
     ...transform(b, b.rotation, x, z),
     y: floor + y,
   })
+  if (b.kind === 'market') {
+    for (const { x, z } of marketStalls) {
+      const left = local(x - 0.37, z, 0.28),
+        right = local(x + 0.37, z, 0.28)
+      const seller = routine(b.id, 'merchant', [left], 0.72, rand())
+      seller.wait(2.1 + rand(), 'work', b.rotation)
+      seller.walk(right)
+      seller.wait(2.6, 'rest', b.rotation)
+      seller.walk(left)
+      people.push(seller.finish())
+    }
+    // A pair meet in the square, then browse opposite stalls.
+    for (const sign of [-1, 1]) {
+      const meeting = local(sign * 0.49, 1.69, 0.28)
+      const shopper = routine(b.id, 'local', [meeting], 1, 0, sign < 0 ? 0.91 : 1)
+      shopper.wait(3.2, 'rest', b.rotation - (sign * Math.PI) / 2)
+      shopper.walk(local(sign * 2.15, 1, 0.28))
+      shopper.wait(2.7, 'work', b.rotation + Math.PI)
+      shopper.walk(meeting)
+      people.push(shopper.finish())
+    }
+    return
+  }
   if (b.kind === 'tower') {
     const left = local(-0.88, 0.82, 4.51),
       right = local(0.88, 0.82, 4.51)
@@ -210,6 +286,26 @@ function atBuilding(w: World, b: Structure, people: Routine[]) {
     : { ...threshold, y: floor + 0.16 }
   const facingOut = b.rotation
   const side = rand() > 0.5 ? 1 : -1
+  if (b.kind === 'farm' || b.kind === 'harbor') {
+    const delivery = marketTrip(w, b, front, b.kind === 'farm' ? 1 : -1)
+    if (delivery) {
+      const { route, heading } = delivery
+      const porter = routine(b.id, 'carrier', [front], 1.08, rand())
+      porter.wait(3, 'work', b.rotation + Math.PI)
+      for (const p of route) porter.walk(p)
+      porter.wait(2.3, 'work', heading)
+      for (const p of route.slice(0, -1).reverse()) porter.walk(p)
+      porter.walk(front)
+      const trip = porter.finish()
+      const stops = trip.steps.filter((step) => step.activity === 'work')
+      trip.delivery = {
+        cargo: b.kind === 'farm' ? 'produce' : 'catch',
+        pickup: stops[0].end - 0.6,
+        dropoff: stops[1].start + 0.6,
+      }
+      people.push(trip)
+    }
+  }
   if (b.kind === 'cottage' || b.kind === 'manor') {
     const big = b.kind === 'manor'
     const step = local(0, catalog[b.kind].depth / 2, 0.17)
@@ -217,7 +313,8 @@ function atBuilding(w: World, b: Structure, people: Routine[]) {
     const hinge = { ...local(-0.465, houseDepth(big) / 2 + 0.13, 0), heading: b.rotation }
     for (let i = 0; i < (big ? 2 : 1); i++) {
       const sign = i ? -side : side
-      const road = lane(w, b, front, sign)
+      const visit = i === 0 ? marketTrip(w, b, front, 0) : undefined
+      const road = visit?.route ?? lane(w, b, front, sign)
       const walk = road.length > 1 ? road : yard(w, b, front, sign, 2.9)
       const role = sign > 0 ? 'baker' : 'local'
       people.push({
@@ -230,6 +327,7 @@ function atBuilding(w: World, b: Structure, people: Routine[]) {
           rand(),
           facingOut,
           i ? 0.91 : 1,
+          visit?.heading,
         ),
       })
     }
@@ -252,7 +350,14 @@ function atBuilding(w: World, b: Structure, people: Routine[]) {
       const pen = local(s * 0.5, 2.1, 0.32)
       const verge = yard(w, b, front, s, 1.35)
       people.push(
-        outing(b.id, 'hen', [pen, local(s * 0.3, 2.56, 0.13), front, ...verge], 0.84, rand(), facingOut),
+        outing(
+          b.id,
+          'hen',
+          [pen, local(s * 0.3, 2.56, 0.13), front, ...verge],
+          0.84,
+          rand(),
+          facingOut,
+        ),
       )
     }
     const pasture = yard(w, b, front, side, 3.8)
@@ -297,31 +402,6 @@ function atBuilding(w: World, b: Structure, people: Routine[]) {
 export function population(w: World) {
   const people: Routine[] = []
   for (const b of w.buildings) atBuilding(w, b, people)
-  for (const road of w.roads) {
-    const rand = random(seed(road.id))
-    const line = roadProfile(road.points, road.width)
-    const n = Math.min(5, 1 + Math.floor(line.length / 85))
-    for (let j = 0; j < n; j++) {
-      const side = j % 2 ? -1 : 1
-      const walk = line.map((p) => roadStep(p, side * 0.26 * (road.width ?? 1)))
-      const phase = (rand() * 0.5 + j) / n
-      people.push(
-        outing(road.id, 'traveler', walk, 1.15 + rand() * 0.31, phase, facing(line[0], line[1])),
-      )
-      if (j === 0 && line.length > 14)
-        people.push(
-          outing(
-            road.id,
-            'dog',
-            line.map((p) => roadStep(p)),
-            1.54,
-            phase + 0.12,
-            0,
-            0.88,
-          ),
-        )
-    }
-  }
   return people
 }
 
@@ -345,6 +425,8 @@ export function sample(r: Routine<string>, time: number) {
     z: lerp(s.from.z, s.to.z, f),
     heading: prev.heading + Math.atan2(Math.sin(angle), Math.cos(angle)) * turn,
     stride: s.stride + distance(s.from, s.to) * f,
+    cargo:
+      r.delivery && t >= r.delivery.pickup && t < r.delivery.dropoff ? r.delivery.cargo : undefined,
     activity: s.activity,
     previousActivity: prev.activity,
     nextActivity: r.steps[(lo + 1) % r.steps.length].activity,

@@ -23,15 +23,17 @@ const parts: Part[] = [
   'guard',
   'local',
   'baker',
+  'merchant',
   'farmer',
   'carrier',
   'smith',
-  'traveler',
   'arm',
   'boot',
   'hammer',
   'hoe',
   'bucket',
+  'produce',
+  'catch',
   'dog',
   'hen',
   'sheep',
@@ -104,7 +106,7 @@ function createCast(capacity: number) {
     time: number,
     camera: { x: number; y: number; z: number },
   ) {
-    if (person.role === 'local' || person.role === 'baker') {
+    if (person.door) {
       const swing =
         p.activity === 'inside'
           ? 1 - smooth(0, 0.42, Math.min(p.elapsed, p.remaining))
@@ -159,10 +161,12 @@ function createCast(capacity: number) {
           )
     } else {
       const beat = 0.5 - 0.5 * Math.cos(t * (role === 'smith' ? 7.7 : 4.2))
-      const lean = role === 'farmer' ? 0.21 + beat * 0.34 : role === 'smith' ? 0.18 * beat : 0.26 * beat
+      const lean =
+        role === 'farmer' ? 0.21 + beat * 0.34 : role === 'smith' ? 0.18 * beat : 0.26 * beat
       upper.copy(
         part(role, root, 0, 0.483 + bob, 0, work * lean + moving * 0.064, look * 0.7, wave * 0.04),
       )
+      if (p.cargo) part(p.cargo, upper, 0, 0.26, 0.42, -work * lean)
       for (const s of sides) {
         part('boot', root, s * 0.102, 0.483, 0, wave * s * 0.55)
         const arm = -0.17 - wave * s * 0.46
@@ -172,12 +176,13 @@ function createCast(capacity: number) {
             : role === 'farmer'
               ? -1.73 + beat * 0.57
               : -1.54 + beat * 0.7
-        const swing = arm + work * (reach - arm) * (s === 1 ? 1 : 0.68)
+        const swing = p.cargo ? -1.18 : arm + work * (reach - arm) * (s === 1 ? 1 : 0.68)
         hand.copy(part('arm', upper, 0.25 * s, 0.406, 0, swing, 0, s * 0.105))
         if (s !== 1) continue
         if (role === 'smith') part('hammer', hand, 0, -0.366, 0.02, 1.4)
         if (role === 'farmer') part('hoe', hand, 0, -0.366, 0.02, 0.53)
-        if (role === 'carrier') part('bucket', hand, 0.074, -0.363, 0.036, -swing - work * lean)
+        if (role === 'carrier' && !person.delivery)
+          part('bucket', hand, 0.074, -0.363, 0.036, -swing - work * lean)
       }
     }
   }

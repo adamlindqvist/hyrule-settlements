@@ -15,6 +15,12 @@ const blue = ['#244e78', '#3379a1', '#429bb7', '#326992']
 type V3 = [number, number, number]
 const straw = ['#d68516', '#f5b22d', '#ffcb43', '#e69623']
 
+export const marketStalls = [
+  { x: -2.44, z: -0.5, color: '#1879b8' },
+  { x: 0, z: -1.51, color: '#df3424' },
+  { x: 2.44, z: -0.5, color: '#169364' },
+]
+
 // All buildings face local +Z, with the highest point of the plot at y=0.
 class Workshop extends Batch {
   foundation(x: number, z: number, w: number, d: number) {
@@ -430,6 +436,80 @@ class Workshop extends Batch {
     stick([0.05, 0.5, -0.12], tip, 0.045, '#6b3f22')
     this.box(tip[0], tip[1] / 2, tip[2], 0.014, tip[1], 0.014, '#f4f1e4')
     this.column(tip[0], -0.04, tip[2], 0.07, 0.05, 0.12, 8, '#e8452a')
+  }
+  market() {
+    this.foundation(0, 0, 7.46, 5.06)
+    const rand = random(173)
+    const paving = ['#d7b889', '#e3ca9e', '#eacfa4', '#d2b68f', '#dfc497']
+    for (let row = -5; row <= 5; row++) {
+      for (let col = -5; col <= 5; col++) {
+        this.box(col * 0.67, 0.24, row * 0.45, 0.655, 0.06, 0.436, paving[Math.floor(rand() * 5)])
+      }
+    }
+    for (const { x, z, color } of marketStalls) {
+      // Striped canvas over a ridge, with a pointed valance along both eaves.
+      for (const side of [-1, 1]) {
+        for (const end of [-1, 1]) {
+          this.box(x + side * 0.94, 1.2, z + end * 0.62, 0.092, 1.9, 0.092, timber)
+          this.box(x + side * 0.94, 1.83, z + end * 0.62, 0.12, 0.095, 0.12, gold)
+        }
+        this.box(x, 2.04, z + side * 0.62, 2.12, 0.11, 0.12, oak)
+        for (let i = -3; i <= 3; i++) {
+          const a = x + i * 0.32 - 0.16,
+            b = a + 0.32,
+            edge = z + side * 0.82
+          const cloth = i % 2 ? color : '#fff1be'
+          this.quad([a, 2.58, z], [a, 2, edge], [b, 2, edge], [b, 2.58, z], cloth)
+          this.box(a + 0.16, 1.94, edge, 0.32, 0.13, 0.03, cloth)
+          this.tri([a, 1.88, edge], [a + 0.16, 1.76, edge], [b, 1.88, edge], cloth)
+        }
+        this.column(x + side * 1.06, 2.51, z, 0.075, 0, 0.22, 6, gold)
+      }
+      this.box(x, 2.56, z, 2.26, 0.09, 0.09, timber)
+      const counter = z + 0.6
+      this.box(x, 0.6, counter, 1.86, 0.66, 0.49, timber)
+      for (let i = -4; i <= 4; i++)
+        this.box(x + i * 0.2, 0.61, counter + 0.25, 0.19, 0.63, 0.06, i % 2 ? oak : '#bc783b')
+      this.box(x, 0.94, counter, 2.08, 0.095, 0.64, '#df974e')
+      for (const bin of [-1, 0, 1]) {
+        const cx = x + bin * 0.64
+        this.box(cx, 1.02, counter, 0.61, 0.1, 0.54, dark)
+        for (const s of [-1, 1]) this.box(cx, 1.075, counter + s * 0.265, 0.61, 0.13, 0.04, oak)
+        if (x < 0) {
+          for (const s of [-1, 1]) {
+            const fx = cx + s * 0.127
+            this.blob(fx, 1.15, counter, 0.105, 0.087, 0.21, 6, '#83cfec', rand)
+            this.tri(
+              [fx, 1.16, counter - 0.1],
+              [fx - 0.1, 1.16, counter - 0.26],
+              [fx + 0.1, 1.16, counter - 0.26],
+              '#407994',
+            )
+            this.box(fx, 1.203, counter + 0.11, 0.038, 0.038, 0.038, dark)
+          }
+        } else if (x === 0) {
+          for (const s of [-1, 1]) {
+            this.blob(cx, 1.16, counter + s * 0.12, 0.28, 0.135, 0.115, 7, '#ec972c', rand)
+            for (const dx of [-0.1, 0, 0.1])
+              this.box(cx + dx, 1.273, counter + s * 0.12, 0.034, 0.02, 0.14, plaster, 0, 0.35)
+          }
+        } else {
+          for (const s of [-1, 1])
+            for (const t of [-1, 1])
+              this.blob(
+                cx + s * 0.13,
+                1.17,
+                counter + t * 0.12,
+                0.139,
+                0.145,
+                0.14,
+                6,
+                ['#e83720', '#86be30', '#ff9821'][bin + 1],
+                rand,
+              )
+        }
+      }
+    }
   }
   farm() {
     const rand = random(55)

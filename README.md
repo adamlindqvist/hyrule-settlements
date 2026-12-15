@@ -14,9 +14,9 @@ Run `npm test` to check gestures, placement rules, editing, roads and persistenc
 
 ## Build a village
 
-1. Drag a house, blacksmith, well or farm from the bottom toolbar onto the meadow. The preview follows your finger or pointer. Release on a green site to build immediately. Drag back onto the toolbar to cancel. A short tap on a thumbnail still previews the building at the camera's focus. Drag that preview and release to build, or use the checkmark.
+1. Drag a house, blacksmith, well, farm or market square from the bottom toolbar onto the meadow. The preview follows your finger or pointer. Release on a green site to build immediately. Drag back onto the toolbar to cancel. A short tap on a thumbnail still previews the building at the camera's focus. Drag that preview and release to build, or use the checkmark.
 2. A green footprint indicates a valid site. The marker on the front shows the entrance. Buildings can stand on gentle slopes. A red preview explains what's in the way. Trees and rocks under a valid building or wall preview disappear temporarily. Building clears the site. Cancelling restores the scenery, and Undo after building restores the whole previous scene.
-3. Choose **Grusväg** and pick **Stig** (0.6×), **Grusväg** (1×) or **Landsväg** (2×). Press and drag to paint a path. You can change its width until you confirm. Release and drag again to continue from the last endpoint. Undo (Ctrl/⌘ Z) removes one stroke at a time. Confirm to finish.
+3. Choose **Grusväg** and pick **Stig** (0.6×), **Grusväg** (1×) or **Landsväg** (2×). Drag to draw. Roads and walls follow 22.5° increments even with **Fäst av**. Turn during a stroke to add corners. With **Fäst på**, nearby connections take priority over the angle. You can change its width until you confirm. Release and drag again to continue from the last endpoint. Undo (Ctrl/⌘ Z) removes one stroke at a time. Confirm to finish.
 4. With **Fäst på**, buildings align to roads and nearby fronts. If a plot is occupied, the preview looks for free space nearby. Tap the same house again after building to try the space beside it. Draw past entrances to connect a road to them, even with a quick swipe. Switch to **Fäst av** for exact placement.
 5. Drag an existing building directly to move it. Release on an invalid site or interrupt the drag to restore the previous position. Tap the building to open its menu. Each tap on **Rotera** turns it 90° in place if there is room. **Riv** removes it. Select a road to preview a different width along its entire length, including bridges. Confirm a green preview or cancel to keep the original width. You can also remove roads, trees and boulders. Undo reverses the most recent change.
 
@@ -24,9 +24,9 @@ Overlapping dirt roads share a continuous surface. Turn **Fäst** off to paint s
 
 ## Walls, watchtowers and gates
 
-Choose **Mur** and drag to paint the wall. Corners follow your stroke. With snapping on, finish near the starting point to close the perimeter. Drag again to continue from the last endpoint or undo one stroke at a time. Confirm once to build the entire line, then drag individual sections to move them or tap to rotate or remove them.
+Choose **Mur** and drag to paint the wall. Corners follow your stroke. With snapping on, finish near the starting point to close the perimeter. Drag again to continue from the last endpoint or undo one stroke at a time. After confirmation, Undo still reverses one drag at a time. Tap a section to highlight the entire stroke. **Riv muren** removes the highlighted wall in one step, leaving gates and towers in place. Moving and rotating still affect the individual section.
 
-With **Fäst på**, drag **Vakttorn** to a wall or corner, or **Port** to a straight section of wall or a dirt road. Release to cut the opening. Undo restores the previous wall. A lookout patrols the platform in each tower. The oak doors swing open automatically for approaching villagers and animals from either side. They close after the last one passes. Draw **Grusväg** through the arch to bring travelers to the gate.
+With **Fäst på**, drag **Vakttorn** to a wall or corner, or **Port** to a straight section of wall or a dirt road. Release to cut the opening. Undo restores the previous wall. A lookout patrols the platform in each tower. The oak doors swing open automatically for approaching villagers and animals from either side. They close after the last one passes. Draw **Grusväg** through the arch from a nearby house to guide residents through the gate.
 
 [View the watchtowers and gate](docs/fortifications.png)
 
@@ -47,9 +47,10 @@ Select a harbour and use **− / +** to choose its fishing boats. Two boats tie 
 ## Village life
 
 - A small house has one resident and a large house has two. They step outside, use nearby roads or stroll in the yard, and return home. Dogs explore the area.
+- **Torg** adds three merchants and two shoppers. Residents visit the bread stall, and porters from farms and harbors deliver produce and fish. Connect the entrances with a single road or leave a short, clear path between them.
 - A farmer tends both rows of crops. Hens peck around the gate, and sheep graze where there is room.
 - The blacksmith visits the hearth and works at the anvil. A water carrier makes trips to the well.
-- Each road brings travelers who follow its curves. Longer paths also attract dogs and additional walkers.
+- Roads and bridges give residents routes to walk without adding people or animals.
 
 These are ambient routines. Characters need no resources and never block construction or selection. Existing saves populate automatically. The settlement determines the cast and routes, and the animation clock restarts on reload.
 

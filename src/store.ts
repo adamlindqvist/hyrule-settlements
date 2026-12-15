@@ -11,7 +11,9 @@ import {
   checkWall,
   snapWall,
   wallRuns,
-  wallCorners,
+  sameWallStroke,
+  strokeCorners,
+  anglePoint,
   splitWall,
   distance,
   emptyWorld,
@@ -110,21 +112,24 @@ type State = {
 const explore = { mode: 'explore' } as const
 const id = () => Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8)
 export const useGame = create<State>((set, get) => {
+  function commitSteps(steps: ((world: World) => Partial<World>)[]) {
+    if (!steps.length) return
+    let { world, history } = get()
+    for (const step of steps) {
+      history = [...history.slice(-23), world]
+      world = clearBuiltCamps({ ...world, ...step(world) })
+    }
+    set({ world, history, selection: null, action: explore })
+  }
   function commit(patch: Partial<World>) {
-    const { world, history } = get()
-    set({
-      world: clearBuiltCamps({ ...world, ...patch }),
-      history: [...history.slice(-23), world],
-      selection: null,
-      action: explore,
-    })
+    commitSteps([() => patch])
   }
   function placeBuilding(b: Structure, moving: boolean) {
     const { world } = get()
     const buildings = world.buildings.flatMap((o) => {
       if (o.id === b.id) return [b]
       const pieces = splitWall(o, b)
-      return pieces ? pieces.map((piece) => ({ ...piece, id: id() })) : [o]
+      return pieces ? pieces.map((piece) => ({ ...piece, id: id(), strokeId: o.strokeId ?? o.id })) : [o]
     })
     if (!moving) buildings.push({ ...b, id: id() })
     const cleared = buildingClearing(world, [b])
@@ -147,24 +152,31 @@ export const useGame = create<State>((set, get) => {
           problem: inspect(world, preview),
         },
       })
-    } else if (action.mode === 'wall') {
+    } else if ('points' in action) {
       const trace = action.samples ?? []
-      const point = snap ? snapWall(action.draft, p, action.points) : p
-      if (trace.length && distance(trace.at(-1)!, point) < 0.1) return
-      const samples = [...trace, point]
-      const points = drag ? wallCorners(samples) : samples
-      const problem = action.draftProblem || checkWall(action.draft, points)
-      set({ action: { ...action, samples, points, problem } })
-    } else if (action.mode === 'road') {
-      const points = action.points.slice()
-      // Keep the tip under the pointer, fixing a new control point roughly
-      // every 1.2 units, independent of pointer event frequency.
-      if (drag && points.length > 1 && distance(points.at(-2)!, points.at(-1)!) < 1.2)
-        points.pop()
-      // Only the start should stick to another preview. Keep checking bridges against all strokes.
-      const snapWorld = points.length ? world : action.draft
-      const next = extendRoad(action.draft, points, p, snap, action.width, snapWorld)
-      if (next) set({ action: { ...action, points: next.points, problem: action.draftProblem || next.problem } })
+      if (trace.length && distance(trace.at(-1)!, p) < 0.1) return
+      const samples = [...trace, p]
+      // Rebuild from pointer positions so small movements cannot accumulate angle errors.
+      const corners = drag ? strokeCorners(samples) : samples
+      let points: Point[] = []
+      let problem = ''
+      if (action.mode === 'wall') {
+        for (const corner of corners) {
+          const target = snap ? snapWall(action.draft, corner, points) : corner
+          const last = points.at(-1)
+          const end = last && drag && target === corner ? anglePoint(last, corner) : target
+          if (!last || distance(last, end) >= 0.1) points.push(end)
+        }
+        problem = checkWall(action.draft, points)
+      } else {
+        for (const corner of corners) {
+          // Only the start should stick to another preview.
+          const snapWorld = points.length ? world : action.draft
+          const next = extendRoad(action.draft, points, corner, snap, action.width, snapWorld, drag)
+          if (next) ({ points, problem } = next)
+        }
+      }
+      set({ action: { ...action, samples, points, problem: action.draftProblem || problem } })
     }
   }
   return {
@@ -227,7 +239,7 @@ export const useGame = create<State>((set, get) => {
         const resize = (points: Point[]) => snap ? resizeDoorsteps(world, points, action.width, width) : points
         const updated = drawing(world, 'road', action.completed.map(resize), width)
         const points = resize(action.points)
-        set({ action: { ...updated, points, problem: updated.problem || checkRoad(updated.draft, points, width) } })
+        set({ action: { ...updated, samples: action.samples, points, problem: updated.problem || checkRoad(updated.draft, points, width) } })
       } else if (selection?.kind === 'road') {
         set({
           action: width === (selection.width ?? 1)
@@ -244,13 +256,16 @@ export const useGame = create<State>((set, get) => {
         if (!b || inspect(world, b)) return
         placeBuilding(b, !!action.moving)
       } else if (action.mode === 'wall') {
-        const runs = strokes(action).flatMap(wallRuns).map((wall) => ({ ...wall, id: id() }))
-        if (!runs.length) return
-        const cleared = buildingClearing(world, runs)
-        commit({
-          buildings: [...world.buildings, ...runs],
-          ...(cleared.length && { removed: [...world.removed, ...cleared] }),
-        })
+        // Publish once, but keep the world before each drag for Undo.
+        commitSteps(strokes(action).map(points => (before: World) => {
+          const strokeId = id()
+          const runs = wallRuns(points).map(wall => ({ ...wall, id: id(), strokeId }))
+          const cleared = buildingClearing(before, runs)
+          return {
+            buildings: [...before.buildings, ...runs],
+            removed: [...before.removed, ...cleared],
+          }
+        }))
       } else {
         const width = action.width ?? 1
         const original = action.mode === 'resize' && selection?.kind === 'road' ? selection : null
@@ -296,7 +311,8 @@ export const useGame = create<State>((set, get) => {
     remove: () => {
       const { world, selection: b } = get()
       if (!b) return
-      if ('rotation' in b) commit({ buildings: world.buildings.filter((o) => o.id !== b.id) })
+      if (b.kind === 'wall') commit({ buildings: world.buildings.filter(o => !sameWallStroke(o, b)) })
+      else if ('rotation' in b) commit({ buildings: world.buildings.filter((o) => o.id !== b.id) })
       else if (b.kind === 'road') commit({ roads: world.roads.filter((o) => o.id !== b.id) })
       else commit({ removed: [...world.removed, b.id] })
     },

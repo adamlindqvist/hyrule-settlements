@@ -44,12 +44,10 @@ test('a curved bridge has landings and an arched, pickable walking surface above
   const ray = new Raycaster(new Vector3(0, 8, 0), new Vector3(0, -1, 0))
   const people = population({
     ...emptyWorld(),
+    buildings: [{ kind: 'cottage', id: 'home', x: 6.5, z: -6, rotation: Math.PI / 2 }],
     roads: [{ kind: 'road', id: 'crossing', points: crossing }],
-  })
-  assert.deepEqual(
-    people.map((p) => p.role),
-    ['traveler', 'dog'],
-  )
+  }).filter((r) => r.role !== 'dog')
+  assert.equal(people.length, 1)
   for (const r of people) {
     const steps = r.steps.filter((s) => bank(s.to.x, s.to.z) < -1)
     assert.ok(steps.length > 12)

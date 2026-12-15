@@ -453,8 +453,51 @@ for (const tool of ['road', 'wall']) {
     game().undo()
     game().confirm()
     if (tool === 'road') assert.deepEqual(game().world.roads.map(r => r.points), [first, second])
-    else assert.deepEqual(game().world.buildings.map(b => b.length), [5, 4])
+    else {
+      assert.deepEqual(game().world.buildings.map(b => b.length), [5, 4])
+      game().undo()
+      assert.deepEqual(game().world.buildings.map(b => b.length), [5])
+    }
     game().undo()
     assert.equal(game().world.roads.length + game().world.buildings.length, 0)
+  })
+}
+
+for (const tool of ['road', 'wall']) {
+  test(tool + ' drag follows 16 world directions even with object snapping off', () => {
+    if (game().snap) game().toggleSnap()
+    const start = point(-3, -7)
+    for (let i = 0; i < 16; i++) {
+      game().choose(tool)
+      game().position(start)
+      const angle = i * Math.PI / 8
+      const x = Math.cos(angle + 0.1), z = Math.sin(angle + 0.1)
+      for (let j = 1; j <= 20; j++) {
+        game().position(point(start.x + j * x / 5, start.z + j * z / 5), true)
+      }
+      const points = game().action.points
+      assert.equal(points.length, 2)
+      const dx = points[1].x - start.x, dz = points[1].z - start.z
+      assert.ok(Math.abs(dx * Math.sin(angle) - dz * Math.cos(angle)) < 1e-8)
+      assert.ok(dx * Math.cos(angle) + dz * Math.sin(angle) > 3.9)
+    }
+  })
+
+  test(tool + ' keeps straight runs on both sides of a turn through confirmation', () => {
+    game().choose(tool)
+    game().position(point(-7, -9))
+    game().position(point(2, -8.8), true)
+    game().position(point(2.2, -3), true)
+    const points = game().action.points
+    assert.deepEqual(points.at(-1), point(2, -3))
+    assert.ok(points.some(p => p.x === 2 && p.z === -9))
+    if (tool === 'road') {
+      assert.ok(path(points).every(p => Math.min(Math.abs(p.x - 2), Math.abs(p.z + 9)) < 0.1))
+    }
+    game().finishStroke()
+    assert.equal(game().action.problem, '')
+    game().confirm()
+    if (tool === 'road') assert.deepEqual(game().world.roads[0].points, points)
+    else assert.deepEqual(game().world.buildings.map(b => b.length), [9, 6])
   })
 }

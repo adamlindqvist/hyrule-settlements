@@ -1,4 +1,4 @@
-import { useGame } from '../store'
+import { strokes, useGame } from '../store'
 import { camps, campRadius } from './camps'
 import { buildingClearing, features, roadProfile, contains, wallRuns, type World } from '../build/planning'
 import { useShallow } from 'zustand/react/shallow'
@@ -208,7 +208,7 @@ export function Vegetation() {
     if (action.mode === 'build' && action.preview && !action.problem)
       return buildingClearing(world, [action.preview])
     if (action.mode === 'wall' && !action.problem)
-      return buildingClearing(world, wallRuns(action.points))
+      return buildingClearing(world, strokes(action).flatMap(wallRuns))
     return []
   }))
   const trees = useMemo(() => grove(features(world.seed)), [world.seed])

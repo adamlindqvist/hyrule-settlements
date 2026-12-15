@@ -1,7 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { Fragment, memo, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { BufferGeometry, EdgesGeometry, DoubleSide, Group, InstancedMesh, Mesh, Object3D } from 'three'
-import { useGame } from '../store'
+import { strokes, useGame } from '../store'
 import { roadMesh } from './roads'
 import { roadSurface } from './roadSurface'
 import { harborGeometry, modelGeometry, wallGeometry } from './models'
@@ -247,8 +247,9 @@ const RoadStrip = memo(function RoadStrip({
 })
 function RoadPreview() {
   const road = useGame((s) => (s.action.mode === 'road' ? s.action : null))
-  if (!road || road.points.length < 2) return null
-  return <RoadStrip points={road.points} width={road.width} problem={road.problem} />
+  return road && strokes(road).map((points, i) => (
+    <RoadStrip key={i} points={points} width={road.width} problem={road.problem} />
+  ))
 }
 
 function Wall({
@@ -330,8 +331,8 @@ function WallPreview() {
   if (!action) return null
   if (action.mode === 'build')
     return action.preview && <Wall item={action.preview} preview invalid={!!action.problem} />
-  return wallRuns(action.points).map((run) => (
-    <Wall key={run.id} item={run} preview invalid={!!action.problem} />
+  return strokes(action).flatMap(wallRuns).map((run, i) => (
+    <Wall key={i} item={run} preview invalid={!!action.problem} />
   ))
 }
 

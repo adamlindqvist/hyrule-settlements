@@ -480,8 +480,10 @@ function passingDoors(w: World, a: Point, b: Point, width?: RoadWidth) {
   return doors.sort((p, q) => progress(p) - progress(q))
 }
 
-export function extendRoad(w: World, previous: Point[], raw: Point, snap: boolean, width?: RoadWidth) {
-  const point = snap ? snapWaypoint(w, raw, width) : raw
+export function extendRoad(
+  w: World, previous: Point[], raw: Point, snap: boolean, width?: RoadWidth, snapWorld = w,
+) {
+  const point = snap ? snapWaypoint(snapWorld, raw, width) : raw
   const last = previous.at(-1)
   if (last && distance(last, point) < 0.35) return
   const doors = snap && last ? passingDoors(w, last, point, width) : []
@@ -665,6 +667,8 @@ export function snapWall(w: World, p: Point, points: Point[]) {
   let nearest = 1.28,
     result = p
   function consider(q: Point) {
+    // Let short extensions leave their starting joint before snapping back to close a loop.
+    if (points.length > 0 && points.length < 3 && distance(points[0], q) < 0.001) return
     const d = distance(p, q)
     if (d < nearest) {
       nearest = d

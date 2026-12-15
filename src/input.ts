@@ -363,7 +363,7 @@ export function bindInput(
       const start = { clientX: p.startX, clientY: p.startY }
       if ('points' in action) {
         beforeStroke = action
-        if (!action.points.length) interact(start, canvas, camera, scene)
+        interact(start, canvas, camera, scene)
       }
     }
     p.drag = true

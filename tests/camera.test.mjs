@@ -376,7 +376,7 @@ test('a short tap previews at focus and pinching during a drag cancels the drop'
   assert.equal(game().action.mode, 'explore')
   assert.equal(game().history.length, 0)
 })
-test('roads follow a continuous drag, ignore taps and continue from the last release', () => {
+test('roads follow a continuous drag, ignore taps and snap to the last release', () => {
   const game = useGame.getState
   game().choose('road')
   pointer('down', 1, 500, 400)
@@ -388,13 +388,15 @@ test('roads follow a continuous drag, ignore taps and continue from the last rel
   assert.ok(points.length > 3 && points.length < 30)
   assert.ok(points.some((p) => p.z > points[0].z + 1))
   pointer('up', 1, 700, 400)
-  assert.ok(game().action.points.at(-1).x > points.at(-1).x)
-  const first = game().action.points
+  assert.ok(game().action.completed[0].at(-1).x > points.at(-1).x)
+  const first = game().action.completed[0]
   pointer('down', 1, 700, 400)
   pointer('move', 1, 750, 400)
   pointer('up', 1, 750, 400)
-  assert.deepEqual(game().action.points.slice(0, first.length), first)
-  assert.ok(game().action.points.length > first.length)
+  const [original, next] = game().action.completed
+  assert.equal(original, first)
+  assert.ok(Math.hypot(next[0].x - first.at(-1).x, next[0].z - first.at(-1).z) < 0.001)
+  assert.ok(next.length >= 2)
   assert.deepEqual(target, home)
   assert.equal(game().world.roads.length, 0)
 })
@@ -467,27 +469,29 @@ for (const tool of ['wall', 'road']) {
       pointer('down', 1, x, 400)
       for (let i = x + 5; i < end; i += 5) pointer('move', 1, i, 400)
       pointer('up', 1, end, 400)
-      return game().action.points
+      return game().action.completed
     }
     function undo() {
       window.dispatchEvent(Object.assign(new Event('keydown'), { code: 'KeyZ', ctrlKey: true }))
     }
     globalThis.HTMLInputElement = class {}
     const first = stroke(490, 550)
-    const second = stroke(550, 610)
-    const third = stroke(610, 670)
+    const second = stroke(650, 710)
+    const third = stroke(710, 770)
+    assert.ok(second[1][0].x > first[0].at(-1).x + 1)
+    assert.ok(Math.abs(third[2][0].x - second[1].at(-1).x) < 0.001)
     assert.ok(third.length > second.length && second.length > first.length)
     assert.deepEqual(third.slice(0, second.length), second)
     undo()
-    assert.deepEqual(game().action.points, second)
+    assert.deepEqual(game().action.completed, second)
     undo()
-    assert.deepEqual(game().action.points, first)
+    assert.deepEqual(game().action.completed, first)
     const revised = stroke(550, 580)
     assert.notDeepEqual(revised, second)
     undo()
-    assert.deepEqual(game().action.points, first)
+    assert.deepEqual(game().action.completed, first)
     undo()
-    assert.deepEqual(game().action.points, [])
+    assert.deepEqual(game().action.completed, [])
     assert.equal(game().action.mode, tool)
     assert.equal(game().history.length, 0)
   })

@@ -46,10 +46,42 @@ type Interaction =
       mode: 'road' | 'wall'
       width?: RoadWidth
       points: Point[]
-      checkpoints: number[]
+      completed: Point[][]
+      draft: World
+      draftProblem: string
       samples?: Point[]
       problem: string
     }
+type Drawing = Extract<Interaction, { mode: 'road' | 'wall' }>
+
+export function strokes(action: Drawing) {
+  return action.points.length > 1 ? [...action.completed, action.points] : action.completed
+}
+
+// Include released strokes in snapping and collision checks without changing the saved world.
+function appendStroke(action: Drawing, points: Point[]): Drawing {
+  const { mode, completed, width, draft } = action
+  const prefix = `draft-${completed.length}`
+  const problem = action.draftProblem ||
+    (mode === 'wall' ? checkWall(draft, points) : checkRoad(draft, points, width))
+  const next: Drawing = {
+    mode, width, completed: [...completed, points], points: [], draft, draftProblem: problem, problem,
+  }
+  if (mode === 'wall') {
+    const runs = wallRuns(points).map((run) => ({ ...run, id: `${prefix}-${run.id}` }))
+    next.draft = { ...draft, buildings: [...draft.buildings, ...runs] }
+  } else {
+    next.draft = { ...draft, roads: [...draft.roads, { kind: 'road', id: prefix, points, width }] }
+  }
+  return next
+}
+
+function drawing(world: World, mode: Drawing['mode'], completed: Point[][], width?: RoadWidth) {
+  return completed.reduce<Drawing>(appendStroke, {
+    mode, width, completed: [], points: [], draft: world, draftProblem: '', problem: '',
+  })
+}
+
 type State = {
   world: World
   history: World[]
@@ -116,23 +148,23 @@ export const useGame = create<State>((set, get) => {
         },
       })
     } else if (action.mode === 'wall') {
-      // Simplify only the current stroke, anchored at the last release.
-      const start = Math.max(0, (action.checkpoints.at(-1) ?? 0) - 1)
-      const trace = action.samples ?? action.points.slice(start)
-      const point = snap ? snapWall(world, p, action.points) : p
+      const trace = action.samples ?? []
+      const point = snap ? snapWall(action.draft, p, action.points) : p
       if (trace.length && distance(trace.at(-1)!, point) < 0.1) return
       const samples = [...trace, point]
-      const points = action.points.slice(0, start).concat(drag ? wallCorners(samples) : samples)
-      set({ action: { ...action, samples, points, problem: checkWall(world, points) } })
+      const points = drag ? wallCorners(samples) : samples
+      const problem = action.draftProblem || checkWall(action.draft, points)
+      set({ action: { ...action, samples, points, problem } })
     } else if (action.mode === 'road') {
       const points = action.points.slice()
       // Keep the tip under the pointer, fixing a new control point roughly
       // every 1.2 units, independent of pointer event frequency.
-      const fixed = action.checkpoints.at(-1) ?? 1
-      if (drag && points.length > fixed && distance(points.at(-2)!, points.at(-1)!) < 1.2)
+      if (drag && points.length > 1 && distance(points.at(-2)!, points.at(-1)!) < 1.2)
         points.pop()
-      const next = extendRoad(world, points, p, snap, action.width)
-      if (next) set({ action: { ...action, ...next } })
+      // Only the start should stick to another preview. Keep checking bridges against all strokes.
+      const snapWorld = points.length ? world : action.draft
+      const next = extendRoad(action.draft, points, p, snap, action.width, snapWorld)
+      if (next) set({ action: { ...action, points: next.points, problem: action.draftProblem || next.problem } })
     }
   }
   return {
@@ -151,7 +183,7 @@ export const useGame = create<State>((set, get) => {
         selection: null,
         action:
           kind === 'road' || kind === 'wall'
-            ? { mode: kind, points: [], checkpoints: [], problem: '' }
+            ? drawing(get().world, kind, [])
             : {
                 mode: 'build',
                 kind,
@@ -165,9 +197,8 @@ export const useGame = create<State>((set, get) => {
     position,
     finishStroke: () => {
       const { action } = get()
-      if (!('points' in action) || action.points.length <= (action.checkpoints.at(-1) ?? 1)) return
-      const checkpoints = [...action.checkpoints, action.points.length]
-      set({ action: { ...action, checkpoints, samples: undefined } })
+      if (!('points' in action) || action.points.length < 2) return
+      set({ action: appendStroke(action, action.points) })
     },
     rotate: (by) => {
       const { world, action, snap } = get()
@@ -193,8 +224,10 @@ export const useGame = create<State>((set, get) => {
     setRoadWidth: (width) => {
       const { world, action, selection, snap } = get()
       if (action.mode === 'road') {
-        const points = snap ? resizeDoorsteps(world, action.points, action.width, width) : action.points
-        set({ action: { ...action, points, width, problem: checkRoad(world, points, width) } })
+        const resize = (points: Point[]) => snap ? resizeDoorsteps(world, points, action.width, width) : points
+        const updated = drawing(world, 'road', action.completed.map(resize), width)
+        const points = resize(action.points)
+        set({ action: { ...updated, points, problem: updated.problem || checkRoad(updated.draft, points, width) } })
       } else if (selection?.kind === 'road') {
         set({
           action: width === (selection.width ?? 1)
@@ -211,8 +244,8 @@ export const useGame = create<State>((set, get) => {
         if (!b || inspect(world, b)) return
         placeBuilding(b, !!action.moving)
       } else if (action.mode === 'wall') {
-        if (action.points.length < 2 || checkWall(world, action.points)) return
-        const runs = wallRuns(action.points).map((wall) => ({ ...wall, id: id() }))
+        const runs = strokes(action).flatMap(wallRuns).map((wall) => ({ ...wall, id: id() }))
+        if (!runs.length) return
         const cleared = buildingClearing(world, runs)
         commit({
           buildings: [...world.buildings, ...runs],
@@ -221,14 +254,13 @@ export const useGame = create<State>((set, get) => {
       } else {
         const width = action.width ?? 1
         const original = action.mode === 'resize' && selection?.kind === 'road' ? selection : null
-        const points = 'points' in action ? action.points : original?.points
-        if (!points || points.length < 2) return
-        if (checkRoad(world, points, width, original?.id)) return
-        const cleared = roadClearing(world, points, width)
+        const paths = 'points' in action ? strokes(action) : original ? [original.points] : []
+        if (!paths.length) return
+        const cleared = [...new Set(paths.flatMap(points => roadClearing(world, points, width)))]
         commit({
           roads: original
             ? world.roads.map((r) => r.id === original.id ? { ...r, width } : r)
-            : [...world.roads, { kind: 'road', id: id(), points, width }],
+            : [...world.roads, ...paths.map(points => ({ kind: 'road' as const, id: id(), points, width }))],
           ...(cleared.length && { removed: [...world.removed, ...cleared] }),
         })
       }
@@ -279,11 +311,9 @@ export const useGame = create<State>((set, get) => {
     },
     undo: () => {
       const { action, history, world } = get()
-      if ('points' in action && action.points.length) {
-        const checkpoints = action.checkpoints.slice(0, -1)
-        const points = action.points.slice(0, checkpoints.at(-1) ?? 0)
-        const problem = action.mode === 'wall' ? checkWall(world, points) : checkRoad(world, points, action.width)
-        set({ action: { ...action, checkpoints, points, problem, samples: undefined } })
+      if ('points' in action && (action.points.length || action.completed.length)) {
+        const kept = action.points.length ? action.completed : action.completed.slice(0, -1)
+        set({ action: drawing(world, action.mode, kept, action.width) })
       } else if (action.mode !== 'explore') get().cancel()
       else if (history.length)
         set({ world: history.at(-1), history: history.slice(0, -1), selection: null })

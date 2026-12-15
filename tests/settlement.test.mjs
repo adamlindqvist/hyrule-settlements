@@ -253,7 +253,7 @@ test('slow and fast swipes near a house connect to its doorstep at each road wid
       game().setRoadWidth(width)
       const door = entrance(house, halfPath * width + 0.07)
       assert.equal(game().action.problem, '')
-      assert.equal(game().action.points.filter((p) => distance(p, door) < 0.01).length, 1)
+      assert.equal(game().action.completed[0].filter((p) => distance(p, door) < 0.01).length, 1)
     }
     game().undo()
     assert.deepEqual(game().action.points, [])
@@ -411,3 +411,36 @@ test('low storage keeps the current settlement and does not erase in-memory undo
   assert.equal(game().saveFailed, true)
   assert.equal(game().world.buildings.length, 1)
 })
+
+for (const tool of ['road', 'wall']) {
+  test(tool + ' previews separate strokes, snaps to earlier work and leaves the gap empty', () => {
+    game().choose(tool)
+    function stroke(a, b) {
+      game().position(a)
+      game().position(b, true)
+      game().finishStroke()
+      assert.equal(game().action.problem, '')
+    }
+    const first = [point(-7, -6), point(-2, -6)]
+    const second = [point(2, -6), point(6, -6)]
+    stroke(...first)
+    stroke(...second)
+    assert.deepEqual(game().action.completed, [first, second])
+    assert.equal(game().world.roads.length + game().world.buildings.length, 0)
+    const start = tool === 'road' ? point(-5, -6) : first[1]
+    const near = point(start.x, -5.6)
+    stroke(near, point(start.x, -2))
+    assert.ok(distance(game().action.completed[2][0], start) < 0.001)
+    game().undo()
+    assert.deepEqual(game().action.completed, [first, second])
+    game().toggleSnap()
+    stroke(point(start.x, -5.2), point(start.x, -2))
+    assert.deepEqual(game().action.completed[2][0], point(start.x, -5.2))
+    game().undo()
+    game().confirm()
+    if (tool === 'road') assert.deepEqual(game().world.roads.map(r => r.points), [first, second])
+    else assert.deepEqual(game().world.buildings.map(b => b.length), [5, 4])
+    game().undo()
+    assert.equal(game().world.roads.length + game().world.buildings.length, 0)
+  })
+}

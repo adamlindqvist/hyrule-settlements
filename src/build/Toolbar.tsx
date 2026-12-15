@@ -1,6 +1,6 @@
 import { memo, useState } from 'react'
 import { pickBuilding } from '../input'
-import { useGame } from '../store'
+import { strokes, useGame } from '../store'
 import { tools, roadWidths, nameOf, hasBridge, itemName, boatCount, berths, type Tool } from './planning'
 import { useThumbnails } from './thumbnails'
 
@@ -93,10 +93,14 @@ export function Toolbar() {
   )
   const problem = useGame((s) => (s.action.mode !== 'explore' ? s.action.problem : ''))
   const ready = useGame((s) =>
-    s.action.mode === 'build' ? !!s.action.preview : 'points' in s.action && s.action.points.length > 1,
+    s.action.mode === 'build' ? !!s.action.preview : 'points' in s.action && strokes(s.action).length > 0,
   )
-  const points = useGame((s) => ('points' in s.action ? s.action.points.length : 0))
-  const crossing = useGame((s) => s.action.mode === 'road' && hasBridge(s.action.points, s.action.width))
+  const canUndoStroke = useGame(({ action }) =>
+    'points' in action && (action.completed.length > 0 || action.points.length > 0),
+  )
+  const crossing = useGame(({ action }) =>
+    action.mode === 'road' && strokes(action).some(points => hasBridge(points, action.width)),
+  )
   const snap = useGame((s) => s.snap)
   const dragging = useGame((s) => s.action.mode === 'build' && s.action.dragging)
   const moving = useGame((s) => s.action.mode === 'build' && !!s.action.moving)
@@ -108,13 +112,13 @@ export function Toolbar() {
     (mode === 'wall'
       ? !ready
         ? 'Håll ner och dra för att måla en mur'
-        : 'Dra för att fortsätta eller bekräfta muren'
+        : 'Dra en ny del eller bekräfta muren'
       : mode === 'road'
         ? !ready
           ? 'Håll ner och dra för att måla en väg'
           : crossing
-            ? 'Dra för att fortsätta eller bekräfta bron'
-            : 'Dra för att fortsätta eller bekräfta vägen'
+            ? 'Dra en ny del eller bekräfta bron'
+            : 'Dra en ny del eller bekräfta vägen'
         : !ready
           ? 'Dra ut på marken'
           : dragging
@@ -161,7 +165,7 @@ export function Toolbar() {
             ) : (
               <button
                 className="jewel"
-                disabled={!points}
+                disabled={!canUndoStroke}
                 aria-label="Ångra senaste draget"
                 title="Ångra senaste draget (⌘/Ctrl Z)"
                 onClick={undo}

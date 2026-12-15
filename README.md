@@ -60,11 +60,29 @@ These are ambient routines. Characters need no resources and never block constru
 
 ## Forest trolls
 
-Look for smoke northwest and northeast of the starting meadow. Three trolls live at each camp, and groups of two to four roam the woods. They keep at least eight small house widths from buildings, walls and roads. There is no combat or building restriction.
+Look for smoke northwest and northeast of the starting meadow. Three trolls live at each camp, and groups of two to four roam the woods. They keep at least eight small house widths from buildings, walls and roads. These groups stay in the forest. A separate raiding party can enter the village.
 
 When a settlement gets too close, the fire goes out and the residents relocate to a safe forest route if one is available. The tent and supplies stay where they are. Build a structure, wall or road over the camp to clear it permanently. Undo restores the camp, while demolishing the replacement leaves the land clear.
 
 [View the eastern forest camp](docs/forest-camp.png)
+
+## Troll raids
+
+Once the village has a building, trolls approach after a random five to ten minutes of play. Roads and wall segments do not count toward village size. A bell sounds after audio has been enabled by a tap or keypress. The banner counts down ten seconds and shows the number of trolls. Each group has a direction arrow and a gold marker above its leader.
+
+| Buildings | Usual number of trolls | New arrivals |
+| --- | --- | --- |
+| 1–5 | 2–3 | Green trolls |
+| 6–10 | 3–5 | Small blue runners with less health |
+| 11–20 | 5–8 | Slower, tougher red trolls |
+| 21–35 | 8–12 | A purple chief with a gold crown can lead a raid |
+| 36+ | 12–18 | All four types |
+
+From 11 buildings, 18% of rolls bring just two or three green trolls. Of the remaining raids, 30% attempt to approach from two sides if terrain permits. From 21 buildings, a quarter of full-sized raids include a chief. The group is set when the warning begins. Time spent playing does not increase difficulty. **Spelkontroller → Föräldrameny → Starta anfall** uses the same rules as automatic raids.
+
+Knights respond automatically and archers defend from their towers. Walls and gates intercept trolls and take less damage per hit. Red and green bars show remaining health. Defeated characters disappear in a puff of smoke. The raid ends when all trolls are defeated, one structure has taken full damage or 36 seconds have passed.
+
+Smoke and a repair bar mark damaged structures. Repairs finish automatically within 12 seconds. All defenders return to their patrols. Raids and damage are temporary and do not change saved buildings or undo history. Reloading starts a new peaceful interval.
 
 ## Controls
 

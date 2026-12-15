@@ -850,3 +850,15 @@ dialog {
     font-size: 14px;
   }
 }
+
+.raid-test.jewel {
+  margin: 18px auto 0;
+  height: 44px;
+  padding: 0 16px;
+  background: linear-gradient(#913f2d, #60271f);
+  font-size: 17px;
+}
+.raid-test:disabled {
+  opacity: 0.6;
+  cursor: default;
+}

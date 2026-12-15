@@ -15,13 +15,22 @@ import {
 import { useGame } from '../store'
 import { height, smooth } from '../world/field'
 import { Campsite } from './Campsite'
-import { sample } from './routines'
+import { battlePose, type Raider, type Raids } from './raids'
+import { raiderTypes, maxRaidSize } from './waves'
+import { sample, routine } from './routines'
 import { forestLife, type Troll } from './trolls'
 import { trollBody, trollEyes, trollHead, trollLimb } from './trollModels'
 
 function seated(activity: string) {
   return activity === 'nap' || activity === 'eat' || activity === 'warm'
 }
+
+const variants = [0, 1, 2, 3, 4, 5]
+const raiders = variants.map((variant): Troll => {
+  const idle = routine('raid', 'troll', [{ x: 0, y: 0, z: 0 }], 1, 0)
+  idle.wait(1, 'rest', 0)
+  return { ...idle.finish(), variant }
+})
 
 function createTrolls(capacity: number) {
   const paint = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide })
@@ -44,11 +53,11 @@ function createTrolls(capacity: number) {
     meshes.push(mesh)
     return mesh
   }
-  const heads = [0, 1, 2].map((v) => batch(trollHead(v)))
-  const coats = [0, 1, 2].map((v) => batch(trollBody(v)))
+  const heads = variants.map((v) => batch(trollHead(v)))
+  const coats = variants.map((v) => batch(trollBody(v)))
   const eyes = batch(trollEyes())
-  const arms = batch(trollLimb('arm'), capacity * 2)
-  const legs = batch(trollLimb('leg'), capacity * 2)
+  const armSets = variants.map((v) => batch(trollLimb('arm', v), capacity * 2))
+  const legSets = variants.map((v) => batch(trollLimb('leg', v), capacity * 2))
   const snack = batch(trollLimb('snack'))
   const shadow = batch(new CircleGeometry(0.39, 12).rotateX(-Math.PI / 2), capacity, shade)
   const pose = new Object3D(),
@@ -64,9 +73,10 @@ function createTrolls(capacity: number) {
     pose.updateMatrix()
     return pose.matrix.premultiply(parent)
   }
-  function draw(person: Troll, time: number, i: number) {
-    const p = sample(person, time)
-    const y = height(p.x, p.z) + 0.035
+  function draw(person: Troll, time: number, i: number, fighter?: Raider) {
+    const normal = sample(person, time)
+    const p = fighter ? battlePose(normal, fighter) : normal
+    const y = fighter ? p.y : height(p.x, p.z) + 0.035
     bounds.center.set(p.x, y + 0.8, p.z)
     if (!view.intersectsSphere(bounds)) return
     const t = time + i * 1.37
@@ -102,12 +112,14 @@ function createTrolls(capacity: number) {
     // Follow the ground even on long, sloping legs of a patrol.
     pose.position.set(p.x, y, p.z)
     pose.rotation.set(0, p.heading, 0)
-    pose.scale.setScalar(person.scale)
+    pose.scale.setScalar(fighter ? raiderTypes[fighter.kind].scale : person.scale)
     pose.updateMatrix()
     root.copy(pose.matrix)
     shadow.setMatrixAt(shadow.count++, root)
     const hip = 0.455 + bob - 0.302 * sit
     upper.copy(local(root, 0, hip, 0, 0.25 + 0.13 * nap + 0.035 * breath, look * 0.25, 0.07 * wave))
+    const arms = armSets[person.variant],
+      legs = legSets[person.variant]
     const body = coats[person.variant],
       head = heads[person.variant]
     body.setMatrixAt(body.count++, upper)
@@ -120,7 +132,8 @@ function createTrolls(capacity: number) {
         local(root, s * 0.148, hip, 0, s * wave * 0.57 - sit * 1.41, s * sit * 0.34, s * 0.13),
       )
       const reach = 0.46 + s * wave * 0.51 + sit * 0.57 + warm * (0.55 + 0.1 * breath)
-      const lift = s === 1 ? eat * 0.45 + bite * 0.66 : 0
+      const strike = fighter ? Math.sin((Math.PI * fighter.swing) / 0.32) : 0
+      const lift = s === 1 ? eat * 0.45 + bite * 0.66 + strike : 0
       const arm = local(
         upper,
         s * 0.303,
@@ -154,15 +167,18 @@ function createTrolls(capacity: number) {
   }
 }
 
-export function ForestLife() {
+export function ForestLife({ raids }: { raids: Raids }) {
   const world = useGame((s) => s.world)
   const { people, sites, occupied } = useMemo(() => forestLife(world), [world])
-  const cast = useMemo(() => createTrolls(Math.max(1, people.length)), [people.length])
+  const cast = useMemo(() => createTrolls(people.length + maxRaidSize), [people.length])
   useEffect(() => () => cast.dispose(), [cast])
   useFrame(({ clock, camera }) => {
     cast.setView(camera.projectionMatrix, camera.matrixWorldInverse)
     for (const mesh of cast.meshes) mesh.count = 0
     people.forEach((person, i) => cast.draw(person, clock.elapsedTime, i))
+    raids.trolls.forEach((f, i) => {
+      if (f.hp) cast.draw(raiders[raiderTypes[f.kind].variant], clock.elapsedTime, i, f)
+    })
     for (const mesh of cast.meshes) {
       mesh.visible = mesh.count > 0
       if (mesh.visible) mesh.instanceMatrix.needsUpdate = true

@@ -1,7 +1,9 @@
-import { useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useMemo, useRef } from 'react'
 import { DirectionalLight } from 'three'
 import { Settlement } from './build/Settlement'
 import { VillageLife } from './life/VillageLife'
+import { Raids } from './life/raids'
+import { RaidOverlay } from './life/RaidOverlay'
 import { ForestLife } from './life/ForestLife'
 import { useGame } from './store'
 import { Canvas } from '@react-three/fiber'
@@ -45,6 +47,7 @@ function Lighting() {
   )
 }
 export function GameCanvas() {
+  const raids = useMemo(() => new Raids(), [])
   return (
     <Canvas
       flat
@@ -62,8 +65,9 @@ export function GameCanvas() {
       <Landmarks />
       <Vegetation />
       <Settlement />
-      <VillageLife />
-      <ForestLife />
+      <VillageLife raids={raids} />
+      <ForestLife raids={raids} />
+      <RaidOverlay raids={raids} />
       <AdaptiveDpr />
     </Canvas>
   )

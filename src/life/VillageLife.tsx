@@ -17,6 +17,7 @@ import { distance, footing, transform, type Structure } from '../build/planning'
 import { smooth } from '../world/field'
 import { advanceGate } from './gates'
 import { figure, type Part } from './figures'
+import { battlePose, type Raids } from './raids'
 import { population, sample, type Routine } from './routines'
 
 const parts: Part[] = [
@@ -107,6 +108,7 @@ function createCast(capacity: number) {
     p: ReturnType<typeof sample>,
     time: number,
     camera: { x: number; y: number; z: number },
+    swingTime: number,
   ) {
     if (person.door) {
       const swing =
@@ -173,7 +175,10 @@ function createCast(capacity: number) {
       for (const s of sides) {
         part('boot', root, s * 0.102, 0.483, 0, wave * s * 0.55)
         const carryingBow = role === 'archer' && s === -1
-        const arm = carryingBow ? -0.88 + wave * 0.12 : -0.17 - wave * s * 0.46
+        const strike = Math.sin((Math.PI * swingTime) / 0.32)
+        const arm = carryingBow
+          ? -0.88 + wave * 0.12 - strike * 0.48
+          : -0.17 - wave * s * 0.46 - (s === 1 ? strike * 1.3 : 0)
         const reach =
           role === 'smith'
             ? -2.66 + beat * 0.82
@@ -266,7 +271,7 @@ function GateDoors({
   )
 }
 
-export function VillageLife() {
+export function VillageLife({ raids }: { raids: Raids }) {
   const world = useGame((s) => s.world)
   const moving = useGame((s) => (s.action.mode === 'build' ? s.action.moving : null))
   const people = useMemo(() => population(world), [world])
@@ -280,14 +285,18 @@ export function VillageLife() {
   const capacity = 2 ** Math.ceil(Math.log2(Math.max(8, people.length)))
   const cast = useMemo(() => createCast(capacity), [capacity])
   useEffect(() => () => cast.dispose(), [cast])
-  useFrame(({ clock, camera }) => {
+  useFrame(({ clock, camera }, dt) => {
+    raids.tick(world, people, clock.elapsedTime, Math.min(dt, 0.15))
     for (const mesh of cast.meshes) mesh.count = 0
     visitors.length = 0
     for (const person of people) {
       if (person.owner === moving) continue
-      const pose = sample(person, clock.elapsedTime)
+      const fighter = raids.poses.get(person)
+      if (fighter && !fighter.hp) continue
+      const normal = sample(person, clock.elapsedTime)
+      const pose = fighter ? battlePose(normal, fighter) : normal
       if (gates.length && pose.activity !== 'inside') visitors.push(pose)
-      cast.draw(person, pose, clock.elapsedTime, camera.position)
+      cast.draw(person, pose, clock.elapsedTime, camera.position, fighter?.swing ?? 0)
     }
     cast.drawDoors(people, moving)
     for (const mesh of cast.meshes) {

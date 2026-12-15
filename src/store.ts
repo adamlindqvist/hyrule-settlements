@@ -92,6 +92,7 @@ type State = {
   action: Interaction
   snap: boolean
   help: boolean
+  startRaid: (() => boolean) | null
   saveFailed: boolean
   select: (item: Item | null) => void
   showHelp: (help: boolean) => void
@@ -195,6 +196,7 @@ export const useGame = create<State>((set, get) => {
     action: explore,
     snap: initial?.snap ?? true,
     help: false,
+    startRaid: null,
     saveFailed: false,
     select: (selection) =>
       set(({ action }) => ({ selection, action: action.mode === 'resize' ? explore : action })),

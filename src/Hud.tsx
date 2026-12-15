@@ -4,6 +4,7 @@ import { itemName } from './build/planning'
 import { useEffect, useRef, useState } from 'react'
 import { orbit, reset, target, zoom } from './input'
 import { useGame } from './store'
+import { villageSize } from './life/waves'
 import { degree } from './view'
 
 function TiltControl() {
@@ -130,6 +131,9 @@ function Controls() {
   const ref = useRef<HTMLDialogElement>(null)
   const [page, setPage] = useState<'help' | 'parents' | 'reset'>('help')
   const resetWorld = useGame((s) => s.resetWorld)
+  const startRaid = useGame((s) => s.startRaid)
+  const hasVillage = useGame((s) => villageSize(s.world) > 0)
+  const [retry, setRetry] = useState(false)
   useEffect(() => {
     const d = ref.current!
     d.showModal()
@@ -164,6 +168,19 @@ function Controls() {
           <>
             <h2 id="help-title">Föräldrameny</h2>
             <CameraPanel />
+            <button
+              className="menu-link jewel raid-test"
+              disabled={!hasVillage || !startRaid}
+              onClick={() => {
+                if (startRaid?.()) show(false)
+                else setRetry(true)
+              }}
+            >
+              {retry && startRaid ? 'Försök igen' : 'Starta anfall'}
+            </button>
+            {(!hasVillage || !startRaid) && (
+              <small>{!hasVillage ? 'Bygg något först' : 'Anfall eller reparation pågår'}</small>
+            )}
             <button className="reset-world" onClick={() => setPage('reset')}>
               Återställ världen…
             </button>

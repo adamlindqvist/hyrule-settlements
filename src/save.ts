@@ -1,5 +1,6 @@
 import { catalog, MAX_BOATS, type Point, type World } from './build/planning.ts'
 import { LIMIT } from './world/field.ts'
+import { clearBuiltCamps } from './world/camps.ts'
 
 import { home, legacyView, limits } from './view.ts'
 export { home }
@@ -14,6 +15,8 @@ function validWorld(w: World) {
     Number.isInteger(w.seed) &&
     Array.isArray(w.removed) &&
     w.removed.every(Number.isInteger) &&
+    (w.clearedCamps === undefined ||
+      (Array.isArray(w.clearedCamps) && w.clearedCamps.every((id) => typeof id === 'string'))) &&
     Array.isArray(w.buildings) &&
     w.buildings.every(
       (b) =>
@@ -57,7 +60,13 @@ export function readSave(): Save | undefined {
         (['pitch', 'distance', 'fov'] as const).every(
           (k) => Number.isFinite(c[k]) && c[k] >= limits[k][0] && c[k] <= limits[k][1],
         )
-      return { ...s, version: 2, camera: valid ? c : { ...home } }
+      return {
+        ...s,
+        version: 2,
+        world: clearBuiltCamps(s.world),
+        history: s.history.map(clearBuiltCamps),
+        camera: valid ? c : { ...home },
+      }
     }
   } catch {
     /* Missing storage access is reported when saving. */

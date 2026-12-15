@@ -22,7 +22,13 @@ export type Structure = Point & {
 }
 export type Road = { id: string; kind: 'road'; points: Point[] }
 export type Item = Feature | Structure | Road
-export type World = { seed: number; buildings: Structure[]; roads: Road[]; removed: number[] }
+export type World = {
+  seed: number
+  buildings: Structure[]
+  roads: Road[]
+  removed: number[]
+  clearedCamps?: string[]
+}
 
 function definition(id: Model, name: string, width: number, depth: number, relief: number) {
   return { id, name, width, depth, relief, model: id, thumbnail: id, entrance: { x: 0, z: depth / 2 } }

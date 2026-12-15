@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from 'react'
 import { DirectionalLight } from 'three'
 import { Settlement } from './build/Settlement'
 import { VillageLife } from './life/VillageLife'
+import { ForestLife } from './life/ForestLife'
 import { useGame } from './store'
 import { Canvas } from '@react-three/fiber'
 import { AdaptiveDpr } from '@react-three/drei'
@@ -62,6 +63,7 @@ export function GameCanvas() {
       <Vegetation />
       <Settlement />
       <VillageLife />
+      <ForestLife />
       <AdaptiveDpr />
     </Canvas>
   )

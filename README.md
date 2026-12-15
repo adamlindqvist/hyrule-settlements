@@ -51,6 +51,14 @@ Select a harbour and use **− / +** to choose its fishing boats. Two boats tie 
 
 These are ambient routines. Characters need no resources and never block construction or selection. Existing saves populate automatically. The settlement determines the cast and routes, and the animation clock restarts on reload.
 
+## Forest trolls
+
+Look for smoke northwest and northeast of the starting meadow. Three trolls live at each camp, and groups of two to four roam the woods. They keep at least eight small house widths from buildings, walls and roads. There is no combat or building restriction.
+
+When a settlement gets too close, the fire goes out and the residents relocate to a safe forest route if one is available. The tent and supplies stay where they are. Confirm a building, wall or road over the camp to clear it permanently. Undo restores the camp, while demolishing the replacement leaves the land clear.
+
+[View the eastern forest camp](docs/forest-camp.png)
+
 ## Controls
 
 | Action | Touch | Desktop |

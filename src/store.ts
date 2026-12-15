@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { clearBuiltCamps } from './world/camps.ts'
 import {
   align,
   checkRoad,
@@ -72,7 +73,7 @@ export const useGame = create<State>((set, get) => {
   function commit(patch: Partial<World>) {
     const { world, history } = get()
     set({
-      world: { ...world, ...patch },
+      world: clearBuiltCamps({ ...world, ...patch }),
       history: [...history.slice(-23), world],
       selection: null,
       action: explore,

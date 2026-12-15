@@ -26,7 +26,7 @@ export type Role =
   | 'dog'
   | 'hen'
   | 'sheep'
-type Activity = 'walk' | 'rest' | 'work' | 'inside'
+type Activity = 'walk' | 'rest' | 'work' | 'inside' | 'warm' | 'eat' | 'nap' | 'watch'
 type Spot = Point & { y: number }
 type Step = {
   from: Spot
@@ -344,6 +344,8 @@ export function sample(r: Routine<string>, time: number) {
     heading: prev.heading + Math.atan2(Math.sin(angle), Math.cos(angle)) * turn,
     stride: s.stride + distance(s.from, s.to) * f,
     activity: s.activity,
+    previousActivity: prev.activity,
+    nextActivity: r.steps[(lo + 1) % r.steps.length].activity,
     elapsed: t - s.start,
     remaining: s.end - t,
   }

@@ -1,7 +1,7 @@
 import { LIMIT } from '../src/world/field.ts'
 import { test, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { useGame, flushSave, onConstruction } from '../src/store.ts'
+import { useGame, flushSave, onConstruction, onDemolition } from '../src/store.ts'
 import { readSave, target, home } from '../src/save.ts'
 import {
   emptyWorld,
@@ -54,6 +54,27 @@ test('construction feedback fires once for a new building and never on edits or 
   assert.deepEqual(built, [original])
   place('well', 1, -8)
   assert.deepEqual(built, [original, game().world.buildings[1]])
+})
+
+test('demolition feedback uses the removed building or road and skips undo and reset', (t) => {
+  const events = []
+  t.after(onDemolition((items) => events.push(items)))
+  place('cottage', -6, -10)
+  const house = game().world.buildings[0]
+  game().select(house)
+  game().remove()
+  game().undo()
+  game().choose('road')
+  game().position(point(-6, -6))
+  game().position(point(-2, -5))
+  game().confirm()
+  const road = game().world.roads[0]
+  assert.ok(road)
+  game().select(road)
+  game().remove()
+  game().undo()
+  game().resetWorld()
+  assert.deepEqual(events, [[house], [road]])
 })
 
 test('all five structures can share the starting meadow and require confirmation', () => {

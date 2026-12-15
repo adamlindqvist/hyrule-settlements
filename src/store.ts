@@ -20,6 +20,7 @@ import {
   inspect,
   extendRoad,
   resizeDoorsteps,
+  type Road,
   type RoadWidth,
   type World,
   type Item,
@@ -109,6 +110,14 @@ type State = {
   undo: () => void
   resetWorld: () => void
 }
+type DemolitionListener = (items: (Road | Structure)[]) => void
+const demolitionListeners = new Set<DemolitionListener>()
+
+export function onDemolition(emit: DemolitionListener) {
+  demolitionListeners.add(emit)
+  return () => { demolitionListeners.delete(emit) }
+}
+
 const explore = { mode: 'explore' } as const
 const id = () => Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8)
 export const useGame = create<State>((set, get) => {
@@ -311,10 +320,14 @@ export const useGame = create<State>((set, get) => {
     remove: () => {
       const { world, selection: b } = get()
       if (!b) return
-      if (b.kind === 'wall') commit({ buildings: world.buildings.filter(o => !sameWallStroke(o, b)) })
-      else if ('rotation' in b) commit({ buildings: world.buildings.filter((o) => o.id !== b.id) })
-      else if (b.kind === 'road') commit({ roads: world.roads.filter((o) => o.id !== b.id) })
-      else commit({ removed: [...world.removed, b.id] })
+      if (b.kind === 'road') {
+        commit({ roads: world.roads.filter((o) => o.id !== b.id) })
+        for (const emit of demolitionListeners) emit([b])
+      } else if ('rotation' in b) {
+        const matches = (o: Structure) => b.kind === 'wall' ? sameWallStroke(o, b) : o.id === b.id
+        commit({ buildings: world.buildings.filter((o) => !matches(o)) })
+        for (const emit of demolitionListeners) emit(world.buildings.filter(matches))
+      } else commit({ removed: [...world.removed, b.id] })
     },
     setBoats: (count) => {
       const { world, selection: b } = get()

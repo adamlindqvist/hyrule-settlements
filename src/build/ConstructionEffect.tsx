@@ -1,13 +1,14 @@
 import { useFrame } from '@react-three/fiber'
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import { Color, InstancedMesh, MeshBasicMaterial, Object3D, Vector3 } from 'three'
-import { onConstruction, useGame } from '../store'
+import { onConstruction, onDemolition, useGame } from '../store'
 import { height, random, smooth } from '../world/field'
 import { Batch, tau, type Point } from '../world/geometry'
-import { footprint, transform, type Structure } from './planning'
+import { footprint, roadProfile, transform, type Road, type Structure } from './planning'
 
 const puffs = 36
 const glints = 12
+const maxDust = 256
 
 // A four-pointed gleam, with a bright centre and amber tips.
 function gleam() {
@@ -30,17 +31,17 @@ function gleam() {
   return shape.geometry()
 }
 
-function burst(building: Structure) {
+function foundation(building: Structure, demolishing: boolean) {
   const { width, depth } = footprint(building)
   const rand = random(Math.floor(building.x * 431 + building.z * 317))
   const size = Math.min(1.15, Math.sqrt(width * depth) / 4)
   // Distribute pairs of large and small clouds along the rotated foundation.
-  const particles = Array.from({ length: puffs + glints }, (_, i) => {
+  const particles = Array.from({ length: demolishing ? puffs : puffs + glints }, (_, i) => {
     const spark = i >= puffs
     const a = tau * ((spark ? (i - puffs) / glints : i / puffs) + (rand() - 0.5) * 0.025)
     const u = Math.cos(a),
       v = Math.sin(a)
-    const edge = 0.5 / Math.max(Math.abs(u), Math.abs(v))
+    const edge = (demolishing ? 0.5 * Math.sqrt(rand()) : 0.5) / Math.max(Math.abs(u), Math.abs(v))
     const { x, z } = transform(building, building.rotation, u * width * edge, v * depth * edge)
     const travel = (0.65 + rand() * 0.84) * size
     return {
@@ -56,12 +57,60 @@ function burst(building: Structure) {
       twist: rand() * tau,
     }
   })
+  return { particles, size }
+}
+
+function roadDust(road: Road) {
+  const line = roadProfile(road.points, road.width)
+  const rand = random(line.length)
+  const count = Math.min(maxDust, Math.max(6, Math.ceil(line.length * 0.75)))
+  return Array.from({ length: count }, (_, i) => {
+    const section = line[Math.round(i * (line.length - 1) / (count - 1))]
+    const side = (rand() - 0.5) * 1.6
+    const x = section.x + section.nx * side * section.radius
+    const z = section.z + section.nz * side * section.radius
+    return {
+      x,
+      z,
+      y: section.deck ?? height(x, z),
+      dx: section.nx * side,
+      dz: section.nz * side,
+      rise: 0.3 + rand() * 0.65,
+      radius: (0.32 + rand() * 0.26) * Math.sqrt(road.width ?? 1),
+      delay: rand() * 0.08,
+      duration: 0.68 + rand() * 0.32,
+      twist: rand() * tau,
+    }
+  })
+}
+
+function construction(building: Structure) {
   const center = new Vector3(building.x, height(building.x, building.z), building.z)
   return {
     building,
     center,
-    particles,
-    size,
+    ...foundation(building, false),
+    age: 0,
+    reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
+  }
+}
+
+function demolition(items: (Road | Structure)[]) {
+  const particles = items.flatMap((item) => {
+    if (item.kind === 'road') return roadDust(item)
+    const { particles, size } = foundation(item, true)
+    for (const p of particles) p.radius *= size
+    return particles
+  })
+  // Sample the entire stroke even when a long wall exceeds the instance budget.
+  const stride = Math.max(1, particles.length / maxDust)
+  return {
+    building: null,
+    world: useGame.getState().world,
+    particles: stride === 1
+      ? particles
+      : Array.from({ length: maxDust }, (_, i) => particles[Math.floor(i * stride)]),
+    size: 1,
     age: 0,
     reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
   }
@@ -70,17 +119,21 @@ function burst(building: Structure) {
 export function ConstructionEffect() {
   const dust = useRef<InstancedMesh>(null!)
   const stars = useRef<InstancedMesh>(null!)
-  const active = useRef<ReturnType<typeof burst> | null>(null)
+  const active = useRef<ReturnType<typeof construction | typeof demolition> | null>(null)
   const pose = useMemo(() => new Object3D(), [])
   const star = useMemo(gleam, [])
   useLayoutEffect(() => {
     const colors = ['#ffe2ac', '#fff2d6', '#eac18a', '#fff7df'].map((c) => new Color(c))
-    for (let i = 0; i < puffs; i++) dust.current.setColorAt(i, colors[i % colors.length])
+    for (let i = 0; i < maxDust; i++) dust.current.setColorAt(i, colors[i % colors.length])
     const stop = onConstruction((b) => {
-      active.current = burst(b)
+      active.current = construction(b)
+    })
+    const stopDemolition = onDemolition((items) => {
+      active.current = demolition(items)
     })
     return () => {
       stop()
+      stopDemolition()
       star.dispose()
     }
   }, [star])
@@ -95,8 +148,9 @@ export function ConstructionEffect() {
     const finished = t >= (reduced ? 0.25 : 1.15)
     if (
       finished ||
-      !world.buildings.includes(building) ||
-      (action.mode === 'build' && action.moving === building.id)
+      (building
+        ? !world.buildings.includes(building) || (action.mode === 'build' && action.moving === building.id)
+        : world !== effect.world)
     ) {
       dust.current.visible = stars.current.visible = false
       active.current = null
@@ -104,14 +158,16 @@ export function ConstructionEffect() {
     }
     const clouds = dust.current,
       lights = stars.current
-    clouds.visible = !reduced
-    lights.visible = true
+    clouds.visible = !reduced || !building
+    lights.visible = !!building
     clouds.count = lights.count = 0
-    const zoom = Math.min(1.9, Math.max(1, camera.position.distanceTo(effect.center) / 38))
+    const zoom = building
+      ? Math.min(1.9, Math.max(1, camera.position.distanceTo(effect.center) / 38))
+      : 1
     for (const [i, p] of effect.particles.entries()) {
-      const spark = i >= puffs
-      if (reduced && !spark) continue
-      const life = reduced ? 0.5 : (t - p.delay) / p.duration
+      const spark = !!building && i >= puffs
+      if (reduced && building && !spark) continue
+      const life = reduced ? (building ? 0.5 : 0.16) : (t - p.delay) / p.duration
       if (life < 0 || life >= 1) continue
       const spread = 1 - (1 - life) ** 3
       const mesh = spark ? lights : clouds
@@ -132,7 +188,9 @@ export function ConstructionEffect() {
       pose.updateMatrix()
       mesh.setMatrixAt(mesh.count++, pose.matrix)
     }
-    ;(clouds.material as MeshBasicMaterial).opacity = 0.82 * (1 - smooth(0.2, 0.94, t))
+    ;(clouds.material as MeshBasicMaterial).opacity = reduced
+      ? 0.5 * (1 - smooth(0.05, 0.25, t))
+      : 0.82 * (1 - smooth(0.2, 0.94, t))
     ;(lights.material as MeshBasicMaterial).opacity = reduced ? 1 - smooth(0.05, 0.25, t) : 1
     clouds.instanceMatrix.needsUpdate = lights.instanceMatrix.needsUpdate = true
   })
@@ -141,7 +199,7 @@ export function ConstructionEffect() {
     <>
       <instancedMesh
         ref={dust}
-        args={[undefined, undefined, puffs]}
+        args={[undefined, undefined, maxDust]}
         visible={false}
         frustumCulled={false}
       >

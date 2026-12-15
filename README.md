@@ -1,4 +1,4 @@
-# Hyrule Settlements
+# Hyrule city
 
 A browser-based, miniature village builder. Explore a seeded landscape, place buildings and connect them with dirt roads. Construction is instant and free. Villagers and animals appear as you build.
 

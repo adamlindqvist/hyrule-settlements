@@ -1,6 +1,14 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
-import { DoubleSide, InstancedMesh, Matrix4, MeshLambertMaterial, Object3D } from 'three'
+import {
+  CircleGeometry,
+  DoubleSide,
+  InstancedMesh,
+  Matrix4,
+  MeshBasicMaterial,
+  MeshLambertMaterial,
+  Object3D,
+} from 'three'
 import { useGame } from '../store'
 import { boatGeometry } from '../build/models'
 import { smooth } from '../world/field'
@@ -19,11 +27,16 @@ function createFleetMeshes(capacity: number) {
   const tackle = new InstancedMesh(boat.tackle, paint, capacity)
   const body = new InstancedMesh(figure('fisher'), paint, capacity)
   const arms = new InstancedMesh(figure('arm'), paint, capacity * 2)
-  const meshes = [hull, tackle, body, arms]
+  // The sun's shadow map is cached between edits. Keep moving hulls out of it.
+  const shadow = new InstancedMesh(
+    new CircleGeometry(1, 16).rotateX(-Math.PI / 2),
+    new MeshBasicMaterial({ color: '#12394b', transparent: true, opacity: 0.32, depthWrite: false }),
+    capacity,
+  )
+  const meshes = [hull, tackle, body, arms, shadow]
   for (const mesh of meshes) {
     mesh.frustumCulled = false
-    mesh.castShadow = mesh === hull
-    mesh.receiveShadow = true
+    mesh.receiveShadow = mesh !== shadow
     mesh.count = 0
   }
   const pose = new Object3D(),
@@ -39,6 +52,13 @@ function createFleetMeshes(capacity: number) {
   return {
     meshes,
     draw(p: ReturnType<typeof sample>, t: number, i: number) {
+      // Follow the heading but stay flat on the water as the hull rocks.
+      pose.position.set(p.x - 0.38, WATERLINE, p.z - 0.2)
+      pose.rotation.set(0, p.heading, 0)
+      pose.scale.set(0.72, 1, 1.53)
+      pose.updateMatrix()
+      shadow.setMatrixAt(shadow.count++, pose.matrix)
+
       const sway = p.activity === 'walk' ? 0.6 : 1
       pose.position.set(p.x, WATERLINE + 0.02 + 0.03 * Math.sin(t * 1.9 + i * 1.7) * sway, p.z)
       pose.rotation.set(
@@ -73,6 +93,8 @@ function createFleetMeshes(capacity: number) {
       boat.tackle.dispose()
       body.geometry.dispose()
       arms.geometry.dispose()
+      shadow.geometry.dispose()
+      shadow.material.dispose()
       for (const mesh of meshes) mesh.dispose()
       paint.dispose()
     },

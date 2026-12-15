@@ -16,7 +16,8 @@ import { DECK, PIER } from '../build/planning.ts'
 import { height, lerp, random, smooth } from '../world/field.ts'
 
 export type Role =
-  | 'guard'
+  | 'archer'
+  | 'knight'
   | 'local'
   | 'baker'
   | 'merchant'
@@ -139,9 +140,13 @@ function lane(w: World, b: Structure, start: Point, side: number) {
   }
   const route: Spot[] = []
   if (line.length) {
-    const dir = index < 5 ? 1 : index > line.length - 6 ? -1 : side
-    for (let i = index; line[i] && Math.abs(i - index) < 70; i += dir) {
-      route.push(roadStep(line[i], -0.25 * width))
+    const patrol = b.kind === 'barracks'
+    const margin = patrol ? Math.min(5, Math.floor(line.length / 2)) : 5
+    const dir = index < margin ? 1 : index >= line.length - margin ? -1 : side
+    const limit = patrol ? 180 : 70
+    const offset = (patrol ? side : -1) * 0.25 * width
+    for (let i = index; line[i] && Math.abs(i - index) < limit; i += dir) {
+      route.push(roadStep(line[i], offset))
     }
   }
   return route
@@ -267,14 +272,20 @@ function atBuilding(w: World, b: Structure, people: Routine[]) {
     return
   }
   if (b.kind === 'tower') {
-    const left = local(-0.88, 0.82, 4.51),
-      right = local(0.88, 0.82, 4.51)
-    const guard = routine(b.id, 'guard', [left], 0.72, rand(), 0.93)
-    guard.wait(3.8, 'rest', b.rotation - 0.52)
-    guard.walk(right)
-    guard.wait(4.5, 'rest', b.rotation + 0.52)
-    guard.walk(left)
-    people.push(guard.finish())
+    const posts = [
+      local(-0.65, 0.65, 4.51),
+      local(0.65, 0.65, 4.51),
+      local(0.65, -0.65, 4.51),
+      local(-0.65, -0.65, 4.51),
+    ]
+    const archer = routine(b.id, 'archer', posts, 0.74, rand(), 0.93)
+    for (const [i, post] of posts.entries()) {
+      const outward = facing(b, post)
+      archer.wait(1.7, 'watch', outward - 0.48)
+      archer.wait(1.7, 'watch', outward + 0.48)
+      archer.walk(posts[(i + 1) % posts.length])
+    }
+    people.push(archer.finish())
     return
   }
   // A second plot can sit almost flush with an entrance. Stay on the
@@ -286,6 +297,27 @@ function atBuilding(w: World, b: Structure, people: Routine[]) {
     : { ...threshold, y: floor + 0.16 }
   const facingOut = b.rotation
   const side = rand() > 0.5 ? 1 : -1
+  if (b.kind === 'barracks') {
+    const phase = rand()
+    for (const sign of [-1, 1]) {
+      const post = transform(threshold, b.rotation, sign * 0.46, 0)
+      const start = transform(post, b.rotation, 0, 0.55)
+      const route: Spot[] = [{ ...post, y: floor + 0.16 }]
+      if (clear(w, b, post, start)) {
+        const road = lane(w, b, start, sign)
+        route.push(ground(start, 0.06), ...(road.length > 1 ? road : yard(w, b, start, sign, 4.8)))
+      }
+      const patrol = routine(b.id, 'knight', route, 1.24, (phase + sign * 0.21 + 1) % 1, 1.06)
+      for (const p of route.slice(1)) patrol.walk(p)
+      const heading = route.length > 1 ? facing(route.at(-2)!, route.at(-1)!) : facingOut
+      patrol.wait(1.3, 'watch', heading + sign * 0.74)
+      patrol.wait(1.3, 'watch', heading - sign * 0.74)
+      for (let i = route.length - 2; i >= 0; i--) patrol.walk(route[i])
+      patrol.wait(1.8, 'watch', facingOut)
+      people.push(patrol.finish())
+    }
+    return
+  }
   if (b.kind === 'farm' || b.kind === 'harbor') {
     const delivery = marketTrip(w, b, front, b.kind === 'farm' ? 1 : -1)
     if (delivery) {

@@ -26,9 +26,13 @@ Overlapping dirt roads share a continuous surface. Turn **Fäst** off to paint s
 
 Choose **Mur** and drag to paint the wall. Corners follow your stroke. With snapping on, finish near the starting point to close the perimeter. Drag again to continue from the last endpoint or undo one stroke at a time. After confirmation, Undo still reverses one drag at a time. Tap a section to highlight the entire stroke. **Riv muren** removes the highlighted wall in one step, leaving gates and towers in place. Moving and rotating still affect the individual section.
 
-With **Fäst på**, drag **Vakttorn** to a wall or corner, or **Port** to a straight section of wall or a dirt road. Release to cut the opening. Undo restores the previous wall. A lookout patrols the platform in each tower. The oak doors swing open automatically for approaching villagers and animals from either side. They close after the last one passes. Draw **Grusväg** through the arch from a nearby house to guide residents through the gate.
+With **Fäst på**, drag **Vakttorn** to a wall or corner, or **Port** to a straight section of wall or a dirt road. Release to cut the opening. Undo restores the previous wall. Each tower automatically gets one archer, even without barracks. The archer walks around the platform and pauses at each corner to scan the surroundings. The oak doors swing open automatically for approaching villagers and animals from either side. They close after the last one passes. Draw **Grusväg** through the arch from a nearby house to guide residents through the gate.
 
 [View the watchtowers and gate](docs/fortifications.png)
+
+## Barracks and patrols
+
+Place **Kasern** with its entrance facing a road. Two knights patrol the nearest accessible road, heading in opposite directions where possible. They pause to look around and return to their posts. Each patrol follows one road, including its bridges. Without a road the knights walk the open ground in front of the barracks. If the entrance is blocked they stand watch on the steps. Patrols are peaceful and leave the forest trolls alone.
 
 ## Cross the river
 

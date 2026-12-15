@@ -330,7 +330,7 @@ nav {
   height: var(--tray-h);
   bottom: var(--bottom);
   display: grid;
-  grid-template-columns: repeat(11, 1fr);
+  grid-template-columns: repeat(12, 1fr);
   box-sizing: border-box;
   padding: calc(var(--tray-h) * 0.084) calc(var(--tray) * 0.043);
   isolation: isolate;

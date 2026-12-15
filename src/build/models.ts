@@ -234,6 +234,38 @@ class Workshop extends Batch {
     this.box(1.05, 1.72, 0, 0.13, 0.42, 0.13, timber)
     this.roof(0, 2.44, 0, 2.34, 0.76, 1.82, straw, false)
   }
+  barracks() {
+    this.foundation(0, -0.2, 5.9, 3.9)
+    this.box(0, 1.45, -0.2, 5.7, 2.6, 3.7, plaster)
+    this.roof(0, 2.78, -0.2, 6.15, 1.82, 4.18, blue)
+    this.door(0, 1.65)
+    this.panel(0, 1.65)
+    this.box(0, -0.55, 2.2, 1.7, 1.42, 0.4, stone[2])
+    this.pennant(0, 3.3, 1.81, 0.96)
+    for (const z of [-2.05, 1.65]) this.box(0, 2.42, z, 5.78, 0.18, 0.16, timber)
+    for (const s of [-1, 1]) {
+      this.window(s * 2.85, 1.52, -0.25, true)
+      this.window(s * 1.52, 1.5, -2.05)
+      for (const z of [-2.05, 1.65]) {
+        this.box(s * 0.82, 1.47, z, 0.17, 2.56, 0.17, timber)
+      }
+      // Paired stone turrets framing the entrance.
+      const x = s * 2.14
+      this.foundation(x, 1.2, 1.72, 1.85)
+      this.box(x, 1.89, 1.2, 1.62, 3.54, 1.75, ashlar[0])
+      this.window(x, 1.44, 2.08)
+      this.pennant(x, 2.86, 2.12, 0.85)
+      this.box(x, 3.61, 1.2, 1.87, 0.24, 1.98, stone[2])
+      for (const i of [-1, 0, 1]) {
+        for (const j of [-1, 1]) {
+          this.box(x + i * 0.71, 3.96, 1.2 + j * 0.79, 0.4, 0.5, 0.4, ashlar[i + 2])
+        }
+        if (i !== 0) this.box(x + i * 0.71, 3.96, 1.2, 0.4, 0.5, 0.4, ashlar[1])
+      }
+    }
+    this.column(0, 4.65, -0.9, 0.06, 0.05, 1.03, 6, timber)
+    this.tri([0, 5.65, -0.9], [1.32, 5.38, -0.9], [0, 5.1, -0.9], red[1])
+  }
   forge() {
     this.foundation(0, 0, 4.35, 3.35)
     this.box(0, -0.19, 1.92, 1.7, 0.56, 0.63, stone[2])

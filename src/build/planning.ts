@@ -5,6 +5,7 @@ export type Point = { x: number; z: number }
 export type Model =
   | 'cottage'
   | 'manor'
+  | 'barracks'
   | 'forge'
   | 'well'
   | 'farm'
@@ -44,6 +45,7 @@ function definition(id: Model, name: string, width: number, depth: number, relie
 export const catalog = {
   cottage: definition('cottage', 'Litet hus', 4.4, 3.8, 1.12),
   manor: definition('manor', 'Stort hus', 5.9, 4.6, 1.35),
+  barracks: definition('barracks', 'Kasern', 6.4, 4.8, 1.2),
   forge: definition('forge', 'Smedja', 4.9, 4, 1.1),
   well: definition('well', 'Brunn', 2.45, 2.4, 0.7),
   farm: definition('farm', 'Bondgård', 6.4, 5, 1),
@@ -62,6 +64,7 @@ export const tools: Tool[] = [
   'harbor',
   'market',
   'road',
+  'barracks',
   'wall',
   'tower',
   'gate',

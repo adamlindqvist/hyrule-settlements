@@ -119,7 +119,7 @@ test('walls reject water, occupied sites, crossings and doubled-back segments', 
   build('wall', left, right)
   assert.match(inspect(game().world, { ...center, id: 'c', kind: 'cottage', rotation: 0 }), /byggnad/)
 })
-test('the tower lookout stays on the deck and the gate has an open passage', () => {
+test('the tower archer stays on the deck and the gate has an open passage', () => {
   build('wall', left, right)
   build('gate', center)
   build('tower', point(-7, -6))
@@ -128,12 +128,20 @@ test('the tower lookout stays on the deck and the gate has an open passage', () 
   const people = population(game().world)
   assert.deepEqual(
     people.map((p) => p.role),
-    ['guard', 'guard'],
+    ['archer', 'archer'],
   )
-  for (const guard of people) {
-    const tower = game().world.buildings.find((b) => b.id === guard.owner)
-    for (let i = 0; i < 20; i++) {
-      const p = sample(guard, i)
+  for (const archer of people) {
+    const tower = game().world.buildings.find((b) => b.id === archer.owner)
+    const stops = archer.steps.filter((step) => step.activity === 'watch')
+    assert.equal(new Set(stops.map(({ from }) => [from.x, from.z].join())).size, 4)
+    for (const stop of stops) {
+      const dx = stop.from.x - tower.x
+      const dz = stop.from.z - tower.z
+      assert.ok(dx * Math.sin(stop.heading) + dz * Math.cos(stop.heading) > 0)
+    }
+    assert.deepEqual(archer.steps.at(-1).to, archer.steps[0].from)
+    for (let i = 0; i < archer.duration; i += 0.1) {
+      const p = sample(archer, i)
       assert.ok(Math.abs(tower.x - p.x) < 1 && Math.abs(tower.z - p.z) < 1 && p.y > 5)
     }
   }
@@ -155,9 +163,9 @@ test('the tower lookout stays on the deck and the gate has an open passage', () 
   assert.deepEqual(readSave().world, game().world)
   game().select(game().world.buildings.find((b) => b.kind === 'tower'))
   game().remove()
-  assert.equal(population(game().world).filter((r) => r.role === 'guard').length, 1)
+  assert.equal(population(game().world).filter((r) => r.role === 'archer').length, 1)
   game().undo()
-  assert.equal(population(game().world).filter((r) => r.role === 'guard').length, 2)
+  assert.equal(population(game().world).filter((r) => r.role === 'archer').length, 2)
 })
 test('one corner tower joins the two neighboring runs and undo restores the exact corner', () => {
   const corner = point(3, -8)

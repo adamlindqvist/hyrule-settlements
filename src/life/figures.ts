@@ -9,7 +9,8 @@ const skin = '#ffbb7a',
   fur = '#cc6522',
   wool = '#fffae5'
 const coats = {
-  guard: '#255ca1',
+  knight: '#174899',
+  archer: '#08755c',
   farmer: '#4e992d',
   smith: '#593335',
   local: '#1381b8',
@@ -51,10 +52,31 @@ function villager(b: Batch, role: keyof typeof coats) {
   } else if (role === 'carrier' || role === 'baker') {
     b.column(0, 0.9, -0.04, 0.325, 0.19, 0.19, 8, role === 'carrier' ? coat : cream)
     b.column(0, 0.63, -0.27, 0.095, 0.126, 0.3, 7, hair)
-  } else if (role === 'guard') {
-    b.column(0, 0.87, 0, 0.355, 0.28, 0.24, 8, '#546580')
-    b.column(0, 0.89, 0, 0.36, 0.36, 0.063, 8, brass)
-    b.column(0, 1.08, 0, 0.12, 0.062, 0.18, 7, '#e24826', 0, -0.17)
+  } else if (role === 'knight') {
+    const steel = '#a8bed2'
+    b.column(0, 0.79, 0, 0.36, 0.26, 0.29, 9, steel)
+    b.column(0, 0.8, 0, 0.37, 0.37, 0.065, 9, brass)
+    b.box(0, 0.69, 0.286, 0.07, 0.22, 0.065, steel)
+    b.column(0, 1.05, 0, 0.115, 0.15, 0.28, 7, '#ec412a', 0, -0.18)
+    b.box(0, 1.22, -0.26, 0.14, 0.16, 0.32, '#c52a25')
+    for (const s of [-1, 1]) {
+      b.column(s * 0.275, 0.26, 0, 0.15, 0.1, 0.16, 7, steel)
+      b.box(s * 0.29, 0.63, 0, 0.09, 0.29, 0.32, steel)
+    }
+    b.box(0, 0.05, -0.26, 0.49, 0.72, 0.09, '#c52929')
+    b.box(0, 0.29, 0.247, 0.145, 0.145, 0.04, brass, Math.PI / 4)
+  } else if (role === 'archer') {
+    b.column(0, 0.83, -0.02, 0.38, 0.32, 0.09, 10, '#105442')
+    b.column(0, 0.9, -0.02, 0.32, 0.14, 0.24, 9, coat, 0, -0.12)
+    b.column(0, 0.91, -0.02, 0.326, 0.29, 0.05, 9, brass)
+    b.column(0.23, 0.94, 0, 0.04, 0.08, 0.26, 6, '#ff6734', 0.1, -0.17)
+    b.column(0.33, 1.2, -0.17, 0.08, 0, 0.13, 6, '#ffb338', 0.04, -0.09)
+    b.box(0, 0.25, 0.24, 0.08, 0.5, 0.035, leather, -0.91)
+    b.column(0.08, 0, -0.26, 0.1, 0.14, 0.69, 8, leather, 0.22, 0)
+    b.column(0.3, 0.69, -0.26, 0.15, 0.15, 0.06, 8, brass)
+    for (const i of [-1, 0, 1]) {
+      b.column(0.3 + i * 0.065, 0.75, -0.26, 0.028, 0.045, 0.19 - i * 0.045, 5, cream, 0.08, 0)
+    }
   } else if (hat) {
     if (role === 'fisher') {
       // A sou'wester: a rounded crown and a brim that is longer at the back.
@@ -103,6 +125,7 @@ function hen(b: Batch) {
 export type Part =
   | Role
   | 'fisher'
+  | 'bow'
   | 'arm'
   | 'boot'
   | 'hammer'
@@ -118,6 +141,21 @@ export type Part =
 export function figure(part: Part) {
   const b = new Batch()
   switch (part) {
+    case 'bow': {
+      // A curved gold silhouette in the archer's local YZ plane.
+      for (let i = 0; i < 10; i++) {
+        const a = i * Math.PI / 10
+        const end = (i + 1) * Math.PI / 10
+        const y = -0.59 * Math.cos(a)
+        const z = 0.29 * (Math.sin(a) - 1)
+        const dy = -0.59 * Math.cos(end) - y
+        const dz = 0.29 * (Math.sin(end) - 1) - z
+        const color = i === 4 || i === 5 ? leather : brass
+        b.column(0, y, z, 0.038, 0.038, dy, 6, color, 0, dz)
+      }
+      b.column(0, -0.59, -0.29, 0.012, 0.012, 1.18, 5, cream)
+      break
+    }
     case 'arm':
       b.column(0, -0.298, 0, 0.086, 0.112, 0.347, 7, cream)
       b.column(0, -0.39, 0.02, 0.079, 0.082, 0.14, 7, skin)

@@ -20,10 +20,11 @@ test('village buildings add their own animated occupants, even in isolation', ()
   const roles = (kind) => at(plot(kind)).map((r) => r.role)
   assert.ok(roles('cottage').includes('dog'))
   assert.equal(roles('manor').length, 3)
+  assert.deepEqual(roles('barracks'), ['knight', 'knight'])
   assert.deepEqual(roles('forge'), ['smith'])
   assert.deepEqual(roles('well'), ['carrier'])
   assert.deepEqual(roles('farm'), ['farmer', 'hen', 'hen', 'sheep'])
-  for (const kind of ['cottage', 'manor', 'forge', 'well', 'farm']) {
+  for (const kind of ['cottage', 'manor', 'forge', 'well', 'farm', 'barracks']) {
     const group = at(plot(kind))
     for (const r of group) {
       assert.ok(r.steps.some((s) => s.activity === 'walk'))
@@ -113,4 +114,29 @@ test('previews stay empty and the population follows moving, removing, undoing a
   assert.deepEqual(lives(), moved)
   game().resetWorld()
   assert.deepEqual(lives(), [])
+})
+
+test('knights patrol both directions along the road and return to separate posts', () => {
+  const b = plot('barracks', -4, -10, Math.PI / 2)
+  const points = [-9, 9].map((x) => transform(entrance(b), b.rotation, x, 1))
+  const road = { kind: 'road', id: 'main', points }
+  const world = { ...emptyWorld(), buildings: [b], roads: [road] }
+  const knights = population(world)
+  assert.deepEqual(knights, population(JSON.parse(JSON.stringify(world))))
+  assert.ok(distance(knights[0].steps[0].from, knights[1].steps[0].from) > 0.8)
+  for (const [i, knight] of knights.entries()) {
+    assert.equal(knight.owner, b.id)
+    assert.ok(knight.steps.some((s) => s.activity === 'watch' && distance(s.to, points[i]) < 0.3))
+    assert.deepEqual(knight.steps.at(-1).to, knight.steps[0].from)
+  }
+  assert.deepEqual(population({ ...world, buildings: [] }), [])
+})
+
+test('knights stay on the steps when the barracks entrance is blocked', () => {
+  const b = plot('barracks', -3, -9)
+  const neighbor = plot('farm', -3, -4)
+  const people = population({ ...emptyWorld(), buildings: [b, neighbor] })
+  for (const knight of people.filter((r) => r.owner === b.id)) {
+    assert.ok(knight.steps.every((s) => s.activity === 'watch' && !contains(neighbor, s.to)))
+  }
 })

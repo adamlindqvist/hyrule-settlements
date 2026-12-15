@@ -20,7 +20,9 @@ import { figure, type Part } from './figures'
 import { population, sample, type Routine } from './routines'
 
 const parts: Part[] = [
-  'guard',
+  'archer',
+  'bow',
+  'knight',
   'local',
   'baker',
   'merchant',
@@ -122,7 +124,8 @@ function createCast(capacity: number) {
     const wave = Math.sin(p.stride * (animal ? 9 : 6.4)) * moving
     const work = p.activity === 'work' ? smooth(0, 0.24, Math.min(p.elapsed, p.remaining)) : 0
     const bob = Math.abs(wave) * 0.039 + 0.008 * Math.sin(t * 3)
-    const look = walking ? 0 : 0.12 * Math.sin(t * 2.7)
+    const scanning = role === 'archer' && p.activity === 'watch'
+    const look = walking ? 0 : scanning ? 0.32 * Math.sin(t * 1.8) : 0.12 * Math.sin(t * 2.7)
     pose.position.set(p.x, p.y, p.z)
     pose.rotation.set(0, p.heading, 0)
     pose.scale.setScalar(scale)
@@ -169,7 +172,8 @@ function createCast(capacity: number) {
       if (p.cargo) part(p.cargo, upper, 0, 0.26, 0.42, -work * lean)
       for (const s of sides) {
         part('boot', root, s * 0.102, 0.483, 0, wave * s * 0.55)
-        const arm = -0.17 - wave * s * 0.46
+        const carryingBow = role === 'archer' && s === -1
+        const arm = carryingBow ? -0.88 + wave * 0.12 : -0.17 - wave * s * 0.46
         const reach =
           role === 'smith'
             ? -2.66 + beat * 0.82
@@ -178,6 +182,7 @@ function createCast(capacity: number) {
               : -1.54 + beat * 0.7
         const swing = p.cargo ? -1.18 : arm + work * (reach - arm) * (s === 1 ? 1 : 0.68)
         hand.copy(part('arm', upper, 0.25 * s, 0.406, 0, swing, 0, s * 0.105))
+        if (carryingBow) part('bow', hand, 0, -0.36, 0.02, -swing, -0.35, 0.13)
         if (s !== 1) continue
         if (role === 'smith') part('hammer', hand, 0, -0.366, 0.02, 1.4)
         if (role === 'farmer') part('hoe', hand, 0, -0.366, 0.02, 0.53)

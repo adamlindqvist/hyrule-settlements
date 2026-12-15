@@ -284,6 +284,123 @@ test('short tap previews at focus and pinch during pickup preserves the plot', (
   assert.equal(game().action.preview, plot)
   assert.equal(game().history.length, 0)
 })
+test('roads follow a continuous drag, ignore taps and continue from the last release', () => {
+  const game = useGame.getState
+  game().choose('road')
+  pointer('down', 1, 500, 400)
+  pointer('up', 1, 500, 400)
+  assert.deepEqual(game().action.points, [])
+  pointer('down', 1, 500, 400)
+  for (let x = 501; x <= 680; x++) pointer('move', 1, x, 400 + 40 * Math.sin((x - 500) / 57))
+  const points = game().action.points
+  assert.ok(points.length > 3 && points.length < 30)
+  assert.ok(points.some((p) => p.z > points[0].z + 1))
+  pointer('up', 1, 700, 400)
+  assert.ok(game().action.points.at(-1).x > points.at(-1).x)
+  const first = game().action.points
+  pointer('down', 1, 700, 400)
+  pointer('move', 1, 750, 400)
+  pointer('up', 1, 750, 400)
+  assert.deepEqual(game().action.points.slice(0, first.length), first)
+  assert.ok(game().action.points.length > first.length)
+  assert.deepEqual(target, home)
+  assert.equal(game().world.roads.length, 0)
+})
+
+test('interrupted road strokes restore the previous preview', () => {
+  const game = useGame.getState
+  game().choose('road')
+  pointer('down', 1, 500, 400)
+  pointer('move', 1, 600, 400)
+  pointer('up', 1, 600, 400)
+  const preview = game().action
+  for (const reason of ['cancel', 'pinch', 'blur']) {
+    pointer('down', 1, 550, 420)
+    pointer('move', 1, 680, 440)
+    assert.notEqual(game().action, preview)
+    if (reason === 'cancel') pointer('cancel', 1, 680, 440)
+    if (reason === 'blur') window.dispatchEvent(new Event('blur'))
+    if (reason === 'pinch') {
+      pointer('down', 2, 790, 410)
+      pointer('up', 2, 790, 410)
+      pointer('up', 1, 680, 440)
+    }
+    assert.equal(game().action, preview)
+  }
+})
+
+for (const tool of ['wall', 'road']) {
+  test(tool + ' pans with two fingers without tilting or editing the stroke', () => {
+    const game = useGame.getState
+    game().choose(tool)
+    pointer('down', 1, 500, 400)
+    pointer('move', 1, 590, 400)
+    pointer('up', 1, 590, 400)
+    const preview = game().action
+    pair()
+    for (let d = 10; d <= 100; d += 10) {
+      pointer('move', 1, 390 + d, 400 - d)
+      pointer('move', 2, 790 + d, 400 - d)
+    }
+    assert.ok(target.x < home.x)
+    assert.ok(target.z > home.z)
+    assert.equal(target.pitch, home.pitch)
+    assert.equal(target.distance, home.distance)
+    assert.equal(target.heading, home.heading)
+    const view = { ...target }
+    pointer('up', 1, 490, 300)
+    pointer('move', 2, 905, 280)
+    pointer('up', 2, 905, 280)
+    assert.deepEqual(target, view)
+    assert.equal(game().action, preview)
+  })
+
+  test(tool + ' keeps pinch and twist separate from panning', () => {
+    useGame.getState().choose(tool)
+    pair()
+    pointer('move', 1, 290, 350)
+    pointer('move', 2, 890, 450)
+    assert.ok(target.distance < home.distance)
+    assert.ok(Math.abs(target.heading) > 0.1)
+    assert.equal(target.pitch, home.pitch)
+    assert.equal(target.x, home.x)
+    assert.equal(target.z, home.z)
+    assert.deepEqual(useGame.getState().action.points, [])
+  })
+
+  test(tool + ' keeps each release as an undo step and can branch after undo', () => {
+    const game = useGame.getState
+    game().choose(tool)
+    function stroke(x, end) {
+      pointer('down', 1, x, 400)
+      for (let i = x + 5; i < end; i += 5) pointer('move', 1, i, 400)
+      pointer('up', 1, end, 400)
+      return game().action.points
+    }
+    function undo() {
+      window.dispatchEvent(Object.assign(new Event('keydown'), { code: 'KeyZ', ctrlKey: true }))
+    }
+    globalThis.HTMLInputElement = class {}
+    const first = stroke(490, 550)
+    const second = stroke(550, 610)
+    const third = stroke(610, 670)
+    assert.ok(third.length > second.length && second.length > first.length)
+    assert.deepEqual(third.slice(0, second.length), second)
+    undo()
+    assert.deepEqual(game().action.points, second)
+    undo()
+    assert.deepEqual(game().action.points, first)
+    const revised = stroke(550, 580)
+    assert.notDeepEqual(revised, second)
+    undo()
+    assert.deepEqual(game().action.points, first)
+    undo()
+    assert.deepEqual(game().action.points, [])
+    assert.equal(game().action.mode, tool)
+    assert.equal(game().history.length, 0)
+  })
+}
+
 test('cleanup detaches wheel handlers', () => {
   release()
   canvas.dispatchEvent(Object.assign(new Event('wheel'), { deltaY: 127 }))

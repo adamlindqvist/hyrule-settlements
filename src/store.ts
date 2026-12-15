@@ -9,6 +9,7 @@ import {
   checkWall,
   snapWall,
   wallRuns,
+  wallCorners,
   splitWall,
   distance,
   emptyWorld,
@@ -35,7 +36,13 @@ type Interaction =
       problem: string
       snapped: boolean
     }
-  | { mode: 'road' | 'wall'; points: Point[]; problem: string }
+  | {
+      mode: 'road' | 'wall'
+      points: Point[]
+      checkpoints: number[]
+      samples?: Point[]
+      problem: string
+    }
 type State = {
   world: World
   history: World[]
@@ -47,7 +54,8 @@ type State = {
   select: (item: Item | null) => void
   showHelp: (help: boolean) => void
   choose: (tool: Tool) => void
-  position: (p: Point, adjustLast?: boolean) => void
+  position: (p: Point, drag?: boolean) => void
+  finishStroke: () => void
   rotate: (by: number) => void
   toggleSnap: () => void
   confirm: () => void
@@ -70,7 +78,7 @@ export const useGame = create<State>((set, get) => {
       action: explore,
     })
   }
-  function position(p: Point, adjustLast = false) {
+  function position(p: Point, drag = false) {
     const { world, action, snap } = get()
     if (action.mode === 'build') {
       const raw = { x: p.x, z: p.z }
@@ -87,22 +95,26 @@ export const useGame = create<State>((set, get) => {
           problem: inspect(world, preview),
         },
       })
-    } else if (action.mode === 'road' || action.mode === 'wall') {
-      const points = adjustLast ? action.points.slice(0, -1) : action.points.slice()
-      const point = !snap
-        ? p
-        : action.mode === 'wall'
-          ? snapWall(world, p, points)
-          : snapWaypoint(world, p)
+    } else if (action.mode === 'wall') {
+      // Simplify only the current stroke, anchored at the last release.
+      const start = Math.max(0, (action.checkpoints.at(-1) ?? 0) - 1)
+      const trace = action.samples ?? action.points.slice(start)
+      const point = snap ? snapWall(world, p, action.points) : p
+      if (trace.length && distance(trace.at(-1)!, point) < 0.1) return
+      const samples = [...trace, point]
+      const points = action.points.slice(0, start).concat(drag ? wallCorners(samples) : samples)
+      set({ action: { ...action, samples, points, problem: checkWall(world, points) } })
+    } else if (action.mode === 'road') {
+      const points = action.points.slice()
+      // Keep the tip under the pointer, fixing a new control point roughly
+      // every road width, independent of pointer event frequency.
+      const fixed = action.checkpoints.at(-1) ?? 1
+      if (drag && points.length > fixed && distance(points.at(-2)!, points.at(-1)!) < 1.2)
+        points.pop()
+      const point = snap ? snapWaypoint(world, p) : p
       if (points.length && distance(points.at(-1)!, point) < 0.35) return
       points.push(point)
-      set({
-        action: {
-          mode: action.mode,
-          points,
-          problem: action.mode === 'wall' ? checkWall(world, points) : checkRoad(world, points),
-        },
-      })
+      set({ action: { ...action, points, problem: checkRoad(world, points) } })
     }
   }
   return {
@@ -120,7 +132,7 @@ export const useGame = create<State>((set, get) => {
         selection: null,
         action:
           kind === 'road' || kind === 'wall'
-            ? { mode: kind, points: [], problem: '' }
+            ? { mode: kind, points: [], checkpoints: [], problem: '' }
             : {
                 mode: 'build',
                 kind,
@@ -132,6 +144,12 @@ export const useGame = create<State>((set, get) => {
               },
       }),
     position,
+    finishStroke: () => {
+      const { action } = get()
+      if (!('points' in action) || action.points.length <= (action.checkpoints.at(-1) ?? 1)) return
+      const checkpoints = [...action.checkpoints, action.points.length]
+      set({ action: { ...action, checkpoints, samples: undefined } })
+    },
     rotate: (by) => {
       const { world, action } = get()
       if (action.mode !== 'build') return
@@ -213,16 +231,12 @@ export const useGame = create<State>((set, get) => {
       set({ selection: next })
     },
     undo: () => {
-      const { world, action, history } = get()
-      if ((action.mode === 'road' || action.mode === 'wall') && action.points.length) {
-        const points = action.points.slice(0, -1)
-        set({
-          action: {
-            ...action,
-            points,
-            problem: action.mode === 'wall' ? checkWall(world, points) : checkRoad(world, points),
-          },
-        })
+      const { action, history, world } = get()
+      if ('points' in action && action.points.length) {
+        const checkpoints = action.checkpoints.slice(0, -1)
+        const points = action.points.slice(0, checkpoints.at(-1) ?? 0)
+        const problem = action.mode === 'wall' ? checkWall(world, points) : checkRoad(world, points)
+        set({ action: { ...action, checkpoints, points, problem, samples: undefined } })
       } else if (action.mode !== 'explore') get().cancel()
       else if (history.length)
         set({ world: history.at(-1), history: history.slice(0, -1), selection: null })

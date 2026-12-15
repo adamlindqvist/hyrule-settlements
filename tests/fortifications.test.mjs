@@ -34,16 +34,16 @@ function build(tool, ...points) {
 }
 beforeEach(() => game().resetWorld())
 
-test('draw a closed perimeter, adjust and undo corners, move a run and undo the whole build', () => {
+test('draw a closed perimeter, undo and redraw, move a run and undo the whole build', () => {
   game().choose('wall')
   const corners = [point(-6, -9), point(3, -9), point(3, -3), point(-6, -3)]
-  for (const p of corners) game().position(p)
-  game().position(point(-5.6, -8.7))
+  for (const p of corners) game().position(p, true)
+  game().position(point(-5.6, -8.7), true)
   assert.deepEqual(game().action.points.at(-1), corners[0])
   assert.equal(game().action.problem, '')
   game().undo()
-  assert.equal(game().action.points.length, 4)
-  game().position(point(-5, -4), true)
+  assert.deepEqual(game().action.points, [])
+  for (const p of [...corners.slice(0, 3), point(-5, -4)]) game().position(p, true)
   assert.equal(game().action.points.length, 4)
   assert.equal(game().world.buildings.length, 0)
   game().confirm()
@@ -188,8 +188,18 @@ test('a single drag draws a wall, then a drop above its foot snaps a gate into i
     )
   }
   game().choose('wall')
+  pointer('down', 600, 610)
+  pointer('up', 600, 610)
+  assert.deepEqual(game().action.points, [])
+  pointer('down', 600, 610)
+  pointer('move', 760, 610)
+  pointer('move', 760, 690)
+  pointer('up', 850, 690)
+  assert.equal(game().action.points.length, 4)
+  assert.equal(game().world.buildings.length, 0)
+  game().undo()
   pointer('down', 542, 643)
-  pointer('move', 550, 643)
+  for (let x = 550; x < 950; x += 5) pointer('move', x, 643 - (x - 550) / 100)
   pointer('move', 950, 639)
   pointer('up', 950, 639)
   assert.equal(game().action.points.length, 2)

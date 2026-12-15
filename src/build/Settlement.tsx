@@ -2,7 +2,6 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { Fragment, memo, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { BufferGeometry, EdgesGeometry, DoubleSide, Group, InstancedMesh, Mesh, Object3D } from 'three'
 import { useGame } from '../store'
-import { height } from '../world/field'
 import { roadMesh } from './roads'
 import { harborGeometry, modelGeometry, wallGeometry } from './models'
 import {
@@ -12,7 +11,6 @@ import {
   splitWall,
   footing,
   hasBridge,
-  roadProfile,
   transform,
   tools,
   PIER,
@@ -206,25 +204,8 @@ const RoadStrip = memo(function RoadStrip({
 })
 function RoadPreview() {
   const road = useGame((s) => (s.action.mode === 'road' ? s.action : null))
-  if (!road) return null
-  const sections = roadProfile(road.points)
-  const markerY = (x: number, z: number) => {
-    let y = Math.max(0, height(x, z)) + 0.14
-    for (const p of sections)
-      if (p.deck !== null && (p.x - x) ** 2 + (p.z - z) ** 2 < 0.24 ** 2) y = Math.max(y, p.deck + 0.12)
-    return y
-  }
-  return (
-    <>
-      {road.points.length > 1 && <RoadStrip points={road.points} problem={road.problem} />}
-      {road.points.map(({ x, z }, i) => (
-        <mesh key={i} position={[x, markerY(x, z), z]}>
-          <cylinderGeometry args={[0.28, 0.32, 0.13, 12]} />
-          <meshBasicMaterial color={road.problem ? '#ff4c34' : '#fff4c4'} />
-        </mesh>
-      ))}
-    </>
-  )
+  if (!road || road.points.length < 2) return null
+  return <RoadStrip points={road.points} problem={road.problem} />
 }
 
 function Wall({
@@ -306,19 +287,9 @@ function WallPreview() {
   if (!action) return null
   if (action.mode === 'build')
     return action.preview && <Wall item={action.preview} preview invalid={!!action.problem} />
-  return (
-    <>
-      {wallRuns(action.points).map((run) => (
-        <Wall key={run.id} item={run} preview invalid={!!action.problem} />
-      ))}
-      {action.points.map(({ x, z }, i) => (
-        <mesh key={i} position={[x, height(x, z) + (action.points.length === 1 ? 0.25 : 3.18), z]}>
-          <cylinderGeometry args={[0.26, 0.31, 0.24, 10]} />
-          <meshBasicMaterial color={action.problem ? '#ff4c34' : '#fff4c4'} />
-        </mesh>
-      ))}
-    </>
-  )
+  return wallRuns(action.points).map((run) => (
+    <Wall key={run.id} item={run} preview invalid={!!action.problem} />
+  ))
 }
 
 function Chimneys({ buildings, moving }: { buildings: Structure[]; moving?: string | null }) {

@@ -121,7 +121,7 @@ test('move and rotation are transactional, demolition and changes can be undone'
   game().undo()
   assert.deepEqual(game().world.buildings, [first])
 })
-test('road previews support bends, waypoint undo, connections, validation and removal', () => {
+test('road previews support bends, stroke undo, connections, validation and removal', () => {
   game().choose('road')
   game().position(point(-6, -6))
   game().confirm()
@@ -130,6 +130,9 @@ test('road previews support bends, waypoint undo, connections, validation and re
   game().position(point(16, -6))
   assert.match(game().action.problem, /fast mark/)
   game().undo()
+  assert.deepEqual(game().action.points, [])
+  game().position(point(-6, -6))
+  game().position(point(-2, -5))
   game().position(point(3, -7))
   const line = path(game().action.points)
   assert.ok(line.length > 30)

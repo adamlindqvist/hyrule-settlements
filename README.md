@@ -16,13 +16,13 @@ Run `npm test` to check gestures, placement rules, editing, roads and persistenc
 
 1. Drag a house, blacksmith, well or farm from the bottom toolbar onto the meadow. The preview follows your finger or pointer. Release to adjust it, or drag back onto the toolbar to cancel. A short tap on a thumbnail previews the building at the camera's focus. Use the curved arrows to turn it in 22.5° steps.
 2. A green footprint indicates a valid site. The marker on the front shows the entrance. A red preview explains what's in the way. Cancel to select and remove individual trees or rocks. The checkmark confirms placement.
-3. Choose **Dirt Road**. Tap twice for a straight path or add more waypoints for a curve. Drag the last waypoint to adjust it. The undo arrow removes the last point. Confirm to finish.
-4. With **Snap on**, buildings align to roads and nearby fronts. When drawing a road, tap the ground at a building's entrance or near an existing road to connect to it. Switch snapping off for free placement.
+3. Choose **Dirt Road**. Press and drag to paint a path. Release and drag again to continue from the last endpoint. Undo (Ctrl/⌘ Z) removes one stroke at a time. Confirm to finish.
+4. With **Snap on**, buildings align to roads and nearby fronts. When drawing a road, drag past a building's entrance or near an existing road to connect to it. Switch snapping off for free placement.
 5. Select a building to move, rotate or demolish it. Select a road, tree or boulder to remove it. Undo reverses the most recent change.
 
 ## Walls, watchtowers and gates
 
-Choose **Mur** and drag on the ground or tap successive corners. Tap near the starting point to close the perimeter. The undo arrow takes back the last point. Confirm once to build the entire line, then select individual sections to move, rotate or remove them.
+Choose **Mur** and drag to paint the wall. Corners follow your stroke. With snapping on, finish near the starting point to close the perimeter. Drag again to continue from the last endpoint or undo one stroke at a time. Confirm once to build the entire line, then select individual sections to move, rotate or remove them.
 
 With **Fäst på**, drag **Vakttorn** to a wall or corner, or **Port** to a straight section of wall or a dirt road. Confirm to cut the opening. Undo restores the previous wall. A lookout patrols the platform in each tower. The oak doors swing open automatically for approaching villagers and animals from either side. They close after the last one passes. Draw **Grusväg** through the arch to bring travelers to the gate.
 
@@ -30,7 +30,7 @@ With **Fäst på**, drag **Vakttorn** to a wall or corner, or **Port** to a stra
 
 ## Cross the river
 
-Choose **Dirt Road** and tap dry land on each bank. The water crossing becomes an arched timber bridge automatically. You can add intermediate waypoints in the river for a curved crossing. Both ends must reach dry land, and the route needs room for its railings. Check the preview and confirm once it turns green.
+Choose **Dirt Road** and drag from dry land on one bank to dry land on the other. The water crossing becomes an arched timber bridge automatically. Both ends must reach dry land, and the route needs room for its railings. Check the preview and confirm once it turns green.
 
 Villagers and dogs use the deck. Select either the bridge or its approach to remove the whole road. Undo restores both together.
 
@@ -56,10 +56,11 @@ These are ambient routines. Characters need no resources and never block constru
 | Action | Touch | Desktop |
 | --- | --- | --- |
 | Pan while exploring or previewing a building | Drag the ground with one finger | Left drag on the ground, middle drag, WASD |
+| Pan while drawing roads or walls | Drag two fingers together | Middle drag, WASD |
 | Move a building preview | Drag the building itself | Left drag on the building itself |
 | Zoom | Pinch or spread | Mouse wheel |
 | Rotate camera | Twist with two fingers | Right drag horizontally, Q / E |
-| Tilt | Drag two fingers vertically | Right drag vertically, up / down arrows |
+| Tilt | Drag the arrows beside the compass or tap for 5° steps | Right drag vertically, up / down arrows |
 | Select | Tap an object | Click an object |
 | Rotate building | Tap a curved arrow | Click a curved arrow or press R |
 | Clear selection or cancel | Tap open ground to deselect or × to cancel | Click open ground to deselect or press Escape |
@@ -69,7 +70,7 @@ These are ambient routines. Characters need no resources and never block constru
 
 Use the sliders button below the compass to adjust tilt (5°–90°), direction, zoom and field of view (32°–80°). **Low**, **45°** and **Overhead** change only the tilt. Zoom keeps the chosen angle, including in a straight-down view. The camera can lift over scenery to keep the lens clear.
 
-Two-finger camera gestures remain available during construction. Start a fresh two-finger gesture to switch between tilting and pinching. The gamepad button opens the controls guide.
+Two-finger camera gestures remain available during construction. Outside road and wall drawing, dragging two fingers vertically also tilts the camera. The gamepad button opens the controls guide.
 
 ## Local saves
 

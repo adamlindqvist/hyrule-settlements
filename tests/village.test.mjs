@@ -9,8 +9,8 @@ import { useGame } from '../src/store.ts'
 import { footing, entrance, distance, halfPath } from '../src/build/planning.ts'
 import { modelGeometry } from '../src/build/models.ts'
 
-// Exercise the projected tap path with actual foreground geometry. The farm's
-// fence is under the second road tap, even though its plot is south of the road.
+// Exercise the projected stroke with actual foreground geometry. The farm's
+// fence is under the road stroke, even though its plot is south of the road.
 test('a road can pass behind the farm and reach three entrances in the opening view', () => {
   const width = 1440,
     heightPx = 900
@@ -30,12 +30,10 @@ test('a road can pass behind the farm and reach three entrances in the opening v
     getBoundingClientRect: () => ({ left: 0, top: 0, width, height: heightPx }),
   })
   const unbind = bindInput(canvas, camera, scene, new Set())
-  function tap(x, y) {
-    for (const key of ['pointerdown', 'pointerup']) {
-      canvas.dispatchEvent(
-        Object.assign(new Event(key), { pointerId: 1, button: 0, clientX: x, clientY: y }),
-      )
-    }
+  function pointer(type, x, y) {
+    canvas.dispatchEvent(
+      Object.assign(new Event(type), { pointerId: 1, button: 0, clientX: x, clientY: y }),
+    )
   }
   const game = useGame.getState
   for (const [kind, x, y, turns] of [
@@ -45,7 +43,8 @@ test('a road can pass behind the farm and reach three entrances in the opening v
     ['farm', 637, 673, 0],
   ]) {
     game().choose(kind)
-    tap(x, y)
+    pointer('pointerdown', x, y)
+    pointer('pointerup', x, y)
     if (turns) game().rotate((turns * Math.PI) / 8)
     assert.equal(game().action.problem, '')
     game().confirm()
@@ -60,14 +59,11 @@ test('a road can pass behind the farm and reach three entrances in the opening v
   }
   scene.updateMatrixWorld()
   game().choose('road')
-  for (const [x, y] of [
-    [646, 628],
-    [695, 636],
-    [745, 630],
-    [816, 638],
-    [846, 632],
-  ])
-    tap(x, y)
+  pointer('pointerdown', 646, 628)
+  pointer('pointermove', 695, 636)
+  pointer('pointermove', 745, 630)
+  pointer('pointermove', 816, 638)
+  pointer('pointerup', 846, 632)
   assert.equal(game().action.problem, '')
   assert.equal(game().world.roads.length, 0)
   game().confirm()

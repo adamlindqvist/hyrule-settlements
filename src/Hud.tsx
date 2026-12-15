@@ -2,8 +2,54 @@ import { CameraPanel } from './CameraPanel'
 import { Toolbar } from './build/Toolbar'
 import { itemName } from './build/planning'
 import { useEffect, useRef, useState } from 'react'
-import { reset, target, zoom } from './input'
+import { orbit, reset, target, zoom } from './input'
 import { useGame } from './store'
+import { degree } from './view'
+
+function TiltControl() {
+  const drag = useRef<{ id: number; y: number; moved: boolean } | null>(null)
+  return (
+    <div className="tilt jewel" role="group" aria-label="Luta kameran">
+      {[1, -1].map((sign) => (
+        <button
+          key={sign}
+          aria-label={sign === 1 ? 'Luta mot fågelperspektiv' : 'Luta mot horisonten'}
+          title="Dra uppåt eller nedåt för att luta kameran"
+          onPointerDown={(e) => {
+            if (e.button !== 0 || !e.isPrimary) return
+            e.currentTarget.setPointerCapture(e.pointerId)
+            drag.current = { id: e.pointerId, y: e.clientY, moved: false }
+          }}
+          onPointerMove={(e) => {
+            const p = drag.current
+            if (!p || p.id !== e.pointerId) return
+            const dy = p.y - e.clientY
+            if (!p.moved && Math.abs(dy) < 4) return
+            p.moved = true
+            p.y = e.clientY
+            orbit(0, dy * degree * 0.4)
+          }}
+          onPointerUp={(e) => {
+            const p = drag.current
+            if (p?.id !== e.pointerId) return
+            if (!p.moved) orbit(0, sign * 5 * degree)
+            drag.current = null
+          }}
+          onLostPointerCapture={(e) => {
+            if (drag.current?.id === e.pointerId) drag.current = null
+          }}
+          onClick={(e) => {
+            if (e.detail === 0) orbit(0, sign * 5 * degree)
+          }}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d={sign === 1 ? 'M5 15l7-7 7 7' : 'M5 9l7 7 7-7'} />
+          </svg>
+        </button>
+      ))}
+    </div>
+  )
+}
 
 function Compass() {
   return (
@@ -57,21 +103,23 @@ const desktop = [
   ['Zooma', 'Rulla med mushjulet'],
   ['Placera', 'Dra ut en byggnad från verktygsfältet och bekräfta'],
   ['Justera', 'Dra för att flytta byggnaden och tryck på R för att rotera'],
-  ['Väg', 'Klicka på båda stränderna för att bygga en bro'],
-  ['Mur', 'Markera hörnen och bekräfta. Dra ut en port eller ett vakttorn på muren.'],
+  ['Väg och mur', 'Släpp och dra igen för att fortsätta. Ångra tar bort det senaste draget.'],
+  ['Väg', 'Dra för att måla en väg. Dra mellan stränder för att bygga en bro.'],
+  ['Mur', 'Dra för att måla en mur och bekräfta. Dra ut en port eller ett vakttorn på muren.'],
   ['Hantera', 'Klicka på en byggnad, en väg, ett träd eller en sten'],
   ['Ångra', '⌘ Z eller Ctrl Z'],
   ['Återställ vy', 'Tryck på R eller på återställningsknappen'],
 ]
 const touch = [
-  ['Panorera', 'Dra i marken med ett finger'],
+  ['Panorera', 'Dra med två fingrar när du målar en väg eller mur, annars med ett finger'],
   ['Rotera', 'Vrid med två fingrar'],
-  ['Luta', 'Dra två fingrar uppåt eller nedåt'],
+  ['Luta', 'Dra pilarna bredvid kompassen uppåt eller nedåt'],
   ['Zooma', 'För ihop eller isär två fingrar'],
   ['Placera', 'Dra ut en byggnad från verktygsfältet och bekräfta'],
   ['Justera', 'Dra byggnaden eller tryck på en rotationsknapp'],
-  ['Väg', 'Tryck på båda stränderna för att bygga en bro'],
-  ['Mur', 'Markera hörnen och bekräfta. Dra ut en port eller ett vakttorn på muren.'],
+  ['Väg och mur', 'Släpp och dra igen för att fortsätta. Ångra tar bort det senaste draget.'],
+  ['Väg', 'Dra för att måla en väg. Dra mellan stränder för att bygga en bro.'],
+  ['Mur', 'Dra för att måla en mur och bekräfta. Dra ut en port eller ett vakttorn på muren.'],
   ['Hantera', 'Tryck på en byggnad, en väg, ett träd eller en sten'],
   ['Återställ vy', 'Tryck på återställningsknappen'],
 ]
@@ -138,7 +186,10 @@ export function Hud() {
   const editing = useGame((s) => s.action.mode !== 'explore')
   return (
     <>
-      <Compass />
+      <div className="orientation">
+        <TiltControl />
+        <Compass />
+      </div>
       <CameraPanel />
       <Toolbar />
       {!editing && (

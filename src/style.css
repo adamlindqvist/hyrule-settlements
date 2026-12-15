@@ -107,10 +107,39 @@ h2 {
 .place span:last-child {
   transform: rotate(180deg);
 }
-.compass {
+.orientation {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   position: absolute;
   top: max(2.7vh, env(safe-area-inset-top));
   right: max(2.1vw, env(safe-area-inset-right));
+}
+.tilt.jewel {
+  display: grid;
+  height: auto;
+  position: relative;
+}
+.tilt button {
+  width: 44px;
+  height: 44px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+.tilt svg {
+  width: 22px;
+}
+.tilt::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 10px;
+  right: 10px;
+  height: 1px;
+  background: #ffe6a480;
+  pointer-events: none;
+}
+.compass {
   width: clamp(92px, 12.4vh, 126px);
   filter: drop-shadow(0 3px 4px #112c4159);
 }
@@ -277,7 +306,7 @@ dd {
   z-index: 0;
 }
 header,
-.compass,
+.orientation,
 .controls,
 nav {
   z-index: 1;

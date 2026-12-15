@@ -68,19 +68,15 @@ export function Toolbar() {
   const hint =
     problem ||
     (mode === 'wall'
-      ? points === 0
-        ? 'Dra ut en mur eller markera startpunkten'
-        : points === 1
-          ? 'Markera nästa hörn'
-          : 'Lägg till ett hörn eller bekräfta'
+      ? !ready
+        ? 'Håll ner och dra för att måla en mur'
+        : 'Dra för att fortsätta eller bekräfta muren'
       : mode === 'road'
-        ? points === 0
-          ? 'Börja på fast mark'
-          : points === 1
-            ? 'Dra vägen över vattnet för att bygga en bro'
-            : crossing
-              ? 'Bro · Lägg till en punkt eller bekräfta'
-              : 'Lägg till en punkt eller bekräfta'
+        ? !ready
+          ? 'Håll ner och dra för att måla en väg'
+          : crossing
+            ? 'Dra för att fortsätta eller bekräfta bron'
+            : 'Dra för att fortsätta eller bekräfta vägen'
         : !ready
           ? 'Dra ut på marken'
           : tool === 'gate'
@@ -150,8 +146,8 @@ export function Toolbar() {
               <button
                 className="jewel"
                 disabled={!points}
-                aria-label="Ångra senaste punkten"
-                title="Ångra senaste punkten"
+                aria-label="Ångra senaste draget"
+                title="Ångra senaste draget (⌘/Ctrl Z)"
                 onClick={undo}
               >
                 <Icon type="undo" />

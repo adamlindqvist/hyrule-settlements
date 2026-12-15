@@ -36,7 +36,7 @@ export function pickBuilding(kind: Model) {
 function threshold(value: number, slop: number) {
   return Math.sign(value) * Math.max(0, Math.abs(value) - slop)
 }
-function pinch(a: Finger, b: Finger) {
+function pinch(a: Finger, b: Finger, panBy?: (dx: number, dy: number) => void) {
   const origin = { ...target }
   const span = () => Math.max(24, Math.hypot(a.x - b.x, a.y - b.y))
   const angle = () => Math.atan2(b.y - a.y, b.x - a.x)
@@ -45,7 +45,7 @@ function pinch(a: Finger, b: Finger) {
     startB = b.y,
     ax = a.x,
     bx = b.x
-  let mode: 'tilt' | 'pinch' | undefined
+  let mode: 'tilt' | 'pan' | 'pinch' | undefined
   let previousAngle = angle(),
     turn = 0
   return (height: number) => {
@@ -60,7 +60,19 @@ function pinch(a: Finger, b: Finger) {
     // moves one finger much farther than the other, especially on iPad.
     const together = Math.sign(dyA) === Math.sign(dyB) && Math.min(Math.abs(dyA), Math.abs(dyB)) > 10
     const vertical = Math.abs(dyA + dyB) > Math.abs(a.x - ax) + Math.abs(b.x - bx)
-    if (!mode && together && vertical && Math.abs(dyA + dyB) > 2 * Math.abs(dyA - dyB)) mode = 'tilt'
+    if (!mode && panBy) {
+      // Pointer events arrive one finger at a time. Wait for both before
+      // distinguishing parallel travel from a pinch or twist.
+      const dxA = a.x - ax, dxB = b.x - bx
+      const travel = Math.hypot(dxA + dxB, dyA + dyB)
+      const spread = Math.hypot(dxA - dxB, dyA - dyB)
+      if (travel > 14 && travel > 2 * spread) mode = 'pan'
+      else if (Math.max(travel, spread) < 14 || Math.min(Math.hypot(dxA, dyA), Math.hypot(dxB, dyB)) < 3) {
+        if (spread < 36) return
+      }
+    } else if (!mode && together && vertical && Math.abs(dyA + dyB) > 2 * Math.abs(dyA - dyB)) {
+      mode = 'tilt'
+    }
     if (
       !mode &&
       (Math.abs(scale) > 0.05 || Math.abs(turn) > 0.09) &&
@@ -68,7 +80,11 @@ function pinch(a: Finger, b: Finger) {
       Math.hypot(b.x - bx, dyB) > 3
     )
       mode = 'pinch'
-    if (mode === 'tilt') {
+    if (mode === 'pan' && panBy) {
+      target.distance = origin.distance
+      target.heading = origin.heading
+      panBy((a.x - ax + b.x - bx) / 2, -(dyA + dyB) / 2)
+    } else if (mode === 'tilt') {
       target.distance = origin.distance
       target.heading = origin.heading
       target.pitch = clamp(
@@ -178,7 +194,7 @@ function interact(
       const a = state.action
       const onWall = state.snap && a.mode === 'build' && (a.kind === 'gate' || a.kind === 'tower')
       const hit = onWall ? wallHit(state.world, point) : point
-      state.position({ x: hit.x, z: hit.z }, drag && !(a.mode === 'wall' && a.points.length === 1))
+      state.position({ x: hit.x, z: hit.z }, drag)
       return true
     }
     return
@@ -193,12 +209,20 @@ export function bindInput(
   keys: Set<string>,
 ) {
   const pointers = new Map<number, Finger>()
+  let beforeStroke: ReturnType<typeof useGame.getState>['action'] | undefined
+  function interruptStroke() {
+    const previous = beforeStroke
+    beforeStroke = undefined
+    if (previous && useGame.getState().action.mode === previous.mode)
+      useGame.setState({ action: previous })
+  }
   let multiTouch = false
   let gesture: ReturnType<typeof pinch> | undefined
   const controller = new AbortController()
   const opts = { passive: false, signal: controller.signal }
   const prevent = (e: Event) => e.preventDefault()
   const clear = () => {
+    interruptStroke()
     if ([...pointers.values()].some((p) => p.source && p.drag) && !multiTouch)
       useGame.getState().cancel()
     pointers.clear()
@@ -231,9 +255,14 @@ export function bindInput(
     pointers.set(e.pointerId, finger)
     if (pointers.size === 2) {
       const [a, b] = pointers.values()
+      interruptStroke()
       multiTouch = true
       a.drag = b.drag = true
-      gesture = pinch(a, b)
+      const { x, z } = target
+      const cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2
+      gesture = pinch(a, b, 'points' in action ? (dx, dy) => {
+        dragGround(cx, cy, cx + dx, cy + dy, x, z)
+      } : undefined)
     }
     canvas.style.cursor = 'grabbing'
   }
@@ -274,6 +303,12 @@ export function bindInput(
     return out
   }
   const directionScratch = new Vector3()
+  function dragGround(x0: number, y0: number, x: number, y: number, fromX: number, fromZ: number) {
+    project(previous, x0, y0)
+    project(direction, x, y)
+    target.x = clamp(fromX + previous.x - direction.x, -LIMIT, LIMIT)
+    target.z = clamp(fromZ + previous.z - direction.z, -LIMIT, LIMIT)
+  }
   function move(e: PointerEvent) {
     const p = pointers.get(e.pointerId)
     if (!p) return
@@ -285,15 +320,13 @@ export function bindInput(
       h = canvas.clientHeight
     if (p.source && !p.drag) useGame.getState().choose(p.source.kind)
     const action = useGame.getState().action
-    if (
-      !p.source &&
-      !p.drag &&
-      !multiTouch &&
-      !p.button &&
-      action.mode === 'wall' &&
-      !action.points.length
-    )
-      interact({ clientX: p.startX, clientY: p.startY }, canvas, camera, scene)
+    if (!p.source && !p.drag && !multiTouch && !p.button) {
+      const start = { clientX: p.startX, clientY: p.startY }
+      if ('points' in action) {
+        beforeStroke = action
+        if (!action.points.length) interact(start, canvas, camera, scene)
+      }
+    }
     p.drag = true
     if (gesture) {
       p.x = x
@@ -303,17 +336,14 @@ export function bindInput(
       if (!multiTouch) carry(e, p.source)
     } else if (p.button === 2) {
       orbit((-dx / h) * 3.5, (-dy / h) * 1.35)
-    } else if (
-      !p.button &&
-      (p.grip || useGame.getState().action.mode === 'road' || useGame.getState().action.mode === 'wall')
-    ) {
+    } else if (multiTouch && 'points' in action) {
+      // Wait for both fingers to lift before resuming the drawing.
+      return
+    } else if (!p.button && (p.grip || beforeStroke)) {
       // Decide on pointer-down. A pan that crosses the model stays a pan.
       if (!multiTouch) interact(e, canvas, camera, scene, true, p.grip)
     } else {
-      project(previous, p.x, p.y)
-      project(direction, x, y)
-      target.x = clamp(target.x + previous.x - direction.x, -LIMIT, LIMIT)
-      target.z = clamp(target.z + previous.z - direction.z, -LIMIT, LIMIT)
+      dragGround(p.x, p.y, x, y, target.x, target.z)
     }
     p.x = x
     p.y = y
@@ -321,14 +351,24 @@ export function bindInput(
   function up(e: PointerEvent) {
     const p = pointers.get(e.pointerId)
     if (!p) return
-    if (p.source && !multiTouch) {
+    if (beforeStroke) {
+      if (e.type === 'pointerup') interact(e, canvas, camera, scene, true)
+      const { action } = useGame.getState()
+      if (e.type !== 'pointerup' || !('points' in action) || action.points.length < 2)
+        interruptStroke()
+      else {
+        beforeStroke = undefined
+        useGame.getState().finishStroke()
+      }
+    } else if (p.source && !multiTouch) {
       if (e.type !== 'pointerup') {
         if (p.drag) useGame.getState().cancel()
       } else if (!p.drag) pickBuilding(p.source.kind)
       else if (carry(e, p.source) === false) useGame.getState().cancel()
     } else if (!p.drag && !p.button && !p.grip && e.type === 'pointerup') {
       const { action } = useGame.getState()
-      if (action.mode !== 'build' || !action.preview) interact(e, canvas, camera, scene)
+      if (action.mode === 'explore' || (action.mode === 'build' && !action.preview))
+        interact(e, canvas, camera, scene)
     }
     pointers.delete(e.pointerId)
     gesture = undefined
@@ -362,7 +402,8 @@ export function bindInput(
         return
       if ((e.metaKey || e.ctrlKey) && e.code === 'KeyZ') {
         e.preventDefault()
-        game.undo()
+        if (beforeStroke) clear()
+        else game.undo()
         return
       }
       if (e.metaKey || e.ctrlKey || e.altKey) return
@@ -378,7 +419,8 @@ export function bindInput(
   )
   window.addEventListener('keyup', (e) => keys.delete(e.code), opts)
   window.addEventListener('blur', clear, opts)
-  const unsubscribe = useGame.subscribe(({ help }) => {
+  const unsubscribe = useGame.subscribe(({ help, action }) => {
+    if (beforeStroke && action.mode !== beforeStroke.mode) beforeStroke = undefined
     if (help) clear()
   })
   return () => {

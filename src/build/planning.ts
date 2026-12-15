@@ -510,6 +510,37 @@ export function snapWall(w: World, p: Point, points: Point[]) {
   return result
 }
 
+// Simplify the stroke so straight stretches stay long enough for gates.
+// Split at the largest deviation, skipping corners that create tiny runs.
+export function wallCorners(samples: Point[]) {
+  if (samples.length < 3) return samples
+  const corners = [samples[0]]
+  function trace(start: number, end: number) {
+    const a = samples[start], b = samples[end]
+    const dx = b.x - a.x, dz = b.z - a.z
+    const lengthSq = dx * dx + dz * dz
+    let split = -1, tolerance = 0.4
+    for (let i = start + 1; i < end; i++) {
+      const p = samples[i]
+      if (distance(a, p) < 0.7 || distance(b, p) < 0.7) continue
+      const x = p.x - a.x, z = p.z - a.z
+      const t = lengthSq ? clamp((x * dx + z * dz) / lengthSq, 0, 1) : 0
+      const deviation = Math.hypot(x - t * dx, z - t * dz)
+      if (deviation > tolerance) {
+        split = i
+        tolerance = deviation
+      }
+    }
+    if (split === -1) corners.push(b)
+    else {
+      trace(start, split)
+      trace(split, end)
+    }
+  }
+  trace(0, samples.length - 1)
+  return corners
+}
+
 export function wallBetween(a: Point, b: Point, id: string): Structure {
   return {
     kind: 'wall',

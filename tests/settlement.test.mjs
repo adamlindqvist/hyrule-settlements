@@ -1,3 +1,4 @@
+import { LIMIT } from '../src/world/field.ts'
 import { test, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { useGame, flushSave, onConstruction } from '../src/store.ts'
@@ -77,11 +78,24 @@ test('all five structures can share the starting meadow and require confirmation
     locations.map(([kind]) => kind),
   )
 })
-test('cottages can now stand higher up the western hill but still reject steep slopes', () => {
+test('cottages fit on the western hill but still reject steep riverbanks', () => {
   const w = emptyWorld()
   assert.equal(inspect(w, cottage(-24, -25)), '')
   assert.equal(inspect(w, cottage(-24, -21)), '')
-  assert.match(inspect(w, cottage(-33, -20)), /lutar/)
+  assert.equal(inspect(w, cottage(-33, -20)), '')
+  assert.match(inspect(w, cottage(35, 1)), /lutar/)
+})
+test('farms fit on at least three quarters of the map including water and edges in the sample', () => {
+  const w = emptyWorld()
+  let plots = 0
+  let buildable = 0
+  for (let x = 1 - LIMIT; x < LIMIT; x += 2) {
+    for (let z = 1 - LIMIT; z < LIMIT; z += 2) {
+      plots++
+      if (!inspect(w, { ...cottage(x, z), kind: 'farm' })) buildable++
+    }
+  }
+  assert.ok(buildable / plots >= 0.75)
 })
 test('rejects wet, occupied and off-map plots including rotated corners', () => {
   const w = emptyWorld()

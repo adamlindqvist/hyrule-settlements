@@ -215,7 +215,7 @@ test('a single drag draws a wall, then a drop above its foot snaps a gate into i
   pointer('down', 746, 599)
   pointer('up', 746, 599)
   assert.equal(game().action.snapped, true)
-  assert.ok(Math.abs(game().action.preview.z + 6) < 0.2)
+  assert.ok(Math.abs(game().action.preview.z - game().world.buildings[0].z) < 0.2)
   assert.equal(game().action.problem, '')
   unbind()
 })

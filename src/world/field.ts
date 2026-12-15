@@ -55,9 +55,9 @@ export function height(x: number, z: number) {
   const clearing = (1 - smooth(5, 14, Math.abs(x + 2))) * (1 - smooth(9, 20, Math.abs(z + 8)))
   h = lerp(h, 1.65 + 0.12 * Math.cos(x * 0.3 + z * 0.12), clearing * 0.72)
   // Soften building plots before adding the distant ridges and shaping the riverbank.
-  h = lerp(baseHeight, h, 0.6)
+  h = lerp(baseHeight, h, 0.17)
   h +=
-    smooth(55, 125, Math.hypot(x, z)) *
+    smooth(LIMIT, 125, Math.max(Math.abs(x), Math.abs(z))) *
     (6 + 3.2 * Math.cos(z * 0.105 + x * 0.064) + 2.7 * Math.sin(x * 0.12 - z * 0.11))
   // Keep the decorative rock shelves above the surrounding hills.
   const castle = smooth(21, 38, Math.hypot(x + 4, z + 133))

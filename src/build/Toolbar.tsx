@@ -1,4 +1,4 @@
-import { memo } from 'react'
+import { memo, useState } from 'react'
 import { pickBuilding } from '../input'
 import { useGame } from '../store'
 import { tools, roadWidths, nameOf, hasBridge, itemName, boatCount, berths, type Tool } from './planning'
@@ -10,12 +10,11 @@ const paths = {
   rotate: 'M5 12A11 11 0 1 1 7 22 M4 4v9h9',
   undo: 'M3 12l8-8M3 12l8 8M4 12h13q10 0 10 12',
   snap: 'M5 6v11a10 10 0 0 0 20 0V6h-6v11a4 4 0 0 1-8 0V6z M5 11h6m8 0h6',
-  move: 'M15 2v26M2 15h26M10 7l5-5 5 5m3 3 5 5-5 5M7 10l-5 5 5 5m3 3 5 5 5-5',
   remove: 'M4 8h22M11 7V4h8v3M7 9l2 18h12l2-18M13 13v9m4-9v9',
 }
-function Icon({ type, mirror = false }: { type: keyof typeof paths; mirror?: boolean }) {
+function Icon({ type }: { type: keyof typeof paths }) {
   return (
-    <svg viewBox="0 0 30 30" aria-hidden="true" style={{ transform: mirror ? 'scaleX(-1)' : undefined }}>
+    <svg viewBox="0 0 30 30" aria-hidden="true">
       <path d={paths[type]} />
     </svg>
   )
@@ -71,6 +70,20 @@ function RoadWidths() {
   )
 }
 
+function RotateSelection() {
+  const turn = useGame((s) => s.turnSelected)
+  const [problem, setProblem] = useState('')
+  return (
+    <>
+      <button className="turn" onClick={() => setProblem(turn())} aria-label="Rotera 90°">
+        <Icon type="rotate" />
+        Rotera
+      </button>
+      {problem && <div className="turn-problem jewel bad" role="status">{problem}</div>}
+    </>
+  )
+}
+
 export function Toolbar() {
   const selection = useGame((s) => s.selection)
   const mode = useGame((s) => s.action.mode)
@@ -85,10 +98,11 @@ export function Toolbar() {
   const points = useGame((s) => ('points' in s.action ? s.action.points.length : 0))
   const crossing = useGame((s) => s.action.mode === 'road' && hasBridge(s.action.points, s.action.width))
   const snap = useGame((s) => s.snap)
-  const snapped = useGame((s) => s.action.mode === 'build' && s.action.snapped)
+  const dragging = useGame((s) => s.action.mode === 'build' && s.action.dragging)
+  const moving = useGame((s) => s.action.mode === 'build' && !!s.action.moving)
   const canUndo = useGame((s) => s.history.length > 0)
   const failed = useGame((s) => s.saveFailed)
-  const { move, rotate, cancel, confirm, undo, toggleSnap, remove, setBoats } = useGame.getState()
+  const { rotate, cancel, confirm, undo, toggleSnap, remove, setBoats } = useGame.getState()
   const hint =
     problem ||
     (mode === 'wall'
@@ -103,21 +117,9 @@ export function Toolbar() {
             : 'Dra för att fortsätta eller bekräfta vägen'
         : !ready
           ? 'Dra ut på marken'
-          : tool === 'gate'
-            ? snapped
-              ? 'Porten är inpassad'
-              : 'Dra porten till en mur eller väg'
-            : tool === 'harbor'
-              ? snapped
-                ? 'Hamnen är inpassad mot stranden'
-                : 'Dra hamnen till en strand'
-              : tool === 'tower'
-              ? snapped
-                ? 'Vakttornet är inpassat'
-                : 'Dra tornet till en mur eller ett fritt läge'
-              : snapped
-                ? 'Inpassad · Dra för att flytta byggnaden'
-                : 'Dra för att flytta byggnaden')
+          : dragging
+            ? moving ? 'Släpp för att flytta' : 'Släpp för att bygga'
+            : 'Dra byggnaden eller tryck på ✓')
   return (
     <>
       {failed && (
@@ -130,42 +132,32 @@ export function Toolbar() {
           <Icon type="undo" />
         </button>
       )}
+      <button
+        className="magnet jewel"
+        aria-pressed={snap}
+        onClick={toggleSnap}
+        title="Slå på eller av automatisk inpassning"
+      >
+        <Icon type="snap" />
+        Fäst {snap ? 'på' : 'av'}
+      </button>
       {tool && (
+        <div className={problem ? 'hint jewel bad' : 'hint jewel'} role="status">
+          {hint}
+        </div>
+      )}
+      {tool && !dragging && (
         <>
-          <div className="hint jewel">
-            <button
-              className="magnet"
-              aria-pressed={snap}
-              onClick={toggleSnap}
-              title="Slå på eller av automatisk inpassning"
-            >
-              <Icon type="snap" />
-              Fäst {snap ? 'på' : 'av'}
-            </button>
-            <span role="status" className={problem ? 'bad' : ''}>
-              {hint}
-            </span>
-          </div>
           <div className="edit left">
             {mode === 'build' ? (
-              <>
-                <button
-                  className="jewel"
-                  aria-label="Rotera åt vänster"
-                  title="Rotera åt vänster"
-                  onClick={() => rotate(Math.PI / 8)}
-                >
-                  <Icon type="rotate" />
-                </button>
-                <button
-                  className="jewel"
-                  aria-label="Rotera åt höger"
-                  title="Rotera åt höger (R)"
-                  onClick={() => rotate(-Math.PI / 8)}
-                >
-                  <Icon type="rotate" mirror />
-                </button>
-              </>
+              <button
+                className="jewel"
+                aria-label="Rotera 90°"
+                title="Rotera 90° (R)"
+                onClick={() => rotate(Math.PI / 2)}
+              >
+                <Icon type="rotate" />
+              </button>
             ) : (
               <button
                 className="jewel"
@@ -203,25 +195,9 @@ export function Toolbar() {
         <div className="hint jewel bad" role="status">{problem}</div>
       )}
       {selection ? (
-        <div className="management jewel">
+        <div className="management jewel" role="group" aria-label="Hantera markerat föremål">
           {selection.kind === 'road' ? <RoadWidths /> : <span>{itemName(selection)}</span>}
-          {'rotation' in selection && (
-            <>
-              <button onClick={move}>
-                <Icon type="move" />
-                Flytta
-              </button>
-              <button
-                onClick={() => {
-                  move()
-                  rotate(Math.PI / 8)
-                }}
-              >
-                <Icon type="rotate" />
-                Rotera
-              </button>
-            </>
-          )}
+          {'rotation' in selection && <RotateSelection key={selection.id} />}
           {'rotation' in selection && selection.kind === 'harbor' && (
             <span className="boats" role="group" aria-label="Fiskebåtar">
               <button

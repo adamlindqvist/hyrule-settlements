@@ -35,6 +35,7 @@ type Interaction =
       mode: 'build'
       kind: Model
       moving?: string
+      dragging?: boolean
       angle: number
       raw: Point | null
       preview: Structure | null
@@ -66,7 +67,8 @@ type State = {
   toggleSnap: () => void
   confirm: () => void
   cancel: () => void
-  move: () => void
+  move: (building?: Structure) => void
+  turnSelected: () => string
   remove: () => void
   setBoats: (count: number) => void
   setRoadWidth: (width: RoadWidth) => void
@@ -84,6 +86,17 @@ export const useGame = create<State>((set, get) => {
       selection: null,
       action: explore,
     })
+  }
+  function placeBuilding(b: Structure, moving: boolean) {
+    const { world } = get()
+    const buildings = world.buildings.flatMap((o) => {
+      if (o.id === b.id) return [b]
+      const pieces = splitWall(o, b)
+      return pieces ? pieces.map((piece) => ({ ...piece, id: id() })) : [o]
+    })
+    if (!moving) buildings.push({ ...b, id: id() })
+    const cleared = buildingClearing(world, [b])
+    commit({ buildings, ...(cleared.length && { removed: [...world.removed, ...cleared] }) })
   }
   function position(p: Point, drag = false) {
     const { world, action, snap } = get()
@@ -196,14 +209,7 @@ export const useGame = create<State>((set, get) => {
       if (action.mode === 'build') {
         const b = action.preview
         if (!b || inspect(world, b)) return
-        const buildings = world.buildings.flatMap((o) => {
-          if (o.id === b.id) return [b]
-          const pieces = splitWall(o, b)
-          return pieces ? pieces.map((piece) => ({ ...piece, id: id() })) : [o]
-        })
-        if (!action.moving) buildings.push({ ...b, id: id() })
-        const cleared = buildingClearing(world, [b])
-        commit({ buildings, ...(cleared.length && { removed: [...world.removed, ...cleared] }) })
+        placeBuilding(b, !!action.moving)
       } else if (action.mode === 'wall') {
         if (action.points.length < 2 || checkWall(world, action.points)) return
         const runs = wallRuns(action.points).map((wall) => ({ ...wall, id: id() }))
@@ -228,8 +234,18 @@ export const useGame = create<State>((set, get) => {
       }
     },
     cancel: () => set({ action: explore, selection: null }),
-    move: () => {
-      const b = get().selection
+    turnSelected: () => {
+      const { selection, world } = get()
+      if (!selection || !('rotation' in selection)) return ''
+      const rotated = { ...selection, rotation: selection.rotation + Math.PI / 2 }
+      const problem = inspect(world, rotated)
+      if (problem) return problem
+      placeBuilding(rotated, true)
+      set({ selection: rotated })
+      return ''
+    },
+    move: (building) => {
+      const b = building ?? get().selection
       if (!b || !('rotation' in b)) return
       set({
         selection: null,

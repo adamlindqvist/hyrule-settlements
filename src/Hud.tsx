@@ -101,8 +101,8 @@ const desktop = [
   ['Rotera', 'Håll ned höger musknapp och dra i sidled eller använd Q / E'],
   ['Luta', 'Håll ned höger musknapp och dra uppåt eller nedåt eller använd ↑ / ↓'],
   ['Zooma', 'Rulla med mushjulet'],
-  ['Placera', 'Dra ut en byggnad från verktygsfältet och bekräfta'],
-  ['Justera', 'Dra för att flytta byggnaden och tryck på R för att rotera'],
+  ['Placera', 'Dra ut en byggnad och släpp när den är grön'],
+  ['Justera', 'Dra byggnaden för att flytta. Klicka på den för att rotera 90°'],
   ['Väg och mur', 'Släpp och dra igen för att fortsätta. Ångra tar bort det senaste draget.'],
   ['Väg', 'Välj bredd och dra. Dra mellan stränder för en bro. Markera en väg för att ändra bredd.'],
   ['Korsningar', 'Överlappande vägar bildar en gemensam yta. Tryck igen för att välja nästa väg.'],
@@ -116,8 +116,8 @@ const touch = [
   ['Rotera', 'Vrid med två fingrar'],
   ['Luta', 'Dra pilarna bredvid kompassen uppåt eller nedåt'],
   ['Zooma', 'För ihop eller isär två fingrar'],
-  ['Placera', 'Dra ut en byggnad från verktygsfältet och bekräfta'],
-  ['Justera', 'Dra byggnaden eller tryck på en rotationsknapp'],
+  ['Placera', 'Dra ut en byggnad och släpp när den är grön'],
+  ['Justera', 'Dra byggnaden för att flytta. Tryck på den för att rotera 90°'],
   ['Väg och mur', 'Släpp och dra igen för att fortsätta. Ångra tar bort det senaste draget.'],
   ['Väg', 'Välj bredd och dra. Dra mellan stränder för en bro. Markera en väg för att ändra bredd.'],
   ['Korsningar', 'Överlappande vägar bildar en gemensam yta. Tryck igen för att välja nästa väg.'],
@@ -128,7 +128,7 @@ const touch = [
 function Controls() {
   const show = useGame((s) => s.showHelp)
   const ref = useRef<HTMLDialogElement>(null)
-  const [resetting, setResetting] = useState(false)
+  const [page, setPage] = useState<'help' | 'parents' | 'reset'>('help')
   const resetWorld = useGame((s) => s.resetWorld)
   useEffect(() => {
     const d = ref.current!
@@ -145,24 +145,34 @@ function Controls() {
       }}
     >
       <div className="sheet">
-        <button className="close" aria-label="Stäng spelkontroller" onClick={() => show(false)}>
+        <button className="close" aria-label="Stäng menyn" onClick={() => show(false)}>
           ×
         </button>
         <img src={`${import.meta.env.BASE_URL}crest.svg`} alt="" width="58" />
-        {resetting ? (
+        {page === 'reset' ? (
           <>
             <h2 id="help-title">Återställ världen?</h2>
             <p>Alla byggnader och vägar tas bort. Träd och stenar återställs. Ångrahistoriken rensas.</p>
             <div className="choices">
-              <button onClick={() => setResetting(false)}>Avbryt</button>
+              <button onClick={() => setPage('parents')}>Avbryt</button>
               <button className="danger jewel" onClick={resetWorld}>
                 Återställ världen
               </button>
             </div>
           </>
+        ) : page === 'parents' ? (
+          <>
+            <h2 id="help-title">Föräldrameny</h2>
+            <CameraPanel />
+            <button className="reset-world" onClick={() => setPage('reset')}>
+              Återställ världen…
+            </button>
+            <button className="menu-link jewel" onClick={() => setPage('help')}>Tillbaka</button>
+          </>
         ) : (
           <>
             <h2 id="help-title">Spelkontroller</h2>
+            <button className="menu-link jewel" onClick={() => setPage('parents')}>Föräldrameny</button>
             <dl>
               {(matchMedia('(pointer:coarse)').matches ? touch : desktop).map(([name, value]) => (
                 <div key={name}>
@@ -171,9 +181,6 @@ function Controls() {
                 </div>
               ))}
             </dl>
-            <button className="reset-world" onClick={() => setResetting(true)}>
-              Återställ världen…
-            </button>
           </>
         )}
       </div>
@@ -196,8 +203,18 @@ export function Hud() {
       <div className="orientation">
         <TiltControl />
         <Compass />
+        <button
+          title="Återställ vy (R)"
+          aria-label="Återställ vy"
+          className="reset jewel"
+          onClick={reset}
+        >
+          <svg viewBox="0 0 32 32">
+            <path d="M5 13A11.5 11.5 0 1 1 7 23M4.6 5v8.4H13" />
+            <path d="m16 11 4 5-4 5-4-5Z" fill="currentColor" stroke="none" />
+          </svg>
+        </button>
       </div>
-      <CameraPanel />
       <Toolbar />
       {!editing && (
         <>
@@ -212,7 +229,6 @@ export function Hud() {
               <path d="M7.5 12h6m-3-3v6" />
               <path strokeWidth="3.4" d="M20 13.5h.02M24 10.5h.02" />
             </svg>
-            <span>Spelkontroller</span>
           </button>
           <nav aria-label="Kamera">
             <div className="zoom jewel">
@@ -228,17 +244,6 @@ export function Hud() {
                 </svg>
               </button>
             </div>
-            <button
-              title="Återställ vy (R)"
-              aria-label="Återställ vy"
-              className="reset jewel"
-              onClick={reset}
-            >
-              <svg viewBox="0 0 32 32">
-                <path d="M5 13A11.5 11.5 0 1 1 7 23M4.6 5v8.4H13" />
-                <path d="m16 11 4 5-4 5-4-5Z" fill="currentColor" stroke="none" />
-              </svg>
-            </button>
           </nav>
         </>
       )}

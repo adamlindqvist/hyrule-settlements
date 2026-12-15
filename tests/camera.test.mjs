@@ -22,9 +22,9 @@ camera.rotation.x = -0.4
 camera.updateMatrixWorld()
 const scene = new Scene()
 const release = bindInput(canvas, camera, scene, new Set())
-function pointer(type, id, x, y, button = 0) {
+function pointer(type, id, x, y, button = 0, pointerType = 'mouse') {
   canvas.dispatchEvent(
-    Object.assign(new Event('pointer' + type), { pointerId: id, clientX: x, clientY: y, button }),
+    Object.assign(new Event('pointer' + type), { pointerId: id, clientX: x, clientY: y, button, pointerType }),
   )
 }
 function pair() {
@@ -194,15 +194,18 @@ test('dragging scenery in front of the preview pans instead of grabbing through 
   assert.ok(target.x < home.x)
   assert.equal(useGame.getState().action.preview, start)
 })
-test('a drag starting on the building moves only the preview, even outside its outline', (t) => {
+test('dragging a free preview builds on release and later pinches leave it in place', (t) => {
   const game = useGame.getState
   const start = previewCottage(t)
   pointer('down', 1, 590, 365)
   pointer('move', 1, 625, 365)
   pointer('move', 1, 680, 365)
-  pointer('up', 1, 680, 365)
   const dragged = game().action.preview
   assert.ok(dragged.x > start.x + 3)
+  assert.equal(game().world.buildings.length, 0)
+  pointer('up', 1, 680, 365)
+  assert.equal(game().action.mode, 'explore')
+  assert.equal(game().world.buildings[0].x, dragged.x)
   assert.deepEqual(target, home)
   pair()
   pointer('move', 1, 340, 390)
@@ -211,8 +214,81 @@ test('a drag starting on the building moves only the preview, even outside its o
   pointer('move', 2, 845, 413)
   pointer('up', 2, 845, 413)
   assert.ok(target.distance < home.distance)
-  assert.deepEqual(game().action.preview, dragged)
-  assert.equal(game().world.buildings.length, 0)
+  assert.equal(game().world.buildings[0].x, dragged.x)
+  assert.equal(game().world.buildings.length, 1)
+})
+
+function builtCottage(t) {
+  previewCottage(t)
+  const game = useGame.getState
+  game().confirm()
+  const house = game().world.buildings[0]
+  const model = scene.getObjectByName('placement')
+  model.name = 'house'
+  model.userData.item = house
+  return house
+}
+
+test('drag a built house directly, show a preview, then commit a single undoable move', (t) => {
+  const game = useGame.getState
+  const house = builtCottage(t)
+  pointer('down', 1, 590, 365)
+  pointer('move', 1, 680, 365)
+  assert.equal(game().action.moving, house.id)
+  assert.equal(game().action.dragging, true)
+  assert.ok(game().action.preview.x > house.x + 3)
+  assert.equal(game().world.buildings[0], house)
+  pointer('up', 1, 690, 365)
+  assert.equal(game().action.mode, 'explore')
+  assert.equal(game().world.buildings.length, 1)
+  assert.equal(game().world.buildings[0].id, house.id)
+  assert.ok(game().world.buildings[0].x > house.x + 3)
+  assert.equal(game().history.length, 2)
+  assert.deepEqual(target, home)
+  game().undo()
+  assert.equal(game().world.buildings[0], house)
+})
+test('a wobbly tap selects the house and the menu turns it in place in quarter turns', (t) => {
+  const game = useGame.getState
+  const house = builtCottage(t)
+  pointer('down', 1, 590, 365, 0, 'touch')
+  pointer('move', 1, 596, 365, 0, 'touch')
+  pointer('up', 1, 596, 365, 0, 'touch')
+  assert.equal(game().selection, house)
+  assert.equal(game().history.length, 1)
+  for (let i = 1; i <= 2; i++) {
+    assert.equal(game().turnSelected(), '')
+    assert.deepEqual(game().selection, { ...house, rotation: house.rotation + i * Math.PI / 2 })
+    assert.equal(game().selection, game().world.buildings[0])
+  }
+  game().undo()
+  assert.equal(game().world.buildings[0].rotation, house.rotation + Math.PI / 2)
+})
+test('an interrupted or invalid move always restores the original house', (t) => {
+  const game = useGame.getState
+  const house = builtCottage(t)
+  for (const reason of ['cancel', 'pinch', 'blur', 'sky', 'outside', 'water']) {
+    pointer('down', 1, 590, 365)
+    pointer('move', 1, 680, 365)
+    assert.equal(game().action.moving, house.id)
+    if (reason === 'cancel') pointer('cancel', 1, 680, 365)
+    if (reason === 'pinch') {
+      pointer('down', 2, 790, 410)
+      pointer('up', 2, 790, 410)
+    }
+    if (reason === 'blur') window.dispatchEvent(new Event('blur'))
+    if (reason === 'sky') pointer('up', 1, 680, 0)
+    if (reason === 'outside') pointer('up', 1, -1, 365)
+    if (reason === 'water') {
+      pointer('move', 1, 1080, 365)
+      assert.match(game().action.problem, /fast mark/)
+      pointer('up', 1, 1080, 365)
+    }
+    pointer('up', 1, 680, 365)
+    assert.equal(game().world.buildings[0], house)
+    assert.equal(game().history.length, 1)
+    assert.equal(game().action.mode, 'explore')
+  }
 })
 // Simulate a pointerdown bubbling from a toolbar thumbnail. The canvas
 // captures that same pointer for the remainder of the gesture.
@@ -230,7 +306,7 @@ function grabThumbnail(kind) {
   Object.defineProperty(event, 'target', { value: { closest: () => button } })
   window.dispatchEvent(event)
 }
-test('drag from a thumbnail previews while held, release waits for confirmation', () => {
+test('drag from a thumbnail previews while held and builds on release', () => {
   const game = useGame.getState
   grabThumbnail('cottage')
   pointer('move', 1, 565, 410)
@@ -241,10 +317,8 @@ test('drag from a thumbnail previews while held, release waits for confirmation'
   assert.ok(game().action.preview.x > start.x)
   pointer('up', 1, 620, 410)
   assert.deepEqual(target, home)
-  assert.equal(game().action.problem, '')
-  assert.equal(game().history.length, 0)
-  assert.equal(game().world.buildings.length, 0)
-  game().confirm()
+  assert.equal(game().action.mode, 'explore')
+  assert.equal(game().history.length, 1)
   assert.equal(game().world.buildings.length, 1)
   grabThumbnail('well')
   pointer('move', 1, 620, 410)
@@ -252,8 +326,6 @@ test('drag from a thumbnail previews while held, release waits for confirmation'
   const well = game().action.preview
   assert.ok(!overlap(well, game().world.buildings[0]))
   pointer('up', 1, 620, 410)
-  assert.equal(game().world.buildings.length, 1)
-  game().confirm()
   assert.equal(game().world.buildings.length, 2)
   assert.deepEqual(game().world.buildings[1], { ...well, id: game().world.buildings[1].id })
 })
@@ -288,20 +360,20 @@ test('a second tap on the cottage thumbnail puts the preview beside the first ho
   game().cancel()
   assert.deepEqual(game().world.buildings, [first])
 })
-test('short tap previews at focus and pinch during pickup preserves the plot', () => {
+test('a short tap previews at focus and pinching during a drag cancels the drop', () => {
   const game = useGame.getState
   grabThumbnail('well')
   pointer('up', 1, 350, 750)
   assert.deepEqual(game().action.raw, { x: target.x, z: target.z })
   grabThumbnail('forge')
   pointer('move', 1, 590, 410)
-  const plot = game().action.preview
+  assert.ok(game().action.preview)
   pointer('down', 2, 790, 410)
   pointer('move', 1, 440, 410)
   pointer('up', 2, 790, 410)
   pointer('up', 1, 440, 410)
   assert.ok(target.distance < home.distance)
-  assert.equal(game().action.preview, plot)
+  assert.equal(game().action.mode, 'explore')
   assert.equal(game().history.length, 0)
 })
 test('roads follow a continuous drag, ignore taps and continue from the last release', () => {

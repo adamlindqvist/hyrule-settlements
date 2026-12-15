@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { target } from './input'
 import { degree, limits } from './view'
 
@@ -45,60 +45,32 @@ const ranges = [
   },
 ]
 
-function Settings({ close }: { close: () => void }) {
-  const panel = useRef<HTMLElement>(null)
-  useEffect(() => {
-    const root = panel.current!
-    const sliders = root.querySelectorAll('input')
-    const values = root.querySelectorAll('output')
-    let frame = 0
-    // Mirror keyboard and gesture changes only while the panel is open.
-    const sync = () => {
-      ranges.forEach((range, i) => {
-        const value = Math.round(range.read() / range.step) * range.step
-        if (sliders[i].valueAsNumber !== value && !(value === 0 && sliders[i].valueAsNumber === 360))
-          sliders[i].valueAsNumber = value
-        const caption = sliders[i].value + range.unit
-        if (values[i].value !== caption) values[i].value = caption
-      })
-      frame = requestAnimationFrame(sync)
-    }
-    const escape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.stopPropagation()
-        close()
-      }
-    }
-    sync()
-    window.addEventListener('keydown', escape, true)
-    return () => {
-      cancelAnimationFrame(frame)
-      window.removeEventListener('keydown', escape, true)
-    }
-  }, [close])
+function cameraValues() {
+  return ranges.map(({ read, step }) => Math.round(read() / step) * step)
+}
+
+export function CameraPanel() {
+  // The dialog suspends game gestures, so only its own controls change the camera.
+  const [values, setValues] = useState(cameraValues)
   return (
-    <section className="view-settings jewel" aria-label="Kamerainställningar" ref={panel}>
-      <div className="view-title">
-        Kamera
-        <button aria-label="Stäng kamerainställningarna" onClick={close}>
-          ×
-        </button>
-      </div>
-      {ranges.map(({ label, min, max, step, set, read, unit }) => (
+    <section className="view-settings" aria-label="Kamerainställningar">
+      <h3>Kamerainställningar</h3>
+      {ranges.map(({ label, min, max, step, set, unit }, i) => (
         <label key={label}>
           <span>{label}</span>
-          <output aria-hidden="true">
-            {(Math.round(read() / step) * step).toLocaleString('sv-SE')}
-            {unit}
-          </output>
+          <output aria-hidden="true">{values[i].toLocaleString('sv-SE')}{unit}</output>
           <input
             aria-label={label}
             type="range"
             min={min}
             max={max}
             step={step}
-            defaultValue={read()}
-            onChange={(event) => set(event.currentTarget.valueAsNumber)}
+            value={values[i]}
+            onChange={(event) => {
+              const value = event.currentTarget.valueAsNumber
+              set(value)
+              setValues(values.map((v, index) => index === i ? value : v))
+            }}
           />
         </label>
       ))}
@@ -108,31 +80,14 @@ function Settings({ close }: { close: () => void }) {
           ['45°', 45],
           ['Ovanifrån', 90],
         ].map(([label, angle]) => (
-          <button key={label} onClick={() => (target.pitch = Number(angle) * degree)}>
+          <button key={label} onClick={() => {
+            target.pitch = Number(angle) * degree
+            setValues(cameraValues())
+          }}>
             {label}
           </button>
         ))}
       </div>
     </section>
-  )
-}
-
-export function CameraPanel() {
-  const [open, setOpen] = useState(false)
-  return open ? (
-    <Settings close={() => setOpen(false)} />
-  ) : (
-    <button
-      className="view-toggle jewel"
-      aria-label="Kamerainställningar"
-      title="Kamerainställningar"
-      onClick={() => setOpen(true)}
-    >
-      <svg viewBox="0 0 28 28" aria-hidden="true">
-        <path d="M3 8h4m6 0h12M3 20h12m6 0h4" />
-        <circle cx="10" cy="8" r="3" />
-        <circle cx="18" cy="20" r="3" />
-      </svg>
-    </button>
   )
 }

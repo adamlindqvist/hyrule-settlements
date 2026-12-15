@@ -175,6 +175,19 @@ test('a suggested plot stays clear of existing roads and respects the selected r
   game().undo()
   assert.equal(game().world, world)
 })
+test('a blocked menu turn keeps the house selected without moving it or adding history', () => {
+  const world = emptyWorld()
+  const house = cottage(-2, -10)
+  world.buildings.push(house)
+  world.roads.push({ id: 'r', kind: 'road', points: [point(-6, -7.4), point(2, -7.4)] })
+  assert.equal(inspect(world, house), '')
+  useGame.setState({ world })
+  game().select(house)
+  assert.match(game().turnSelected(), /väg/)
+  assert.equal(game().selection, house)
+  assert.equal(game().world, world)
+  assert.equal(game().history.length, 0)
+})
 test('move and rotation are transactional, demolition and changes can be undone', () => {
   place('cottage', -6, -10)
   const first = game().world.buildings[0]

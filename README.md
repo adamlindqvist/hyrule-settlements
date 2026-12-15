@@ -14,19 +14,19 @@ Run `npm test` to check gestures, placement rules, editing, roads and persistenc
 
 ## Build a village
 
-1. Drag a house, blacksmith, well or farm from the bottom toolbar onto the meadow. The preview follows your finger or pointer. Release to adjust it, or drag back onto the toolbar to cancel. A short tap on a thumbnail previews the building at the camera's focus. Use the curved arrows to turn it in 22.5° steps.
-2. A green footprint indicates a valid site. The marker on the front shows the entrance. Buildings can stand on gentle slopes. A red preview explains what's in the way. Trees and rocks under a valid building or wall preview disappear temporarily. Confirm with the checkmark to clear the site and build. Cancel restores the scenery, and Undo after building restores the whole previous scene.
+1. Drag a house, blacksmith, well or farm from the bottom toolbar onto the meadow. The preview follows your finger or pointer. Release on a green site to build immediately. Drag back onto the toolbar to cancel. A short tap on a thumbnail still previews the building at the camera's focus. Drag that preview and release to build, or use the checkmark.
+2. A green footprint indicates a valid site. The marker on the front shows the entrance. Buildings can stand on gentle slopes. A red preview explains what's in the way. Trees and rocks under a valid building or wall preview disappear temporarily. Building clears the site. Cancelling restores the scenery, and Undo after building restores the whole previous scene.
 3. Choose **Grusväg** and pick **Stig** (0.6×), **Grusväg** (1×) or **Landsväg** (2×). Press and drag to paint a path. You can change its width until you confirm. Release and drag again to continue from the last endpoint. Undo (Ctrl/⌘ Z) removes one stroke at a time. Confirm to finish.
 4. With **Fäst på**, buildings align to roads and nearby fronts. If a plot is occupied, the preview looks for free space nearby. Tap the same house again after building to try the space beside it. Draw past entrances to connect a road to them, even with a quick swipe. Switch to **Fäst av** for exact placement.
-5. Select a building to move, rotate or demolish it. Select a road to preview a different width along its entire length, including bridges. Confirm a green preview or cancel to keep the original width. You can also remove roads, trees and boulders. Undo reverses the most recent change.
+5. Drag an existing building directly to move it. Release on an invalid site or interrupt the drag to restore the previous position. Tap the building to open its menu. Each tap on **Rotera** turns it 90° in place if there is room. **Riv** removes it. Select a road to preview a different width along its entire length, including bridges. Confirm a green preview or cancel to keep the original width. You can also remove roads, trees and boulders. Undo reverses the most recent change.
 
 Overlapping dirt roads share a continuous surface. Turn **Fäst** off to paint slightly overlapping strokes side by side for a square or a wider stretch. Tap the same spot again to cycle through the roads at a junction. Each road keeps its own width and can be removed separately.
 
 ## Walls, watchtowers and gates
 
-Choose **Mur** and drag to paint the wall. Corners follow your stroke. With snapping on, finish near the starting point to close the perimeter. Drag again to continue from the last endpoint or undo one stroke at a time. Confirm once to build the entire line, then select individual sections to move, rotate or remove them.
+Choose **Mur** and drag to paint the wall. Corners follow your stroke. With snapping on, finish near the starting point to close the perimeter. Drag again to continue from the last endpoint or undo one stroke at a time. Confirm once to build the entire line, then drag individual sections to move them or tap to rotate or remove them.
 
-With **Fäst på**, drag **Vakttorn** to a wall or corner, or **Port** to a straight section of wall or a dirt road. Confirm to cut the opening. Undo restores the previous wall. A lookout patrols the platform in each tower. The oak doors swing open automatically for approaching villagers and animals from either side. They close after the last one passes. Draw **Grusväg** through the arch to bring travelers to the gate.
+With **Fäst på**, drag **Vakttorn** to a wall or corner, or **Port** to a straight section of wall or a dirt road. Release to cut the opening. Undo restores the previous wall. A lookout patrols the platform in each tower. The oak doors swing open automatically for approaching villagers and animals from either side. They close after the last one passes. Draw **Grusväg** through the arch to bring travelers to the gate.
 
 [View the watchtowers and gate](docs/fortifications.png)
 
@@ -40,7 +40,7 @@ Villagers and dogs use the deck. Select either the bridge or its approach to rem
 
 ## Harbour and fishing boats
 
-Drag **Hamn** near the river. With **Fäst på**, the preview finds a nearby stretch of open shoreline and turns the jetty towards deep water. Rocks and trees on the quay and jetty are cleared when you confirm. The jetty must reach deep water, and it cannot cross a bridge or come too close to another jetty.
+Drag **Hamn** near the river. With **Fäst på**, the preview finds a nearby stretch of open shoreline and turns the jetty towards deep water. Rocks and trees on the quay and jetty are cleared on placement. The jetty must reach deep water, and it cannot cross a bridge or come too close to another jetty.
 
 Select a harbour and use **− / +** to choose its fishing boats. Two boats tie up at the jetty head, and up to two more lie at anchor beside it where the river is wide enough. Each boat carries a seated fisher who casts a rod at the fishing spot. Each boat leaves its mooring, sails up- or downstream to its own fishing spot, stays a while and rows back. Boats turn before bridges and other jetties. A fishmonger carries the catch from the jetty head to the smokehouse. Undo reverses a change in the number of boats.
 
@@ -57,7 +57,7 @@ These are ambient routines. Characters need no resources and never block constru
 
 Look for smoke northwest and northeast of the starting meadow. Three trolls live at each camp, and groups of two to four roam the woods. They keep at least eight small house widths from buildings, walls and roads. There is no combat or building restriction.
 
-When a settlement gets too close, the fire goes out and the residents relocate to a safe forest route if one is available. The tent and supplies stay where they are. Confirm a building, wall or road over the camp to clear it permanently. Undo restores the camp, while demolishing the replacement leaves the land clear.
+When a settlement gets too close, the fire goes out and the residents relocate to a safe forest route if one is available. The tent and supplies stay where they are. Build a structure, wall or road over the camp to clear it permanently. Undo restores the camp, while demolishing the replacement leaves the land clear.
 
 [View the eastern forest camp](docs/forest-camp.png)
 
@@ -67,18 +67,18 @@ When a settlement gets too close, the fire goes out and the residents relocate t
 | --- | --- | --- |
 | Pan while exploring or previewing a building | Drag the ground with one finger | Left drag on the ground, middle drag, WASD |
 | Pan while drawing roads or walls | Drag two fingers together | Middle drag, WASD |
-| Move a building preview | Drag the building itself | Left drag on the building itself |
+| Move a building or preview | Drag the building and release | Left drag on the building and release |
 | Zoom | Pinch or spread | Mouse wheel |
 | Rotate camera | Twist with two fingers | Right drag horizontally, Q / E |
 | Tilt | Drag the arrows beside the compass or tap for 5° steps | Right drag vertically, up / down arrows |
 | Select | Tap an object | Click an object |
-| Rotate building | Tap a curved arrow | Click a curved arrow or press R |
+| Rotate building | Tap the building, then **Rotera** | Click **Rotera** or press R in preview |
 | Clear selection or cancel | Tap open ground to deselect or × to cancel | Click open ground to deselect or press Escape |
 | Undo | Tap the return arrow | Ctrl Z or ⌘ Z |
 | Face north | Tap the compass | Click the compass |
 | Reset camera | Tap the circular arrow | Click the circular arrow or press R in exploration |
 
-Use the sliders button below the compass to adjust tilt (5°–90°), direction, zoom and field of view (32°–80°). **Low**, **45°** and **Overhead** change only the tilt. Zoom keeps the chosen angle, including in a straight-down view. The camera can lift over scenery to keep the lens clear.
+Open **Spelkontroller → Föräldrameny** with the gamepad button to adjust tilt (5°–90°), direction, zoom and field of view (32°–80°). **Low**, **45°** and **Overhead** change only the tilt. Zoom keeps the chosen angle, including in a straight-down view. The camera can lift over scenery to keep the lens clear.
 
 Two-finger camera gestures remain available during construction. Outside road and wall drawing, dragging two fingers vertically also tilts the camera. The gamepad button opens the controls guide.
 
@@ -86,7 +86,7 @@ Two-finger camera gestures remain available during construction. Outside road an
 
 Confirmed changes, the last 24 edits, world seed, snapping preference and camera are saved in this browser's localStorage under `hyrule-settlements`. Reopen the same URL on the same device to continue. Different devices, browsers, hostnames and ports have independent saves. A warning appears if storage fails. Changes to a preview remain temporary.
 
-**Controls → Reset world** asks for confirmation before removing the settlement and undo history. This also restores removed natural objects and the original camera.
+**Spelkontroller → Föräldrameny → Återställ världen** asks for confirmation before removing the settlement and undo history. This also restores removed natural objects and the original camera.
 
 ## Project layout
 

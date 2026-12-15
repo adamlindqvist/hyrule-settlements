@@ -183,6 +183,7 @@ function interact(
     if (ray.ray.direction.y < -0.01) {
       const point = ray.ray.at((grip.y - ray.ray.origin.y) / ray.ray.direction.y, new Vector3())
       state.position({ x: point.x + grip.x, z: point.z + grip.z })
+      return true
     }
     return
   }
@@ -233,10 +234,13 @@ export function bindInput(
   const controller = new AbortController()
   const opts = { passive: false, signal: controller.signal }
   const prevent = (e: Event) => e.preventDefault()
+  function interruptDrop() {
+    const game = useGame.getState()
+    if (game.action.mode === 'build' && game.action.dragging) game.cancel()
+  }
   const clear = () => {
     interruptStroke()
-    if ([...pointers.values()].some((p) => p.source && p.drag) && !multiTouch)
-      useGame.getState().cancel()
+    interruptDrop()
     pointers.clear()
     gesture = undefined
     keys.clear()
@@ -268,6 +272,7 @@ export function bindInput(
     if (pointers.size === 2) {
       const [a, b] = pointers.values()
       interruptStroke()
+      interruptDrop()
       multiTouch = true
       a.drag = b.drag = true
       const { x, z } = target
@@ -286,14 +291,35 @@ export function bindInput(
     const tray = button?.closest<HTMLElement>('.palette')
     if (button && tray) down(e, { kind: button.dataset.building as Model, tray })
   }
-  function carry(e: PointerEvent, source: NonNullable<Finger['source']>) {
+  function beginDrag(p: Finger) {
     const game = useGame.getState()
-    if (game.action.mode !== 'build' || game.action.kind !== source.kind) return
-    const { left, right, top, bottom } = source.tray.getBoundingClientRect()
-    const overTray = e.clientX >= left && e.clientX <= right && e.clientY >= top && e.clientY <= bottom
-    if (!overTray && interact(e, canvas, camera, scene, true)) return true
-    // Hide the previous valid plot while hovering over the tray or sky.
-    if (game.action.preview) game.choose(source.kind)
+    if (p.source) game.choose(p.source.kind)
+    else if (game.action.mode === 'explore' && game.world.buildings.length) {
+      // Pick at the original contact, even if the first move is a long swipe.
+      aim({ clientX: p.startX, clientY: p.startY }, canvas, camera)
+      const hit = worldHit(scene)
+      const item = hit?.object.userData.item
+      if (!item || !('rotation' in item) || ray.ray.direction.y >= -0.01) return
+      p.grip = { x: item.x - hit.point.x, y: hit.point.y, z: item.z - hit.point.z }
+      game.move(item)
+    }
+    const { action } = useGame.getState()
+    if (action.mode === 'build' && (p.source || p.grip))
+      useGame.setState({ action: { ...action, dragging: true } })
+  }
+  function carry(e: PointerEvent, p: Finger) {
+    const { action } = useGame.getState()
+    if (action.mode !== 'build' || !action.dragging) return false
+    const tray = p.source?.tray ?? canvas.ownerDocument?.querySelector('.palette')
+    const rect = tray?.getBoundingClientRect()
+    const overTray = rect && e.clientX >= rect.left && e.clientX <= rect.right &&
+      e.clientY >= rect.top && e.clientY <= rect.bottom
+    const inside = e.clientX >= 0 && e.clientY >= 0 &&
+      e.clientX < canvas.clientWidth && e.clientY < canvas.clientHeight
+    if (inside && !overTray && interact(e, canvas, camera, scene, true, p.grip)) return true
+    // Never leave a stale green plot active over the palette or sky.
+    if (action.preview)
+      useGame.setState({ action: { ...action, raw: null, preview: null, problem: '', snapped: false } })
     return false
   }
   function project(out: Vector3, x: number, y: number) {
@@ -326,11 +352,12 @@ export function bindInput(
     if (!p) return
     const x = e.clientX,
       y = e.clientY
-    if (!p.drag && Math.hypot(x - p.startX, y - p.startY) < 5) return
+    const threshold = e.pointerType === 'touch' ? 9 : 5
+    if (!p.drag && Math.hypot(x - p.startX, y - p.startY) < threshold) return
     const dx = x - p.x,
       dy = y - p.y,
       h = canvas.clientHeight
-    if (p.source && !p.drag) useGame.getState().choose(p.source.kind)
+    if (!p.drag && !multiTouch && !p.button) beginDrag(p)
     const action = useGame.getState().action
     if (!p.source && !p.drag && !multiTouch && !p.button) {
       const start = { clientX: p.startX, clientY: p.startY }
@@ -344,16 +371,15 @@ export function bindInput(
       p.x = x
       p.y = y
       gesture(h)
-    } else if (p.source) {
-      if (!multiTouch) carry(e, p.source)
+    } else if (p.source || p.grip) {
+      if (!multiTouch) carry(e, p)
     } else if (p.button === 2) {
       orbit((-dx / h) * 3.5, (-dy / h) * 1.35)
     } else if (multiTouch && 'points' in action) {
       // Wait for both fingers to lift before resuming the drawing.
       return
-    } else if (!p.button && (p.grip || beforeStroke)) {
-      // Decide on pointer-down. A pan that crosses the model stays a pan.
-      if (!multiTouch) interact(e, canvas, camera, scene, true, p.grip)
+    } else if (!p.button && beforeStroke) {
+      if (!multiTouch) interact(e, canvas, camera, scene, true)
     } else {
       dragGround(p.x, p.y, x, y, target.x, target.z)
     }
@@ -372,11 +398,12 @@ export function bindInput(
         beforeStroke = undefined
         useGame.getState().finishStroke()
       }
-    } else if (p.source && !multiTouch) {
-      if (e.type !== 'pointerup') {
-        if (p.drag) useGame.getState().cancel()
-      } else if (!p.drag) pickBuilding(p.source.kind)
-      else if (carry(e, p.source) === false) useGame.getState().cancel()
+    } else if ((p.source || p.grip) && p.drag && !multiTouch) {
+      if (e.type === 'pointerup' && carry(e, p)) useGame.getState().confirm()
+      // Invalid, interrupted and off-canvas drops restore the original world.
+      interruptDrop()
+    } else if (p.source && !p.drag && e.type === 'pointerup') {
+      pickBuilding(p.source.kind)
     } else if (!p.drag && !p.button && !p.grip && e.type === 'pointerup') {
       const { action } = useGame.getState()
       if (action.mode === 'explore' || (action.mode === 'build' && !action.preview))
@@ -421,7 +448,7 @@ export function bindInput(
       if (e.metaKey || e.ctrlKey || e.altKey) return
       if (e.code === 'Escape') game.cancel()
       if (e.code === 'KeyR') {
-        if (game.action.mode === 'build') game.rotate(-Math.PI / 8)
+        if (game.action.mode === 'build') game.rotate(Math.PI / 2)
         else reset()
       }
       if (e.code === 'Enter' && !(e.target instanceof HTMLButtonElement)) game.confirm()

@@ -77,10 +77,14 @@ test('all five structures can share the starting meadow and require confirmation
     locations.map(([kind]) => kind),
   )
 })
-test('rejects wet, steep, occupied and off-map plots including rotated corners', () => {
+test('cottages fit along the foot of the western hill but not on its steep slope', () => {
+  const w = emptyWorld()
+  assert.equal(inspect(w, cottage(-24, -25)), '')
+  assert.match(inspect(w, cottage(-24, -21)), /lutar/)
+})
+test('rejects wet, occupied and off-map plots including rotated corners', () => {
   const w = emptyWorld()
   assert.match(inspect(w, cottage(9, -9)), /fast mark/)
-  assert.match(inspect(w, cottage(-24, -18)), /lutar/)
   assert.match(inspect(w, cottage(-11, -9)), /träd/)
   assert.match(inspect(w, cottage(-10.5, -5)), /sten/)
   assert.match(inspect(w, cottage(75.5, 0, Math.PI / 4)), /Utanför/)

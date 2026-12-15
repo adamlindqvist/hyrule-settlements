@@ -40,8 +40,9 @@ const hills = [
 export function height(x: number, z: number) {
   const d = bank(x, z)
   if (d < -1) return -0.95
+  const baseHeight = 1.55
   let h =
-    1.55 +
+    baseHeight +
     0.52 * Math.sin(x * 0.087 + z * 0.075) +
     0.35 * Math.sin(z * 0.21 - x * 0.066) +
     0.14 * Math.sin(x * 0.37 + z * 0.12) +
@@ -53,6 +54,8 @@ export function height(x: number, z: number) {
   // A gently undulating meadow on the western riverbank for the first village.
   const clearing = (1 - smooth(5, 14, Math.abs(x + 2))) * (1 - smooth(9, 20, Math.abs(z + 8)))
   h = lerp(h, 1.65 + 0.12 * Math.cos(x * 0.3 + z * 0.12), clearing * 0.72)
+  // Soften building plots before adding the distant ridges and shaping the riverbank.
+  h = lerp(baseHeight, h, 0.6)
   h +=
     smooth(55, 125, Math.hypot(x, z)) *
     (6 + 3.2 * Math.cos(z * 0.105 + x * 0.064) + 2.7 * Math.sin(x * 0.12 - z * 0.11))

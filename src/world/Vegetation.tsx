@@ -1,6 +1,6 @@
 import { useGame } from '../store'
 import { camps, campRadius } from './camps'
-import { features, path, contains, type World } from '../build/planning'
+import { features, roadProfile, contains, type World } from '../build/planning'
 import { useEffect, useMemo, useLayoutEffect } from 'react'
 import { useFrame } from '@react-three/fiber'
 import {
@@ -173,10 +173,13 @@ function grassMask(grass: ReturnType<typeof meadow>, world: World) {
         if (dx * dx + dz * dz <= r * r) occupied.add(key(c.x + dx / 6, c.z + dz / 6))
   }
   for (const road of world.roads)
-    for (const p of path(road.points)) {
+    for (const p of roadProfile(road.points, road.width)) {
       const k = key(p.x, p.z)
-      for (let dx = -4; dx <= 4; dx++)
-        for (let dz = -4; dz <= 4; dz++) if (dx * dx + dz * dz <= 18) occupied.add(k + dx * 2048 + dz)
+      const r = (p.radius + 0.14) * 6
+      const n = Math.floor(r)
+      for (let dx = -n; dx <= n; dx++)
+        for (let dz = -n; dz <= n; dz++)
+          if (dx * dx + dz * dz <= r * r) occupied.add(k + dx * 2048 + dz)
     }
   for (const b of world.buildings) {
     for (let i = -28; i <= 28; i++)

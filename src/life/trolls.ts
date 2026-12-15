@@ -3,8 +3,7 @@ import {
   contains,
   distance,
   features,
-  halfPath,
-  path,
+  roadProfile,
   transform,
   walkable,
   type Point,
@@ -77,7 +76,7 @@ function patrol(w: World, start: Point, angle: number, count: number, id: string
 
 export function forestLife(world: World) {
   const sites = camps(world)
-  const roads = world.roads.map((r) => path(r.points))
+  const roads = world.roads.map((r) => roadProfile(r.points, r.width))
   // Check a disc enclosing the entire route, so the buffer also holds on
   // turns, between samples, and along long or rotated wall sections.
   function remote(p: Point, radius: number) {
@@ -85,7 +84,7 @@ export function forestLife(world: World) {
     return (
       distance(p, { x: -2, z: -6 }) > pad &&
       !world.buildings.some((b) => contains(b, p, pad)) &&
-      !roads.some((line) => line.some((q) => distance(p, q) <= pad + halfPath + 0.13))
+      !roads.some((line) => line.some((q) => distance(p, q) <= pad + q.radius + 0.13))
     )
   }
   const people: Troll[] = []

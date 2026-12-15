@@ -114,10 +114,11 @@ function roadStep(p: Section, side = 0): Spot {
 
 function lane(w: World, b: Structure, start: Point, side: number) {
   let nearest = 3.2,
+    width = 1,
     index = 0,
     line: Section[] = []
   for (const road of w.roads) {
-    const samples = roadProfile(road.points)
+    const samples = roadProfile(road.points, road.width)
     for (let i = 0; i < samples.length; i++) {
       const p = samples[i],
         d = distance(p, start)
@@ -129,6 +130,7 @@ function lane(w: World, b: Structure, start: Point, side: number) {
         clear(w, b, start, p)
       ) {
         nearest = d
+        width = road.width ?? 1
         line = samples
         index = i
       }
@@ -138,7 +140,7 @@ function lane(w: World, b: Structure, start: Point, side: number) {
   if (line.length) {
     const dir = index < 5 ? 1 : index > line.length - 6 ? -1 : side
     for (let i = index; line[i] && Math.abs(i - index) < 70; i += dir) {
-      route.push(roadStep(line[i], -0.25))
+      route.push(roadStep(line[i], -0.25 * width))
     }
   }
   return route
@@ -297,11 +299,11 @@ export function population(w: World) {
   for (const b of w.buildings) atBuilding(w, b, people)
   for (const road of w.roads) {
     const rand = random(seed(road.id))
-    const line = roadProfile(road.points)
+    const line = roadProfile(road.points, road.width)
     const n = Math.min(5, 1 + Math.floor(line.length / 85))
     for (let j = 0; j < n; j++) {
       const side = j % 2 ? -1 : 1
-      const walk = line.map((p) => roadStep(p, side * 0.26))
+      const walk = line.map((p) => roadStep(p, side * 0.26 * (road.width ?? 1)))
       const phase = (rand() * 0.5 + j) / n
       people.push(
         outing(road.id, 'traveler', walk, 1.15 + rand() * 0.31, phase, facing(line[0], line[1])),

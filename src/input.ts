@@ -2,7 +2,7 @@ import { PerspectiveCamera, Raycaster, Scene, Vector2, Vector3 } from 'three'
 import { clamp, LIMIT, height } from './world/field.ts'
 import { useGame } from './store.ts'
 
-import { footprint, type Model, type Point, type World } from './build/planning.ts'
+import { footprint, type Model, type Point, type Road, type World } from './build/planning.ts'
 import { home, target } from './save.ts'
 import { limits } from './view.ts'
 export { home, target }
@@ -150,11 +150,23 @@ function aim(
     camera,
   )
 }
-function worldHit(scene: Scene) {
+function worldHit(scene: Scene, selected?: Road) {
   const roots = scene.children.filter(
     (m) => m.userData.features || m.userData.item || m.name === 'terrain',
   )
-  return ray.intersectObjects(roots, false)[0]
+  const hits = ray.intersectObjects(roots, false)
+  const first = hits[0]
+  if (!selected || first?.object.userData.item?.kind !== 'road') return first
+  // A click in a shared patch cycles through the original strips. Ignore
+  // multiple triangles of one strip and roads farther behind the hit.
+  const roads = new Map<string, typeof first>()
+  for (const hit of hits) {
+    if (hit.distance - first.distance > 0.25) break
+    const item = hit.object.userData.item
+    if (item?.kind === 'road' && !roads.has(item.id)) roads.set(item.id, hit)
+  }
+  const next = [...roads.keys()].indexOf(selected.id) + 1
+  return [...roads.values()][next] ?? first
 }
 function interact(
   e: Pick<PointerEvent, 'clientX' | 'clientY'>,
@@ -199,7 +211,7 @@ function interact(
     }
     return
   }
-  const hit = worldHit(scene)
+  const hit = worldHit(scene, state.selection?.kind === 'road' ? state.selection : undefined)
   state.select(hit?.object.userData.item ?? hit?.object.userData.features?.[hit.instanceId!] ?? null)
 }
 export function bindInput(

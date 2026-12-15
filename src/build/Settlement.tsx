@@ -3,6 +3,7 @@ import { Fragment, memo, useEffect, useLayoutEffect, useMemo, useRef } from 'rea
 import { BufferGeometry, EdgesGeometry, DoubleSide, Group, InstancedMesh, Mesh, Object3D } from 'three'
 import { useGame } from '../store'
 import { roadMesh } from './roads'
+import { roadSurface } from './roadSurface'
 import { harborGeometry, modelGeometry, wallGeometry } from './models'
 import {
   catalog,
@@ -18,6 +19,7 @@ import {
   type Structure,
   type Tool,
   type Road,
+  type RoadWidth,
 } from './planning'
 import { renderCatalog } from './thumbnails'
 import { ConstructionEffect } from './ConstructionEffect'
@@ -174,25 +176,66 @@ function BuildingPreview({ geometry, jetty }: { geometry: BufferGeometry; jetty?
   )
 }
 
+function RoadSurface({ roads, exclude }: { roads: Road[]; exclude?: string | number }) {
+  const geometry = useMemo(
+    () => roadSurface(exclude === undefined ? roads : roads.filter((r) => r.id !== exclude)),
+    [roads, exclude],
+  )
+  useEffect(() => () => geometry.dispose(), [geometry])
+  return (
+    <mesh geometry={geometry} receiveShadow>
+      <meshLambertMaterial vertexColors />
+    </mesh>
+  )
+}
+
 const RoadStrip = memo(function RoadStrip({
   points,
+  width,
   item,
   selected,
   problem,
 }: {
   points: Point[]
+  width?: RoadWidth
   item?: Road
   selected?: boolean
   problem?: string
 }) {
-  const geometry = useMemo(() => roadMesh(points), [points])
+  const geometry = useMemo(() => roadMesh(points, width), [points, width])
   useEffect(() => () => geometry.dispose(), [geometry])
   return (
-    <mesh geometry={geometry} receiveShadow castShadow={!!item && hasBridge(points)} userData={{ item }}>
+    <mesh
+      key={item ? 'road' : 'preview'}
+      geometry={geometry}
+      receiveShadow
+      castShadow={!!item && hasBridge(points, width)}
+      userData={{ item }}
+    >
       {item ? (
-        <meshLambertMaterial vertexColors side={DoubleSide} emissive={selected ? '#94702b' : 'black'} />
+        <>
+          <meshLambertMaterial
+            attach="material-0"
+            visible={selected}
+            vertexColors
+            side={DoubleSide}
+            emissive="#94702b"
+            polygonOffset
+            polygonOffsetFactor={-1}
+            polygonOffsetUnits={-2}
+          />
+          <meshLambertMaterial
+            attach="material-1"
+            vertexColors
+            side={DoubleSide}
+            emissive={selected ? '#94702b' : 'black'}
+          />
+        </>
       ) : (
         <meshLambertMaterial
+          polygonOffset
+          polygonOffsetFactor={-1}
+          polygonOffsetUnits={-2}
           color={problem ? '#ff5140' : '#a7f060'}
           transparent
           opacity={0.84}
@@ -205,7 +248,7 @@ const RoadStrip = memo(function RoadStrip({
 function RoadPreview() {
   const road = useGame((s) => (s.action.mode === 'road' ? s.action : null))
   if (!road || road.points.length < 2) return null
-  return <RoadStrip points={road.points} problem={road.problem} />
+  return <RoadStrip points={road.points} width={road.width} problem={road.problem} />
 }
 
 function Wall({
@@ -340,6 +383,7 @@ export function Settlement() {
   const gl = useThree((s) => s.gl)
   const world = useGame((s) => s.world)
   const selected = useGame((s) => s.selection?.id)
+  const resize = useGame((s) => (s.action.mode === 'resize' ? s.action : null))
   const kind = useGame((s) => (s.action.mode === 'build' ? s.action.kind : null))
   const moving = useGame((s) => (s.action.mode === 'build' ? s.action.moving : null))
   const models = useMemo(
@@ -363,9 +407,20 @@ export function Settlement() {
   }, [gl, models, houses, harbor])
   return (
     <>
-      {world.roads.map((road) => (
-        <RoadStrip key={road.id} points={road.points} item={road} selected={selected === road.id} />
-      ))}
+      <RoadSurface roads={world.roads} exclude={resize ? selected : undefined} />
+      {world.roads.map((road) => {
+        const preview = selected === road.id ? resize : null
+        return (
+          <RoadStrip
+            key={road.id}
+            points={road.points}
+            width={preview?.width ?? road.width}
+            item={preview ? undefined : road}
+            selected={selected === road.id}
+            problem={preview?.problem}
+          />
+        )
+      })}
       <Walls
         walls={world.buildings.filter((b) => b.kind === 'wall')}
         moving={moving}

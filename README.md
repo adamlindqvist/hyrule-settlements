@@ -16,9 +16,11 @@ Run `npm test` to check gestures, placement rules, editing, roads and persistenc
 
 1. Drag a house, blacksmith, well or farm from the bottom toolbar onto the meadow. The preview follows your finger or pointer. Release to adjust it, or drag back onto the toolbar to cancel. A short tap on a thumbnail previews the building at the camera's focus. Use the curved arrows to turn it in 22.5° steps.
 2. A green footprint indicates a valid site. The marker on the front shows the entrance. A red preview explains what's in the way. Cancel to select and remove individual trees or rocks. The checkmark confirms placement.
-3. Choose **Dirt Road**. Press and drag to paint a path. Release and drag again to continue from the last endpoint. Undo (Ctrl/⌘ Z) removes one stroke at a time. Confirm to finish.
+3. Choose **Grusväg** and pick **Stig** (0.6×), **Grusväg** (1×) or **Landsväg** (2×). Press and drag to paint a path. You can change its width until you confirm. Release and drag again to continue from the last endpoint. Undo (Ctrl/⌘ Z) removes one stroke at a time. Confirm to finish.
 4. With **Snap on**, buildings align to roads and nearby fronts. When drawing a road, drag past a building's entrance or near an existing road to connect to it. Switch snapping off for free placement.
-5. Select a building to move, rotate or demolish it. Select a road, tree or boulder to remove it. Undo reverses the most recent change.
+5. Select a building to move, rotate or demolish it. Select a road to preview a different width along its entire length, including bridges. Confirm a green preview or cancel to keep the original width. You can also remove roads, trees and boulders. Undo reverses the most recent change.
+
+Overlapping dirt roads share a continuous surface. Turn **Fäst** off to paint slightly overlapping strokes side by side for a square or a wider stretch. Tap the same spot again to cycle through the roads at a junction. Each road keeps its own width and can be removed separately.
 
 ## Walls, watchtowers and gates
 
@@ -30,7 +32,7 @@ With **Fäst på**, drag **Vakttorn** to a wall or corner, or **Port** to a stra
 
 ## Cross the river
 
-Choose **Dirt Road** and drag from dry land on one bank to dry land on the other. The water crossing becomes an arched timber bridge automatically. Both ends must reach dry land, and the route needs room for its railings. Check the preview and confirm once it turns green.
+Choose **Grusväg** and drag from dry land on one bank to dry land on the other. The water crossing becomes an arched timber bridge automatically. Both ends must reach dry land, and the route needs room for its railings. Check the preview and confirm once it turns green.
 
 Villagers and dogs use the deck. Select either the bridge or its approach to remove the whole road. Undo restores both together.
 
@@ -91,7 +93,7 @@ Confirmed changes, the last 24 edits, world seed, snapping preference and camera
 - `src/world/field.ts` defines the height function, river course, seed and natural object locations.
 - `src/world/Terrain.tsx`, `Vegetation.tsx` and `Landmarks.tsx` build and animate the field. Vegetation uses instancing. Scenery uses batched, vertex-coloured geometry and a cached shadow map.
 - `src/build/planning.ts` defines the catalog, rotated footprints, terrain tests, snapping and road sampling.
-- `src/build/roads.ts` combines dirt paths, bridge decking, rails, supports and lanterns into one mesh per road. The saved waypoints determine the same bridge height for walkers and the mesh.
+- `src/build/roadSurface.ts` draws a shared dirt surface with shading along its outer edges. `src/build/roads.ts` keeps separate meshes for previews, picking, highlights and timber bridges. The saved waypoints determine the same bridge height for walkers and the mesh.
 - `src/build/models.ts` creates the geometry used by both `Settlement.tsx` and `thumbnails.ts`. The latter renders the toolbar illustrations once in the game's WebGL context.
 - `src/life/fleet.ts` plans each fishing boat's voyage along the river. `FishingBoats.tsx` animates them.
 - `src/life/routines.ts` plans walks and work stops from the confirmed plots and road curves. `VillageLife.tsx` animates the doors and instanced figure parts from `figures.ts`.

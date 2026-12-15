@@ -104,7 +104,8 @@ const desktop = [
   ['Placera', 'Dra ut en byggnad från verktygsfältet och bekräfta'],
   ['Justera', 'Dra för att flytta byggnaden och tryck på R för att rotera'],
   ['Väg och mur', 'Släpp och dra igen för att fortsätta. Ångra tar bort det senaste draget.'],
-  ['Väg', 'Dra för att måla en väg. Dra mellan stränder för att bygga en bro.'],
+  ['Väg', 'Välj bredd och dra. Dra mellan stränder för en bro. Markera en väg för att ändra bredd.'],
+  ['Korsningar', 'Överlappande vägar bildar en gemensam yta. Tryck igen för att välja nästa väg.'],
   ['Mur', 'Dra för att måla en mur och bekräfta. Dra ut en port eller ett vakttorn på muren.'],
   ['Hantera', 'Klicka på en byggnad, en väg, ett träd eller en sten'],
   ['Ångra', '⌘ Z eller Ctrl Z'],
@@ -118,7 +119,8 @@ const touch = [
   ['Placera', 'Dra ut en byggnad från verktygsfältet och bekräfta'],
   ['Justera', 'Dra byggnaden eller tryck på en rotationsknapp'],
   ['Väg och mur', 'Släpp och dra igen för att fortsätta. Ångra tar bort det senaste draget.'],
-  ['Väg', 'Dra för att måla en väg. Dra mellan stränder för att bygga en bro.'],
+  ['Väg', 'Välj bredd och dra. Dra mellan stränder för en bro. Markera en väg för att ändra bredd.'],
+  ['Korsningar', 'Överlappande vägar bildar en gemensam yta. Tryck igen för att välja nästa väg.'],
   ['Mur', 'Dra för att måla en mur och bekräfta. Dra ut en port eller ett vakttorn på muren.'],
   ['Hantera', 'Tryck på en byggnad, en väg, ett träd eller en sten'],
   ['Återställ vy', 'Tryck på återställningsknappen'],
@@ -182,7 +184,12 @@ function Controls() {
 export function Hud() {
   const help = useGame((s) => s.help)
   const show = useGame((s) => s.showHelp)
-  const selection = useGame((s) => s.selection)
+  const selectionName = useGame(({ selection, action }) => {
+    if (!selection) return ''
+    if (selection.kind === 'road' && action.mode === 'resize')
+      return itemName({ ...selection, width: action.width })
+    return itemName(selection)
+  })
   const editing = useGame((s) => s.action.mode !== 'explore')
   return (
     <>
@@ -235,9 +242,9 @@ export function Hud() {
           </nav>
         </>
       )}
-      {selection && (
+      {selectionName && (
         <div id="selection" role="status">
-          {itemName(selection)}
+          {selectionName}
         </div>
       )}
       {help && <Controls />}

@@ -51,9 +51,10 @@ export function viewPose(view: View, focusY: number, world: World) {
   let y = Math.max(base, focusY + distance * Math.sin(pitch))
   if (y < 4.2) {
     for (const p of bridgeSections(world)) {
-      if (Math.abs(p.x - x) > 3.2 || Math.abs(p.z - z) > 3.2) continue
+      const reach = p.radius + 2.26
+      if (Math.abs(p.x - x) > reach || Math.abs(p.z - z) > reach) continue
       const d = Math.hypot(p.x - x, p.z - z)
-      y = Math.max(y, base + (p.deck + 1.98 - base) * (1 - smooth(1.3, 3.2, d)))
+      y = Math.max(y, base + (p.deck + 1.98 - base) * (1 - smooth(p.radius + 0.36, reach, d)))
     }
   }
   if (y < base + 11) {

@@ -686,8 +686,11 @@ dialog {
   .hint {
     bottom: calc(var(--bottom) + var(--tray-h) + 60px);
     font-size: 15px;
+    width: max-content;
     max-width: 91vw;
-    padding: 0 12px;
+    height: auto;
+    min-height: 44px;
+    padding: 4px 12px;
     gap: 8px;
     white-space: normal;
   }
@@ -807,5 +810,77 @@ dialog {
   }
   .palette button img {
     height: 39px;
+  }
+}
+
+/* Show the width picker above the palette, or in its place on small screens. */
+.width-tray {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(var(--bottom) + var(--tray-h) + 10px);
+  height: 60px;
+  padding: 4px;
+}
+.road-widths {
+  display: flex;
+  gap: 2px;
+}
+.road-widths button {
+  display: grid;
+  grid-template-rows: 15px auto;
+  align-content: center;
+  gap: 2px;
+  width: clamp(72px, 7vw, 94px);
+  height: 48px;
+  border-radius: 32px;
+  font-size: clamp(16px, 1.3vw, 19px);
+  line-height: 1;
+}
+.road-widths i {
+  width: 30px;
+  border-radius: 8px;
+  background: currentColor;
+}
+.road-widths [aria-pressed='true'] {
+  background: linear-gradient(#ffe9a8, #e1b15a);
+  color: #203d31;
+  box-shadow: inset 0 0 0 2px #fff0bf80;
+}
+.management:has(.road-widths) {
+  padding: 0 7px;
+  gap: 5px;
+  white-space: nowrap;
+}
+.management :is(.accept, .danger) {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+@media (max-width: 979px), (orientation: portrait) {
+  :root:has(.width-tray) {
+    --tray-h: 60px;
+  }
+  .width-tray {
+    bottom: var(--bottom);
+  }
+  .width-tray ~ .palette {
+    display: none;
+  }
+}
+@media (max-width: 500px) {
+  .road-widths button {
+    width: clamp(58px, 18vw, 72px);
+    font-size: 15px;
+  }
+  .management:has(.road-widths) {
+    gap: 2px;
+    padding: 0 4px;
+  }
+  .management:has(.road-widths) .remove {
+    flex-direction: column;
+    gap: 2px;
+    font-size: 14px;
   }
 }

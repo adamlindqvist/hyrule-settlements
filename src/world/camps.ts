@@ -1,4 +1,4 @@
-import { contains, distance, features, halfPath, path, type World } from '../build/planning.ts'
+import { contains, distance, features, roadProfile, type World } from '../build/planning.ts'
 
 // Fixed clearings in the two northern woods. Their identity survives tree
 // removal, changes to the village, and even demolition of a replacement plot.
@@ -26,7 +26,7 @@ export function clearBuiltCamps(world: World): World {
       !world.clearedCamps?.includes(c.id) &&
       (world.buildings.some((b) => contains(b, c, campRadius)) ||
         world.roads.some((r) =>
-          path(r.points).some((p) => distance(p, c) <= campRadius + halfPath),
+          roadProfile(r.points, r.width).some((p) => distance(p, c) <= campRadius + p.radius),
         )),
   )
   if (!built.length) return world

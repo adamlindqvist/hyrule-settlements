@@ -20,7 +20,13 @@ export type Structure = Point & {
   length?: number
   boats?: number
 }
-export type Road = { id: string; kind: 'road'; points: Point[] }
+export const roadWidths = [
+  { width: 0.6, name: 'Stig' },
+  { width: 1, name: 'Grusväg' },
+  { width: 2, name: 'Landsväg' },
+] as const
+export type RoadWidth = (typeof roadWidths)[number]['width']
+export type Road = { id: string; kind: 'road'; points: Point[]; width?: RoadWidth }
 export type Item = Feature | Structure | Road
 export type World = {
   seed: number
@@ -65,6 +71,7 @@ export function nameOf(kind: Item['kind']) {
 }
 export const emptyWorld = (): World => ({ seed: WORLD_SEED, buildings: [], roads: [], removed: [] })
 export const halfPath = 0.57
+export const roadRadius = (width: RoadWidth = 1) => halfPath * width
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z)
 
 export function transform(center: Point, angle: number, x: number, z: number) {
@@ -140,25 +147,32 @@ export function path(points: Point[]) {
   return result
 }
 
-export const bridgeWidth = 0.94 // Half-width including the rail posts.
-export type Section = Point & { nx: number; nz: number; deck: number | null }
-const profiles = new WeakMap<Point[], Section[]>()
+// Leave the same space for rails and posts on either side of every crossing.
+const bridgeRadius = (width: RoadWidth) => roadRadius(width) + 0.37
+const bankClearance = (width: RoadWidth = 1) => Math.max(0.88, roadRadius(width) + 0.31)
+export type Section = Point & { nx: number; nz: number; deck: number | null; radius: number }
+const profiles = new WeakMap<Point[], Map<RoadWidth, Section[]>>()
 
 // The same cross-sections drive the mesh, obstacle checks and walking height.
-// Use the original waypoints as the cache key so old roads need no migration.
-export function roadProfile(points: Point[]) {
-  const cached = profiles.get(points)
+export function roadProfile(points: Point[], width: RoadWidth = 1) {
+  let variants = profiles.get(points)
+  if (!variants) {
+    variants = new Map()
+    profiles.set(points, variants)
+  }
+  const cached = variants.get(width)
   if (cached) return cached
   const line = path(points)
+  const minBank = bankClearance(width)
   const shore = line.map((p) => bank(p.x, p.z))
   const sections: Section[] = line.map((p, i) => {
     const a = line[Math.max(0, i - 1)],
       b = line[Math.min(line.length - 1, i + 1)]
     const angle = Math.atan2(b.z - a.z, b.x - a.x)
-    return { ...p, nx: -Math.sin(angle), nz: Math.cos(angle), deck: null }
+    return { ...p, nx: -Math.sin(angle), nz: Math.cos(angle), deck: null, radius: roadRadius(width) }
   })
   for (let i = 0; i < line.length; i++) {
-    if (shore[i] >= 0.88) continue
+    if (shore[i] >= minBank) continue
     // Continue a little way up each bank to seat the bridge on solid ground.
     let first = i,
       last = i
@@ -173,15 +187,16 @@ export function roadProfile(points: Point[]) {
     const arch = Math.min(1.05, 0.019 * (last - first))
     for (let j = first; j <= last; j++) {
       const t = (j - first) / (last - first)
+      sections[j].radius = bridgeRadius(width)
       sections[j].deck = start + (end - start) * t + 4 * arch * t * (1 - t)
     }
   }
-  profiles.set(points, sections)
+  variants.set(width, sections)
   return sections
 }
 
-export function hasBridge(points: Point[]) {
-  return roadProfile(points).some((s) => s.deck !== null)
+export function hasBridge(points: Point[], width?: RoadWidth) {
+  return roadProfile(points, width).some((s) => s.deck !== null)
 }
 
 type DeckSection = Section & { deck: number }
@@ -190,7 +205,7 @@ export function bridgeSections(w: World) {
   let cached = bridgeCache.get(w)
   if (!cached) {
     cached = w.roads.flatMap((r) =>
-      roadProfile(r.points).filter((s): s is DeckSection => s.deck !== null),
+      roadProfile(r.points, r.width).filter((s): s is DeckSection => s.deck !== null),
     )
     bridgeCache.set(w, cached)
   }
@@ -198,7 +213,9 @@ export function bridgeSections(w: World) {
 }
 
 export function itemName(item: Item) {
-  return item.kind === 'road' && hasBridge(item.points) ? 'Väg och bro' : nameOf(item.kind)
+  if (item.kind !== 'road') return nameOf(item.kind)
+  if (hasBridge(item.points, item.width)) return 'Väg och bro'
+  return roadWidths.find((option) => option.width === item.width)?.name ?? nameOf('road')
 }
 
 const seedCache = new Map<number, Feature[]>()
@@ -290,7 +307,7 @@ function checkPier(w: World, b: Structure) {
   for (const p of jetty) {
     if (w.buildings.some((o) => o.id !== b.id && o.kind !== 'harbor' && contains(o, p, 0.5)))
       return 'En annan byggnad är i vägen'
-    if (bridgeSections(w).some((q) => distance(p, q) < bridgeWidth + 1.3)) return 'Bron är i vägen'
+    if (bridgeSections(w).some((q) => distance(p, q) < q.radius + 1.3)) return 'Bron är i vägen'
     if (piers(w, b.id).some((q) => distance(p, q) < 2.2)) return 'En annan brygga är i vägen'
   }
   return ''
@@ -323,8 +340,8 @@ export function inspect(w: World, b: Structure) {
     for (const f of nearby(w, b)) if (contains(b, f, radius(f))) return blocked(f)
   for (const road of w.roads)
     if (
-      roadProfile(road.points).some((p) =>
-        p.deck === null ? blocksPassage(b, p, halfPath - 0.05) : contains(b, p, bridgeWidth),
+      roadProfile(road.points, road.width).some((p) =>
+        p.deck === null ? blocksPassage(b, p, p.radius - 0.05) : contains(b, p, p.radius),
       )
     )
       return 'Håll vägen fri'
@@ -332,36 +349,37 @@ export function inspect(w: World, b: Structure) {
   return ''
 }
 
-export function checkRoad(w: World, points: Point[]) {
+export function checkRoad(w: World, points: Point[], width?: RoadWidth, replacing?: string) {
   if (!points.length) return ''
   const first = points[0],
     last = points.at(-1)!
-  if (bank(first.x, first.z) < 0.88) return 'Börja på fast mark'
-  if (bank(last.x, last.z) < 0.88) return 'Fortsätt till fast mark'
-  for (const p of roadProfile(points)) {
-    const width = p.deck === null ? halfPath : bridgeWidth
-    if (Math.max(Math.abs(p.x), Math.abs(p.z)) + width > LIMIT) return 'Utanför byggområdet'
+  const minBank = bankClearance(width)
+  if (bank(first.x, first.z) < minBank) return replacing ? 'Vägen behöver mer plats på land' : 'Börja på fast mark'
+  if (bank(last.x, last.z) < minBank) return replacing ? 'Vägen behöver mer plats på land' : 'Fortsätt till fast mark'
+  // An existing bridge can expand into its own footprint.
+  const others = replacing ? { ...w, roads: w.roads.filter((r) => r.id !== replacing) } : w
+  for (const p of roadProfile(points, width)) {
+    if (Math.max(Math.abs(p.x), Math.abs(p.z)) + p.radius > LIMIT) return 'Utanför byggområdet'
     if (
       w.buildings.some((b) =>
-        p.deck === null ? blocksPassage(b, p, width - 0.05) : contains(b, p, width),
+        p.deck === null ? blocksPassage(b, p, p.radius - 0.05) : contains(b, p, p.radius),
       )
     )
-      return 'Dra vägen runt byggnaden'
-    if (p.deck !== null && bridgeSections(w).some((q) => distance(p, q) < bridgeWidth * 2))
+      return replacing ? 'En byggnad är i vägen' : 'Dra vägen runt byggnaden'
+    if (p.deck !== null && bridgeSections(others).some((q) => distance(p, q) < p.radius + q.radius))
       return 'En annan bro är i vägen'
-    if (p.deck !== null && piers(w).some((q) => distance(p, q) < bridgeWidth + 1.3))
+    if (p.deck !== null && piers(w).some((q) => distance(p, q) < p.radius + 1.3))
       return 'En brygga är i vägen'
   }
   return ''
 }
 
 // Trees and boulders along a new road are cleared when it is built.
-export function roadClearing(w: World, points: Point[]) {
+export function roadClearing(w: World, points: Point[], width?: RoadWidth) {
   const ids = new Set<number>()
   if (points.length < 2) return []
-  for (const p of roadProfile(points)) {
-    const width = p.deck === null ? halfPath : bridgeWidth
-    for (const f of nearby(w, p)) if (distance(f, p) < radius(f) + width - 0.06) ids.add(f.id)
+  for (const p of roadProfile(points, width)) {
+    for (const f of nearby(w, p)) if (distance(f, p) < radius(f) + p.radius - 0.06) ids.add(f.id)
   }
   return [...ids]
 }
@@ -377,9 +395,9 @@ export function harborClearing(w: World, b: Structure) {
 }
 
 function nearestRoad(w: World, p: Point, range: number) {
-  let hit: { point: Point; angle: number } | undefined
+  let hit: { point: Point; angle: number; radius: number } | undefined
   for (const road of w.roads) {
-    const line = roadProfile(road.points)
+    const line = roadProfile(road.points, road.width)
     for (let i = 1; i < line.length; i++) {
       if (line[i - 1].deck !== null && line[i].deck !== null) continue
       const a = line[i - 1],
@@ -391,13 +409,13 @@ function nearestRoad(w: World, p: Point, range: number) {
       const d = distance(point, p)
       if (d < range) {
         range = d
-        hit = { point, angle: Math.atan2(-dz, dx) }
+        hit = { point, angle: Math.atan2(-dz, dx), radius: roadRadius(road.width) }
       }
     }
   }
   return hit
 }
-export function snapWaypoint(w: World, point: Point) {
+export function snapWaypoint(w: World, point: Point, width?: RoadWidth) {
   const road = nearestRoad(w, point, 0.95)
   if (road) return road.point
   for (const b of w.buildings) {
@@ -406,7 +424,7 @@ export function snapWaypoint(w: World, point: Point) {
       if (contains(b, point, 0.12)) return { x: b.x, z: b.z }
       continue
     }
-    const door = entrance(b, halfPath + 0.07)
+    const door = entrance(b, roadRadius(width) + 0.07)
     // Use the plot on the ground, so a tall roof or fence cannot steal
     // taps intended for the strip of land behind it.
     if (distance(door, point) < 1.12 || contains(b, point)) return door
@@ -441,8 +459,9 @@ export function align(w: World, b: Structure) {
     return placed
   }
   if (b.kind === 'harbor') return shore(b)
-  const setback = catalog[b.kind].depth / 2 + halfPath + 0.12
-  const road = nearestRoad(w, b, setback + 1)
+  const front = catalog[b.kind].depth / 2 + 0.12
+  const road = nearestRoad(w, b, front + roadRadius(2) + 1)
+  const setback = front + (road?.radius ?? halfPath)
   if (road && Math.abs(distance(b, road.point) - setback) < 1) {
     const angle =
       road.angle +

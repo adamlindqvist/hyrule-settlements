@@ -1,7 +1,7 @@
 import { BufferGeometry, BufferAttribute, Color } from 'three'
 import { Batch, type Point as Vertex } from '../world/geometry.ts'
 import { height } from '../world/field.ts'
-import { bridgeWidth, halfPath, roadProfile, type Section, type Point } from './planning.ts'
+import { roadRadius, roadProfile, type RoadWidth, type Section, type Point } from './planning.ts'
 
 function vertex(p: Section, side: number, up: number): Vertex {
   return [p.x + p.nx * side, p.deck! + up, p.z + p.nz * side]
@@ -44,6 +44,8 @@ const oak = '#8f4c27',
 const amber = new Color('#ffd15a').multiplyScalar(2.4)
 
 function bridge(batch: Batch, line: Section[], start: number, end: number) {
+  const radius = line[start].radius
+  const rail = radius - 0.13
   const bays = Math.max(1, Math.round((end - start) / 8))
   for (let i = start; i < end; i++) {
     const a = line[i],
@@ -55,7 +57,7 @@ function bridge(batch: Batch, line: Section[], start: number, end: number) {
       a,
       lip,
       0,
-      bridgeWidth * 2 + 0.024 * Math.sin(i * 4),
+      radius * 2 + 0.024 * Math.sin(i * 4),
       0,
       0.064,
       boards[i % boards.length],
@@ -69,11 +71,11 @@ function bridge(batch: Batch, line: Section[], start: number, end: number) {
     let j = i + 1
     while (j < end && j - i < 4 && a.nx * line[j + 1].nx + a.nz * line[j + 1].nz > 0.992) j++
     const b = line[j]
-    beam(batch, a, b, 0, bridgeWidth * 2, -0.035, 0.2, dark, oak)
+    beam(batch, a, b, 0, radius * 2, -0.035, 0.2, dark, oak)
     for (const sign of [-1, 1]) {
-      beam(batch, a, b, sign * 0.81, 0.145, 0.82, 0.135, '#e1a359', oak)
-      beam(batch, a, b, sign * 0.81, 0.085, 0.43, 0.083, trim, trim)
-      beam(batch, a, b, sign * 0.75, 0.18, -0.18, 0.21, oak, dark)
+      beam(batch, a, b, sign * rail, 0.145, 0.82, 0.135, '#e1a359', oak)
+      beam(batch, a, b, sign * rail, 0.085, 0.43, 0.083, trim, trim)
+      beam(batch, a, b, sign * (rail - 0.06), 0.18, -0.18, 0.21, oak, dark)
     }
     i = j
   }
@@ -82,9 +84,9 @@ function bridge(batch: Batch, line: Section[], start: number, end: number) {
     const yaw = Math.atan2(p.nx, p.nz)
     const endPost = i === 0 || i === bays
     const pier = endPost || i % 2 === 0
-    if (pier) batch.box(p.x, p.deck! - 0.3, p.z, 0.3, 0.23, 2.1, dark, 0, yaw)
+    if (pier) batch.box(p.x, p.deck! - 0.3, p.z, 0.3, 0.23, radius * 2 + 0.22, dark, 0, yaw)
     for (const sign of [-1, 1]) {
-      const [x, y, z] = vertex(p, sign * 0.81, 0)
+      const [x, y, z] = vertex(p, sign * rail, 0)
       const foot = pier ? -1.15 : y - 0.18
       const size = endPost ? 0.235 : 0.17
       batch.box(x, (foot + y + 0.96) / 2, z, size, y + 0.96 - foot, size, oak, 0, yaw)
@@ -100,14 +102,15 @@ function bridge(batch: Batch, line: Section[], start: number, end: number) {
   }
 }
 
-export function roadMesh(points: Point[]) {
-  const line = roadProfile(points)
+export function roadMesh(points: Point[], width?: RoadWidth) {
+  const line = roadProfile(points, width)
+  const radius = roadRadius(width)
   const wood = new Batch()
   const pos: number[] = [],
     indices: number[] = [],
     color: number[] = []
   function add(x: number, z: number, edge: boolean, deck: number | null = null) {
-    pos.push(x, deck ?? Math.max(0, height(x, z)) + 0.047, z)
+    pos.push(x, deck ?? Math.max(0, height(x, z)) + 0.062, z)
     color.push(...(edge ? [0.74, 0.47, 0.16] : [1, 0.675, 0.25]))
   }
   for (let i = 0; i < line.length; i++) {
@@ -117,9 +120,9 @@ export function roadMesh(points: Point[]) {
       while (end + 1 < line.length && line[end + 1].deck !== null) end++
       bridge(wood, line, i, end)
     }
-    const w = halfPath + 0.031 * Math.sin(p.x * 3 - p.z * 4)
+    const w = radius + 0.031 * Math.sin(p.x * 3 - p.z * 4)
     for (let j = 0; j < 5; j++) {
-      const side = (j - 2) * 0.5 * w
+      const side = (j - 2) * (j === 0 || j === 4 ? w / 2 : w - Math.min(0.25, radius / 2))
       add(p.x + p.nx * side, p.z + p.nz * side, j === 0 || j === 4, p.deck)
       const k = i * 5 + j
       if (i && j && (p.deck === null || line[i - 1].deck === null))
@@ -132,23 +135,30 @@ export function roadMesh(points: Point[]) {
     add(p.x, p.z, false)
     for (let i = 0; i <= 16; i++) {
       const a = (i * Math.PI) / 8
-      add(p.x + halfPath * Math.cos(a), p.z + halfPath * Math.sin(a), true)
-      if (i) indices.push(center, center + i + 1, center + i)
+      const inner = radius - Math.min(0.25, radius / 2)
+      add(p.x + inner * Math.cos(a), p.z + inner * Math.sin(a), false)
+      add(p.x + radius * Math.cos(a), p.z + radius * Math.sin(a), true)
+      const k = center + 1 + i * 2
+      if (i) indices.push(center, k, k - 2, k - 2, k, k + 1, k - 2, k + 1, k - 1)
     }
   }
-  // Keep the entire road selectable as one object and one draw call.
+  // Keep both parts pickable as one road, even when the shared dirt surface
+  // replaces the individual strips. Previews use one material for both groups.
   function combine(earth: number[], timber: number[]) {
     const data = new Float32Array(earth.length + timber.length)
     data.set(earth)
     data.set(timber, earth.length)
     return new BufferAttribute(data, 3)
   }
+  const earthCount = indices.length
   const first = pos.length / 3
   for (let i = 0; i < wood.positions.length / 3; i++) indices.push(first + i)
   const geo = new BufferGeometry()
   geo.setAttribute('position', combine(pos, wood.positions))
   geo.setAttribute('color', combine(color, wood.colors))
   geo.setIndex(indices)
+  geo.addGroup(0, earthCount, 0)
+  if (wood.positions.length) geo.addGroup(earthCount, indices.length - earthCount, 1)
   geo.computeVertexNormals()
   return geo
 }

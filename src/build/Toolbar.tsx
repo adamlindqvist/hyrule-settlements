@@ -1,7 +1,7 @@
 import { memo } from 'react'
 import { pickBuilding } from '../input'
 import { useGame } from '../store'
-import { tools, nameOf, hasBridge, itemName, boatCount, berths, type Tool } from './planning'
+import { tools, roadWidths, nameOf, hasBridge, itemName, boatCount, berths, type Tool } from './planning'
 import { useThumbnails } from './thumbnails'
 
 const paths = {
@@ -48,18 +48,42 @@ const Palette = memo(function Palette({ tool }: { tool?: Tool }) {
     </section>
   )
 })
+function RoadWidths() {
+  const width = useGame((s) =>
+    s.action.mode === 'road' || s.action.mode === 'resize'
+      ? s.action.width
+      : s.selection?.kind === 'road' ? s.selection.width : undefined,
+  )
+  const setWidth = useGame((s) => s.setRoadWidth)
+  return (
+    <div className="road-widths" role="group" aria-label="Vägbredd">
+      {roadWidths.map((option) => (
+        <button
+          key={option.width}
+          aria-pressed={option.width === (width ?? 1)}
+          onClick={() => setWidth(option.width)}
+        >
+          <i aria-hidden="true" style={{ height: Math.round(6 * option.width) }} />
+          {option.name}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 export function Toolbar() {
   const selection = useGame((s) => s.selection)
   const mode = useGame((s) => s.action.mode)
   const tool = useGame((s) =>
-    s.action.mode === 'build' ? s.action.kind : s.action.mode === 'explore' ? undefined : s.action.mode,
+    s.action.mode === 'build' ? s.action.kind
+      : s.action.mode === 'road' || s.action.mode === 'wall' ? s.action.mode : undefined,
   )
   const problem = useGame((s) => (s.action.mode !== 'explore' ? s.action.problem : ''))
   const ready = useGame((s) =>
     s.action.mode === 'build' ? !!s.action.preview : 'points' in s.action && s.action.points.length > 1,
   )
   const points = useGame((s) => ('points' in s.action ? s.action.points.length : 0))
-  const crossing = useGame((s) => s.action.mode === 'road' && hasBridge(s.action.points))
+  const crossing = useGame((s) => s.action.mode === 'road' && hasBridge(s.action.points, s.action.width))
   const snap = useGame((s) => s.snap)
   const snapped = useGame((s) => s.action.mode === 'build' && s.action.snapped)
   const canUndo = useGame((s) => s.history.length > 0)
@@ -170,9 +194,17 @@ export function Toolbar() {
           </div>
         </>
       )}
+      {mode === 'road' && (
+        <div className="width-tray jewel">
+          <RoadWidths />
+        </div>
+      )}
+      {mode === 'resize' && problem && (
+        <div className="hint jewel bad" role="status">{problem}</div>
+      )}
       {selection ? (
         <div className="management jewel">
-          <span>{itemName(selection)}</span>
+          {selection.kind === 'road' ? <RoadWidths /> : <span>{itemName(selection)}</span>}
           {'rotation' in selection && (
             <>
               <button onClick={move}>
@@ -210,11 +242,21 @@ export function Toolbar() {
               {boatCount(selection) === 1 ? 'båt' : 'båtar'}
             </span>
           )}
-          <button className="remove" onClick={remove}>
-            <Icon type="remove" />
-            {'rotation' in selection ? 'Riv' : 'Ta bort'}
-          </button>
-          <button aria-label="Avmarkera" onClick={cancel}>
+          {mode === 'resize' ? (
+            <button className="accept" aria-label="Bekräfta" disabled={!!problem} onClick={confirm}>
+              <Icon type="check" />
+            </button>
+          ) : (
+            <button className="remove" onClick={remove}>
+              <Icon type="remove" />
+              {'rotation' in selection ? 'Riv' : 'Ta bort'}
+            </button>
+          )}
+          <button
+            aria-label={mode === 'resize' ? 'Avbryt' : 'Avmarkera'}
+            className={mode === 'resize' ? 'danger' : undefined}
+            onClick={cancel}
+          >
             <Icon type="cancel" />
           </button>
         </div>

@@ -1,4 +1,4 @@
-import { catalog, MAX_BOATS, type Point, type World } from './build/planning.ts'
+import { catalog, MAX_BOATS, roadWidths, type Point, type World } from './build/planning.ts'
 import { LIMIT } from './world/field.ts'
 import { clearBuiltCamps } from './world/camps.ts'
 
@@ -32,6 +32,7 @@ function validWorld(w: World) {
       (r) =>
         typeof r.id === 'string' &&
         r.kind === 'road' &&
+        (r.width === undefined || roadWidths.some((option) => option.width === r.width)) &&
         Array.isArray(r.points) &&
         r.points.length >= 2 &&
         r.points.every(validPoint),

@@ -14,6 +14,7 @@ import {
   align,
   path,
   checkRoad,
+  checkWall,
   roadClearing,
   snapWaypoint,
   features,
@@ -127,10 +128,21 @@ test('farms fit on at least three quarters of the map including water and edges 
   }
   assert.ok(buildable / plots >= 0.75)
 })
+test('the expanded field fits plots on all four sides and checks the full road and wall widths', () => {
+  const w = emptyWorld()
+  for (const [x, z] of [[-94, 0], [94, 0], [-57, -95], [40, 94]]) {
+    assert.equal(inspect(w, cottage(x, z)), '')
+  }
+  const line = (x) => [point(x, 82), point(x, 94)]
+  assert.equal(checkRoad(w, line(LIMIT - 1)), '')
+  assert.match(checkRoad(w, line(LIMIT - 1), 2), /Utanför/)
+  assert.equal(checkWall(w, line(-LIMIT + 0.5)), '')
+  assert.match(checkWall(w, line(-LIMIT + 0.4)), /Utanför/)
+})
 test('rejects wet, occupied and off-map plots including rotated corners', () => {
   const w = emptyWorld()
   assert.match(inspect(w, cottage(9, -9)), /fast mark/)
-  assert.match(inspect(w, cottage(75.5, 0, Math.PI / 4)), /Utanför/)
+  assert.match(inspect(w, cottage(LIMIT - 2.5, 0, Math.PI / 4)), /Utanför/)
   assert.equal(overlap(cottage(0, 0), cottage(4.7, 0)), false)
   assert.equal(overlap(cottage(0, 0), cottage(4.7, 0, Math.PI / 4)), true)
   place('cottage', -6, -10)
@@ -346,18 +358,18 @@ test('versioned local save keeps world, history and camera, excluding pending ed
       },
     },
   }
-  place('well', -2, -6)
+  place('well', 94, -92)
   game().select(features(game().world.seed)[1])
   game().remove()
   game().choose('forge')
   game().position(point(-6, -12))
-  target.heading = 1.5
+  Object.assign(target, { x: LIMIT, z: -LIMIT, heading: 1.5 })
   flushSave()
   const restored = readSave()
   assert.equal(restored.version, 2)
   assert.deepEqual(restored.world, game().world)
   assert.equal(restored.world.buildings.length, 1)
-  assert.equal(restored.camera.heading, 1.5)
+  assert.deepEqual(restored.camera, target)
   assert.equal(restored.history.length, 2)
   assert.ok(!raw.includes('forge'))
   raw = '{"version":45}'

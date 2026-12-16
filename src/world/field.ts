@@ -1,8 +1,11 @@
 import { MathUtils } from 'three'
 
 export const WORLD_SEED = 12763
-export const LIMIT = 78
+export const LIMIT = 100
 export const SEA = 0
+// Leave room for the rock shelves beyond the north edge of the meadow.
+export const citadel = { x: -4, z: -LIMIT - 46 }
+export const beacon = { x: -57, z: -LIMIT - 32 }
 // The lookout is outside the buildable meadow. The pass leads up to the terrace.
 export const fortress = { x: -140, z: 10, y: 11, terrace: 9 }
 export const lookout = { x: fortress.x + fortress.terrace, z: fortress.z, y: fortress.y + 0.045 }
@@ -95,15 +98,16 @@ export function height(x: number, z: number) {
   h +=
     smooth(LIMIT, 125, Math.max(Math.abs(x), Math.abs(z))) *
     (6 + 3.2 * Math.cos(z * 0.105 + x * 0.064) + 2.7 * Math.sin(x * 0.12 - z * 0.11))
-  if (x < -LIMIT) {
+  const sand = desert(x, z)
+  if (sand > 0) {
     const crest = Math.sin(x * 0.24 + 1.8 * Math.cos(z * 0.093)) * 0.5 + 0.5
     // Keep the taller dunes behind the cliff and clear of the terrace.
     const dunes = smooth(-5, 28, fortress.x - x)
-    h = lerp(h, 1.9 + dunes * (3 + crest ** 2 * 8), desert(x, z))
+    h = lerp(h, 1.9 + dunes * (3 + crest ** 2 * 8), sand)
   }
   // Keep the decorative rock shelves above the surrounding hills.
-  const castle = smooth(21, 38, Math.hypot(x + 4, z + 133))
-  const tower = smooth(15, 27, Math.hypot(x + 63, z + 98))
+  const castle = smooth(21, 38, Math.hypot(x - citadel.x, z - citadel.z))
+  const tower = smooth(15, 27, Math.hypot(x - beacon.x + 6, z - beacon.z + 3))
   h = lerp(Math.min(4, h), h, Math.min(castle, tower))
   return lerp(clamp(0.43 * d, -0.95, 0.6), h, smooth(0.25, 7, d))
 }
@@ -131,11 +135,11 @@ export function cameraFloor(x: number, z: number) {
       22 * (1 - smooth(4.9, 8, Math.max(Math.abs(dx), dz))),
     )
   }
-  if (z > -64) return ground
+  if (z > beacon.z + 33) return ground
   return Math.max(
     ground,
-    36 * (1 - smooth(8, 41, Math.hypot(x + 4, z + 133))),
-    31 * (1 - smooth(4, 33, Math.hypot(x + 57, z + 95))),
+    36 * (1 - smooth(8, 41, Math.hypot(x - citadel.x, z - citadel.z))),
+    31 * (1 - smooth(4, 33, Math.hypot(x - beacon.x, z - beacon.z))),
     42 * (1 - smooth(9, 60, Math.hypot(x - 88, z + 173))),
   )
 }

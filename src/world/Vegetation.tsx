@@ -20,8 +20,9 @@ import {
   TextureLoader,
   Vector3,
 } from 'three'
-import { height, bank, random, smooth, type Feature } from './field'
+import { height, bank, desert, LIMIT, random, smooth, type Feature } from './field'
 import { Batch, tau } from './geometry'
+import type { LandscapeSurface } from './surface'
 
 function model(kind: Feature['kind'], variant: number, distant: boolean) {
   const b = new Batch(),
@@ -97,10 +98,15 @@ function breeze(shader: Parameters<MeshLambertMaterial['onBeforeCompile']>[0]) {
   `,
     )
 }
-function grove(features: Feature[]) {
+function grove(features: Feature[], surface: LandscapeSurface) {
   const groups = new Map<string, Feature[]>()
+  const roots = new Map<number, number>()
   for (const f of features) {
-    const far = Math.hypot(f.x, f.z) > 95
+    // Keep saved IDs stable when scenery covers a distant tree.
+    const y = surface.treeBase(f.x, f.z)
+    if (y === undefined) continue
+    roots.set(f.id, y)
+    const far = Math.max(Math.abs(f.x), Math.abs(f.z)) > LIMIT + 2
     const key = f.kind + (far ? 'far' : 'near') + (f.id % (f.kind === 'Oak' ? 4 : 2))
     if (!groups.has(key)) groups.set(key, [])
     groups.get(key)!.push(f)
@@ -116,8 +122,8 @@ function grove(features: Feature[]) {
     mesh.castShadow = !far
     mesh.receiveShadow = !far
     const rand = random(663)
-    list.forEach(({ x, z, scale }, i) => {
-      standIn.position.set(x, height(x, z) - 0.06, z)
+    list.forEach(({ id, x, z, scale }, i) => {
+      standIn.position.set(x, roots.get(id)! - 0.06, z)
       standIn.scale.set(scale, scale * (0.86 + 0.25 * rand()), scale)
       standIn.rotation.y = rand() * tau
       standIn.updateMatrix()
@@ -133,10 +139,11 @@ function grove(features: Feature[]) {
 function meadow() {
   const b = new Batch(),
     rand = random(74653)
-  for (let i = 0; i < 10900; i++) {
-    const x = (rand() - 0.5) * 176,
-      z = (rand() - 0.5) * 176
-    if (bank(x, z) < 0.68) continue
+  const span = 2 * (LIMIT + 10)
+  for (let i = 0; i < span * span * 0.35; i++) {
+    const x = (rand() - 0.5) * span,
+      z = (rand() - 0.5) * span
+    if (bank(x, z) < 0.68 || desert(x, z) > 0.12) continue
     const flowers = rand() < 0.115,
       nearWater = bank(x, z) < 2.5
     const color = rand() < 0.42 ? '#ffd337' : rand() < 0.38 ? '#ff9137' : '#fffce8'
@@ -223,7 +230,7 @@ function TreeMarker({ tree }: { tree: Feature }) {
   )
 }
 
-export function Vegetation() {
+export function Vegetation({ surface }: { surface: LandscapeSurface }) {
   const world = useGame((s) => s.world)
   // Keep the ghost visible and grabbable through trees. Only confirmation
   // changes the saved landscape, so moving away or cancelling restores them.
@@ -234,7 +241,7 @@ export function Vegetation() {
       return buildingClearing(world, strokes(action).flatMap(wallRuns))
     return []
   }))
-  const trees = useMemo(() => grove(features(world.seed)), [world.seed])
+  const trees = useMemo(() => grove(features(world.seed), surface), [world.seed, surface])
   const grass = useMemo(meadow, [])
   useLayoutEffect(() => {
     const removed = new Set([...world.removed, ...clearing])
@@ -288,7 +295,9 @@ export function Vegetation() {
     for (const { id, axis, at } of animated) {
       const age = forestTime - at
       if (axis && age < 0) continue
-      const { mesh, i } = instances.get(id)!
+      const instance = instances.get(id)
+      if (!instance) continue
+      const { mesh, i } = instance
       local.fromArray(mesh.userData.base, i * 16)
       position.setFromMatrixPosition(local)
       local.setPosition(0, 0, 0)
@@ -307,7 +316,10 @@ export function Vegetation() {
   return (
     <>
       <Suspense fallback={null}>
-        {[...marked].map(id => <TreeMarker key={id} tree={instances.get(id)!.f} />)}
+        {[...marked].map(id => {
+          const instance = instances.get(id)
+          return instance && <TreeMarker key={id} tree={instance.f} />
+        })}
       </Suspense>
       {trees.map((mesh) => (
         <primitive key={mesh.uuid} object={mesh} />

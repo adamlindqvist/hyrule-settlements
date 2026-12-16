@@ -7,7 +7,8 @@ import {
   type Structure,
   type World,
 } from './build/planning.ts'
-import { cameraFloor, height, smooth } from './world/field.ts'
+import { cameraFloor, height, LIMIT, smooth } from './world/field.ts'
+import type { LandscapeSurface } from './world/surface.ts'
 
 export const degree = Math.PI / 180
 export const treeMarker = { height: 6.3, pixels: 34 }
@@ -46,15 +47,38 @@ export const roof = {
 }
 const tops = new WeakMap<Structure, number>()
 
-// Only lift the eye locally when it's actually crossing an obstacle. Never
-// change the direction of the lens in response to terrain or zoom.
-export function viewPose(view: View, focusY: number, world: World) {
+// A wide orbit can put a mountain between the lens and the village.
+// Ease the eye forward along the same sightline as the ridge approaches.
+// The saved zoom stays unchanged, so the full orbit returns on clear ground.
+function clearRadius(view: View, focusY: number, radius: number, surface: LandscapeSurface) {
+  const sx = Math.sin(view.heading), sz = Math.cos(view.heading)
+  const slope = Math.tan(view.pitch)
+  let clear = radius
+  for (let d = 5; d < clear; d++) {
+    const x = view.x + d * sx, z = view.z + d * sz
+    if (Math.max(Math.abs(x), Math.abs(z)) <= LIMIT) continue
+    const gap = focusY + d * slope - surface.top(x, z)
+    clear = Math.min(clear, d + (radius - d) * smooth(0, Math.min(3, d * 0.06), gap))
+  }
+  return clear
+}
+
+// Keep the chosen direction and tilt when lifting over an obstacle.
+export function viewPose(view: View, focusY: number, world: World, surface?: LandscapeSurface) {
   const { pitch, heading, distance } = view
-  const radius = distance * Math.cos(pitch)
+  const requested = distance * Math.cos(pitch)
+  const radius = surface ? clearRadius(view, focusY, requested, surface) : requested
   const x = view.x + Math.sin(heading) * radius
   const z = view.z + Math.cos(heading) * radius
-  const base = cameraFloor(x, z)
-  let y = Math.max(base, focusY + distance * Math.sin(pitch))
+  let base = cameraFloor(x, z)
+  if (surface && Math.max(Math.abs(x), Math.abs(z)) > LIMIT) {
+    // The near plane can touch a steep face before the eye does.
+    base = Math.max(base, surface.top(x, z) + 0.9)
+    for (const dx of [-0.65, 0.65]) {
+      for (const dz of [-0.65, 0.65]) base = Math.max(base, surface.top(x + dx, z + dz) + 0.9)
+    }
+  }
+  let y = Math.max(base, focusY + radius * Math.tan(pitch))
   if (y < 4.2) {
     for (const p of bridgeSections(world)) {
       const reach = p.radius + 2.26
@@ -82,7 +106,9 @@ export function viewPose(view: View, focusY: number, world: World) {
       const d = Math.hypot(f.x - x, f.z - z)
       const r = f.scale * (f.kind === 'Oak' ? 2.45 : f.kind === 'Pine' ? 1.7 : 1.25)
       if (d > r + 2.3) continue
-      const top = height(f.x, f.z) + f.scale * (f.kind === 'Boulder' ? 1.4 : 7.1) + 0.4
+      const root = surface ? surface.treeBase(f.x, f.z) : height(f.x, f.z)
+      if (root === undefined) continue
+      const top = root + f.scale * (f.kind === 'Boulder' ? 1.4 : 7.1) + 0.4
       y = Math.max(y, base + (top - base) * (1 - smooth(r, r + 2.3, d)))
     }
   }

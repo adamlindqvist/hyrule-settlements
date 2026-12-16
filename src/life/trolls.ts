@@ -10,7 +10,7 @@ import {
   type World,
 } from '../build/planning.ts'
 import { camps, campRadius, clearings, fireOffset, type Camp } from '../world/camps.ts'
-import { height, random } from '../world/field.ts'
+import { height, LIMIT, random } from '../world/field.ts'
 import { routine, type Routine } from './routines.ts'
 
 export const buffer = 8 * catalog.cottage.width
@@ -106,7 +106,7 @@ export function forestLife(world: World) {
     (f) =>
       f.kind !== 'Boulder' &&
       !removed.has(f.id) &&
-      Math.max(Math.abs(f.x), Math.abs(f.z)) < 76 &&
+      Math.max(Math.abs(f.x), Math.abs(f.z)) < LIMIT - 2 &&
       remote(f, 3),
   )
   const taken: Point[] = [...sites]

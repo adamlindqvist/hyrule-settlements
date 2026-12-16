@@ -2,13 +2,14 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef } from 'react'
 import { PerspectiveCamera, Vector3 } from 'three'
 import { focusHeight, height, lerp } from './world/field'
+import type { LandscapeSurface } from './world/surface'
 import { viewPose, roof, treeMarker } from './view'
 import { bindInput, home, orbit, pan, target } from './input'
 import { useGame, connectStorage, scheduleSave } from './store'
 
 const viewKeys = Object.keys(home) as (keyof typeof home)[]
 
-export function CameraController() {
+export function CameraController({ surface }: { surface: LandscapeSurface }) {
   const camera = useThree((s) => s.camera) as PerspectiveCamera
   const scene = useThree((s) => s.scene)
   const canvas = useThree((s) => s.gl.domElement)
@@ -43,7 +44,7 @@ export function CameraController() {
     if (moving && (slowFrames.current > 2 || performance.current < 1)) performance.regress()
     const { x, z, heading, fov } = v
     elevation.current = lerp(elevation.current, focusHeight(x, z), 1 - Math.exp(-dt * 6))
-    const pose = viewPose(v, elevation.current, useGame.getState().world)
+    const pose = viewPose(v, elevation.current, useGame.getState().world, surface)
     camera.position.set(pose.x, pose.y, pose.z)
     camera.rotation.set(-pose.pitch, heading, 0, 'YXZ')
     const { offset } = pose

@@ -12,13 +12,18 @@ import { AdaptiveDpr } from '@react-three/drei'
 import { CameraController } from './CameraController'
 import { Terrain, Water, Sky } from './world/Terrain'
 import { Fortress } from './world/Fortress'
+import { fortressModel } from './world/fortressModel'
+import { landscapeSurface } from './world/surface'
 import { Ganondorf } from './life/Ganondorf'
+import { ground, landscapeArt } from './world/landscapeGeometry'
 import { Landmarks } from './world/Landmarks'
 import { Vegetation } from './world/Vegetation'
+import { LIMIT } from './world/field'
 
 const daylight = new Color('#fff4d6'), moonlight = new Color('#ff926e')
 const blueHaze = new Color('#78bff3'), redHaze = new Color('#db4946')
 const skylight = new Color('#fffefa'), dusk = new Color('#ffadbb')
+const shadowExtent = LIMIT * Math.SQRT2
 
 function Lighting({ raids }: { raids: Raids }) {
   const sun = useRef<DirectionalLight>(null!)
@@ -57,10 +62,10 @@ function Lighting({ raids }: { raids: Raids }) {
         intensity={2.48}
         castShadow
         shadow-mapSize={[2048, 2048]}
-        shadow-camera-left={-105}
-        shadow-camera-right={105}
-        shadow-camera-top={105}
-        shadow-camera-bottom={-105}
+        shadow-camera-left={-shadowExtent}
+        shadow-camera-right={shadowExtent}
+        shadow-camera-top={shadowExtent}
+        shadow-camera-bottom={-shadowExtent}
         shadow-camera-far={260}
         shadow-bias={-0.00035}
         shadow-normalBias={0.075}
@@ -74,6 +79,10 @@ function Lighting({ raids }: { raids: Raids }) {
 }
 export function GameCanvas() {
   const raids = useMemo(() => new Raids(), [])
+  const terrain = useMemo(ground, [])
+  const landmarks = useMemo(landscapeArt, [])
+  const keep = useMemo(fortressModel, [])
+  const surface = useMemo(() => landscapeSurface(terrain, landmarks, keep.rock), [terrain, landmarks, keep])
   return (
     <Canvas
       flat
@@ -83,15 +92,15 @@ export function GameCanvas() {
       camera={{ fov: 55, near: 0.25, far: 640 }}
       performance={{ min: 0.72, debounce: 700 }}
     >
-      <CameraController />
+      <CameraController surface={surface} />
       <Lighting raids={raids} />
       <Sky raids={raids} />
-      <Terrain />
+      <Terrain geometry={terrain} />
       <Water />
-      <Landmarks />
-      <Fortress raids={raids} />
+      <Landmarks {...landmarks} />
+      <Fortress raids={raids} model={keep} />
       <Ganondorf raids={raids} />
-      <Vegetation />
+      <Vegetation surface={surface} />
       <Settlement raids={raids} />
       <VillageLife raids={raids} />
       <ForestLife raids={raids} />

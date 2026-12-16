@@ -1,67 +1,59 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { BufferGeometry, Color, Float32BufferAttribute, Mesh, Group, MeshLambertMaterial, ShaderMaterial, Vector3 } from 'three'
-import { channel, bank, desert, height, random, smooth, SEA } from './field'
+import { channel, bank, random, smooth, LIMIT, SEA } from './field'
+import { useGame } from '../store'
 import type { Raids } from '../life/raids'
 import { bloodMoonIntensity } from './bloodMoon'
 import { Batch } from './geometry'
 
-function ground() {
-  const pos: number[] = [],
-    colors: number[] = [],
-    index: number[] = []
-  const rand = random(1498),
-    paint = new Color()
-  const lime = new Color('#b5d752'),
-    lawn = new Color('#91c440'),
-    deep = new Color('#57ac52')
-  const dune = new Color('#f4ba61')
-  const sand = new Color('#efd387'),
-    edge = new Color('#dfefae')
-  const axis: number[] = []
-  for (let i = -178; i <= 178; i++) {
-    const u = Math.abs(i)
-    axis.push(Math.sign(i) * (u <= 140 ? u * 0.68 : 95.2 + (u - 140) * 2.65))
-  }
-  const len = axis.length
-  for (let j = 0; j < len; j++)
-    for (let i = 0; i < len; i++) {
-      const x = axis[i] + (rand() - 0.5) * 0.34,
-        z = axis[j] + (rand() - 0.5) * 0.34
-      const y = height(x, z),
-        d = bank(x, z)
-      const light =
-        0.5 +
-        0.24 * Math.cos(x * 0.18 + z * 0.135) +
-        0.17 * Math.sin(z * 0.39 - x * 0.21) +
-        0.09 * Math.cos(x * 0.6 - z * 0.5)
-      paint
-        .copy(lawn)
-        .lerp(lime, light * 0.87)
-        .lerp(deep, smooth(1, 8, y) * 0.76 + 0.18 * smooth(20, 65, Math.hypot(x, z)))
-        .lerp(sand, 1 - smooth(0.5, 1.42, d))
-        .lerp(edge, 1 - smooth(-0.32, 0.19, d))
-        .lerp(dune, desert(x, z))
-        .multiplyScalar(0.976 + rand() * 0.048)
-      pos.push(x, y, z)
-      colors.push(paint.r, paint.g, paint.b)
-      const a = j * len + i
-      if (i && j) index.push(a - len - 1, a - 1, a - len, a - 1, a, a - len)
-    }
-  const geometry = new BufferGeometry()
-  geometry.setAttribute('position', new Float32BufferAttribute(pos, 3))
-  geometry.setAttribute('color', new Float32BufferAttribute(colors, 3))
-  geometry.setIndex(index)
-  geometry.computeVertexNormals()
-  return geometry
+// Draw directly on both surfaces so the dashes follow the banks without
+// floating, flickering or intercepting a tap. Keep them legible at low zoom.
+function FieldMaterial() {
+  const building = useGame((s) => s.paletteOpen || s.action.mode !== 'explore')
+  const boundary = useRef({ value: 0 })
+  useFrame((_, dt) => {
+    const opacity = boundary.current
+    const target = building ? 1 : 0
+    opacity.value += (target - opacity.value) * Math.min(1, dt * 12)
+    if (Math.abs(target - opacity.value) < 0.001) opacity.value = target
+  })
+  return (
+    <meshLambertMaterial vertexColors onBeforeCompile={(shader) => {
+      shader.uniforms.boundary = boundary.current
+      shader.vertexShader = 'varying vec2 field;\n' + shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\nfield = position.xz;',
+      )
+      shader.fragmentShader = 'varying vec2 field;\nuniform float boundary;\n' + shader.fragmentShader.replace(
+        '#include <fog_fragment>',
+        `
+        if (boundary > 0.) {
+          vec2 p = abs(field);
+          float edge = max(p.x, p.y) - ${LIMIT.toFixed(1)};
+          float along = min(p.x, p.y);
+          float pixel = max(fwidth(edge), .001);
+          float width = max(.065, .8 * pixel);
+          float dash = abs(mod(along + 1., 2.) - 1.) - .58;
+          float d = max(abs(edge) - width, dash);
+          float aa = max(pixel, fwidth(along)) * .65;
+          float ink = 1. - smoothstep(-aa, aa, d);
+          float rim = 1. - smoothstep(0., .065 + aa, d);
+          float outside = smoothstep(0., .7, edge) * (1. - smoothstep(.7, 5., edge));
+          gl_FragColor.rgb *= 1. - boundary * (.23 * rim + .12 * outside);
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1., .96, .76), .83 * ink * boundary);
+        }
+        #include <fog_fragment>`,
+      )
+    }} />
+  )
 }
 
-export function Terrain() {
-  const geometry = useMemo(ground, [])
+export function Terrain({ geometry }: { geometry: BufferGeometry }) {
   useEffect(() => () => geometry.dispose(), [geometry])
   return (
     <mesh name="terrain" geometry={geometry} receiveShadow>
-      <meshLambertMaterial vertexColors />
+      <FieldMaterial />
     </mesh>
   )
 }
@@ -135,7 +127,7 @@ export function Water() {
   return (
     <group position-y={SEA}>
       <mesh geometry={river} receiveShadow>
-        <meshLambertMaterial vertexColors />
+        <FieldMaterial />
       </mesh>
       <mesh ref={ref} geometry={ripples}>
         <meshBasicMaterial vertexColors />

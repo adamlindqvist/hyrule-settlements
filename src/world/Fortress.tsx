@@ -26,8 +26,7 @@ function mistTexture() {
   return new CanvasTexture(canvas)
 }
 
-export function Fortress({ raids }: { raids: Raids }) {
-  const model = useMemo(fortressModel, [])
+export function Fortress({ raids, model }: { raids: Raids; model: ReturnType<typeof fortressModel> }) {
   const haze = useMemo(mistTexture, [])
   const walls = useRef<MeshLambertMaterial>(null!)
   const windows = useRef<MeshBasicMaterial>(null!)

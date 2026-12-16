@@ -4,7 +4,7 @@ import { BoxGeometry, DoubleSide, Mesh, MeshBasicMaterial, PerspectiveCamera, Sc
 import { modelGeometry } from '../src/build/models.ts'
 import { footing, overlap } from '../src/build/planning.ts'
 import { bindInput, home, orbit, pan, reset, target, zoom } from '../src/input.ts'
-import { cameraFloor, height, LIMIT, landscape, WORLD_SEED } from '../src/world/field.ts'
+import { beacon, cameraFloor, citadel, height, LIMIT, landscape, WORLD_SEED } from '../src/world/field.ts'
 import { useGame } from '../src/store.ts'
 import { degree, limits, viewPose } from '../src/view.ts'
 
@@ -118,8 +118,9 @@ test('ending a gesture preserves selection, tapping empty ground clears it', () 
   assert.equal(useGame.getState().selection, null)
 })
 test('camera stays clear of tall landmarks and hills', () => {
-  assert.ok(cameraFloor(-4, -133) > 34)
-  assert.ok(cameraFloor(-57, -95) > 27)
+  assert.ok(cameraFloor(citadel.x, citadel.z) > 34)
+  assert.ok(cameraFloor(beacon.x, beacon.z) > 27)
+  assert.ok(cameraFloor(beacon.x, -LIMIT) < 4)
   for (let x = -140; x <= 140; x += 8) {
     for (let z = -140; z <= 140; z += 8) {
       assert.ok(cameraFloor(x, z) > Math.max(0, height(x, z)) + 0.89)

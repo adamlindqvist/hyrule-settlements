@@ -24,6 +24,8 @@ In resource mode, placing a new building over mature trees reserves the wood and
 
 ## Build a village
 
+The building area spans 200 × 200 world units. A pale dashed line marks its edge on land and water while the build menu or a tool is open. Keep the entire footprint of a building, wall or road inside the line.
+
 Choose **Bostäder**, **Byliv**, **Resurser**, **Vägar & hamn** or **Försvar** in the bottom toolbar. Tap the map, tap the same category again or press Escape to close it. Panning keeps it open. The toolbar fades out while you drag a building and returns to the same category after you release it.
 
 1. Drag a house, blacksmith, well, farm or market square from the bottom toolbar onto the meadow. The preview follows your finger or pointer. Release on a green site to build immediately. Drag back onto the toolbar to cancel. A short tap on a thumbnail still previews the building at the camera's focus. Drag that preview and release to build, or use the checkmark.
@@ -130,7 +132,7 @@ Smoke and a repair bar mark damaged structures. Ruins stay in place until the ba
 | Face north | Tap the compass | Click the compass |
 | Reset camera | Tap the circular arrow | Click the circular arrow or press R in exploration |
 
-Open **Spelkontroller → Föräldrameny** with the gamepad button to adjust tilt (5°–90°), direction, zoom and field of view (32°–80°). **Low**, **45°** and **Overhead** change only the tilt. Zoom keeps the chosen angle, including in a straight-down view. The camera can lift over scenery to keep the lens clear.
+Open **Spelkontroller → Föräldrameny** with the gamepad button to adjust tilt (5°–90°), direction, zoom and field of view (32°–80°). **Low**, **45°** and **Overhead** change only the tilt. Zoom keeps the chosen angle, including in a straight-down view. The camera lifts over nearby obstacles and moves closer if a mountain blocks the view. It returns to the chosen zoom when the view clears.
 
 Two-finger camera gestures remain available during construction. Outside road and wall drawing, dragging two fingers vertically also tilts the camera. The gamepad button opens the controls guide.
 

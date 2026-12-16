@@ -132,7 +132,7 @@ Smoke and a repair bar mark damaged structures. Ruins stay in place until the ba
 | Face north | Tap the compass | Click the compass |
 | Reset camera | Tap the circular arrow | Click the circular arrow or press R in exploration |
 
-Open **Spelkontroller → Föräldrameny** with the gamepad button to adjust tilt (5°–90°), direction, zoom and field of view (32°–80°). **Low**, **45°** and **Overhead** change only the tilt. Zoom keeps the chosen angle, including in a straight-down view. The camera lifts over nearby obstacles and moves closer if a mountain blocks the view. It returns to the chosen zoom when the view clears.
+Open **Spelkontroller → Föräldrameny** with the gamepad button to adjust tilt (5°–90°), direction, zoom and field of view (32°–80°). **Low**, **45°** and **Overhead** change only the tilt. Zoom keeps the chosen angle, including in a straight-down view. The camera lifts over nearby obstacles while keeping the chosen zoom.
 
 Two-finger camera gestures remain available during construction. Outside road and wall drawing, dragging two fingers vertically also tilts the camera. The gamepad button opens the controls guide.
 

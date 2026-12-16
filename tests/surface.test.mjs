@@ -16,7 +16,7 @@ after(() => {
   for (const mesh of [terrain, ...Object.values(landmarks), ...Object.values(keep)]) mesh.dispose()
 })
 
-test('a low orbit stops in front of the southern ridge and recovers its zoom in the meadow', () => {
+test('a low orbit lifts above the southern ridge without changing zoom', () => {
   const view = { ...home, x: 10.42, z: 71.656, pitch: 5 * degree, heading: 0.45, distance: 96 }
   const focus = focusHeight(view.x, view.z)
   const radius = view.distance * Math.cos(view.pitch)
@@ -24,13 +24,31 @@ test('a low orbit stops in front of the southern ridge and recovers its zoom in 
   const z = view.z + Math.cos(view.heading) * radius
   assert.ok(surface.top(x, z) > height(x, z) + 6)
   const pose = viewPose(view, focus, world, surface)
-  assert.ok(pose.z < z)
+  assert.equal(pose.x, x)
+  assert.equal(pose.z, z)
   assert.ok(pose.y >= surface.top(pose.x, pose.z) + 0.89)
   assert.equal(pose.pitch, view.pitch)
   assert.equal(pose.heading, view.heading)
   const clear = viewPose({ ...view, x: 0, z: 0 }, 1.7, world, surface)
   assert.ok(Math.abs(Math.hypot(clear.x, clear.z) - radius) < 1e-6)
   assert.equal(view.distance, 96)
+})
+
+test('small forward steps towards the fortress move the eye by the same amount', () => {
+  for (const distance of [34, 96]) {
+    const view = { ...home, heading: 1.2, pitch: 15 * degree, distance }
+    let previous
+    for (let d = -30; d <= 8; d += 0.25) {
+      const x = -131 - d * Math.sin(view.heading)
+      const z = 12.5 - d * Math.cos(view.heading)
+      const pose = viewPose({ ...view, x, z }, focusHeight(x, z), world, surface)
+      if (previous) {
+        const step = Math.hypot(previous.x - pose.x, previous.z - pose.z)
+        assert.ok(Math.abs(step - 0.25) < 1e-6, 'jump at x=' + x)
+      }
+      previous = pose
+    }
+  }
 })
 
 test('wide orbits stay above the rendered ground, volcano and outer cliffs', () => {

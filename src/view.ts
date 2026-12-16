@@ -47,27 +47,11 @@ export const roof = {
 }
 const tops = new WeakMap<Structure, number>()
 
-// A wide orbit can put a mountain between the lens and the village.
-// Ease the eye forward along the same sightline as the ridge approaches.
-// The saved zoom stays unchanged, so the full orbit returns on clear ground.
-function clearRadius(view: View, focusY: number, radius: number, surface: LandscapeSurface) {
-  const sx = Math.sin(view.heading), sz = Math.cos(view.heading)
-  const slope = Math.tan(view.pitch)
-  let clear = radius
-  for (let d = 5; d < clear; d++) {
-    const x = view.x + d * sx, z = view.z + d * sz
-    if (Math.max(Math.abs(x), Math.abs(z)) <= LIMIT) continue
-    const gap = focusY + d * slope - surface.top(x, z)
-    clear = Math.min(clear, d + (radius - d) * smooth(0, Math.min(3, d * 0.06), gap))
-  }
-  return clear
-}
-
-// Keep the chosen direction and tilt when lifting over an obstacle.
+// Only correct height at the eye. A ridge near the focus must never
+// change the horizontal distance travelled by a pan.
 export function viewPose(view: View, focusY: number, world: World, surface?: LandscapeSurface) {
   const { pitch, heading, distance } = view
-  const requested = distance * Math.cos(pitch)
-  const radius = surface ? clearRadius(view, focusY, requested, surface) : requested
+  const radius = distance * Math.cos(pitch)
   const x = view.x + Math.sin(heading) * radius
   const z = view.z + Math.cos(heading) * radius
   let base = cameraFloor(x, z)
@@ -78,7 +62,7 @@ export function viewPose(view: View, focusY: number, world: World, surface?: Lan
       for (const dz of [-0.65, 0.65]) base = Math.max(base, surface.top(x + dx, z + dz) + 0.9)
     }
   }
-  let y = Math.max(base, focusY + radius * Math.tan(pitch))
+  let y = Math.max(base, focusY + distance * Math.sin(pitch))
   if (y < 4.2) {
     for (const p of bridgeSections(world)) {
       const reach = p.radius + 2.26

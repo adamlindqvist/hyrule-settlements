@@ -4,7 +4,8 @@ import { itemName } from './build/planning'
 import { useEffect, useRef, useState } from 'react'
 import { orbit, reset, target, visitFortress, zoom } from './input'
 import { useGame } from './store'
-import { bossThreshold, villageSize } from './life/waves'
+import { RaidPanel } from './RaidPanel'
+import { GameIcon } from './GameIcon'
 import { degree } from './view'
 
 function TiltControl() {
@@ -133,8 +134,8 @@ function ModePicker() {
     <section className="game-mode">
       <h3>Spelläge</h3>
       <div role="group" aria-label="Spelläge">
-        <button aria-pressed={mode === 'free'} onClick={() => setMode('free')}>Fritt bygge</button>
-        <button aria-pressed={mode === 'resources'} onClick={() => setMode('resources')}>Resursläge</button>
+        <button aria-pressed={mode === 'free'} onClick={() => setMode('free')}><GameIcon name="free" />Fritt bygge</button>
+        <button aria-pressed={mode === 'resources'} onClick={() => setMode('resources')}><GameIcon name="wood" />Resursläge</button>
       </div>
       <p>{mode === 'free'
         ? 'Allt är gratis och byggs direkt. Du kan byta läge och behålla din by.'
@@ -172,10 +173,6 @@ function Controls() {
   const ref = useRef<HTMLDialogElement>(null)
   const [page, setPage] = useState<'help' | 'parents' | 'reset'>('help')
   const resetWorld = useGame((s) => s.resetWorld)
-  const startRaid = useGame((s) => s.startRaid)
-  const count = useGame((s) => villageSize(s.world))
-  const hasVillage = count > 0
-  const [retry, setRetry] = useState(false)
   useEffect(() => {
     const d = ref.current!
     d.showModal()
@@ -198,7 +195,7 @@ function Controls() {
         {page === 'reset' ? (
           <>
             <h2 id="help-title">Återställ världen?</h2>
-            <p>Alla byggnader och vägar tas bort. Träd och stenar återställs. Ångrahistoriken rensas.</p>
+            <p>Alla byggnader och vägar tas bort. Träd och stenar återställs. Ångrahistoriken och alla segrar nollställs.</p>
             <div className="choices">
               <button onClick={() => setPage('parents')}>Avbryt</button>
               <button className="danger jewel" onClick={resetWorld}>
@@ -210,23 +207,6 @@ function Controls() {
           <>
             <h2 id="help-title">Föräldrameny</h2>
             <CameraPanel />
-            <button
-              className="menu-link jewel raid-test"
-              disabled={!hasVillage || !startRaid}
-              onClick={() => {
-                if (startRaid?.()) show(false)
-                else setRetry(true)
-              }}
-            >
-              {retry && startRaid
-                ? 'Försök igen'
-                : count >= bossThreshold
-                  ? 'Starta Ganondorfs anfall'
-                  : 'Starta anfall'}
-            </button>
-            {(!hasVillage || !startRaid) && (
-              <small>{!hasVillage ? 'Bygg något först' : 'Anfall eller reparation pågår'}</small>
-            )}
             <button className="reset-world" onClick={() => setPage('reset')}>
               Återställ världen…
             </button>
@@ -240,7 +220,7 @@ function Controls() {
             <button className="menu-link jewel" onClick={() => {
               visitFortress(window.innerWidth / window.innerHeight)
               show(false)
-            }}>Visa Ganondorfs borg</button>
+            }}><GameIcon name="castle" />Visa Ganondorfs borg</button>
             <dl>
               {(matchMedia('(pointer:coarse)').matches ? touch : desktop).map(([name, value]) => (
                 <div key={name}>
@@ -286,6 +266,7 @@ export function Hud() {
         </button>
       </div>
       <WoodStock />
+      <RaidPanel />
       <Toolbar />
       {!editing && (
         <>

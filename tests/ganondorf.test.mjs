@@ -7,6 +7,7 @@ import { Raids, repairDuration } from '../src/life/raids.ts'
 import { routine } from '../src/life/routines.ts'
 import { fortressModel } from '../src/world/fortressModel.ts'
 import {
+  bank,
   cameraFloor,
   focusHeight,
   fortress,
@@ -20,6 +21,7 @@ import {
 } from '../src/world/field.ts'
 import { target, visitFortress, zoom } from '../src/input.ts'
 import { viewPose } from '../src/view.ts'
+import { deckAt } from '../src/life/walking.ts'
 import { readSave } from '../src/save.ts'
 
 const village = () => ({
@@ -99,7 +101,7 @@ test('dark orbs travel before impact and hit the wall protecting the village', (
 test('Ganondorf attacks Link at range and escapes when beaten, granting extra peace', () => {
   const w = village()
   const original = structuredClone(w)
-  const link = routine('hero', 'link', [{ x: -42, y: height(-42, -7), z: -7 }], 1, 0)
+  const link = routine('hero', 'link', [{ x: -42, y: height(-42, 8), z: 8 }], 1, 0)
   link.wait(120, 'watch', 0)
   const { raids, boss, advance } = battle(w, [link.finish()])
   raids.trolls = [boss, raids.trolls.at(-1)]
@@ -111,6 +113,7 @@ test('Ganondorf attacks Link at range and escapes when beaten, granting extra pe
   for (let i = 0; i < 100 && !raids.returningBoss; i++) advance(0.05)
   assert.equal(raids.phase, 'repair')
   assert.equal(raids.bossDefeated, true)
+  assert.equal(raids.wins, 1)
   assert.equal(raids.returningBoss.x, boss.x)
   assert.equal(raids.boss, undefined)
   assert.ok(raids.trolls.length && raids.trolls.every((t) => t.path.length))
@@ -128,6 +131,7 @@ test('timing out sends Ganondorf home without granting a victory bonus', () => {
   advance(0.1)
   assert.ok(raids.returningBoss)
   assert.equal(raids.bossDefeated, false)
+  assert.equal(raids.wins, 0)
   advance(repairDuration)
   assert.ok(raids.remaining > 449 && raids.remaining <= 450)
 })
@@ -203,4 +207,55 @@ test('Ganondorf and his stronghold have finite geometry and vertex colours', () 
     }
     mesh.dispose()
   }
+})
+
+test('the escort moves down the stairs during warning and reroutes after building', () => {
+  const w = village()
+  const { raids, boss, advance } = battle(w)
+  assert.equal(boss.x, lookout.x)
+  assert.equal(boss.y, lookout.y)
+  assert.ok(raids.trolls.every(t => t.x < stairs.foot))
+  advance(0.6)
+  assert.ok(raids.trolls.every(t => t.x > t.origin.x && t.y === stairHeight(t.x) + 0.045))
+  const wall = { id: 'new', kind: 'wall', length: 28, x: -40, z: 7, rotation: Math.PI / 2 }
+  const edited = { ...w, buildings: [...w.buildings, wall] }
+  for (let i = 0; i < 185; i++) raids.tick(edited, [], i / 20, 0.05)
+  assert.equal(raids.phase, 'warning')
+  assert.equal(raids.damage.size, 0)
+  assert.ok(raids.trolls.every(t => t.x > -LIMIT && t.x < wall.x && t.path.at(-1).x < wall.x))
+})
+
+test('distant villages can be reached over a bridge or by wading', () => {
+  for (const bridge of [true, false]) {
+    const w = village()
+    w.buildings = w.buildings.slice(0, 12).map((b, i) => ({
+      ...b, x: 70 + i % 3 * 5, z: -6 + Math.floor(i / 3) * 5,
+    }))
+    if (bridge) w.roads.push({ id: 'bridge', kind: 'road', points: [{ x: 9, z: -6 }, { x: 25, z: -6 }] })
+    const { raids, boss, advance } = battle(w)
+    const crossing = boss.path.filter(p => bank(p.x, p.z) < 0)
+    assert.ok(crossing.length)
+    assert.ok(crossing.every(p => (deckAt(w, p) !== undefined) === bridge))
+    advance(10.1)
+    assert.ok(boss.x > 30 && boss.path.length)
+    assert.equal(raids.phase, 'battle')
+    advance(16)
+    assert.ok(raids.damage.size)
+  }
+})
+
+test('all 26 attackers in a full column emerge from the gate before battle', () => {
+  const w = village()
+  w.buildings = Array.from({ length: 36 }, (_, i) => ({
+    ...w.buildings[0], id: String(i), x: -3 - i % 6 * 5, z: -7 + Math.floor(i / 6) * 5,
+  }))
+  const raids = new Raids(() => 0.999)
+  raids.wins = 8
+  assert.ok(raids.startNow(w))
+  assert.equal(raids.trolls.length, 26)
+  assert.ok(raids.trolls.every(t => t.x <= lookout.x && t.x >= lookout.x - 4))
+  assert.ok(raids.trolls.some(t => t.gateDelay > 0))
+  for (let i = 0; i < 101; i++) raids.tick(w, [], i / 10, 0.1)
+  assert.equal(raids.phase, 'battle')
+  assert.ok(raids.trolls.every(t => !t.gateDelay && t.x > -LIMIT && t.path.length))
 })

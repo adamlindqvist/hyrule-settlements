@@ -65,7 +65,18 @@ export function CameraController({ surface }: { surface: LandscapeSurface }) {
       const rotation = 'rotate(' + heading + 'rad)'
       if (compass.style.transform !== rotation) compass.style.transform = rotation
     }
-    const { selection, world } = useGame.getState()
+    const { selection, world, action } = useGame.getState()
+    const blocked = 'blocked' in action && action.blocked
+    if (blocked) {
+      const pin = document.getElementById('placement-blocked')
+      if (pin) {
+        const { x, z, deck } = blocked
+        const y = action.mode === 'wall' ? height(x, z) + 2.8 : deck ?? Math.max(0, height(x, z))
+        const p = markerPoint.current.set(x, y, z).project(camera)
+        pin.style.visibility = Math.abs(p.z) > 1 ? 'hidden' : 'visible'
+        pin.style.transform = `translate(${(1 + p.x) * size.width / 2}px, ${(1 - p.y) * size.height / 2}px) translate(-50%,-50%)`
+      }
+    }
     const marker = document.getElementById('selection')
     if (selection && marker) {
       const { x: sx, z: sz } =

@@ -12,7 +12,9 @@ import { Batch } from './geometry'
 function FieldMaterial() {
   const building = useGame((s) => s.paletteOpen || s.action.mode !== 'explore')
   const boundary = useRef({ value: 0 })
-  useFrame((_, dt) => {
+  const density = useRef({ value: 1 })
+  useFrame(({ gl }, dt) => {
+    density.current.value = gl.getPixelRatio()
     const opacity = boundary.current
     const target = building ? 1 : 0
     opacity.value += (target - opacity.value) * Math.min(1, dt * 12)
@@ -21,29 +23,35 @@ function FieldMaterial() {
   return (
     <meshLambertMaterial vertexColors onBeforeCompile={(shader) => {
       shader.uniforms.boundary = boundary.current
+      shader.uniforms.density = density.current
       shader.vertexShader = 'varying vec2 field;\n' + shader.vertexShader.replace(
         '#include <begin_vertex>',
         '#include <begin_vertex>\nfield = position.xz;',
       )
-      shader.fragmentShader = 'varying vec2 field;\nuniform float boundary;\n' + shader.fragmentShader.replace(
+      shader.fragmentShader = 'varying vec2 field;\nuniform float boundary, density;\n' + shader.fragmentShader.replace(
         '#include <fog_fragment>',
         `
+        #include <fog_fragment>
         if (boundary > 0.) {
           vec2 p = abs(field);
           float edge = max(p.x, p.y) - ${LIMIT.toFixed(1)};
           float along = min(p.x, p.y);
-          float pixel = max(fwidth(edge), .001);
-          float width = max(.065, .8 * pixel);
-          float dash = abs(mod(along + 1., 2.) - 1.) - .58;
-          float d = max(abs(edge) - width, dash);
-          float aa = max(pixel, fwidth(along)) * .65;
-          float ink = 1. - smoothstep(-aa, aa, d);
-          float rim = 1. - smoothstep(0., .065 + aa, d);
-          float outside = smoothstep(0., .7, edge) * (1. - smoothstep(.7, 5., edge));
-          gl_FragColor.rgb *= 1. - boundary * (.23 * rim + .12 * outside);
-          gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1., .96, .76), .83 * ink * boundary);
-        }
-        #include <fog_fragment>`,
+          // Keep the outline legible in screen pixels, including on Retina displays.
+          float pixel = max(length(vec2(dFdx(edge), dFdy(edge))), .001);
+          float unit = pixel * density;
+          float width = max(.085, 2. * unit);
+          float dist = abs(edge) - width;
+          float rim = 1. - smoothstep(unit, 2. * unit, dist);
+          float ink = 1. - smoothstep(-pixel, pixel, dist);
+          float dash = abs(mod(along + 2., 4.) - 2.);
+          float aa = clamp(fwidth(along), .01, .7);
+          float stripe = 1. - smoothstep(1.3 - aa, 1.3 + aa, dash);
+          float outside = smoothstep(0., unit, edge);
+          vec3 surface = mix(gl_FragColor.rgb, vec3(.38, .14, .12), .32 * outside);
+          surface = mix(surface, vec3(.19, .09, .04), .94 * rim);
+          vec3 paint = mix(vec3(1., .48, .12), vec3(1., .96, .65), stripe);
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(surface, paint, ink), boundary);
+        }`,
       )
     }} />
   )

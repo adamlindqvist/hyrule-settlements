@@ -187,7 +187,7 @@ export function ForestLife({ raids }: { raids: Raids }) {
     guards.forEach((guard, i) => cast.draw(guard, clock.elapsedTime, i))
     raids.trolls.forEach((f, i) => {
       const variant = raiderTypes[f.kind].variant
-      if (f.hp && variant !== null) cast.draw(raiders[variant], clock.elapsedTime, i, f)
+      if (f.hp && !f.gateDelay && variant !== null) cast.draw(raiders[variant], clock.elapsedTime, i, f)
     })
     for (const mesh of cast.meshes) {
       mesh.visible = mesh.count > 0

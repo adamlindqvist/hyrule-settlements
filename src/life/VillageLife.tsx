@@ -337,7 +337,11 @@ export function VillageLife({ raids }: { raids: Raids }) {
   useEffect(() => () => cast.dispose(), [cast])
   useFrame(({ clock, camera }, dt) => {
     tickForestry(Math.min(dt, 0.25))
+    const { raidWins: wins, raidRoll } = useGame.getState()
+    raids.sizeRoll = raidRoll
+    raids.wins = wins
     raids.tick(village, people, clock.elapsedTime, Math.min(dt, 0.15))
+    if (raids.wins !== wins) useGame.setState({ raidWins: raids.wins })
     for (const mesh of cast.meshes) mesh.count = 0
     visitors.length = 0
     for (const person of people) {

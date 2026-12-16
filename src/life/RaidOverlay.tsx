@@ -5,24 +5,7 @@ import { useGame } from '../store'
 import { roof } from '../view'
 import { height } from '../world/field'
 import { raiderTypes } from './waves'
-import { bonusPeaceMinutes, orbDuration, repairDuration, type Raids } from './raids'
-
-function ring(audio: AudioContext) {
-  for (const delay of [0, 0.62, 1.24]) {
-    for (const frequency of [523, 1053, 1570]) {
-      const start = audio.currentTime + delay
-      const tone = audio.createOscillator()
-      const gain = audio.createGain()
-      tone.frequency.value = frequency
-      gain.gain.setValueAtTime(0.001, start)
-      gain.gain.exponentialRampToValueAtTime(60 / frequency, start + 0.012)
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + 1.6)
-      tone.connect(gain).connect(audio.destination)
-      tone.start(start)
-      tone.stop(start + 1.62)
-    }
-  }
-}
+import { orbDuration, repairDuration, type Raids } from './raids'
 
 function updateRaidControl(raids: Raids) {
   useGame.setState({
@@ -32,33 +15,18 @@ function updateRaidControl(raids: Raids) {
 
 export function RaidOverlay({ raids }: { raids: Raids }) {
   const layer = useRef<HTMLCanvasElement | null>(null)
-  const portrait = useRef<HTMLImageElement | null>(null)
-  const audio = useRef<AudioContext | null>(null)
+  const panel = useRef<HTMLElement | null>(null)
   const last = useRef(raids.phase)
   useEffect(() => {
     updateRaidControl(raids)
-    const image = new Image()
-    image.src = import.meta.env.BASE_URL + 'ganondorf.png'
-    portrait.current = image
     const canvas = document.createElement('canvas')
     canvas.style.cssText =
       'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1'
     canvas.style.display = 'none'
     document.body.append(canvas)
     layer.current = canvas
-    function unlock() {
-      if (!window.AudioContext) return
-      audio.current ??= new AudioContext()
-      if (audio.current.state === 'suspended') void audio.current.resume()
-    }
-    window.addEventListener('pointerdown', unlock)
-    window.addEventListener('keydown', unlock)
     return () => {
-      window.removeEventListener('pointerdown', unlock)
-      window.removeEventListener('keydown', unlock)
-      void audio.current?.close()
-      audio.current = null
-      useGame.setState({ startRaid: null })
+      useGame.setState({ startRaid: null, raidStatus: null })
       canvas.remove()
     }
   }, [raids])
@@ -68,9 +36,14 @@ export function RaidOverlay({ raids }: { raids: Raids }) {
     if (!layerCanvas) return
     const { phase, damage, remaining, effects } = raids
     if (phase !== last.current) {
-      if (phase === 'warning' && audio.current) ring(audio.current)
       updateRaidControl(raids)
       last.current = phase
+    }
+    const previous = useGame.getState().raidStatus
+    const status = raids.status
+    if (!previous || previous.seconds !== status.seconds || previous.phase !== phase ||
+      previous.alive !== status.alive || previous.duration !== status.duration) {
+      useGame.setState({ raidStatus: status })
     }
     const escaping = raids.bossDefeated && !!raids.returningBoss
     const hidden = phase === 'quiet' ||
@@ -115,7 +88,7 @@ export function RaidOverlay({ raids }: { raids: Raids }) {
       c.fillRect(-width / 2, 0, width * value, 4)
       c.restore()
     }
-    const alive = phase === 'repair' ? [] : raids.trolls.filter((t) => t.hp > 0)
+    const alive = phase === 'repair' ? [] : raids.trolls.filter((t) => t.hp > 0 && !t.gateDelay)
     for (const t of alive) {
       const chief = t.kind === 'chief' || t.kind === 'ganondorf'
       bar(
@@ -204,49 +177,8 @@ export function RaidOverlay({ raids }: { raids: Raids }) {
       c.globalAlpha = 1
     }
     const leads = alive.filter((t, i) => alive.findIndex((other) => other.group === t.group) === i)
-    const lead = leads[0]
-    const seconds = Math.ceil(remaining)
-    const boss = !!raids.boss
-    let label: string
-    if (phase === 'warning') {
-      let warning = leads.length > 1 ? 'Från två håll!' : 'Trollanfall!'
-      if (boss) warning = 'Ganondorf'
-      label = warning + ' · ' + (alive.length - Number(boss)) + ' troll · ' + seconds + ' s'
-    } else if (phase === 'battle') {
-      const timer = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
-      label = (boss ? 'Ganondorf' : 'Trollanfall!') + ' · ' + alive.length + ' kvar · ' + timer
-    } else if (escaping) {
-      label = 'Ganondorf flyr! · ' + bonusPeaceMinutes + ' min extra fred'
-    } else {
-      label = damage.size ? 'Byn repareras · ' + seconds + ' s' : 'Faran är över!'
-    }
-    const y = w < 680 ? 101 : 42
-    c.font = w < 360 ? '600 16px Georgia, serif' : '600 19px "EB Garamond", Georgia, serif'
-    const portraitWidth = boss ? 46 : 0
-    const padding = 34 + leads.length * 28 + portraitWidth
-    const width = Math.min(w - 12, c.measureText(label).width + padding)
-    c.fillStyle = lead ? '#62281eee' : '#153e35ee'
-    c.strokeStyle = '#ffdb87'
-    c.lineWidth = 2
-    c.beginPath()
-    c.roundRect((w - width) / 2, y - 21, width, 42, 21)
-    c.fill()
-    c.stroke()
-    c.textAlign = 'center'
-    c.fillStyle = '#fff3cd'
-    c.fillText(label, w / 2 + (leads.length === 1 ? 14 : 0) + portraitWidth / 2, y + 6, width - padding)
-    if (boss && portrait.current?.naturalWidth) {
-      const x = (w - width) / 2 + 60
-      c.save()
-      c.beginPath()
-      c.arc(x, y, 23, 0, Math.PI * 2)
-      c.fillStyle = '#2c1227'
-      c.fill()
-      c.stroke()
-      c.clip()
-      c.drawImage(portrait.current, 31, 0, 124, 124, x - 24, y - 22, 48, 48)
-      c.restore()
-    }
+    if (!panel.current?.isConnected) panel.current = document.getElementById('raid-panel')
+    panel.current?.toggleAttribute('data-split', leads.length > 1)
     for (const [index, t] of leads.entries()) {
       const p = project(t.x, t.y + 2.1 * raiderTypes[t.kind].scale, t.z)
       const angle = Math.atan2(p.y - h / 2, p.x - w / 2) + (p.behind ? Math.PI : 0)
@@ -262,17 +194,7 @@ export function RaidOverlay({ raids }: { raids: Raids }) {
         c.stroke()
         c.fill()
       }
-      c.save()
-      c.translate(index ? (w + width) / 2 - 23 : (w - width) / 2 + 23, y)
-      c.rotate(angle)
-      c.beginPath()
-      c.moveTo(12, 0)
-      c.lineTo(-8, -8)
-      c.lineTo(-4, 0)
-      c.lineTo(-8, 8)
-      c.fillStyle = '#ffcf64'
-      c.fill()
-      c.restore()
+      panel.current?.style.setProperty(`--direction-${index}`, `${angle}rad`)
     }
   })
   return null

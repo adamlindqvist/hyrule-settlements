@@ -1,7 +1,8 @@
+import { Line } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
 import { type ReactNode, memo, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { BufferGeometry, EdgesGeometry, DoubleSide, Group, InstancedMesh, Mesh, Object3D } from 'three'
-import { strokes, useGame } from '../store'
+import { useGame } from '../store'
 import { roadMesh } from './roads'
 import { roadSurface } from './roadSurface'
 import { yieldPerTree } from '../life/forestry'
@@ -9,12 +10,14 @@ import { harborGeometry, modelGeometry, sawmillGeometry, wallGeometry } from './
 import {
   catalog,
   DECK,
-  wallRuns,
+  wallBetween,
   sameWallStroke,
   splitWall,
   footing,
   footprint,
   hasBridge,
+  roadProfile,
+  distance,
   transform,
   tools,
   PIER,
@@ -246,18 +249,10 @@ function BuildingPreview({ geometry, jetty }: { geometry: BufferGeometry; jetty?
         <planeGeometry args={[w, d]} />
         <meshBasicMaterial transparent opacity={0.34} color={color} />
       </mesh>
-      {[-1, 1].map((s) => (
-        <group key={s}>
-          <mesh position={[0, 0.2, (s * d) / 2]}>
-            <boxGeometry args={[w, 0.052, 0.066]} />
-            <meshBasicMaterial color={color} />
-          </mesh>
-          <mesh position={[(s * w) / 2, 0.2, 0]}>
-            <boxGeometry args={[0.066, 0.052, d]} />
-            <meshBasicMaterial color={color} />
-          </mesh>
-        </group>
-      ))}
+      <Line
+        points={[[-w/2, .2, -d/2], [w/2, .2, -d/2], [w/2, .2, d/2], [-w/2, .2, d/2], [-w/2, .2, -d/2]]}
+        color={color} lineWidth={4} fog={false} depthWrite={false}
+      />
       <mesh position={[0, 0.24, d / 2 + 0.39]} rotation-x={Math.PI / 2}>
         <coneGeometry args={[0.34, 0.5, 4]} />
         <meshBasicMaterial color="#fff4b1" />
@@ -277,6 +272,24 @@ function RoadSurface({ roads, exclude }: { roads: Road[]; exclude?: string | num
       <meshLambertMaterial vertexColors />
     </mesh>
   )
+}
+
+// Keep the preview visible above grass and obstacles, even at minimum zoom.
+function StrokeGuide({ points, width, invalid, wall }: {
+  points: Point[]; width?: RoadWidth; invalid: boolean; wall?: boolean
+}) {
+  const line = useMemo<[number, number, number][]>(() => {
+    if (!wall) return roadProfile(points, width).map(p => [p.x, (p.deck ?? height(p.x, p.z)) + 0.08, p.z])
+    const [a, b] = points
+    const steps = Math.max(1, Math.ceil(distance(a, b)))
+    return Array.from({ length: steps + 1 }, (_, i) => {
+      const x = a.x + (b.x - a.x) * i / steps
+      const z = a.z + (b.z - a.z) * i / steps
+      return [x, height(x, z) + 2.8, z]
+    })
+  }, [points, width, wall])
+  return <Line points={line} renderOrder={4} lineWidth={5} color={invalid ? '#ff5140' : '#a7f060'}
+    transparent opacity={0.84} depthTest={false} depthWrite={false} fog={false} />
 }
 
 const RoadStrip = memo(function RoadStrip({
@@ -302,6 +315,7 @@ const RoadStrip = memo(function RoadStrip({
       castShadow={!!item && hasBridge(points, width)}
       userData={{ item }}
     >
+      {!item && <StrokeGuide points={points} width={width} invalid={!!problem} />}
       {item ? (
         <>
           <meshLambertMaterial
@@ -337,8 +351,8 @@ const RoadStrip = memo(function RoadStrip({
 })
 function RoadPreview() {
   const road = useGame((s) => (s.action.mode === 'road' ? s.action : null))
-  return road && strokes(road).map((points, i) => (
-    <RoadStrip key={i} points={points} width={road.width} problem={road.problem} />
+  return road && road.parts.map(({ points, valid }, i) => (
+    <RoadStrip key={i} points={points} width={road.width} problem={valid ? undefined : road.problem} />
   ))
 }
 
@@ -431,8 +445,11 @@ function WallPreview() {
   if (!action) return null
   if (action.mode === 'build')
     return action.preview && <Wall item={action.preview} preview invalid={!!action.problem} />
-  return strokes(action).flatMap(wallRuns).map((run, i) => (
-    <Wall key={i} item={run} preview invalid={!!action.problem} />
+  return action.parts.map(({ points, valid }, i) => (
+    <group key={i}>
+      <Wall item={wallBetween(points[0], points[1], 'preview-' + i)} preview invalid={!valid} />
+      <StrokeGuide points={points} wall invalid={!valid} />
+    </group>
   ))
 }
 

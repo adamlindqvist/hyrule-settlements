@@ -125,8 +125,7 @@ test('raid size follows the village tiers without counting roads or walls', () =
     [36, 100, 12, 18],
   ]) {
     for (const size of [low, high]) {
-      const rolls = size >= 11 ? [0.8, 0] : [0]
-      const smallest = planWave(size, () => rolls.shift() ?? 0.8)
+      const smallest = planWave(size, () => 0)
       const largest = planWave(size, () => 0.999)
       assert.equal(smallest.types.length, min)
       assert.equal(largest.types.length, max)
@@ -145,7 +144,7 @@ test('raid size follows the village tiers without counting roads or walls', () =
   })
   assert.equal(villageSize(world), 0)
   assert.equal(raids.startNow(world), false)
-  assert.deepEqual(planWave(36, () => 0).types, ['ganondorf', 'regular'])
+  assert.equal(planWave(36, () => 0).types.length, 12)
 })
 
 test('a large Ganondorf raid with a chief has two approaches and keeps its roster through edits', () => {
@@ -156,7 +155,7 @@ test('a large Ganondorf raid with a chief has two approaches and keeps its roste
     x: -3 - (i % 6) * 5,
     z: -7 + Math.floor(i / 6) * 5,
   }))
-  const rolls = [0.5, 0.7, 0.99, 0.1, 0.1, 0.25]
+  const rolls = [0.5, 0.99, 0.1, 0.1, 0.25, 0.5]
   const raids = new Raids(() => rolls.shift() ?? 0.5)
   assert.ok(raids.startNow(world))
   const roster = raids.trolls.map((t) => t.kind)
@@ -168,8 +167,8 @@ test('a large Ganondorf raid with a chief has two approaches and keeps its roste
   const second = raids.trolls.filter((t) => t.group === 1)
   assert.equal(first.length, 9)
   assert.equal(second.length, 9)
-  assert.ok(first.every((t) => t.z > 18 && t.path.length))
-  assert.ok(second.every((t) => t.z < -7 && t.path.length))
+  assert.ok(first.every((t) => t.x < -100 && t.path.length))
+  assert.ok(second.every((t) => t.x > -100 && t.path.length))
   const edited = { ...world, buildings: world.buildings.slice(0, 5) }
   raids.tick(edited, [], 1, 0.1)
   assert.deepEqual(
@@ -270,4 +269,39 @@ test('partial damage also takes 15 seconds to repair after an early victory', ()
   advance(0.2)
   assert.equal(raids.phase, 'quiet')
   assert.equal(raids.damage.size, 0)
+})
+
+test('victories increase the roster with a tier cap and an overall limit of 26', () => {
+  for (const [size, maximum] of [[1, 3], [6, 5], [12, 8], [21, 12], [36, 18]]) {
+    for (const wins of [0, 1, 3, 5, 8, 100]) {
+      const plan = planWave(size, () => 0.999, wins)
+      assert.equal(plan.types.length, maximum + Math.min(maximum, wins, 8))
+    }
+  }
+})
+
+test('one win per cleared wave, never for a timeout or interrupted raid', () => {
+  const { raids, world, advance } = simulation('cottage')
+  assert.ok(raids.startNow(world))
+  const initial = raids.trolls.length
+  assert.equal(raids.startNow(world), false)
+  advance(11)
+  raids.trolls.forEach(t => { t.hp = 0 })
+  advance(1)
+  assert.equal(raids.wins, 1)
+  assert.equal(raids.status.victory, true)
+  advance(15)
+  assert.equal(raids.wins, 1)
+  assert.equal(raids.status.duration, 450)
+  raids.remaining = 0
+  advance(0.1)
+  assert.equal(raids.trolls.length, initial + 1)
+  advance(11)
+  raids.remaining = 0
+  advance(0.1)
+  assert.equal(raids.wins, 1)
+  assert.equal(raids.status.victory, false)
+  raids.tick(emptyWorld(), [], 0, 0.1)
+  assert.equal(raids.phase, 'quiet')
+  assert.equal(raids.wins, 1)
 })

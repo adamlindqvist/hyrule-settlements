@@ -1,5 +1,6 @@
 import { deckAt, route } from './walking.ts'
 import {
+  bridgeSections,
   contains,
   distance,
   nearby,
@@ -8,7 +9,7 @@ import {
   type World,
 } from '../build/planning.ts'
 import { planWave, raiderTypes, villageSize, type RaiderType } from './waves.ts'
-import { height, LIMIT, lookout, smooth, stairs, stairHeight } from '../world/field.ts'
+import { bank, channel, height, LIMIT, lookout, smooth, stairs, stairHeight } from '../world/field.ts'
 import { sample, type Routine } from './routines.ts'
 
 export const repairDuration = 15
@@ -32,6 +33,8 @@ export type Fighter = Spot & {
 }
 export type Raider = Fighter & {
   kind: RaiderType
+  marchSpeed?: number
+  gateDelay?: number
   group: number
   targetId: string
   origin: Point
@@ -89,7 +92,7 @@ function stepAlongPath(w: World, f: Fighter, budget: number) {
     f.x += ((p.x - f.x) * step) / d
     f.z += ((p.z - f.z) * step) / d
     const deck = deckAt(w, f)
-    f.y = deck === undefined ? ground(f) : deck + 0.018
+    f.y = deck === undefined ? Math.max(-0.2, ground(f)) : deck + 0.018
     f.walking = true
     f.stride += step
   }
@@ -109,7 +112,56 @@ function nearest(list: Fighter[], p: Point, range: number) {
   return found
 }
 
+export type RaidStatus = {
+  phase: Raids['phase']
+  seconds: number
+  duration: number
+  alive: number
+  boss: boolean
+  victory: boolean
+  bonus: boolean
+}
+
+const entrance = { x: -LIMIT + 1, z: lookout.z }
+
+function approach(w: World, start: Point, goal: Point) {
+  const path = route(w, start, goal, true)
+  if (path.length) return path
+  // The local search can miss a bridge away from the straight line to town.
+  if (start.x < channel(start.z) && goal.x > channel(goal.z)) {
+    const crossing = bridgeSections(w).filter(p => bank(p.x, p.z) < -1)
+      .sort((a, b) => distance(start, a) + distance(a, goal) - distance(start, b) - distance(b, goal))[0]
+    if (crossing) {
+      const first = route(w, start, crossing, false)
+      if (first.length) {
+        const last = route(w, first.at(-1)!, goal, true)
+        if (last.length) return [...first, ...last]
+      }
+    }
+  }
+  return route(w, start, goal, true, 1.15, true)
+}
+
+function pathLength(start: Point, path: Point[]) {
+  return path.reduce((sum, p, i) => sum + distance(path[i - 1] ?? start, p), 0)
+}
+
 export class Raids {
+  wins = 0
+  sizeRoll?: number
+  victory = false
+  peaceDuration = 0
+
+  get status(): RaidStatus {
+    const { phase, remaining, victory, bossDefeated } = this
+    const duration = { quiet: this.peaceDuration, warning: warningDuration, battle: battleDuration, repair: repairDuration }[phase]
+    return {
+      phase, duration, seconds: Math.max(0, Math.ceil(remaining)),
+      alive: this.trolls.filter(t => t.hp > 0).length,
+      boss: !!this.boss, victory, bonus: bossDefeated,
+    }
+  }
+
   phase: 'quiet' | 'warning' | 'battle' | 'repair' = 'quiet'
   remaining: number
   trolls: Raider[] = []
@@ -141,8 +193,11 @@ export class Raids {
     const buildings = w.buildings.filter((b) => !this.ruins.has(b.id))
     const field = { ...w, buildings }
     this.battlefield = field
-    for (const t of this.trolls) {
+    let shared: Point[] | undefined
+    for (const [index, t] of this.trolls.entries()) {
       if (!t.hp) continue
+      const prefix = t.marchSpeed !== undefined && t.x < entrance.x
+        ? t.path.slice(0, t.path.indexOf(entrance) + 1) : []
       t.path = []
       if (!buildings.length) continue
       const target =
@@ -151,6 +206,13 @@ export class Raids {
       t.targetId = target.id
       if (buildings.some((b) => contains(b, t, 1.06))) continue
       const goal = { x: target.x + t.offset.x, z: target.z + t.offset.z }
+      if (t.marchSpeed !== undefined) {
+        const start = prefix.at(-1) ?? t
+        if (start === entrance) shared ??= approach(field, start, target)
+        t.path = [...prefix, ...(start === entrance ? shared! : approach(field, start, target))]
+        if (this.phase === 'warning') this.setMarchSpeed(t, index)
+        continue
+      }
       t.path = route(field, t, goal, true)
       if (!t.path.length) t.path = route(field, t, target, true)
     }
@@ -159,13 +221,13 @@ export class Raids {
 
   private runHome(w: World, boss: Fighter) {
     // Use village paths and bridges first. Without a crossing he can wade through the river.
-    const exit = { x: -LIMIT + 1, z: lookout.z }
+    const exit = entrance
     const path = route(w, boss, exit, false)
     if (!path.length && distance(boss, exit) > 1.15) {
       path.push(...route(w, boss, exit, false, 1.15, true))
     }
     path.push({ x: stairs.foot, z: lookout.z }, lookout)
-    const length = path.reduce((sum, p, i) => sum + distance(path[i - 1] ?? boss, p), 0)
+    const length = pathLength(boss, path)
     this.returningBoss = { ...boss, path, swing: 0, speed: Math.max(6, length / repairDuration) }
   }
 
@@ -186,6 +248,12 @@ export class Raids {
     this.battlefield = field
     for (const t of this.trolls) {
       t.swing = 0
+      if (t.marchSpeed !== undefined) {
+        if (this.remaining < repairDuration) continue
+        t.path = [...t.trail].reverse()
+        t.marchSpeed = pathLength(t, t.path) / repairDuration
+        continue
+      }
       t.path = route(field, t, t.origin, false)
       if (!t.path.length && distance(t, t.origin) > 1.15) t.path = [...t.trail].reverse()
       const edge = t.path.at(-1) ?? t
@@ -201,8 +269,9 @@ export class Raids {
     this.remaining = this.peaceInterval()
   }
 
-  private peaceInterval() {
-    return (5 + this.rand() * 5) * 60
+  private peaceInterval(bonus = false) {
+    this.peaceDuration = (5 + this.rand() * 5 + (bonus ? bonusPeaceMinutes : 0)) * 60
+    return this.peaceDuration
   }
 
   startNow(w: World) {
@@ -211,8 +280,35 @@ export class Raids {
     return this.trolls.length > 0
   }
 
+  // Cover the long approach during the warning, leaving room for a normal
+  // engagement. Stagger the column so the escort does not merge into the boss.
+  private setMarchSpeed(t: Raider, index: number) {
+    const length = pathLength(t, t.path)
+    const pass = t.path.slice(0, t.path.indexOf(entrance) + 1)
+    const meadow = Math.max(0, length - pathLength(t, pass))
+    const stop = Math.min(20 + index * 1.45, meadow * 0.85)
+    t.marchSpeed = (length - stop) / Math.max(0.01, this.remaining - (t.gateDelay ?? 0))
+  }
+
+  private march(w: World, t: Raider, dt: number) {
+    if (t.gateDelay) {
+      const waiting = Math.min(t.gateDelay, dt)
+      t.gateDelay -= waiting
+      dt -= waiting
+    }
+    let budget = t.marchSpeed! * dt
+    while (budget > 0 && t.path.length) {
+      const point = t.path[0]
+      budget -= stepAlongPath(w, t, budget)
+      if (point !== t.path[0] && this.phase === 'warning') t.trail.push(point)
+    }
+    if (t.x <= stairs.foot) t.y = stairHeight(t.x) + 0.045
+  }
+
   private prepare(w: World) {
-    const { types, split } = planWave(villageSize(w), this.rand)
+    // Keep the base roll stable so a lucky roll cannot erase an earned increase.
+    this.sizeRoll ??= this.rand()
+    const { types, split } = planWave(villageSize(w), this.rand, this.wins, this.sizeRoll)
     const angle = this.rand() * Math.PI * 2
     const party: Raider[] = []
     // Look outward from an edge of the village, so a dense town centre
@@ -261,14 +357,48 @@ export class Raids {
         }
       }
     }
-    addGroup(0, split ? Math.ceil(types.length / 2) : types.length, angle)
-    if (split) addGroup(1, types.length, angle + Math.PI)
-    if (party.length < types.length) addGroup(0, types.length, angle + Math.PI / 2)
+    const mainCount = split ? Math.ceil(types.length / 2) : types.length
+    if (types[0] === 'ganondorf') {
+      const target = w.buildings.reduce((a, b) => distance(a, entrance) < distance(b, entrance) ? a : b)
+      const path = approach(w, entrance, target)
+      if (!path.length && !contains(target, entrance, 1.06)) {
+        this.remaining = this.peaceDuration = 15
+        return
+      }
+      const escort = (end: number) => {
+        while (party.length < end) {
+          const i = party.length
+          const kind = types[i]
+          const lane = i ? [-1, 1, 0][(i - 1) % 3] : 0
+          // Only two rows fit between the gate and the stairs. Let the
+          // remaining ranks emerge from the gate as the terrace clears.
+          const row = Math.ceil(i / 3)
+          const gateDelay = Math.max(0, row - 2) * 0.32
+          const p = { x: lookout.x - Math.min(2, row) * 1.55, z: lookout.z + lane * 1.35 }
+          party.push({
+            ...fighter('troll', p, Math.PI / 2), y: stairHeight(p.x) + 0.045,
+            path: [{ x: stairs.foot, z: p.z }, entrance, ...path],
+            origin: p, trail: [p], group: 0, kind, marchSpeed: 0, gateDelay,
+            maxHealth: raiderTypes[kind].health, targetId: target.id, offset: { x: 0, z: 0 },
+          })
+        }
+      }
+      escort(mainCount)
+      if (split) addGroup(1, types.length, angle)
+      escort(types.length)
+    } else {
+      addGroup(0, mainCount, angle)
+      if (split) addGroup(1, types.length, angle + Math.PI)
+      if (party.length < types.length) addGroup(0, types.length, angle + Math.PI / 2)
+    }
     if (party.length === types.length && party.length) {
       this.trolls = party
       this.phase = 'warning'
       this.remaining = warningDuration
-    } else this.remaining = 15
+      party.forEach((t, i) => {
+        if (t.marchSpeed !== undefined) this.setMarchSpeed(t, i)
+      })
+    } else this.remaining = this.peaceDuration = 15
   }
 
   private hit(f: Fighter, victim: Fighter) {
@@ -323,6 +453,7 @@ export class Raids {
         this.damage.clear()
         this.ruins.clear()
         this.battlefield = undefined
+        this.victory = false
         this.phase = 'quiet'
         this.remaining = this.peaceInterval()
         this.returningBoss = undefined
@@ -348,7 +479,8 @@ export class Raids {
     if (this.phase === 'repair') {
       this.advanceHome(w, dt)
       for (const t of this.trolls) {
-        stepAlongPath(this.battlefield ?? w, t, dt * (3.8 + raiderTypes[t.kind].speed))
+        if (t.marchSpeed !== undefined) this.march(this.battlefield ?? w, t, dt)
+        else stepAlongPath(this.battlefield ?? w, t, dt * (3.8 + raiderTypes[t.kind].speed))
       }
       this.trolls = this.trolls.filter((t) => t.path.length)
       // Restore the same fraction of each building's initial damage over the repair phase.
@@ -359,14 +491,18 @@ export class Raids {
         this.damage.clear()
         this.ruins.clear()
         this.battlefield = undefined
+        this.victory = false
         this.phase = 'quiet'
-        this.remaining = this.peaceInterval() + (this.bossDefeated ? bonusPeaceMinutes * 60 : 0)
+        this.remaining = this.peaceInterval(this.bossDefeated)
         this.returningBoss = undefined
         this.bossDefeated = false
       }
       return
     }
     if (this.phase === 'warning') {
+      for (const t of this.trolls) {
+        if (t.marchSpeed !== undefined) this.march(w, t, Math.min(dt, this.remaining + dt))
+      }
       if (this.remaining > 0) return
       this.phase = 'battle'
       this.remaining = battleDuration
@@ -487,6 +623,8 @@ export class Raids {
     const boss = this.boss
     this.bossDefeated = !!boss && !boss.hp
     if (this.remaining <= 0 || this.bossDefeated || !this.trolls.some((t) => t.hp)) {
+      this.victory = this.bossDefeated || !this.trolls.some(t => t.hp)
+      if (this.victory) this.wins++
       if (boss) this.runHome(this.battlefield ?? w, boss)
       this.effects = this.effects.filter((e) => e.kind !== 'orb')
       this.phase = 'repair'

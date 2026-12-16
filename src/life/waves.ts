@@ -17,18 +17,19 @@ const tiers = [
   { buildings: 21, min: 8, max: 12 },
   { buildings: 36, min: 12, max: 18 },
 ]
-export const maxRaidSize = tiers[tiers.length - 1].max
+const maxBonus = 8
+export const maxRaidSize = tiers[tiers.length - 1].max + maxBonus
 
 export function villageSize(w: World) {
   return w.buildings.filter((b) => b.kind !== 'wall').length
 }
 
 // Roll once per warning. Changes to the village affect the next wave only.
-export function planWave(size: number, rand: () => number) {
+export function planWave(size: number, rand: () => number, wins = 0, sizeRoll = rand()) {
   if (!size) return { types: [], split: false }
-  const small = size >= 11 && rand() < 0.18
-  const tier = tiers.filter((t) => t.buildings <= (small ? 1 : size)).at(-1)!
-  const count = tier.min + Math.floor(rand() * (tier.max - tier.min + 1))
+  const tier = tiers.filter((t) => t.buildings <= size).at(-1)!
+  const bonus = Math.min(wins, maxBonus, tier.max)
+  const count = tier.min + bonus + Math.floor(sizeRoll * (tier.max - tier.min + 1))
   const types: RaiderType[] = Array(count).fill('regular')
   if (tier.buildings >= 6) {
     for (let i = 1; i < count; i += 4) types[i] = 'runner'
@@ -36,7 +37,6 @@ export function planWave(size: number, rand: () => number) {
   if (tier.buildings >= 11) {
     for (let i = 3; i < count; i += 5) types[i] = 'brute'
   }
-  // The actual village size determines the leader, even on a small raid.
   if (size >= bossThreshold) types[0] = 'ganondorf'
   if (tier.buildings >= 21 && rand() < 0.25) types[2] = 'chief'
   return { types, split: tier.buildings >= 11 && rand() < 0.3 }

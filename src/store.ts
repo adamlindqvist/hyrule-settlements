@@ -6,12 +6,15 @@ import { clearBuiltCamps } from './world/camps.ts'
 import {
   align,
   freePlot,
-  checkRoad,
+  roadFeedback,
+  planRoad,
+  type StrokePart,
+  type Section,
   roadClearing,
   buildingClearing,
   boatCount,
   berths,
-  checkWall,
+  planWall,
   snapWall,
   wallRuns,
   sameWallStroke,
@@ -34,9 +37,11 @@ import {
 } from './build/planning.ts'
 import { home, initial, SAVE_KEY, target, type Save } from './save.ts'
 
+type DrawnPart = StrokePart & { stroke: number }
+
 type Interaction =
   | { mode: 'explore' }
-  | { mode: 'resize'; width: RoadWidth; problem: string }
+  | { mode: 'resize'; width: RoadWidth; problem: string; blocked?: Section }
   | {
       mode: 'build'
       kind: Model
@@ -55,37 +60,54 @@ type Interaction =
       completed: Point[][]
       draft: World
       draftProblem: string
+      draftParts: DrawnPart[]
+      parts: DrawnPart[]
+      blocked?: Point & { deck?: number | null }
       samples?: Point[]
       pointer?: Point
       problem: string
     }
 type Drawing = Extract<Interaction, { mode: 'road' | 'wall' }>
 
-export function strokes(action: Drawing) {
-  return action.points.length > 1 ? [...action.completed, action.points] : action.completed
+// Keep the full gesture for width changes and undo. Only green pieces
+// participate in snapping, bridge checks and the eventual construction.
+function previewStroke(action: Drawing, points: Point[]): Drawing {
+  const { mode, draft, draftParts, width, draftProblem } = action
+  const result = mode === 'road'
+    ? planRoad(draft, points, width)
+    : planWall(draft, points)
+  const stroke = action.completed.length
+  return {
+    ...action, points, parts: [...draftParts, ...result.parts.map(part => ({ ...part, stroke }))],
+    problem: draftProblem || result.problem,
+    blocked: draftProblem ? action.blocked : result.blocked,
+  }
 }
 
-// Include released strokes in snapping and collision checks without changing the saved world.
 function appendStroke(action: Drawing, points: Point[]): Drawing {
-  const { mode, completed, width, draft } = action
+  const { mode, completed, width, draft, draftParts } = action
   const prefix = `draft-${completed.length}`
-  const problem = action.draftProblem ||
-    (mode === 'wall' ? checkWall(draft, points) : checkRoad(draft, points, width))
+  const preview = points === action.points ? action : previewStroke(action, points)
   const next: Drawing = {
-    mode, width, completed: [...completed, points], points: [], draft, draftProblem: problem, problem,
+    mode, width, completed: [...completed, points], points: [], draft,
+    draftProblem: preview.problem, problem: preview.problem, blocked: preview.blocked,
+    draftParts: preview.parts, parts: preview.parts,
   }
+  const valid = preview.parts.slice(draftParts.length).filter(part => part.valid)
   if (mode === 'wall') {
-    const runs = wallRuns(points).map((run) => ({ ...run, id: `${prefix}-${run.id}` }))
+    const runs = valid.flatMap(part => wallRuns(part.points)).map((run, i) => ({ ...run, id: `${prefix}-${i}` }))
     next.draft = { ...draft, buildings: [...draft.buildings, ...runs] }
   } else {
-    next.draft = { ...draft, roads: [...draft.roads, { kind: 'road', id: prefix, points, width }] }
+    const roads = valid
+      .map((part, i) => ({ kind: 'road' as const, id: `${prefix}-${i}`, points: part.points, width }))
+    next.draft = { ...draft, roads: [...draft.roads, ...roads] }
   }
   return next
 }
 
 function drawing(world: World, mode: Drawing['mode'], completed: Point[][], width?: RoadWidth) {
   return completed.reduce<Drawing>(appendStroke, {
-    mode, width, completed: [], points: [], draft: withPlans(world), draftProblem: '', problem: '',
+    mode, width, completed: [], points: [], parts: [], draftParts: [], draft: withPlans(world), draftProblem: '', problem: '',
   })
 }
 
@@ -101,6 +123,9 @@ type State = {
   action: Interaction
   snap: boolean
   help: boolean
+  raidWins: number
+  raidRoll: number
+  raidStatus: import('./life/raids').RaidStatus | null
   startRaid: (() => boolean) | null
   saveFailed: boolean
   select: (item: Item | null) => void
@@ -197,23 +222,21 @@ export const useGame = create<State>((set, get) => {
       // Rebuild from pointer positions so small movements cannot accumulate angle errors.
       const corners = drag ? strokeCorners(samples) : samples
       let points: Point[] = []
-      let problem = ''
       if (action.mode === 'wall') {
         for (const corner of corners) {
           const target = snap ? snapWall(action.draft, corner, points) : corner
           const last = points.at(-1)
           if (!last || distance(last, target) >= 0.1) points.push(target)
         }
-        problem = checkWall(action.draft, points)
       } else {
         for (const corner of corners) {
           // Only the start should stick to another preview.
           const snapWorld = points.length ? world : action.draft
           const next = extendRoad(action.draft, points, corner, snap, action.width, snapWorld, drag)
-          if (next) ({ points, problem } = next)
+          if (next) points = next.points
         }
       }
-      set({ action: { ...action, samples, pointer: p, points, problem: action.draftProblem || problem } })
+      set({ action: { ...previewStroke(action, points), samples, pointer: p } })
     }
   }
   return {
@@ -237,6 +260,9 @@ export const useGame = create<State>((set, get) => {
     action: explore,
     snap: initial?.snap ?? true,
     help: false,
+    raidWins: initial?.raidWins ?? 0,
+    raidRoll: initial?.raidRoll ?? Math.random(),
+    raidStatus: null,
     startRaid: null,
     saveFailed: false,
     select: (selection) => {
@@ -300,27 +326,34 @@ export const useGame = create<State>((set, get) => {
         const resize = (points: Point[]) => snap ? resizeDoorsteps(world, points, action.width, width) : points
         const updated = drawing(world, 'road', action.completed.map(resize), width)
         const points = resize(action.points)
-        set({ action: { ...updated, samples: action.samples, pointer: action.pointer, points, problem: updated.problem || checkRoad(updated.draft, points, width) } })
+        set({ action: { ...previewStroke(updated, points), samples: action.samples, pointer: action.pointer } })
       } else if (selection?.kind === 'road') {
         set({
           action: width === (selection.width ?? 1)
             ? explore
-            : { mode: 'resize', width, problem: checkRoad(withPlans(world), selection.points, width, selection.id) },
+            : { mode: 'resize', width, ...roadFeedback(withPlans(world), selection.points, width, selection.id) },
         })
       }
     },
     confirm: () => {
       const { world, action, selection } = get()
-      if (action.mode === 'explore' || action.problem) return
+      if (action.mode === 'explore' || (!('parts' in action) && action.problem)) return
       if (action.mode === 'build') {
         const b = action.preview
         if (!b || placementProblem(world, get().gameMode, b)) return
         placeBuilding(b, !!action.moving)
       } else if (action.mode === 'wall') {
         // Publish once, but keep the world before each drag for Undo.
-        commitSteps(strokes(action).map(points => (before: World) => {
+        const groups = new Map<number, Structure[]>()
+        for (const part of action.parts) {
+          if (!part.valid) continue
+          const group = groups.get(part.stroke) ?? []
+          group.push(...wallRuns(part.points))
+          groups.set(part.stroke, group)
+        }
+        commitSteps([...groups.values()].map(group => (before: World) => {
           const strokeId = id()
-          const runs = wallRuns(points).map(wall => ({ ...wall, id: id(), strokeId }))
+          const runs = group.map(wall => ({ ...wall, id: id(), strokeId }))
           const cleared = buildingClearing(before, runs)
           return {
             buildings: [...before.buildings, ...runs],
@@ -330,7 +363,7 @@ export const useGame = create<State>((set, get) => {
       } else {
         const width = action.width ?? 1
         const original = action.mode === 'resize' && selection?.kind === 'road' ? selection : null
-        const paths = 'points' in action ? strokes(action) : original ? [original.points] : []
+        const paths = 'points' in action ? action.parts.filter(part => part.valid).map(part => part.points) : original ? [original.points] : []
         if (!paths.length) return
         const cleared = [...new Set(paths.flatMap(points => roadClearing(world, points, width)))]
         commit({
@@ -416,6 +449,8 @@ export const useGame = create<State>((set, get) => {
       Object.assign(target, home)
       set({
         world: emptyWorld(),
+        raidWins: 0,
+        raidRoll: Math.random(),
         history: [],
         selection: null,
         action: explore,
@@ -471,8 +506,8 @@ export function onConstruction(emit: (building: Structure) => void) {
 let timer: ReturnType<typeof setTimeout> | undefined
 export function flushSave() {
   clearTimeout(timer)
-  const { world, history, snap, gameMode } = useGame.getState()
-  const save: Save = { version: 2, world: snapshot(world), history, camera: target, snap, gameMode }
+  const { world, history, snap, gameMode, raidWins, raidRoll } = useGame.getState()
+  const save: Save = { version: 2, world: snapshot(world), history, camera: target, snap, gameMode, raidWins, raidRoll }
   try {
     // When storage is nearly full, preserve the current village first.
     // The full undo stack stays available in memory for the current session.
@@ -501,7 +536,7 @@ export function scheduleSave() {
 }
 export function connectStorage() {
   const unsub = useGame.subscribe((next, prev) => {
-    if (next.world !== prev.world || next.snap !== prev.snap || next.gameMode !== prev.gameMode) scheduleSave()
+    if (next.raidWins !== prev.raidWins || next.world !== prev.world || next.snap !== prev.snap || next.gameMode !== prev.gameMode) scheduleSave()
   })
   const visibility = () => {
     if (document.hidden) flushSave()

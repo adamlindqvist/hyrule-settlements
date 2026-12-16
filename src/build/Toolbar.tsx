@@ -1,7 +1,8 @@
+import { GameIcon } from '../GameIcon'
 import { reachable, treesOnPlot, withPlans, woodCost } from '../life/forestry'
 import { memo, useMemo, useState } from 'react'
 import { pickBuilding } from '../input'
-import { strokes, useGame } from '../store'
+import { useGame } from '../store'
 import { features, alreadyBuilt, categories, roadWidths, nameOf, hasBridge, itemName, boatCount, berths, type Tool } from './planning'
 import { useThumbnails } from './thumbnails'
 import axeUrl from './axe.svg'
@@ -16,7 +17,7 @@ const paths = {
 }
 function Icon({ type }: { type: keyof typeof paths }) {
   return (
-    <svg viewBox="0 0 30 30" aria-hidden="true">
+    <svg className={'action-' + type} viewBox="0 0 30 30" aria-hidden="true">
       <path d={paths[type]} />
     </svg>
   )
@@ -101,6 +102,16 @@ const Palette = memo(function Palette({ tool }: { tool?: Tool }) {
           )
         })}
       </div>
+      {open && !tool && (
+        <button
+          className="palette-close jewel danger"
+          aria-label="Stäng byggmenyn"
+          aria-controls="build-options"
+          onClick={() => setOpen(false)}
+        >
+          <Icon type="cancel" />
+        </button>
+      )}
     </section>
   )
 })
@@ -149,14 +160,17 @@ export function Toolbar() {
       : s.action.mode === 'road' || s.action.mode === 'wall' ? s.action.mode : undefined,
   )
   const problem = useGame((s) => (s.action.mode !== 'explore' ? s.action.problem : ''))
+  const placementBlocked = useGame(s => 'blocked' in s.action && !!s.action.blocked)
   const ready = useGame((s) =>
-    s.action.mode === 'build' ? !!s.action.preview : 'points' in s.action && strokes(s.action).length > 0,
+    'parts' in s.action ? s.action.parts.some(part => part.valid) :
+      s.action.mode === 'build' && !!s.action.preview,
   )
+  const partial = ready && placementBlocked
   const canUndoStroke = useGame(({ action }) =>
     'points' in action && (action.completed.length > 0 || action.points.length > 0),
   )
   const crossing = useGame(({ action }) =>
-    action.mode === 'road' && strokes(action).some(points => hasBridge(points, action.width)),
+    action.mode === 'road' && action.parts.some(part => part.valid && hasBridge(part.points, action.width)),
   )
   const snap = useGame((s) => s.snap)
   const dragging = useGame((s) => s.action.mode === 'build' && s.action.dragging)
@@ -186,7 +200,7 @@ export function Toolbar() {
     : !mill ? 'Bygg ett sågverk först' : blocked && !priority ? 'Ingen väg från sågverket' : ''
   const clearing = resources && preview && !moving && !problem && treesOnPlot(world, preview).length > 0
   const hint =
-    problem ||
+    (partial && 'Bygg den gröna delen') || problem ||
     (clearing && (mill || preview?.kind === 'sawmill' ? 'Placera ritning · Tomten röjs först' : 'Placera ritning · Kräver sågverk')) ||
     (mode === 'wall'
       ? !ready
@@ -205,6 +219,7 @@ export function Toolbar() {
             : 'Dra byggnaden eller tryck på ✓')
   return (
     <>
+      {placementBlocked && <div id="placement-blocked" aria-hidden="true"><Icon type="cancel" /></div>}
       {failed && (
         <div className="warning" role="alert">
           Det går inte att spara lokalt
@@ -225,7 +240,8 @@ export function Toolbar() {
         Fäst {snap ? 'på' : 'av'}
       </button>
       {tool && (
-        <div className={problem ? 'hint jewel bad' : 'hint jewel'} role="status">
+        <div className={problem && !partial ? 'hint jewel bad' : 'hint jewel'} role="status">
+          {partial ? <Icon type="check" /> : placementBlocked ? <Icon type="cancel" /> : <GameIcon name={moving || mode !== 'build' || !ready ? 'hand' : 'build'} />}
           {hint}
         </div>
       )}
@@ -258,7 +274,7 @@ export function Toolbar() {
               className="jewel accept"
               title="Bekräfta"
               aria-label="Bekräfta"
-              disabled={!ready || !!problem}
+              disabled={!ready || (!!problem && !partial)}
               onClick={confirm}
             >
               <Icon type="check" />
@@ -279,6 +295,7 @@ export function Toolbar() {
       )}
       {selection ? (
         <div className="management jewel" role="group" aria-label="Hantera markerat föremål">
+          {'rotation' in selection && !plan && <GameIcon name="hand" />}
           {selection.kind === 'road' ? <RoadWidths /> : <span>{itemName(selection)}</span>}
           {plan && <strong>{!mill && selection.kind !== 'sawmill' ? 'Väntar på sågverk'
             : blocked ? 'Ingen väg till tomten' : 'Röjning · ' + plan.trees.filter(id => !world.removed.includes(id)).length + ' träd'}</strong>}
@@ -297,7 +314,7 @@ export function Toolbar() {
                 disabled={boatCount(selection) <= 1}
                 onClick={() => setBoats(boatCount(selection) - 1)}
               >
-                −
+                <GameIcon name="boat" />−
               </button>
               <b aria-live="polite">{boatCount(selection)}</b>
               <button
@@ -305,7 +322,7 @@ export function Toolbar() {
                 disabled={boatCount(selection) >= berths(selection)}
                 onClick={() => setBoats(boatCount(selection) + 1)}
               >
-                +
+                <GameIcon name="boat" />+
               </button>
               {boatCount(selection) === 1 ? 'båt' : 'båtar'}
             </span>

@@ -78,7 +78,7 @@ test('bridge confirmation, removal, undo and save restore use one road object', 
   game().choose('road')
   game().position(west)
   game().position(middle)
-  game().confirm()
+  assert.deepEqual(game().action.parts.map(p => p.valid), [true, false])
   assert.equal(game().world.roads.length, 0)
   game().position(east)
   assert.equal(game().action.problem, '')
@@ -99,4 +99,18 @@ test('bridge confirmation, removal, undo and save restore use one road object', 
   assert.deepEqual(restored.points, crossing)
   assert.deepEqual(roadProfile(restored.points), roadProfile(road.points))
   assert.ok(!raw.includes('deck'))
+})
+
+test('confirming an incomplete crossing builds only the road on dry land', () => {
+  const game = useGame.getState
+  game().resetWorld()
+  game().choose('road')
+  game().position(west)
+  game().position(middle)
+  const [land, water] = game().action.parts
+  assert.ok(land.valid && !water.valid)
+  game().confirm()
+  assert.deepEqual(game().world.roads.map(r => r.points), [land.points])
+  assert.ok(!hasBridge(land.points))
+  assert.equal(checkRoad(emptyWorld(), land.points), '')
 })

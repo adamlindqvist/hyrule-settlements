@@ -1,5 +1,5 @@
 import { fallTime, growthTime, loggerTrip } from '../life/forestry'
-import { forestTime, strokes, useGame } from '../store'
+import { forestTime, useGame } from '../store'
 import { camps, campRadius } from './camps'
 import { buildingClearing, features, roadProfile, contains, wallRuns, type World } from '../build/planning'
 import { useShallow } from 'zustand/react/shallow'
@@ -237,8 +237,8 @@ export function Vegetation({ surface }: { surface: LandscapeSurface }) {
   const clearing = useGame(useShallow(({ world, action }) => {
     if (action.mode === 'build' && action.preview && !action.problem)
       return buildingClearing(world, [action.preview])
-    if (action.mode === 'wall' && !action.problem)
-      return buildingClearing(world, strokes(action).flatMap(wallRuns))
+    if (action.mode === 'wall')
+      return buildingClearing(world, action.parts.flatMap(part => part.valid ? wallRuns(part.points) : []))
     return []
   }))
   const trees = useMemo(() => grove(features(world.seed), surface), [world.seed, surface])

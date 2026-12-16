@@ -24,7 +24,7 @@ In resource mode, placing a new building over mature trees reserves the wood and
 
 ## Build a village
 
-The building area spans 200 × 200 world units. A pale dashed line marks its edge on land and water while the build menu or a tool is open. Keep the entire footprint of a building, wall or road inside the line.
+The building area spans 200 × 200 world units. A gold and orange line marks its edge on land and water while the build menu or a tool is open. The ground outside is shaded red. When drawing a road, a red cross marks the first change between green and red. Confirm to build all green stretches in one undoable step. Red stretches are skipped, including incomplete crossings. Widening an existing road still requires the whole road to fit. Keep the entire footprint of a building, wall or road inside the line.
 
 Choose **Bostäder**, **Byliv**, **Resurser**, **Vägar & hamn** or **Försvar** in the bottom toolbar. Tap the map, tap the same category again or press Escape to close it. Panning keeps it open. The toolbar fades out while you drag a building and returns to the same category after you release it.
 
@@ -38,7 +38,7 @@ Overlapping dirt roads share a continuous surface. Turn **Fäst** off to paint s
 
 ## Walls, watchtowers and gates
 
-Choose **Försvar → Mur** and drag to paint the wall. Corners follow your stroke. With snapping on, finish near the starting point to close the perimeter. Drag again to continue from the last endpoint or undo one stroke at a time. After confirmation, Undo still reverses one drag at a time. Tap a section to highlight the entire stroke. **Riv muren** removes the highlighted wall in one step, leaving gates and towers in place. Moving and rotating still affect the individual section.
+Choose **Försvar → Mur** and drag to paint the wall. Corners follow your stroke. Confirm to build only green stretches. Red sections over roads, buildings, water or the edge of the field are skipped, and fully blocked strokes have no effect on undo history. With snapping on, finish near the starting point to close the perimeter. Drag again to continue from the last endpoint or undo one stroke at a time. After confirmation, Undo still reverses one drag at a time. Tap a section to highlight the entire stroke. **Riv muren** removes the highlighted wall in one step, leaving gates and towers in place. Moving and rotating still affect the individual section.
 
 With **Fäst på**, drag **Vakttorn** to a wall or corner, or **Port** to a straight section of wall or a dirt road. Release to cut the opening. Undo restores the previous wall. Each tower automatically gets one archer, even without barracks. The archer walks around the platform and pauses at each corner to scan the surroundings. The oak doors swing open automatically for approaching villagers and animals from either side. They close after the last one passes. Draw **Grusväg** through the arch from a nearby house to guide residents through the gate.
 
@@ -48,7 +48,7 @@ With **Fäst på**, drag **Vakttorn** to a wall or corner, or **Port** to a stra
 
 Choose **Link** or **Zelda** in the building menu to place their home. Each can be built once per village. A checkmark shows which homes you have built. Move or rotate them like other houses. Demolishing one removes its resident and makes the home available again.
 
-Link patrols from his green-roofed cottage. He responds to raids from farther away than the knights and has twice their health and damage. Zelda waters the four flower beds by her lavender-roofed house and takes walks between visits to the garden. When the warning bell sounds, she heads home and stays inside until the village is safe.
+Link patrols from his green-roofed cottage. He responds to raids from farther away than the knights and has twice their health and damage. Zelda waters the four flower beds by her lavender-roofed house and takes walks between visits to the garden. When the raid warning appears, she heads home and stays inside until the village is safe.
 
 [View Link and Zelda outside their homes](docs/heroes.png)
 
@@ -94,11 +94,11 @@ Open **Spelkontroller → Visa Ganondorfs borg** to visit the western cliff. Zoo
 
 [View Ganondorf with his guards](docs/ganondorf.png) · [See the fortress and desert](docs/gerudo.png)
 
-From 12 buildings, Ganondorf personally leads every raid, including small parties. His fortress pulses red during the ten-second warning and his portrait appears in the banner. He fires dark energy orbs at defenders and buildings from a distance. Defeat him and he runs back through the pass and up the fortress stairs, the remaining trolls retreat and the next automatic raid is delayed by five extra minutes (10–15 minutes of peace after repairs). A timeout gives the usual 5–10 minutes. To try the encounter directly, use **Spelkontroller → Föräldrameny → Starta Ganondorfs anfall** once the village reaches 12 buildings.
+From 12 buildings, Ganondorf leads his escort down the fortress stairs during the warning. They hurry through the pass, then slow down for battle. His fortress pulses red during the ten-second warning and his portrait appears in the banner. He fires dark energy orbs at defenders and buildings from a distance. Defeat him and he runs back through the pass and up the fortress stairs, the remaining trolls retreat and the next automatic raid is delayed by five extra minutes (10–15 minutes of peace after repairs). A timeout gives the usual 5–10 minutes.
 
 ## Troll raids
 
-Once the village has a building, trolls approach after a random five to ten minutes of play. Roads and wall segments do not count toward village size. A bell sounds after audio has been enabled by a tap or keypress. The banner counts down ten seconds and shows the number of trolls. Each group has a direction arrow and a gold marker above its leader.
+Once the village has a building, trolls approach after a random five to ten minutes of play. Roads and wall segments do not count toward village size. The banner counts down ten seconds and shows the number of trolls. Each group has a direction arrow and a gold marker above its leader.
 
 | Buildings | Usual party size | New arrivals |
 | --- | --- | --- |
@@ -109,7 +109,9 @@ Once the village has a building, trolls approach after a random five to ten minu
 | 21–35 | 8–12 | A purple chief can join Ganondorf |
 | 36+ | 12–18 | Larger parties |
 
-From 11 buildings, 18% of rolls bring a small party of two or three. Ganondorf takes the place of one green troll from 12 buildings. Of the remaining raids, 30% attempt to approach from two sides if terrain permits. From 21 buildings, a quarter of full-sized raids include a chief. The group is set when the warning begins. Time spent playing does not increase difficulty. Manual raids in **Spelkontroller → Föräldrameny** use the same rules as automatic raids.
+Press **Anfall nu!** beside the countdown to skip the wait. Automatic and manual raids use the same rules. Each village keeps its base roll across saves. Each victory adds one troll to that roll, capped at eight extra trolls or the tier’s maximum base size, whichever is smaller. Defeating all enemies or Ganondorf counts as a win. Timeouts leave the level unchanged. Wins are saved independently of building undo and cleared on world reset.
+
+From 11 buildings, 30% of raids attempt to approach from two sides if terrain permits. Ganondorf replaces one green troll from 12 buildings. From 21 buildings, a quarter of raids include a chief. The group is set when the warning begins.
 
 Knights respond automatically and archers defend from their towers. Walls and gates intercept trolls and take less damage per hit. Red and green bars show remaining health. Defeated characters disappear in a puff of smoke. When a structure collapses, trolls can cross the rubble and attack the next building. The battle clock starts after the warning and counts down from three minutes. Defeating all trolls ends the battle early. When time runs out, survivors stop attacking and run back to the forest.
 
@@ -140,7 +142,7 @@ Two-finger camera gestures remain available during construction. Outside road an
 
 The game mode, wood, forestry jobs, blueprints, confirmed changes, the last 24 edits, world seed, snapping preference and camera are saved in this browser's localStorage under `hyrule-settlements`. Reopen the same URL on the same device to continue. Different devices, browsers, hostnames and ports have independent saves. A warning appears if storage fails. Changes to a preview remain temporary.
 
-**Spelkontroller → Föräldrameny → Återställ världen** asks for confirmation before removing the settlement and undo history. This also restores removed natural objects and the original camera.
+**Spelkontroller → Föräldrameny → Återställ världen** asks for confirmation before removing the settlement, raid progress and undo history. This also restores removed natural objects and the original camera.
 
 ## Project layout
 

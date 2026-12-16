@@ -22,9 +22,11 @@ test('changing width while drawing keeps the route and rechecks the whole previe
   game().finishStroke()
   game().setRoadWidth(2)
   assert.match(game().action.problem, /byggnad/)
-  game().confirm()
-  assert.equal(game().world.roads.length, 0)
+  assert.ok(game().action.blocked.x > -7 && game().action.blocked.x < cottage.x)
+  assert.deepEqual(game().action.parts.map(p => p.valid), [true, false, true])
+  assert.equal(game().action.draft.roads.length, 2)
   game().setRoadWidth(0.6)
+  assert.deepEqual(game().action.parts, [{ points: line, valid: true, stroke: 0 }])
   game().position({ x: 1, z: -6 })
   game().position({ x: 2, z: -6 })
   game().finishStroke()
@@ -41,6 +43,7 @@ test('a building blocks widening from both directions without changing saved roa
   game().select(road)
   game().setRoadWidth(2)
   assert.match(game().action.problem, /byggnad/)
+  assert.ok(game().action.blocked.x > -7 && game().action.blocked.x < cottage.x)
   game().confirm()
   assert.equal(game().world, world)
   game().setRoadWidth(1)
@@ -114,4 +117,97 @@ test('saves support a mix of old roads, new widths and undo history', (t) => {
   save.world.roads[0].width = -1
   raw = JSON.stringify(save)
   assert.equal(readSave(), undefined)
+})
+
+test('the first colour change follows road width and survives later strokes until undo', () => {
+  game().toggleSnap()
+  game().choose('road')
+  const nearEdge = [{ x: 90, z: 0 }, { x: 99.3, z: 0 }]
+  for (const p of nearEdge) game().position(p)
+  assert.equal(game().action.blocked, undefined)
+  game().setRoadWidth(2)
+  const hit = game().action.blocked
+  assert.equal(game().action.problem, 'Utanför byggområdet')
+  assert.ok(hit.x + hit.radius <= 100 && hit.x + hit.radius > 99.75)
+  assert.equal(hit.x, game().action.parts[0].points.at(-1).x)
+  game().finishStroke()
+  for (const p of line) game().position(p)
+  game().finishStroke()
+  assert.deepEqual(game().action.blocked, hit)
+  game().undo()
+  assert.deepEqual(game().action.blocked, hit)
+  game().setRoadWidth(0.6)
+  assert.equal(game().action.blocked, undefined)
+  assert.equal(game().action.problem, '')
+  game().undo()
+  assert.equal(game().action.blocked, undefined)
+})
+
+test('the marker sits at the dry landing of an incomplete bridge and clears on reaching dry land', () => {
+  game().toggleSnap()
+  game().choose('road')
+  game().position({ x: 9, z: -6 })
+  game().position({ x: 18, z: -6 })
+  assert.equal(game().action.problem, 'Fortsätt till fast mark')
+  assert.equal(game().action.blocked.x, game().action.parts[0].points.at(-1).x)
+  assert.ok(game().action.blocked.x > 9 && game().action.blocked.x < 18)
+  game().position({ x: 25, z: -6 })
+  assert.equal(game().action.problem, '')
+  assert.equal(game().action.blocked, undefined)
+})
+
+test('confirmation builds both green stretches around a cottage and undoes them together', () => {
+  const w = { ...emptyWorld(), buildings: [cottage] }
+  useGame.setState({ world: w })
+  game().toggleSnap()
+  game().choose('road')
+  for (const p of line) game().position(p)
+  game().setRoadWidth(2)
+  const [left, gap, right] = game().action.parts
+  assert.ok(left.valid && !gap.valid && right.valid)
+  assert.equal(left.points.at(-1).x, gap.points[0].x)
+  assert.equal(right.points[0].x, gap.points.at(-1).x)
+  game().finishStroke()
+  game().confirm()
+  assert.deepEqual(game().world.roads.map(r => r.points), [left.points, right.points])
+  for (const r of game().world.roads) assert.equal(checkRoad(w, r.points, r.width), '')
+  assert.equal(game().history.length, 1)
+  game().undo()
+  assert.deepEqual(game().world.roads, [])
+  assert.deepEqual(game().world.removed, [])
+})
+
+test('an entirely blocked stroke cannot build, but does not prevent a later valid road', () => {
+  game().toggleSnap()
+  game().choose('road')
+  game().position({ x: 104, z: 0 })
+  game().position({ x: 115, z: 0 })
+  game().finishStroke()
+  game().confirm()
+  assert.equal(game().action.mode, 'road')
+  assert.equal(game().history.length, 0)
+  assert.equal(game().action.draft.roads.length, 0)
+  for (const p of line) game().position(p)
+  game().confirm()
+  assert.deepEqual(game().world.roads.map(r => r.points), [line])
+})
+
+test('a road starting outside the map keeps its playable end, also after loading', () => {
+  game().toggleSnap()
+  game().choose('road')
+  game().position({ x: 112, z: 0 })
+  game().position({ x: 87, z: 0 })
+  assert.deepEqual(game().action.parts.map(part => part.valid), [false, true])
+  const kept = game().action.parts[1].points
+  game().confirm()
+  assert.deepEqual(game().world.roads.map(r => r.points), [kept])
+  assert.equal(checkRoad(emptyWorld(), kept), '')
+  let raw
+  globalThis.window = { localStorage: { setItem: (_, value) => { raw = value }, getItem: () => raw } }
+  try {
+    flushSave()
+    assert.deepEqual(readSave().world.roads[0].points, kept)
+  } finally {
+    delete globalThis.window
+  }
 })

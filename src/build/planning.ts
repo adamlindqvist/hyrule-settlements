@@ -321,6 +321,9 @@ function checkPier(w: World, b: Structure) {
   return ''
 }
 
+const steepTerrain = 'Marken lutar för mycket'
+const wallSpan = 1.5
+
 function inspectTerrain(b: Structure) {
   const { top, bottom, wet, outside } = footing(b)
   if (outside) return 'Utanför byggområdet'
@@ -332,15 +335,15 @@ function inspectTerrain(b: Structure) {
   } else if (wet) return 'Välj fast mark'
   if (b.kind === 'wall') {
     const width = footprint(b).width
-    const n = Math.ceil(width / 1.5)
+    const n = Math.ceil(width / wallSpan)
     const length = width / n
     for (let i = 0; i < n; i++) {
       const center = transform(b, b.rotation, (i + 0.5 - n / 2) * length, 0)
       const span = footing({ ...b, ...center, length })
-      if (span.top - span.bottom > catalog.wall.relief) return 'Marken lutar för mycket'
+      if (span.top - span.bottom > catalog.wall.relief) return steepTerrain
     }
   } else if (top - Math.max(bottom, b.kind === 'harbor' ? 0 : -Infinity) > catalog[b.kind].relief)
-    return 'Marken lutar för mycket'
+    return steepTerrain
   return ''
 }
 
@@ -372,24 +375,79 @@ export function inspect(w: World, b: Structure) {
 }
 
 export function checkRoad(w: World, points: Point[], width?: RoadWidth, replacing?: string) {
-  if (!points.length) return ''
-  const first = points[0],
-    last = points.at(-1)!
+  return roadFeedback(w, points, width, replacing).problem
+}
+
+// Keep the marker and the reason for rejecting the road on the same cross-section.
+export function roadFeedback(w: World, points: Point[], width?: RoadWidth, replacing?: string):
+  { problem: string; blocked?: Section } {
+  const sections = roadProfile(points, width)
+  if (!sections.length) return { problem: '' }
+  const first = sections[0], last = sections.at(-1)!
   const minBank = bankClearance(width)
-  if (bank(first.x, first.z) < minBank) return replacing ? 'Vägen behöver mer plats på land' : 'Börja på fast mark'
-  if (bank(last.x, last.z) < minBank) return replacing ? 'Vägen behöver mer plats på land' : 'Fortsätt till fast mark'
+  if (bank(first.x, first.z) < minBank)
+    return { problem: replacing ? 'Vägen behöver mer plats på land' : 'Börja på fast mark', blocked: first }
+  if (bank(last.x, last.z) < minBank)
+    return { problem: replacing ? 'Vägen behöver mer plats på land' : 'Fortsätt till fast mark', blocked: last }
   // An existing bridge can expand into its own footprint.
   const others = replacing ? { ...w, roads: w.roads.filter((r) => r.id !== replacing) } : w
-  for (const p of roadProfile(points, width)) {
-    if (Math.max(Math.abs(p.x), Math.abs(p.z)) + p.radius > LIMIT) return 'Utanför byggområdet'
-    if (w.buildings.some((b) => blocksRoad(b, p)))
-      return replacing ? 'En byggnad är i vägen' : 'Dra vägen runt byggnaden'
-    if (p.deck !== null && bridgeSections(others).some((q) => distance(p, q) < p.radius + q.radius))
-      return 'En annan bro är i vägen'
-    if (p.deck !== null && piers(w).some((q) => distance(p, q) < p.radius + 1.3))
-      return 'En brygga är i vägen'
+  for (const p of sections) {
+    const problem = roadObstacle(others, p, !!replacing)
+    if (problem) return { problem, blocked: p }
   }
+  return { problem: '' }
+}
+
+function roadObstacle(w: World, p: Section, replacing = false) {
+  if (Math.max(Math.abs(p.x), Math.abs(p.z)) + p.radius > LIMIT) return 'Utanför byggområdet'
+  if (w.buildings.some((b) => blocksRoad(b, p)))
+    return replacing ? 'En byggnad är i vägen' : 'Dra vägen runt byggnaden'
+  if (p.deck !== null && bridgeSections(w).some((q) => distance(p, q) < p.radius + q.radius))
+    return 'En annan bro är i vägen'
+  if (p.deck !== null && piers(w).some((q) => distance(p, q) < p.radius + 1.3))
+    return 'En brygga är i vägen'
   return ''
+}
+
+export type StrokePart = { points: Point[]; valid: boolean }
+
+// Cut the sampled curve, not the original control polygon. A bridge needs
+// two dry landings, so a failed crossing stays red across the whole span.
+export function planRoad(w: World, points: Point[], width?: RoadWidth) {
+  const feedback = roadFeedback(w, points, width)
+  const parts: StrokePart[] = []
+  if (points.length < 2) return { ...feedback, parts }
+  if (!feedback.problem) return { ...feedback, parts: [{ points, valid: true }] }
+
+  const sections = roadProfile(points, width)
+  const blocked = sections.map(p => !!roadObstacle(w, p))
+  const wet = (p: Point) => bank(p.x, p.z) < bankClearance(width)
+  for (let i = 0; i < sections.length; i++) {
+    if (sections[i].deck === null) continue
+    const start = i
+    while (i + 1 < sections.length && sections[i + 1].deck !== null) i++
+    if (wet(sections[start]) || wet(sections[i]) || blocked.slice(start, i + 1).some(Boolean)) {
+      for (let j = start; j <= i; j++) if (wet(sections[j])) blocked[j] = true
+    }
+  }
+
+  // Every edge needs two usable ends. Share a point at a colour change
+  // so the preview has no gaps, but never save the red connecting stretch.
+  let start = 0
+  let transition: Section | undefined
+  for (let end = 1; end < sections.length; end++) {
+    const valid = !blocked[end - 1] && !blocked[end]
+    if (end + 1 < sections.length && valid === (!blocked[end] && !blocked[end + 1])) continue
+    // A clipped straight road still only needs its two endpoints in the save.
+    const samples = points.length === 2 ? [sections[start], sections[end]] : sections.slice(start, end + 1)
+    const run = samples.map(({ x, z }) => ({ x, z }))
+    // Recheck the new spline, including its new endpoints, before offering it.
+    const buildable = valid && !checkRoad(w, run, width)
+    if (parts.length && parts.at(-1)!.valid !== buildable) transition ??= sections[start]
+    parts.push({ points: run, valid: buildable })
+    start = end
+  }
+  return { ...feedback, blocked: transition ?? feedback.blocked, parts }
 }
 
 // Trees and boulders along a new road are cleared when it is built.
@@ -862,14 +920,72 @@ function joined(a: Structure, b: Structure): boolean {
   return false
 }
 
+const minWallLength = 0.7
+
+function wallProblem(w: World, wall: Structure, previous: Structure[]) {
+  const problem = inspect(w, wall)
+  if (problem) return problem
+  if (previous.some(run => overlap(wall, run) && !joined(wall, run))) return 'Muren korsar sig själv'
+  return ''
+}
+
 export function checkWall(w: World, points: Point[]) {
   const runs = wallRuns(points)
-  for (const [i, b] of runs.entries()) {
-    if (b.length! < 0.7) return 'Gör muren lite längre'
-    const problem = inspect(w, b)
+  for (const [i, wall] of runs.entries()) {
+    if (wall.length! < minWallLength) return 'Gör muren lite längre'
+    const problem = wallProblem(w, wall, runs.slice(0, i))
     if (problem) return problem
-    for (let j = 0; j < i; j++)
-      if (overlap(b, runs[j]) && !joined(b, runs[j])) return 'Muren korsar sig själv'
   }
   return ''
+}
+
+export function planWall(w: World, points: Point[]) {
+  const parts: StrokePart[] = []
+  const accepted: Structure[] = []
+  let problem = ''
+  let blocked: Point | undefined
+
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1], b = points[i]
+    const id = 'preview-' + i
+    const spans: StrokePart[] = []
+    // Subdivide only obstructed spans. Merge neighbours on the same straight
+    // run so long walls still accept gates and towers across the split points.
+    function scan(from: Point, to: Point) {
+      const wall = wallBetween(from, to, id)
+      const issue = wallProblem(w, wall, accepted)
+      const resolution = issue === steepTerrain ? wallSpan : 0.12
+      const beyond = Math.min(from.x, to.x) >= LIMIT || Math.max(from.x, to.x) <= -LIMIT ||
+        Math.min(from.z, to.z) >= LIMIT || Math.max(from.z, to.z) <= -LIMIT
+      if (issue && !beyond && wall.length! > resolution) {
+        const mid = { x: wall.x, z: wall.z }
+        scan(from, mid)
+        scan(mid, to)
+        return
+      }
+      const last = spans.at(-1)
+      if (last && last.valid === !issue) last.points[1] = to
+      else spans.push({ points: [from, to], valid: !issue })
+      if (issue) problem ||= issue
+    }
+    scan(a, b)
+    for (const span of spans) {
+      const [from, to] = span.points
+      const wall = wallBetween(from, to, id)
+      if (span.valid) {
+        // Check the final footprint, including slope sampling and minimum length.
+        const issue = wall.length! < minWallLength ? 'Gör muren lite längre' :
+          spans.length > 1 && wallProblem(w, wall, accepted)
+        if (issue) {
+          problem ||= issue
+          span.valid = false
+        } else accepted.push(wall)
+      }
+      const last = parts.at(-1)
+      if (last && last.valid !== span.valid) blocked ??= from
+      parts.push(span)
+    }
+  }
+  if (problem && !blocked) blocked = points[0]
+  return { parts, problem, blocked }
 }

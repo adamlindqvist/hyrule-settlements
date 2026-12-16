@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { BufferGeometry, Color, Float32BufferAttribute, Mesh, Group } from 'three'
+import { BufferGeometry, Color, Float32BufferAttribute, Mesh, Group, MeshLambertMaterial, ShaderMaterial, Vector3 } from 'three'
 import { channel, bank, desert, height, random, smooth, SEA } from './field'
+import type { Raids } from '../life/raids'
+import { bloodMoonIntensity } from './bloodMoon'
 import { Batch } from './geometry'
 
 function ground() {
@@ -141,7 +143,17 @@ export function Water() {
     </group>
   )
 }
-export function Sky() {
+const cloudDay = new Color('#bddaff'), cloudNight = new Color('#922c49')
+const glowDay = new Color('#91bdf7'), glowNight = new Color('#56142a')
+
+export function Sky({ raids }: { raids: Raids }) {
+  const material = useRef<MeshLambertMaterial>(null!)
+  const sky = useRef<ShaderMaterial>(null!)
+  const initialUniforms = useMemo(() => ({
+    blood: { value: 0 },
+    moon: { value: new Vector3() },
+  }), [])
+  const bearing = useRef(0)
   const clouds = useMemo(() => {
     const b = new Batch(),
       rand = random(7612)
@@ -172,7 +184,20 @@ export function Sky() {
   }, [])
   useEffect(() => () => clouds.dispose(), [clouds])
   const ref = useRef<Group>(null!)
-  useFrame((_, dt) => {
+  useFrame(({ camera, size }, dt) => {
+    const uniforms = sky.current.uniforms
+    const t = bloodMoonIntensity(raids)
+    // Choose a spot in view at the warning, then anchor it to the world as the camera turns.
+    if (!uniforms.blood.value && t) {
+      bearing.current = camera.rotation.y - Math.min(0.39, 0.26 * size.width / size.height)
+    }
+    uniforms.blood.value = t
+    if (t) {
+      const rise = raids.phase === 'warning' ? t : 1
+      uniforms.moon.value.set(-Math.sin(bearing.current), -0.07 + 0.211 * rise, -Math.cos(bearing.current)).normalize()
+    }
+    material.current.color.lerpColors(cloudDay, cloudNight, t)
+    material.current.emissive.lerpColors(glowDay, glowNight, t)
     ref.current.rotation.y += dt * 0.0017
   })
   return (
@@ -180,15 +205,35 @@ export function Sky() {
       <mesh scale={510}>
         <sphereGeometry args={[1, 40, 28]} />
         <shaderMaterial
+          ref={sky}
+          uniforms={initialUniforms}
           side={1}
           depthWrite={false}
           vertexShader={`varying vec3 dir;
           void main(){dir=position;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position*510.,1.);}`}
           fragmentShader={`varying vec3 dir;
+          uniform float blood;
+          uniform vec3 moon;
           void main(){
-            float y=normalize(dir).y;
+            vec3 ray=normalize(dir);
+            float y=ray.y;
             vec3 c=mix(vec3(.74,.936,1.),vec3(.31,.749,1.),smoothstep(-.075,.115,y));
             c=mix(c,vec3(.15,.43,.96),smoothstep(.05,.26,y));
+            if (blood > 0.) {
+              vec3 sky=mix(vec3(1.,.34,.19),vec3(.69,.045,.12),smoothstep(-.04,.18,y));
+              sky=mix(sky,vec3(.155,.025,.115),smoothstep(.12,.48,y));
+              vec3 p=(ray-moon)/.058;
+              float r=length(p);
+              sky+=vec3(.32,.095,.035)*exp(-1.35*abs(r-1.));
+              if (r<1.04) {
+                // Soft patches and a bright rim on the lunar disc.
+                float patches=sin(7.*p.x+sin(11.*p.y))*sin(8.*p.y+sin(14.*p.x));
+                vec3 disc=vec3(1.,.19,.075)+vec3(0.,.08,.04)*patches;
+                disc=mix(disc,vec3(1.,.78,.44),pow(min(r,1.),5.));
+                sky=mix(sky,disc,1.-smoothstep(.98,1.02,r));
+              }
+              c=mix(c,sky,blood);
+            }
             gl_FragColor=vec4(c,1.);
           }`}
         />
@@ -196,6 +241,7 @@ export function Sky() {
       <group ref={ref} rotation-y={0.25}>
         <mesh geometry={clouds}>
           <meshLambertMaterial
+            ref={material}
             fog={false}
             color="#bddaff"
             emissive="#91bdf7"

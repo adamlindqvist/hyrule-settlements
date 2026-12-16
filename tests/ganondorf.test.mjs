@@ -13,6 +13,8 @@ import {
   fortressPeaks,
   height,
   lookout,
+  stairs,
+  stairHeight,
   desert,
   LIMIT,
 } from '../src/world/field.ts'
@@ -106,15 +108,15 @@ test('Ganondorf attacks Link at range and escapes when beaten, granting extra pe
   advance(0.6)
   assert.ok(raids.defenders.get('hero').hp < 1)
   boss.hp = 0.001
-  for (let i = 0; i < 100 && !raids.flight; i++) advance(0.05)
+  for (let i = 0; i < 100 && !raids.returningBoss; i++) advance(0.05)
   assert.equal(raids.phase, 'repair')
   assert.equal(raids.bossDefeated, true)
-  assert.equal(raids.flight.x, boss.x)
+  assert.equal(raids.returningBoss.x, boss.x)
   assert.equal(raids.boss, undefined)
   assert.ok(raids.trolls.length && raids.trolls.every((t) => t.path.length))
   advance(repairDuration + 0.1)
   assert.equal(raids.phase, 'quiet')
-  assert.equal(raids.flight, undefined)
+  assert.equal(raids.returningBoss, undefined)
   assert.equal(raids.remaining > 749 && raids.remaining <= 750, true)
   assert.deepEqual(w, original)
 })
@@ -124,10 +126,35 @@ test('timing out sends Ganondorf home without granting a victory bonus', () => {
   advance(11)
   raids.remaining = 0.01
   advance(0.1)
-  assert.ok(raids.flight)
+  assert.ok(raids.returningBoss)
   assert.equal(raids.bossDefeated, false)
   advance(repairDuration)
   assert.ok(raids.remaining > 449 && raids.remaining <= 450)
+})
+
+test('Ganondorf runs continuously across the ground and up the stairs to the lookout', () => {
+  const { raids, advance } = battle(village())
+  advance(11)
+  raids.remaining = 0.01
+  advance(0.05)
+  const runner = raids.returningBoss
+  let climbed = false
+  for (let i = 0; i < repairDuration * 20 && raids.returningBoss; i++) {
+    const { x, z, stride } = runner
+    advance(0.05)
+    assert.ok(runner.walking && runner.stride > stride)
+    assert.ok(Math.hypot(runner.x - x, runner.z - z) <= runner.speed * 0.05 + 1e-8)
+    if (runner.x <= stairs.foot) {
+      climbed = true
+      assert.equal(runner.z, lookout.z)
+      assert.equal(runner.y, stairHeight(runner.x) + 0.045)
+    } else {
+      assert.equal(runner.y, height(runner.x, runner.z) + 0.035)
+    }
+  }
+  assert.ok(climbed)
+  assert.ok(Math.hypot(runner.x - lookout.x, runner.y - lookout.y, runner.z - lookout.z) < 1e-8)
+  assert.equal(raids.returningBoss, undefined)
 })
 
 test('the fortress terrace stays clear of the desert dunes', () => {

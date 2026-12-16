@@ -80,7 +80,7 @@ Open **Spelkontroller → Visa Ganondorfs borg** to visit the western cliff. Zoo
 
 [View Ganondorf with his guards](docs/ganondorf.png) · [See the fortress and desert](docs/gerudo.png)
 
-From 12 buildings, Ganondorf personally leads every raid, including small parties. His fortress pulses red during the ten-second warning and his portrait appears in the banner. He fires dark energy orbs at defenders and buildings from a distance. Defeat him and he flies back to the fortress, the remaining trolls retreat and the next automatic raid is delayed by five extra minutes (10–15 minutes of peace after repairs). A timeout gives the usual 5–10 minutes. To try the encounter directly, use **Spelkontroller → Föräldrameny → Starta Ganondorfs anfall** once the village reaches 12 buildings.
+From 12 buildings, Ganondorf personally leads every raid, including small parties. His fortress pulses red during the ten-second warning and his portrait appears in the banner. He fires dark energy orbs at defenders and buildings from a distance. Defeat him and he runs back through the pass and up the fortress stairs, the remaining trolls retreat and the next automatic raid is delayed by five extra minutes (10–15 minutes of peace after repairs). A timeout gives the usual 5–10 minutes. To try the encounter directly, use **Spelkontroller → Föräldrameny → Starta Ganondorfs anfall** once the village reaches 12 buildings.
 
 ## Troll raids
 

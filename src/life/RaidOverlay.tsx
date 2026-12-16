@@ -5,7 +5,7 @@ import { useGame } from '../store'
 import { roof } from '../view'
 import { height } from '../world/field'
 import { raiderTypes } from './waves'
-import { bonusPeaceMinutes, flightDuration, orbDuration, repairDuration, type Raids } from './raids'
+import { bonusPeaceMinutes, orbDuration, repairDuration, type Raids } from './raids'
 
 function ring(audio: AudioContext) {
   for (const delay of [0, 0.62, 1.24]) {
@@ -72,7 +72,7 @@ export function RaidOverlay({ raids }: { raids: Raids }) {
       updateRaidControl(raids)
       last.current = phase
     }
-    const escaping = raids.bossDefeated && remaining > repairDuration - flightDuration
+    const escaping = raids.bossDefeated && !!raids.returningBoss
     const hidden = phase === 'quiet' ||
       (phase === 'repair' && !escaping && !damage.size && remaining < repairDuration - 4)
     const display = hidden ? 'none' : 'block'

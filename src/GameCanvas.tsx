@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
-import { DirectionalLight } from 'three'
+import { Color, DirectionalLight, Fog, HemisphereLight, PCFShadowMap } from 'three'
+import { bloodMoonIntensity } from './world/bloodMoon'
 import { Settlement } from './build/Settlement'
 import { VillageLife } from './life/VillageLife'
 import { Raids } from './life/raids'
@@ -8,7 +9,6 @@ import { ForestLife } from './life/ForestLife'
 import { useGame } from './store'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { AdaptiveDpr } from '@react-three/drei'
-import { PCFShadowMap } from 'three'
 import { CameraController } from './CameraController'
 import { Terrain, Water, Sky } from './world/Terrain'
 import { Fortress } from './world/Fortress'
@@ -16,10 +16,20 @@ import { Ganondorf } from './life/Ganondorf'
 import { Landmarks } from './world/Landmarks'
 import { Vegetation } from './world/Vegetation'
 
+const daylight = new Color('#fff4d6'), moonlight = new Color('#ff926e')
+const blueHaze = new Color('#78bff3'), redHaze = new Color('#db4946')
+const skylight = new Color('#fffefa'), dusk = new Color('#ffadbb')
+
 function Lighting({ raids }: { raids: Raids }) {
   const sun = useRef<DirectionalLight>(null!)
+  const ambient = useRef<HemisphereLight>(null!)
+  const fog = useRef<Fog>(null!)
   const wasAnimating = useRef(false)
   useFrame(() => {
+    const t = bloodMoonIntensity(raids)
+    fog.current.color.lerpColors(blueHaze, redHaze, t)
+    ambient.current.color.lerpColors(skylight, dusk, t)
+    sun.current.color.lerpColors(daylight, moonlight, t)
     // The shadow map is cached. Refresh through the final frame of a collapse or rebuild.
     let animating = false
     for (const id of raids.damage.keys()) {
@@ -39,7 +49,7 @@ function Lighting({ raids }: { raids: Raids }) {
   }, [world, moving])
   return (
     <>
-      <hemisphereLight args={['#fffefa', '#a5bada', 1.45]} />
+      <hemisphereLight ref={ambient} args={['#fffefa', '#a5bada', 1.45]} />
       <directionalLight
         ref={sun}
         position={[76, 92, 40]}
@@ -58,7 +68,7 @@ function Lighting({ raids }: { raids: Raids }) {
         shadow-autoUpdate={false}
         shadow-needsUpdate={true}
       />
-      <fog attach="fog" args={['#78bff3', 4, 236]} />
+      <fog ref={fog} attach="fog" args={['#78bff3', 4, 236]} />
     </>
   )
 }
@@ -75,7 +85,7 @@ export function GameCanvas() {
     >
       <CameraController />
       <Lighting raids={raids} />
-      <Sky />
+      <Sky raids={raids} />
       <Terrain />
       <Water />
       <Landmarks />

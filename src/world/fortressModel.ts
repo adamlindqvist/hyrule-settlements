@@ -1,4 +1,4 @@
-import { fortress, fortressPeaks, random } from './field.ts'
+import { fortress, fortressPeaks, random, stairs, stairHeight } from './field.ts'
 import { Batch, outer, tau, type Point } from './geometry.ts'
 
 const basalt = '#30293b'
@@ -28,6 +28,15 @@ export function fortressModel() {
   b.column(0, -1.02, 0, 11.5, 12, 0.7, 16, basalt)
   b.column(0, -0.32, 0, 12, 12, 0.3, 16, trim)
   b.column(0, -0.02, 0, 11.82, 11.82, 0.02, 16, stone)
+  // The eastern staircase connects the desert pass to the terrace.
+  const depth = (stairs.foot - stairs.top) / stairs.count
+  for (let i = 0; i < stairs.count; i++) {
+    const x = stairs.foot - (i + 0.5) * depth
+    const z = x - fortress.x
+    const h = stairHeight(x - depth / 2)
+    b.box(0, h / 2 - base, z, 3.8, h, depth, i % 2 ? stone : basalt)
+    for (const side of [-1, 1]) b.box(side * 1.8, h - base + 0.07, z, 0.24, 0.14, depth, trim)
+  }
   // Large paving stones, brass bands and a carpet descending from the gate.
   for (let i = -4; i <= 4; i++)
     for (let j = 0; j < 4; j++) {

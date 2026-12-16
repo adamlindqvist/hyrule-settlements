@@ -8,7 +8,7 @@ import {
   type World,
 } from '../build/planning.ts'
 import { planWave, raiderTypes, villageSize, type RaiderType } from './waves.ts'
-import { bank, height, smooth } from '../world/field.ts'
+import { bank, height, LIMIT, lookout, smooth, stairs, stairHeight } from '../world/field.ts'
 import { sample, type Routine } from './routines.ts'
 
 export const repairDuration = 15
@@ -39,7 +39,6 @@ export type Raider = Fighter & {
   offset: Point
 }
 export const orbDuration = 0.6
-export const flightDuration = 5
 type Effect = Spot & { age: number } & (
   | { kind: 'hit' | 'smoke' | 'bolt'; from?: Spot }
   | { kind: 'orb'; from: Spot; target: Fighter | string }
@@ -99,7 +98,8 @@ function passable(w: World, p: Point) {
 
 // Short, bounded searches on the same terrain and footprint checks as village walks.
 // Raiders stop at the first occupied plot. Only villagers can pass through gates.
-function route(w: World, start: Point, goal: Point, raid: boolean, range = 1.15) {
+function route(w: World, start: Point, goal: Point, raid: boolean, range = 1.15, ford = false) {
+  const clear = (p: Point) => passable(w, p) || (ford && bank(p.x, p.z) <= 0.5)
   type Node = Point & { previous?: Node; score: number }
   const open: Node[] = [{ x: start.x, z: start.z, score: 0 }]
   const seen = new Set<number>()
@@ -123,18 +123,18 @@ function route(w: World, start: Point, goal: Point, raid: boolean, range = 1.15)
       if (seen.has(key)) continue
       seen.add(key)
       const p = { x, z }
-      if (!passable(w, p) || !passable(w, { x: x - dx / 2, z: z - dz / 2 })) continue
+      if (!clear(p) || !clear({ x: x - dx / 2, z: z - dz / 2 })) continue
       open.push({ x, z, previous: node, score: distance(p, goal) })
     }
   }
   return []
 }
 
-function move(w: World, f: Fighter, dt: number, speed: number) {
+function stepAlongPath(w: World, f: Fighter, budget: number) {
   const p = f.path[0]
-  if (!p) return
+  if (!p) return 0
   const d = distance(p, f)
-  const step = Math.min(d, dt * speed)
+  const step = Math.min(d, budget)
   if (d > 0) {
     f.heading = facing(f, p)
     f.x += ((p.x - f.x) * step) / d
@@ -145,6 +145,7 @@ function move(w: World, f: Fighter, dt: number, speed: number) {
     f.stride += step
   }
   if (step === d) f.path.shift()
+  return step
 }
 
 function nearest(list: Fighter[], p: Point, range: number) {
@@ -168,7 +169,7 @@ export class Raids {
   private ruins = new Map<string, number>()
   private battlefield?: World
 
-  flight?: Spot
+  returningBoss?: Fighter & { speed: number }
   bossDefeated = false
   get boss() {
     return this.trolls.find((t) => t.kind === 'ganondorf')
@@ -205,6 +206,28 @@ export class Raids {
       if (!t.path.length) t.path = route(field, t, target, true)
     }
     for (const f of this.defenders.values()) f.retry = 0
+  }
+
+  private runHome(w: World, boss: Fighter) {
+    // Use village paths and bridges first. Without a crossing he can wade through the river.
+    const exit = { x: -LIMIT + 1, z: lookout.z }
+    const path = route(w, boss, exit, false)
+    if (!path.length && distance(boss, exit) > 1.15) {
+      path.push(...route(w, boss, exit, false, 1.15, true))
+    }
+    path.push({ x: stairs.foot, z: lookout.z }, lookout)
+    const length = path.reduce((sum, p, i) => sum + distance(path[i - 1] ?? boss, p), 0)
+    this.returningBoss = { ...boss, path, swing: 0, speed: Math.max(6, length / repairDuration) }
+  }
+
+  private advanceHome(w: World, dt: number) {
+    const runner = this.returningBoss
+    if (!runner) return
+    // Carry unused distance across short waypoints, even on slow frames.
+    let budget = dt * runner.speed
+    while (budget > 0 && runner.path.length) budget -= stepAlongPath(w, runner, budget)
+    if (runner.x <= stairs.foot) runner.y = stairHeight(runner.x) + 0.045
+    if (!runner.path.length) this.returningBoss = undefined
   }
 
   private retreat(w: World) {
@@ -353,7 +376,7 @@ export class Raids {
         this.battlefield = undefined
         this.phase = 'quiet'
         this.remaining = this.peaceInterval()
-        this.flight = undefined
+        this.returningBoss = undefined
         this.bossDefeated = false
         this.effects = []
         this.trolls = []
@@ -374,8 +397,9 @@ export class Raids {
     for (const effect of this.effects) effect.age += dt
     this.effects = this.effects.filter((e) => e.age < 0.85)
     if (this.phase === 'repair') {
+      this.advanceHome(w, dt)
       for (const t of this.trolls) {
-        move(this.battlefield ?? w, t, dt, 3.8 + raiderTypes[t.kind].speed)
+        stepAlongPath(this.battlefield ?? w, t, dt * (3.8 + raiderTypes[t.kind].speed))
       }
       this.trolls = this.trolls.filter((t) => t.path.length)
       // Restore the same fraction of each building's initial damage over the repair phase.
@@ -388,7 +412,7 @@ export class Raids {
         this.battlefield = undefined
         this.phase = 'quiet'
         this.remaining = this.peaceInterval() + (this.bossDefeated ? bonusPeaceMinutes * 60 : 0)
-        this.flight = undefined
+        this.returningBoss = undefined
         this.bossDefeated = false
       }
       return
@@ -438,7 +462,7 @@ export class Raids {
             f.path = route(field, f, enemy, false)
             f.retry = f.path.length ? 0.65 : 2
           }
-          move(field, f, dt, role === 'link' ? 3.6 : 2.85)
+          stepAlongPath(field, f, dt * (role === 'link' ? 3.6 : 2.85))
         }
       }
     }
@@ -492,7 +516,7 @@ export class Raids {
       if (knight) this.hit(t, knight)
       else if (t.path.length) {
         const waypoint = t.path[0]
-        move(field, t, dt, raiderTypes[t.kind].speed)
+        stepAlongPath(field, t, dt * raiderTypes[t.kind].speed)
         if (waypoint !== t.path[0]) t.trail.push(waypoint)
       } else {
         const b = field.buildings.find((b) => !this.ruins.has(b.id) && contains(b, t, 1.06))
@@ -514,7 +538,7 @@ export class Raids {
     const boss = this.boss
     this.bossDefeated = !!boss && !boss.hp
     if (this.remaining <= 0 || this.bossDefeated || !this.trolls.some((t) => t.hp)) {
-      if (boss) this.flight = { x: boss.x, y: boss.y, z: boss.z }
+      if (boss) this.runHome(this.battlefield ?? w, boss)
       this.effects = this.effects.filter((e) => e.kind !== 'orb')
       this.phase = 'repair'
       this.remaining = repairDuration

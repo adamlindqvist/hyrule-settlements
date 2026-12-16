@@ -1,8 +1,8 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { DoubleSide, type Group, type Mesh, MeshLambertMaterial } from 'three'
-import { lerp, lookout, smooth } from '../world/field'
-import { flightDuration, repairDuration, warningDuration, type Raids } from './raids'
+import { lookout, smooth } from '../world/field'
+import { warningDuration, type Raids } from './raids'
 import { raiderTypes } from './waves'
 import { ganondorfModel } from './ganondorfModel'
 
@@ -10,7 +10,6 @@ export function Ganondorf({ raids }: { raids: Raids }) {
   const model = useMemo(ganondorfModel, [])
   const paint = useMemo(() => new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), [])
   const root = useRef<Group>(null!)
-  const shadow = useRef<Mesh>(null!)
   const legs = useRef<Group>(null!)
   const chest = useRef<Group>(null!)
   const head = useRef<Mesh>(null!)
@@ -26,35 +25,22 @@ export function Ganondorf({ raids }: { raids: Raids }) {
   useFrame(({ clock }) => {
     const t = clock.elapsedTime
     const boss = raids.boss
-    const from = raids.flight
-    const travel = smooth(0, flightDuration, repairDuration - raids.remaining)
-    const flying = from && travel < 1
+    const runner = raids.returningBoss
+    const actor = runner ?? boss
+    const p = actor ?? lookout
     const figure = root.current
-    if (flying) {
-      figure.position.set(
-        lerp(from.x, lookout.x, travel),
-        lerp(from.y, lookout.y, travel) + Math.sin(travel * Math.PI) * 19,
-        lerp(from.z, lookout.z, travel),
-      )
-      figure.rotation.y = Math.atan2(lookout.x - from.x, lookout.z - from.z)
-    } else {
-      const p = boss ?? lookout
-      figure.position.set(p.x, p.y, p.z)
-      figure.rotation.y = boss?.heading ?? Math.PI / 2
-    }
-    shadow.current.visible = !flying
+    figure.position.set(p.x, p.y, p.z)
+    figure.rotation.y = actor?.heading ?? Math.PI / 2
     const breath = Math.sin(t * 2.4)
-    const stride = boss?.walking ? Math.sin(boss.stride * 4.1) : 0
+    const stride = runner ? 1.55 * Math.sin(runner.stride * 2.1) : boss?.walking ? Math.sin(boss.stride * 4.1) : 0
     const cast = boss ? Math.sin((Math.PI * boss.swing) / 0.32) : 0
     const signal =
       !boss && raids.phase === 'warning' ? smooth(0, 0.6, Math.min(warningDuration - raids.remaining, raids.remaining)) : 0
     chest.current.position.y = 0.69 + 0.009 * breath + 0.032 * Math.abs(stride)
-    chest.current.rotation.x = 0.056 + 0.015 * breath + 0.095 * cast
-    head.current.rotation.y = boss || flying ? 0 : Math.sin(t * 0.77) * 0.28
+    chest.current.rotation.x = (runner ? 0.27 : 0.056) + 0.015 * breath + 0.095 * cast
+    head.current.rotation.y = actor ? 0 : Math.sin(t * 0.77) * 0.28
     left.current.rotation.x = -0.15 + 0.04 * breath + stride * 0.4 - cast
     right.current.rotation.x = -0.15 + 0.04 * breath - stride * 0.4 - cast * 1.68 - signal * 2
-    right.current.rotation.z = flying ? 1.1 : 0.16
-    left.current.rotation.z = -right.current.rotation.z
     legs.current.children[0].rotation.x = -stride * 0.5
     legs.current.children[1].rotation.x = stride * 0.5
   })
@@ -87,7 +73,7 @@ export function Ganondorf({ raids }: { raids: Raids }) {
           />
         ))}
       </group>
-      <mesh ref={shadow} position-y={0.014} rotation-x={-Math.PI / 2}>
+      <mesh position-y={0.014} rotation-x={-Math.PI / 2}>
         <circleGeometry args={[0.47, 16]} />
         <meshBasicMaterial color="#24151c" transparent opacity={0.33} depthWrite={false} />
       </mesh>

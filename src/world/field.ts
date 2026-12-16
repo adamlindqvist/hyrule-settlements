@@ -3,9 +3,16 @@ import { MathUtils } from 'three'
 export const WORLD_SEED = 12763
 export const LIMIT = 78
 export const SEA = 0
-// The lookout is outside the buildable meadow. Only the camera can go this far west.
+// The lookout is outside the buildable meadow. The pass leads up to the terrace.
 export const fortress = { x: -122, z: 10, y: 11, terrace: 9 }
 export const lookout = { x: fortress.x + fortress.terrace, z: fortress.z, y: fortress.y + 0.045 }
+
+export const stairs = { foot: fortress.x + 28, top: fortress.x + 11.5, count: 36 }
+
+export function stairHeight(x: number) {
+  const progress = clamp((stairs.foot - x) / (stairs.foot - stairs.top), 0, 1)
+  return lerp(height(stairs.foot, fortress.z), fortress.y, progress)
+}
 
 // Two sandstone ridges flank the pass. Offsets are measured from the keep
 // towards screen right and towards the village when looking west.
@@ -106,6 +113,7 @@ export function height(x: number, z: number) {
 export function cameraFloor(x: number, z: number) {
   let ground = Math.max(SEA, height(x, z)) + 0.9
   if (x < -74) {
+    if (Math.abs(z - fortress.z) < 2.4 && x <= stairs.foot) ground = Math.max(ground, stairHeight(x) + 0.9)
     const dx = x - fortress.x
     const dz = Math.abs(z - fortress.z)
     for (const [side, forward, radius, summit] of fortressPeaks) {

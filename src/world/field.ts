@@ -4,7 +4,7 @@ export const WORLD_SEED = 12763
 export const LIMIT = 78
 export const SEA = 0
 // The lookout is outside the buildable meadow. The pass leads up to the terrace.
-export const fortress = { x: -122, z: 10, y: 11, terrace: 9 }
+export const fortress = { x: -140, z: 10, y: 11, terrace: 9 }
 export const lookout = { x: fortress.x + fortress.terrace, z: fortress.z, y: fortress.y + 0.045 }
 
 export const stairs = { foot: fortress.x + 28, top: fortress.x + 11.5, count: 36 }

@@ -14,8 +14,8 @@ export function reset() {
 export function visitFortress(aspect = 1) {
   const turn = Math.PI / 2 - target.heading
   Object.assign(target, {
-    x: lookout.x, z: lookout.z, distance: clamp(10 / aspect, 16, limits.distance[1]),
-    pitch: Math.PI / 9, fov: 51,
+    x: lookout.x, z: lookout.z, distance: clamp(15 / aspect, 34, limits.distance[1]),
+    pitch: Math.PI / 12, fov: 51,
     heading: target.heading + Math.atan2(Math.sin(turn), Math.cos(turn)),
   })
   useGame.getState().select(null)

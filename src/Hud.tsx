@@ -126,6 +126,47 @@ const touch = [
   ['Hantera', 'Tryck på en byggnad, en väg, ett träd eller en sten'],
   ['Återställ vy', 'Tryck på återställningsknappen'],
 ]
+function ModePicker() {
+  const mode = useGame(s => s.gameMode)
+  const setMode = useGame(s => s.setGameMode)
+  return (
+    <section className="game-mode">
+      <h3>Spelläge</h3>
+      <div role="group" aria-label="Spelläge">
+        <button aria-pressed={mode === 'free'} onClick={() => setMode('free')}>Fritt bygge</button>
+        <button aria-pressed={mode === 'resources'} onClick={() => setMode('resources')}>Resursläge</button>
+      </div>
+      <p>{mode === 'free'
+        ? 'Allt är gratis och byggs direkt. Du kan byta läge och behålla din by.'
+        : 'Bygg ditt första sågverk gratis under Resurser. Varje leverans ger 5 trä. Tryck på ett träd för att prioritera det. På skogsmark röjer skogshuggarna tomten före bygget.'}</p>
+    </section>
+  )
+}
+
+function WoodStock() {
+  const wood = useGame(s => s.world.forestry?.wood ?? 0)
+  const resources = useGame(s => s.gameMode === 'resources')
+  const mill = useGame(s => s.world.buildings.some(b => b.kind === 'sawmill') ||
+    s.world.forestry?.plans.some(p => p.building.kind === 'sawmill'))
+  if (!resources && !mill && !wood) return null
+  return (
+    <div className="stock jewel">
+      <svg viewBox="0 0 42 36" aria-hidden="true">
+        {[[10, 25], [25, 25], [17.5, 13]].map(([x, y]) => (
+          <g key={x} transform={`translate(${x},${y})`} strokeWidth="1.5" stroke="#432719">
+            <path d="M-5-5L2-10A7.4 7.4 0 0 1 12 1L5 6Z" fill="#a35729" />
+            <circle r="7.5" fill="#ffcc78" />
+            <circle r="4" fill="none" stroke="#b2622b" />
+            <path d="M0 0l6-4" stroke="#b2622b" />
+          </g>
+        ))}
+      </svg>
+      <output aria-label="Trälager">{wood} trä</output>
+      {resources && !mill && <small>Resurser → Sågverk</small>}
+    </div>
+  )
+}
+
 function Controls() {
   const show = useGame((s) => s.showHelp)
   const ref = useRef<HTMLDialogElement>(null)
@@ -194,6 +235,7 @@ function Controls() {
         ) : (
           <>
             <h2 id="help-title">Spelkontroller</h2>
+            <ModePicker />
             <button className="menu-link jewel" onClick={() => setPage('parents')}>Föräldrameny</button>
             <button className="menu-link jewel" onClick={() => {
               visitFortress(window.innerWidth / window.innerHeight)
@@ -217,10 +259,12 @@ function Controls() {
 export function Hud() {
   const help = useGame((s) => s.help)
   const show = useGame((s) => s.showHelp)
-  const selectionName = useGame(({ selection, action }) => {
+  const selectionName = useGame(({ selection, action, world }) => {
     if (!selection) return ''
     if (selection.kind === 'road' && action.mode === 'resize')
       return itemName({ ...selection, width: action.width })
+    const plan = world.forestry?.plans.find(p => p.building.id === selection.id)
+    if (plan) return 'Ritning · ' + itemName(selection)
     return itemName(selection)
   })
   const editing = useGame((s) => s.action.mode !== 'explore')
@@ -241,6 +285,7 @@ export function Hud() {
           </svg>
         </button>
       </div>
+      <WoodStock />
       <Toolbar />
       {!editing && (
         <>

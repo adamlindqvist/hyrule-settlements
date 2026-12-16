@@ -24,6 +24,7 @@ export type Role =
   | 'baker'
   | 'merchant'
   | 'smith'
+  | 'logger'
   | 'farmer'
   | 'carrier'
   | 'dog'
@@ -48,7 +49,7 @@ export type Routine<R extends string = Role> = {
   phase: number
   scale: number
   stroll?: { start: number; turn: number; end: number }
-  delivery?: { cargo: 'produce' | 'catch'; pickup: number; dropoff: number }
+  delivery?: { cargo: 'produce' | 'catch' | 'log'; pickup: number; dropoff: number }
   door?: Spot & { heading: number }
 }
 const ground = (p: Point, lift = 0.035): Spot => ({ ...p, y: height(p.x, p.z) + lift })
@@ -244,7 +245,7 @@ function marketTrip(w: World, source: Structure, front: Spot, side: number) {
 }
 
 function atBuilding(w: World, b: Structure, people: Routine[]) {
-  if (b.kind === 'wall' || b.kind === 'gate') return
+  if (b.kind === 'wall' || b.kind === 'gate' || b.kind === 'sawmill') return
   const rand = random(seed(b.id))
   const floor = footing(b).top - 0.1
   const local = (x: number, z: number, y: number) => ({

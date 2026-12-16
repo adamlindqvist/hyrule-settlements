@@ -165,7 +165,8 @@ function worldHit(scene: Scene, selected?: Road) {
     if (m.userData.features || m.userData.item || m.name === 'terrain') roots.push(m)
   })
   const hits = ray.intersectObjects(roots, false)
-  const first = hits[0]
+  // Axe markers draw above overlapping tree crowns and take the same priority on tap.
+  const first = hits.find(hit => hit.object.userData.treeMarker) ?? hits[0]
   if (!selected || first?.object.userData.item?.kind !== 'road') return first
   // A click in a shared patch cycles through the original strips. Ignore
   // multiple triangles of one strip and roads farther behind the hit.
@@ -311,6 +312,7 @@ export function bindInput(
       const hit = worldHit(scene)
       const item = hit?.object.userData.item
       if (!item || !('rotation' in item) || ray.ray.direction.y >= -0.01) return
+      if (game.world.forestry?.plans.some(plan => plan.building.id === item.id)) return
       p.grip = { x: item.x - hit.point.x, y: hit.point.y, z: item.z - hit.point.z }
       game.move(item)
     }

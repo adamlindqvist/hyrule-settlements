@@ -35,6 +35,7 @@ beforeEach(() => game().resetWorld())
 test('the build menu offers each building and the road exactly once', () => {
   assert.deepEqual([...tools].sort(), [...Object.keys(catalog), 'road'].sort())
   for (const { icon } of categories) assert.ok(tools.includes(icon))
+  assert.ok(categories.find(group => group.name === 'Resurser').items.includes('sawmill'))
 })
 
 test('construction feedback fires once for a new building and never on edits or restoration', (t) => {

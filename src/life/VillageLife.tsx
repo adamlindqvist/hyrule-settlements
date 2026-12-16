@@ -11,7 +11,8 @@ import {
   MeshLambertMaterial,
   Object3D,
 } from 'three'
-import { useGame } from '../store'
+import { loggerTrip } from './forestry'
+import { forestTime, tickForestry, useGame } from '../store'
 import { doorGeometry, gateLeafGeometry } from '../build/models'
 import { distance, footing, transform, type Structure } from '../build/planning'
 import { smooth } from '../world/field'
@@ -37,6 +38,9 @@ const parts: Part[] = [
   'baker',
   'merchant',
   'farmer',
+  'logger',
+  'axe',
+  'log',
   'carrier',
   'smith',
   'arm',
@@ -175,15 +179,20 @@ function createCast(capacity: number) {
             wave * s * end * 0.59,
           )
     } else {
-      const beat = 0.5 - 0.5 * Math.cos(t * (role === 'smith' ? 7.7 : 4.2))
+      const chopping = role === 'logger' && p.activity === 'work'
+      const planting = role === 'logger' && p.activity === 'rest' && p.previousActivity === 'watch'
+        ? Math.sin(Math.PI * p.elapsed / (p.elapsed + p.remaining)) : 0
+      const beat = chopping ? (0.5 - 0.5 * Math.cos(p.elapsed * 2 * Math.PI / 0.9)) ** 2
+        : 0.5 - 0.5 * Math.cos(t * (role === 'smith' ? 7.7 : 4.2))
       const lean =
         role === 'farmer' ? 0.21 + beat * 0.34 : role === 'smith' ? 0.18 * beat : 0.26 * beat
       upper.copy(
-        part(role, root, 0, 0.483 + bob, 0, work * lean + moving * 0.064, look * 0.7, wave * 0.04),
+        part(role, root, 0, 0.483 + bob - 0.15 * planting, 0, planting * 0.92 + work * lean + moving * 0.064, look * 0.7, wave * 0.04),
       )
       if (role === 'zelda')
         part('skirt', root, 0, 0.585 + bob, 0, wave * 0.093, wave * 0.15, wave * 0.045)
-      if (p.cargo) part(p.cargo, upper, 0, 0.26, 0.42, -work * lean)
+      if (p.cargo === 'log') part('log', upper, 0.393, 0.64, -0.035, -0.09, -0.07)
+      else if (p.cargo) part(p.cargo, upper, 0, 0.26, 0.42, -work * lean)
       for (const s of sides) {
         part(role === 'link' ? 'linkBoot' : 'boot', root, s * 0.102, 0.483, 0, wave * s * 0.55)
         const carryingBow = role === 'archer' && s === -1
@@ -192,14 +201,14 @@ function createCast(capacity: number) {
           ? -0.88 + wave * 0.12 - strike * 0.48
           : -0.17 - wave * s * 0.46 - (s === 1 ? strike * 1.3 : 0)
         const reach =
-          role === 'smith'
+          chopping ? -2.94 + beat * 1.5 : role === 'smith'
             ? -2.66 + beat * 0.82
             : role === 'farmer'
               ? -1.73 + beat * 0.57
               : role === 'zelda'
                 ? -1.84 - beat * 0.12
                 : -1.54 + beat * 0.7
-        const swing = p.cargo ? -1.18 : arm + work * (reach - arm) * (s === 1 ? 1 : 0.68)
+        const swing = p.cargo === 'log' ? (s === 1 ? -2.08 : arm) : p.cargo ? -1.18 : arm + work * (reach - arm) * (s === 1 ? 1 : 0.68)
         const sleeve = role === 'link' ? 'linkArm' : role === 'zelda' ? 'zeldaArm' : 'arm'
         hand.copy(part(sleeve, upper, 0.25 * s, 0.406, 0, swing, 0, s * 0.105))
         if (carryingBow) part('bow', hand, 0, -0.36, 0.02, -swing, -0.35, 0.13)
@@ -220,6 +229,8 @@ function createCast(capacity: number) {
             }
           }
         }
+        if (role === 'logger' && !p.cargo && !planting)
+          part('axe', hand, 0, -0.36, 0.02, chopping ? 1.32 : 0.36, -0.25)
         if (role === 'smith') part('hammer', hand, 0, -0.366, 0.02, 1.4)
         if (role === 'farmer') part('hoe', hand, 0, -0.366, 0.02, 0.53)
         if (role === 'carrier' && !person.delivery)
@@ -309,7 +320,10 @@ function GateDoors({
 export function VillageLife({ raids }: { raids: Raids }) {
   const world = useGame((s) => s.world)
   const moving = useGame((s) => (s.action.mode === 'build' ? s.action.moving : null))
-  const people = useMemo(() => population(world), [world])
+  // Deliveries change the stock without changing roads or the resident cast.
+  const village = useMemo(() => world, [world.buildings, world.roads, world.removed, world.seed])
+  const people = useMemo(() => population(village), [village])
+  const jobs = world.forestry?.jobs ?? []
   const gates = useMemo(
     () => world.buildings.filter((b) => b.kind === 'gate' && b.id !== moving),
     [world.buildings, moving],
@@ -318,11 +332,12 @@ export function VillageLife({ raids }: { raids: Raids }) {
   useEffect(() => () => leaf.dispose(), [leaf])
   const shelter = useMemo(() => new Shelter(), [])
   const visitors = useMemo<Visitors>(() => [], [])
-  const capacity = 2 ** Math.ceil(Math.log2(Math.max(8, people.length)))
+  const capacity = 2 ** Math.ceil(Math.log2(Math.max(8, people.length + jobs.length)))
   const cast = useMemo(() => createCast(capacity), [capacity])
   useEffect(() => () => cast.dispose(), [cast])
   useFrame(({ clock, camera }, dt) => {
-    raids.tick(world, people, clock.elapsedTime, Math.min(dt, 0.15))
+    tickForestry(Math.min(dt, 0.25))
+    raids.tick(village, people, clock.elapsedTime, Math.min(dt, 0.15))
     for (const mesh of cast.meshes) mesh.count = 0
     visitors.length = 0
     for (const person of people) {
@@ -337,6 +352,13 @@ export function VillageLife({ raids }: { raids: Raids }) {
       const pose = fighter ? battlePose(normal, fighter) : normal
       if (gates.length && pose.activity !== 'inside') visitors.push(pose)
       cast.draw(person, pose, clock.elapsedTime, camera.position, fighter?.swing ?? 0)
+    }
+    for (const job of jobs) {
+      if (job.mill === moving || forestTime < job.start || raids.buildingScale(job.mill) < 1) continue
+      const { person } = loggerTrip(job, world.seed)
+      const pose = sample(person, Math.min(forestTime - job.start, person.duration - 0.001))
+      if (gates.length) visitors.push(pose)
+      cast.draw(person, pose, clock.elapsedTime, camera.position, 0)
     }
     cast.drawDoors(people, raids, moving)
     for (const mesh of cast.meshes) {

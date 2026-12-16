@@ -1,5 +1,5 @@
+import { deckAt, route } from './walking.ts'
 import {
-  bridgeSections,
   contains,
   distance,
   nearby,
@@ -8,7 +8,7 @@ import {
   type World,
 } from '../build/planning.ts'
 import { planWave, raiderTypes, villageSize, type RaiderType } from './waves.ts'
-import { bank, height, LIMIT, lookout, smooth, stairs, stairHeight } from '../world/field.ts'
+import { height, LIMIT, lookout, smooth, stairs, stairHeight } from '../world/field.ts'
 import { sample, type Routine } from './routines.ts'
 
 export const repairDuration = 15
@@ -77,57 +77,6 @@ export function battlePose(p: Pose, f: Fighter): Pose {
     elapsed: 1,
     remaining: 1,
   }
-}
-
-function deckAt(w: World, p: Point) {
-  let nearest = Infinity
-  let deck: number | undefined
-  for (const section of bridgeSections(w)) {
-    const d = distance(p, section)
-    if (d < nearest && d <= section.radius) {
-      nearest = d
-      deck = section.deck
-    }
-  }
-  return deck
-}
-
-function passable(w: World, p: Point) {
-  return bank(p.x, p.z) <= 0.5 ? deckAt(w, p) !== undefined : walkable(w, p, '')
-}
-
-// Short, bounded searches on the same terrain and footprint checks as village walks.
-// Raiders stop at the first occupied plot. Only villagers can pass through gates.
-function route(w: World, start: Point, goal: Point, raid: boolean, range = 1.15, ford = false) {
-  const clear = (p: Point) => passable(w, p) || (ford && bank(p.x, p.z) <= 0.5)
-  type Node = Point & { previous?: Node; score: number }
-  const open: Node[] = [{ x: start.x, z: start.z, score: 0 }]
-  const seen = new Set<number>()
-  for (let count = 0; open.length && count < 800; count++) {
-    let best = 0
-    for (let i = 1; i < open.length; i++) if (open[i].score < open[best].score) best = i
-    const node = open[best]
-    open[best] = open[open.length - 1]
-    open.pop()
-    if (raid ? w.buildings.some((b) => contains(b, node, 1.05)) : distance(node, goal) < range) {
-      const path: Point[] = []
-      for (let n = node; n.previous; n = n.previous) path.push({ x: n.x, z: n.z })
-      return path.reverse()
-    }
-    for (let i = 0; i < 8; i++) {
-      const dx = Math.round(Math.cos((i * Math.PI) / 4)) * 0.6
-      const dz = Math.round(Math.sin((i * Math.PI) / 4)) * 0.6
-      const x = node.x + dx,
-        z = node.z + dz
-      const key = Math.round(x * 2) * 1000 + Math.round(z * 2)
-      if (seen.has(key)) continue
-      seen.add(key)
-      const p = { x, z }
-      if (!clear(p) || !clear({ x: x - dx / 2, z: z - dz / 2 })) continue
-      open.push({ x, z, previous: node, score: distance(p, goal) })
-    }
-  }
-  return []
 }
 
 function stepAlongPath(w: World, f: Fighter, budget: number) {

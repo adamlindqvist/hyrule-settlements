@@ -1,6 +1,6 @@
 # Hyrule city
 
-A browser-based, miniature village builder. Explore a seeded landscape, place buildings and connect them with dirt roads. Construction is instant and free. Villagers and animals appear as you build.
+A browser-based, miniature village builder. Explore a seeded landscape, place buildings and connect them with dirt roads. Choose free construction or gather wood to expand the village. Villagers and animals appear as you build.
 
 ![Villagers in a player-built settlement in Hyrule Field](docs/village.png)
 
@@ -12,12 +12,22 @@ Use Node.js 24 and npm. Run `npm ci`, then `npm run dev`. For an iPad on the sam
 
 Run `npm test` to check gestures, placement rules, editing, roads and persistence. Run `npm run build` for type checking and the static production build in `dist/`. Use `npm run preview` to serve the build locally.
 
+## Game modes and forestry
+
+Open **Spelkontroller → Spelläge** to switch modes in the same village. New and existing saves start in **Fritt bygge** with instant, free construction. In **Resursläge**, a small house costs 5 wood, a farm 10, a large house 15 and each additional sawmill 20. The other tools, moving and rotating remain free.
+
+Place **Resurser → Sågverk** near the woods. The first mill is free, even if the last one was demolished. Two loggers per mill seek nearby mature trees. Select a tree and choose **Prioritera** to move it ahead of automatic harvesting when a worker finishes a trip. An axe above each treetop marks trees queued for harvesting or site clearing. Workers need a clear route to the tree. Build a bridge or a second mill across the river to reach the other bank.
+
+Each log adds 5 wood to the shared stock on delivery. The return walk takes longer for distant trees. Loggers replant after felling and saplings mature in 90 seconds of play. Sawmills keep working in either mode.
+
+In resource mode, placing a new building over mature trees reserves the wood and leaves a blue blueprint. Loggers clear these sites first. A new mill brings its own team to clear its plot. The building appears when the last tree falls. **Avbryt bygge** cancels a blueprint and returns the reserved wood. Roads, wall strokes, moves and rotations still clear their sites immediately. Undo restores the previous village snapshot, including forestry progress.
+
 ## Build a village
 
-Choose **Bostäder**, **Byliv**, **Vägar & hamn** or **Försvar** in the bottom toolbar. Tap the map, tap the same category again or press Escape to close it. Panning keeps it open. The toolbar fades out while you drag a building and returns to the same category after you release it.
+Choose **Bostäder**, **Byliv**, **Resurser**, **Vägar & hamn** or **Försvar** in the bottom toolbar. Tap the map, tap the same category again or press Escape to close it. Panning keeps it open. The toolbar fades out while you drag a building and returns to the same category after you release it.
 
 1. Drag a house, blacksmith, well, farm or market square from the bottom toolbar onto the meadow. The preview follows your finger or pointer. Release on a green site to build immediately. Drag back onto the toolbar to cancel. A short tap on a thumbnail still previews the building at the camera's focus. Drag that preview and release to build, or use the checkmark.
-2. A green footprint indicates a valid site. The marker on the front shows the entrance. Buildings can stand on gentle slopes. A red preview explains what's in the way. Trees and rocks under a valid building or wall preview disappear temporarily. Building clears the site. Cancelling restores the scenery, and Undo after building restores the whole previous scene.
+2. A green footprint indicates a valid site. The marker on the front shows the entrance. Buildings can stand on gentle slopes. A red preview explains what's in the way. Trees and rocks under a valid building or wall preview disappear temporarily. In free mode, building clears the site. Cancelling restores the scenery, and Undo after building restores the whole previous scene.
 3. Choose **Vägar & hamn → Grusväg** and pick **Stig** (0.6×), **Grusväg** (1×) or **Landsväg** (2×). Drag to draw. Roads and walls follow 22.5° increments even with **Fäst av**. Turn during a stroke to add corners. With **Fäst på**, nearby connections take priority over the angle. You can change its width until you confirm. Release and drag again to continue from the last endpoint. Undo (Ctrl/⌘ Z) removes one stroke at a time. Confirm to finish.
 4. With **Fäst på**, buildings align to roads and nearby fronts. If a plot is occupied, the preview looks for free space nearby. Tap the same house again after building to try the space beside it. Draw past entrances to connect a road to them, even with a quick swipe. Switch to **Fäst av** for exact placement.
 5. Drag an existing building directly to move it. Release on an invalid site or interrupt the drag to restore the previous position. Tap the building to open its menu. Each tap on **Rotera** turns it 90° in place if there is room. **Riv** removes it. Select a road to preview a different width along its entire length, including bridges. Confirm a green preview or cancel to keep the original width. You can also remove roads, trees and boulders. Undo reverses the most recent change.
@@ -126,7 +136,7 @@ Two-finger camera gestures remain available during construction. Outside road an
 
 ## Local saves
 
-Confirmed changes, the last 24 edits, world seed, snapping preference and camera are saved in this browser's localStorage under `hyrule-settlements`. Reopen the same URL on the same device to continue. Different devices, browsers, hostnames and ports have independent saves. A warning appears if storage fails. Changes to a preview remain temporary.
+The game mode, wood, forestry jobs, blueprints, confirmed changes, the last 24 edits, world seed, snapping preference and camera are saved in this browser's localStorage under `hyrule-settlements`. Reopen the same URL on the same device to continue. Different devices, browsers, hostnames and ports have independent saves. A warning appears if storage fails. Changes to a preview remain temporary.
 
 **Spelkontroller → Föräldrameny → Återställ världen** asks for confirmation before removing the settlement and undo history. This also restores removed natural objects and the original camera.
 
@@ -137,6 +147,7 @@ Confirmed changes, the last 24 edits, world seed, snapping preference and camera
 - `src/build/planning.ts` defines the catalog, rotated footprints, terrain tests, snapping and road sampling.
 - `src/build/roadSurface.ts` draws a shared dirt surface with shading along its outer edges. `src/build/roads.ts` keeps separate meshes for previews, picking, highlights and timber bridges. The saved waypoints determine the same bridge height for walkers and the mesh.
 - `src/build/models.ts` creates the geometry used by both `Settlement.tsx` and `thumbnails.ts`. The latter renders the toolbar illustrations once in the game's WebGL context.
+- `src/life/forestry.ts` handles wood prices, site clearing, harvesting, regeneration and delivery. `src/life/walking.ts` finds paths for workers and raids.
 - `src/life/fleet.ts` plans each fishing boat's voyage along the river. `FishingBoats.tsx` animates them.
 - `src/life/routines.ts` plans walks and work stops from the confirmed plots and road curves. `VillageLife.tsx` animates the doors and instanced figure parts from `figures.ts`.
 - `src/input.ts` handles gestures and picking. `CameraController.tsx` smooths camera movement and applies terrain clearance in the render loop.

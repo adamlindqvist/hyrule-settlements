@@ -1,9 +1,12 @@
-import { strokes, useGame } from '../store'
+import { fallTime, growthTime, loggerTrip } from '../life/forestry'
+import { forestTime, strokes, useGame } from '../store'
 import { camps, campRadius } from './camps'
 import { buildingClearing, features, roadProfile, contains, wallRuns, type World } from '../build/planning'
 import { useShallow } from 'zustand/react/shallow'
-import { useEffect, useMemo, useLayoutEffect } from 'react'
-import { useFrame } from '@react-three/fiber'
+import { Suspense, useEffect, useMemo, useLayoutEffect, useRef } from 'react'
+import { useFrame, useLoader } from '@react-three/fiber'
+import axeUrl from '../build/axe.svg'
+import { treeMarker } from '../view'
 import {
   BufferAttribute,
   Color,
@@ -12,8 +15,12 @@ import {
   InstancedMesh,
   MeshLambertMaterial,
   Object3D,
+  type Sprite,
+  SRGBColorSpace,
+  TextureLoader,
+  Vector3,
 } from 'three'
-import { height, bank, random, type Feature } from './field'
+import { height, bank, random, smooth, type Feature } from './field'
 import { Batch, tau } from './geometry'
 
 function model(kind: Feature['kind'], variant: number, distant: boolean) {
@@ -200,6 +207,22 @@ function grassMask(grass: ReturnType<typeof meadow>, world: World) {
   grass.setDrawRange(0, count)
 }
 
+function TreeMarker({ tree }: { tree: Feature }) {
+  const sprite = useRef<Sprite>(null!)
+  const axe = useLoader(TextureLoader, axeUrl)
+  axe.colorSpace = SRGBColorSpace
+  useFrame(({ camera, size }) => {
+    // Keep the axe readable as the camera zooms and tilts.
+    sprite.current.scale.setScalar(2 * treeMarker.pixels / (size.height * camera.projectionMatrix.elements[5]))
+  })
+  return (
+    <sprite ref={sprite} center={[0.5, 0]} renderOrder={4} userData={{ item: tree, treeMarker: true }}
+      position={[tree.x, height(tree.x, tree.z) + treeMarker.height * tree.scale, tree.z]}>
+      <spriteMaterial map={axe} sizeAttenuation={false} depthTest={false} depthWrite={false} fog={false} />
+    </sprite>
+  )
+}
+
 export function Vegetation() {
   const world = useGame((s) => s.world)
   // Keep the ghost visible and grabbable through trees. Only confirmation
@@ -223,8 +246,32 @@ export function Vegetation() {
       })
       tree.instanceMatrix.needsUpdate = true
     }
-  }, [trees, world.removed, clearing])
-  useLayoutEffect(() => grassMask(grass, world), [grass, world])
+  }, [trees, world.removed, clearing, world.forestry])
+  useLayoutEffect(() => grassMask(grass, world), [grass, world.buildings, world.roads, world.clearedCamps, world.seed])
+  const instances = useMemo(() => {
+    const index = new Map<number, { mesh: InstancedMesh; i: number; f: Feature }>()
+    for (const mesh of trees)
+      mesh.userData.features.forEach((f: Feature, i: number) => index.set(f.id, { mesh, i, f }))
+    return index
+  }, [trees])
+  const animated = useMemo(() => {
+    const forest = world.forestry
+    if (!forest) return []
+    const motion = forest.jobs.filter(job => !job.felled).map(job => {
+      const { facing, fall } = loggerTrip(job, world.seed)
+      return { id: job.tree, at: job.start + fall, axis: new Vector3(Math.cos(facing), 0, -Math.sin(facing)) }
+    })
+    return [
+      ...motion,
+      ...forest.planted.map(p => ({ id: p.tree, at: p.at, axis: null })),
+    ].filter(p => !clearing.includes(p.id))
+  }, [world.forestry, world.seed, clearing])
+  const pivot = useMemo(() => new Matrix4(), [])
+  const local = useMemo(() => new Matrix4(), [])
+  const position = useMemo(() => new Vector3(), [])
+  const marked = new Set(world.forestry?.priority)
+  for (const plan of world.forestry?.plans ?? [])
+    for (const id of plan.trees) if (!world.removed.includes(id)) marked.add(id)
   useEffect(
     () => () => {
       grass.dispose()
@@ -238,9 +285,30 @@ export function Vegetation() {
   )
   useFrame(({ clock }) => {
     wind.value = clock.elapsedTime
+    for (const { id, axis, at } of animated) {
+      const age = forestTime - at
+      if (axis && age < 0) continue
+      const { mesh, i } = instances.get(id)!
+      local.fromArray(mesh.userData.base, i * 16)
+      position.setFromMatrixPosition(local)
+      local.setPosition(0, 0, 0)
+      if (axis) {
+        const t = Math.min(1, age / fallTime)
+        pivot.makeRotationAxis(axis, Math.PI * 0.47 * t ** 2)
+      } else {
+        const scale = 0.16 + 0.84 * smooth(0, growthTime, age)
+        pivot.makeScale(scale, scale, scale)
+      }
+      local.premultiply(pivot).setPosition(position)
+      mesh.setMatrixAt(i, local)
+      mesh.instanceMatrix.needsUpdate = true
+    }
   })
   return (
     <>
+      <Suspense fallback={null}>
+        {[...marked].map(id => <TreeMarker key={id} tree={instances.get(id)!.f} />)}
+      </Suspense>
       {trees.map((mesh) => (
         <primitive key={mesh.uuid} object={mesh} />
       ))}

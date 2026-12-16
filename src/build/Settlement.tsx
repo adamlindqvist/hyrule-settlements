@@ -4,7 +4,8 @@ import { BufferGeometry, EdgesGeometry, DoubleSide, Group, InstancedMesh, Mesh, 
 import { strokes, useGame } from '../store'
 import { roadMesh } from './roads'
 import { roadSurface } from './roadSurface'
-import { harborGeometry, modelGeometry, wallGeometry } from './models'
+import { yieldPerTree } from '../life/forestry'
+import { harborGeometry, modelGeometry, sawmillGeometry, wallGeometry } from './models'
 import {
   catalog,
   DECK,
@@ -156,6 +157,37 @@ const Jetty = memo(function Jetty({
     </>
   )
 })
+
+function Blueprint({ item, geometry, selected }: {
+  item: Structure; geometry: BufferGeometry; selected: boolean
+}) {
+  const { width, depth } = footprint(item)
+  const y = useMemo(() => plotHeight(item), [item])
+  const color = selected ? '#ffdd71' : '#9feaff'
+  return (
+    <group position={[item.x, y, item.z]} rotation-y={item.rotation}>
+      <mesh userData={{ item }} geometry={geometry}>
+        <meshBasicMaterial color={color} transparent opacity={0.29} depthWrite={false} />
+      </mesh>
+      <mesh position-y={0.21} rotation-x={-Math.PI / 2} userData={{ item }}>
+        <planeGeometry args={[width, depth]} />
+        <meshBasicMaterial color={color} transparent opacity={0.38} depthWrite={false} />
+      </mesh>
+      {[-1, 1].map(side => (
+        <group key={side}>
+          <mesh position={[side * width / 2, 0.25, 0]}>
+            <boxGeometry args={[0.085, 0.09, depth]} />
+            <meshBasicMaterial color={color} />
+          </mesh>
+          <mesh position={[0, 0.25, side * depth / 2]}>
+            <boxGeometry args={[width, 0.09, 0.085]} />
+            <meshBasicMaterial color={color} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  )
+}
 
 function BuildingPreview({ geometry, jetty }: { geometry: BufferGeometry; jetty?: BufferGeometry }) {
   const group = useRef<Group>(null!)
@@ -474,6 +506,10 @@ export function Settlement({ raids }: { raids: Raids }) {
     [],
   )
   const harbor = useMemo(harborGeometry, [])
+  // The rack illustrates the shared stock. It never limits deliveries.
+  const logs = Math.min(6, Math.floor((world.forestry?.wood ?? 0) / yieldPerTree))
+  const sawmill = useMemo(() => sawmillGeometry(logs), [logs])
+  useEffect(() => () => sawmill.dispose(), [sawmill])
   useLayoutEffect(() => {
     renderCatalog(gl, models)
     return () =>
@@ -505,6 +541,9 @@ export function Settlement({ raids }: { raids: Raids }) {
         selected={selected}
       />
       <WallPreview />
+      {world.forestry?.plans.map(({ building }) => (
+        <Blueprint key={building.id} item={building} geometry={models[building.kind]} selected={selected === building.id} />
+      ))}
       {world.buildings.map(
         (b) =>
           b.kind !== 'wall' &&
@@ -514,9 +553,11 @@ export function Settlement({ raids }: { raids: Raids }) {
                 geometry={
                   b.kind === 'cottage' || b.kind === 'manor' || b.kind === 'zeldaHouse'
                     ? houses[b.kind]
-                    : b.kind === 'harbor'
-                      ? harbor.base
-                      : models[b.kind]
+                    : b.kind === 'sawmill'
+                      ? sawmill
+                      : b.kind === 'harbor'
+                        ? harbor.base
+                        : models[b.kind]
                 }
                 item={b}
                 selected={selected === b.id}

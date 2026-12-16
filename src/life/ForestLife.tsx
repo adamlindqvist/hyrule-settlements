@@ -177,7 +177,7 @@ function createTrolls(capacity: number) {
 
 export function ForestLife({ raids }: { raids: Raids }) {
   const world = useGame((s) => s.world)
-  const { people, sites, occupied } = useMemo(() => forestLife(world), [world])
+  const { people, sites, occupied } = useMemo(() => forestLife(world), [world.buildings, world.roads, world.removed, world.seed])
   const cast = useMemo(() => createTrolls(people.length + guards.length + maxRaidSize), [people.length])
   useEffect(() => () => cast.dispose(), [cast])
   useFrame(({ clock, camera }) => {

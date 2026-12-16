@@ -2,7 +2,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef } from 'react'
 import { PerspectiveCamera, Vector3 } from 'three'
 import { focusHeight, height, lerp } from './world/field'
-import { viewPose, roof } from './view'
+import { viewPose, roof, treeMarker } from './view'
 import { bindInput, home, orbit, pan, target } from './input'
 import { useGame, connectStorage, scheduleSave } from './store'
 
@@ -64,14 +64,15 @@ export function CameraController() {
       const rotation = 'rotate(' + heading + 'rad)'
       if (compass.style.transform !== rotation) compass.style.transform = rotation
     }
-    const { selection } = useGame.getState()
+    const { selection, world } = useGame.getState()
     const marker = document.getElementById('selection')
     if (selection && marker) {
       const { x: sx, z: sz } =
         selection.kind === 'road' ? selection.points[Math.floor(selection.points.length / 2)] : selection
+      const marked = typeof selection.id === 'number' && world.forestry?.priority.includes(selection.id)
       const lift =
         'scale' in selection
-          ? selection.scale * (selection.kind === 'Boulder' ? 1.31 : 5.97)
+          ? selection.scale * (selection.kind === 'Boulder' ? 1.31 : marked ? treeMarker.height : 5.97)
           : selection.kind === 'road'
             ? 0.4
             : roof[selection.kind]
@@ -81,7 +82,7 @@ export function CameraController() {
         'translate(' +
         (1 + p.x) * size.width * 0.5 +
         'px,' +
-        (1 - p.y) * size.height * 0.5 +
+        ((1 - p.y) * size.height * 0.5 - (marked ? treeMarker.pixels + 6 : 0)) +
         'px) translate(-50%,-100%)'
     }
   })

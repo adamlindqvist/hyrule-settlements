@@ -1,3 +1,4 @@
+import { pineLog } from '../build/models.ts'
 import { Batch } from '../world/geometry.ts'
 import { heroArm, link, sword, zelda } from './heroes.ts'
 import type { Role } from './routines.ts'
@@ -13,6 +14,7 @@ const coats = {
   knight: '#174899',
   archer: '#08755c',
   farmer: '#4e992d',
+  logger: '#b63e21',
   smith: '#593335',
   local: '#1381b8',
   carrier: '#ab4171',
@@ -47,7 +49,12 @@ function villager(b: Batch, role: keyof typeof coats) {
     b.box(s * 0.222, 0.82, 0.133, 0.094, 0.173, 0.119, hair)
     b.box(s * 0.163, 0.62, 0.206, 0.072, 0.038, 0.055, '#e4794b')
   }
-  if (smith) {
+  if (smith || role === 'logger') {
+    if (role === 'logger') {
+      b.column(0, 0.91, 0, 0.34, 0.21, 0.24, 9, coat)
+      b.column(0, 0.9, 0, 0.35, 0.34, 0.084, 9, '#6d2630')
+      for (const side of [-1, 1]) b.box(0.13 * side, 0.32, 0.2, 0.069, 0.34, 0.056, leather)
+    }
     b.column(0, 0.455, 0.05, 0.15, 0.285, 0.17, 8, hair)
     b.box(0, 0.58, 0.22, 0.3, 0.08, 0.15, hair)
   } else if (role === 'carrier' || role === 'baker') {
@@ -136,6 +143,8 @@ export type Part =
   | 'bow'
   | 'arm'
   | 'boot'
+  | 'axe'
+  | 'log'
   | 'hammer'
   | 'produce'
   | 'catch'
@@ -208,6 +217,15 @@ export function figure(part: Part) {
       b.box(0, -0.159, 0, 0.146, 0.33, 0.16, '#48405c')
       b.box(0, -0.37, 0.027, 0.168, 0.219, 0.234, leather)
       b.box(0, -0.453, 0.04, 0.18, 0.068, 0.256, sole)
+      break
+    case 'log':
+      pineLog(b, 0, 0, 0, 1.75, 0.185)
+      break
+    case 'axe':
+      b.box(0, 0, 0.15, 0.064, 0.065, 0.73, '#a86930')
+      b.box(0, 0, 0.44, 0.13, 0.22, 0.15, '#495362')
+      b.box(0, -0.13, 0.45, 0.094, 0.14, 0.25, '#93a5b1')
+      b.box(0, -0.22, 0.45, 0.055, 0.066, 0.29, '#e0edeb')
       break
     case 'hammer':
       b.box(0, 0, 0.144, 0.068, 0.07, 0.55, leather)

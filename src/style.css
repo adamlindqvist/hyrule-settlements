@@ -357,10 +357,18 @@ nav {
   isolation: isolate;
   filter: drop-shadow(0 5px 8px #0e2e2555);
 }
+.categories {
+  grid-template-columns: 1fr 0.8fr 1fr 1.4fr 1fr;
+}
 .options {
   height: var(--options-h);
   bottom: calc(var(--category-h) + 6px);
   transition: opacity 160ms, transform 160ms;
+}
+.options:has(> button:only-child) {
+  width: 140px;
+  left: calc(50% - 70px);
+  padding-inline: 10px;
 }
 .palette[data-open='false'] .options {
   opacity: 0;
@@ -664,6 +672,11 @@ button:disabled {
 .management svg {
   width: 1.45em;
 }
+.management .axe-icon {
+  width: clamp(32px, 2em, 40px);
+  flex-shrink: 0;
+  filter: drop-shadow(0 1px 1px #11241d99);
+}
 .management .boats {
   display: flex;
   align-items: center;
@@ -918,4 +931,83 @@ dialog {
 .raid-test:disabled {
   opacity: 0.6;
   cursor: default;
+}
+
+.game-mode {
+  border-block: 1px solid #f5da993d;
+  padding: 14px 0;
+  margin-bottom: 20px;
+}
+.game-mode h3 {
+  color: #ffdd91;
+  margin: 0 0 10px;
+}
+.game-mode div {
+  display: flex;
+  padding: 4px;
+  background: #0c2723;
+  border: 1px solid #f5da9955;
+  border-radius: 30px;
+}
+.game-mode button {
+  flex: 1;
+  min-height: 44px;
+  border-radius: 24px;
+  font-size: 18px;
+}
+.game-mode button[aria-pressed='true'] {
+  background: linear-gradient(#ffeab0, #e3b457);
+  color: #173a32;
+}
+.game-mode p {
+  margin: 12px 0 0;
+  font-size: 17px;
+  line-height: 1.28;
+}
+.stock {
+  position: absolute;
+  top: calc(max(2.7vh, env(safe-area-inset-top)) + var(--size) + 10px);
+  left: max(env(safe-area-inset-left), var(--gutter));
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  height: 46px;
+  gap: 7px;
+  font-size: 20px;
+  padding: 0 15px 0 10px;
+  font-variant-numeric: tabular-nums;
+}
+.stock svg {
+  width: 33px;
+  stroke: none;
+}
+.stock small {
+  color: #ffdd91;
+  border-left: 1px solid #ffdc8c61;
+  padding-left: 9px;
+}
+.options button:has(.price) img {
+  height: calc(var(--options-h) * 0.44);
+}
+.price {
+  color: #ffdf86;
+  font-size: max(12px, 0.87em);
+  line-height: 1;
+}
+.price[data-short='true'] {
+  color: #ffb29c;
+}
+.management strong {
+  font-weight: inherit;
+  white-space: nowrap;
+}
+@media (max-width: 500px) {
+  .options:has(> :nth-child(5)) {
+    font-size: min(3.12vw, 15px);
+    padding-inline: 3%;
+  }
+  .stock {
+    font-size: 17px;
+    height: 40px;
+  }
 }

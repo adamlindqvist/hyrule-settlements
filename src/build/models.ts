@@ -836,6 +836,50 @@ class Workshop extends Batch {
     }
     this.pennant(0, 3.93, 0.91, 0.94)
   }
+  sawmill(logs = 6) {
+    this.foundation(0, 0, 5.55, 4.24)
+    // An open timber shed, with the carriage and saw visible from the path.
+    for (let i = 0; i < 16; i++)
+      this.box((i - 7.5) * 0.34, 0.12, 0, 0.328, 0.11, 4.13, i % 2 ? '#c28a4c' : '#d49b5b')
+    for (const x of [-2.32, 0.86]) {
+      for (const z of [-1.65, 0.87]) {
+        this.box(x, 1.45, z, 0.24, 2.7, 0.24, timber)
+        this.box(x, 0.38, z, 0.37, 0.47, 0.37, stone[1])
+        this.box(x, 2.34, z, 0.29, 0.16, 0.29, dark)
+        const sign = x < 0 ? 1 : -1
+        this.box(x + sign * 0.37, 2.39, z, 1.16, 0.15, 0.19, oak, sign * 0.79)
+      }
+      this.box(x, 2.77, -0.39, 0.26, 0.24, 3.28, dark)
+    }
+    for (let i = 0; i < 8; i++)
+      this.box(-0.73, 0.32 + i * 0.31, -1.65, 3.1, 0.29, 0.17, i % 2 ? oak : timber)
+    this.window(-0.68, 1.62, -1.53)
+    this.roof(-0.73, 2.86, -0.43, 4.06, 1.21, 3.38, ['#903320', '#bb4425', '#e16230', '#cd5229'])
+    this.box(-0.73, 2.78, 1.07, 3.65, 0.23, 0.22, dark)
+    for (const x of [-1.84, 0.38])
+      for (const z of [-0.12, 0.61]) this.box(x, 0.66, z, 0.17, 1, 0.17, dark)
+    this.box(-0.73, 1.08, 0.26, 2.99, 0.19, 1.08, oak)
+    this.box(-0.73, 1.19, 0.61, 3.44, 0.11, 0.26, '#ffce80')
+    for (let i = 0; i < 20; i++) {
+      const a = i * tau / 20
+      const rim = (angle: number, r: number): V3 =>
+        [-0.73 + r * Math.cos(angle), 1.18 + r * Math.sin(angle), 0.36]
+      this.tri(rim(a, 0), rim(a, 0.65), rim(a + tau / 20, 0.65), i % 2 ? '#b1c2c8' : '#dce4df')
+      this.tri(rim(a, 0.64), rim(a + 0.31, 0.64), rim(a + 0.28, 0.76), '#697788')
+    }
+    this.box(-0.73, 1.24, 0.42, 0.23, 0.23, 0.15, gold, Math.PI / 4)
+    for (const z of [-1.04, 0.98]) {
+      this.box(1.92, 0.28, z, 1.53, 0.21, 0.23, dark)
+      for (const x of [1.21, 2.62]) this.box(x, 0.66, z, 0.13, 1.13, 0.15, oak)
+    }
+    for (let row = 0; row < 3; row++)
+      for (let i = 0; i < 3 - row && logs > 0; i++, logs--)
+        pineLog(this, 1.92 + (i - 1 + row * 0.5) * 0.435, 0.6 + row * 0.382, 0.09 * (i % 2), 3.3, 0.215)
+    for (let i = 0; i < 4; i++)
+      this.box(-1.51, 0.26 + 0.16 * i, 1.59, 1.91 + 0.14 * (i % 2), 0.14, 0.62, i % 2 ? '#ffc274' : '#e1a55b')
+    this.box(-2.31, 2.06, 1.09, 0.32, 0.45, 0.32, '#ffdc6b')
+    for (const y of [1.8, 2.32]) this.box(-2.31, y, 1.09, 0.41, 0.1, 0.41, dark)
+  }
   road() {
     const rand = random(733)
     const curve = (t: number) => 1.2 * Math.sin(t * 5.7 - 2.85)
@@ -856,6 +900,25 @@ class Workshop extends Batch {
   }
 }
 
+export function pineLog(b: Batch, x: number, y: number, z: number, length: number, radius: number) {
+  function rim(i: number, r: number, depth: number): V3 {
+    return [x + r * Math.cos(i * tau / 9), y + r * Math.sin(i * tau / 9), z + depth]
+  }
+  const d = length / 2
+  for (let i = 0; i < 9; i++) {
+    b.quad(rim(i, radius, -d), rim(i + 1, radius, -d), rim(i + 1, radius, d), rim(i, radius, d),
+      [timber, oak, '#914622'][i % 3])
+    for (const end of [d, -d]) {
+      b.tri(rim(i, radius, end), rim(i + 1, radius, end), rim(i, 0, end), dark)
+      for (const scale of [0.85, 0.52, 0.36]) {
+        const face = end + Math.sign(end) * (1 - scale) * 0.035
+        b.tri(rim(i, radius * scale, face), rim(i + 1, radius * scale, face), rim(i, 0, face),
+          scale === 0.52 ? '#c58240' : '#ffda94')
+      }
+    }
+  }
+}
+
 export const houseDepth = (big: boolean) => (big ? 3.77 : 3.01)
 export function doorGeometry() {
   const b = new Workshop()
@@ -868,6 +931,12 @@ export function modelGeometry(kind: Tool, closed = true) {
   if (kind === 'cottage' || kind === 'manor') b.house(kind === 'manor', closed)
   else if (kind === 'linkHouse' || kind === 'zeldaHouse') b.heroHome(kind === 'zeldaHouse', closed)
   else b[kind]()
+  return b.geometry()
+}
+
+export function sawmillGeometry(logs: number) {
+  const b = new Workshop()
+  b.sawmill(logs)
   return b.geometry()
 }
 

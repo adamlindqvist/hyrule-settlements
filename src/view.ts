@@ -10,6 +10,7 @@ import {
 import { cameraFloor, height, smooth } from './world/field.ts'
 
 export const degree = Math.PI / 180
+export const treeMarker = { height: 6.3, pixels: 34 }
 export const limits = {
   pitch: [5 * degree, Math.PI / 2],
   distance: [5, 96],
@@ -40,6 +41,7 @@ export const roof = {
   market: 2.9,
   barracks: 5.6,
   forge: 4.8,
+  sawmill: 4.4,
   harbor: 3.4,
 }
 const tops = new WeakMap<Structure, number>()

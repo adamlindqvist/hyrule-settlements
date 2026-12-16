@@ -1,3 +1,4 @@
+import type { Forestry } from '../life/forestry.ts'
 import { CatmullRomCurve3, Vector3 } from 'three'
 import { bank, channel, clamp, height, landscape, LIMIT, WORLD_SEED, type Feature } from '../world/field.ts'
 
@@ -8,6 +9,7 @@ export type Model =
   | 'linkHouse'
   | 'zeldaHouse'
   | 'barracks'
+  | 'sawmill'
   | 'forge'
   | 'well'
   | 'farm'
@@ -39,6 +41,7 @@ export type World = {
   roads: Road[]
   removed: number[]
   clearedCamps?: string[]
+  forestry?: Forestry
 }
 
 function definition(id: Model, name: string, width: number, depth: number, relief: number) {
@@ -50,6 +53,7 @@ export const catalog = {
   linkHouse: definition('linkHouse', 'Links hus', 5.6, 5.4, 1),
   zeldaHouse: definition('zeldaHouse', 'Zeldas hus', 6.4, 6.4, 1),
   barracks: definition('barracks', 'Kasern', 6.4, 4.8, 1.2),
+  sawmill: definition('sawmill', 'Sågverk', 5.8, 4.6, 1.2),
   forge: definition('forge', 'Smedja', 4.9, 4, 1.1),
   well: definition('well', 'Brunn', 2.45, 2.4, 0.7),
   farm: definition('farm', 'Bondgård', 6.4, 5, 1),
@@ -62,6 +66,7 @@ export const catalog = {
 export const categories = [
   { name: 'Bostäder', icon: 'cottage', items: ['cottage', 'manor', 'linkHouse', 'zeldaHouse'] },
   { name: 'Byliv', icon: 'farm', items: ['farm', 'well', 'forge', 'market'] },
+  { name: 'Resurser', icon: 'sawmill', items: ['sawmill'] },
   { name: 'Vägar & hamn', icon: 'harbor', items: ['road', 'harbor'] },
   { name: 'Försvar', icon: 'tower', items: ['barracks', 'wall', 'tower', 'gate'] },
 ] satisfies { name: string; icon: Tool; items: Tool[] }[]
@@ -820,6 +825,24 @@ export function splitWall(wall: Structure, insert: Structure) {
   return [wallBetween(a, l, wall.id), wallBetween(r, b, wall.id + '-end')].filter(
     (s) => s.length! > 0.01,
   )
+}
+
+// A blueprint and an instant placement must cut identical openings.
+export function installBuilding(w: World, b: Structure) {
+  const buildings = w.buildings.flatMap(o => {
+    if (o.id === b.id) return [b]
+    const pieces = splitWall(o, b)
+    if (!pieces) return [o]
+    return pieces.map((piece, i) => ({
+      ...piece, id: b.id + '-' + o.id + '-' + i, strokeId: o.strokeId ?? o.id,
+    }))
+  })
+  if (!w.buildings.some(o => o.id === b.id)) buildings.push(b)
+  const cleared = buildingClearing(w, [b])
+  return {
+    ...w, buildings,
+    removed: cleared.length ? [...w.removed, ...cleared] : w.removed,
+  }
 }
 
 // Shared ends can meet at a corner, but a new run may not double back

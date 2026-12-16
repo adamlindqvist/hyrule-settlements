@@ -1,14 +1,41 @@
-import { catalog, MAX_BOATS, roadWidths, type Point, type World } from './build/planning.ts'
+import type { GameMode } from './life/forestry.ts'
+import { catalog, features, type Structure, MAX_BOATS, roadWidths, type Point, type World } from './build/planning.ts'
 import { LIMIT, fortress } from './world/field.ts'
 import { clearBuiltCamps } from './world/camps.ts'
 
 import { home, legacyView, limits } from './view.ts'
 export { home }
 export const SAVE_KEY = 'hyrule-settlements'
-export type Save = { version: 2; world: World; history: World[]; camera: typeof home; snap: boolean }
+export type Save = { version: 2; world: World; history: World[]; camera: typeof home; snap: boolean; gameMode?: GameMode }
 
 function validPoint(p: Point) {
   return Number.isFinite(p.x) && Number.isFinite(p.z) && Math.max(Math.abs(p.x), Math.abs(p.z)) <= LIMIT
+}
+function validBuilding(b: Structure) {
+  return (
+    Object.hasOwn(catalog, b.kind) &&
+    (b.kind !== 'wall' || (Number.isFinite(b.length) && b.length! > 0 && b.length! <= 3 * LIMIT)) &&
+    (b.strokeId === undefined || (b.kind === 'wall' && typeof b.strokeId === 'string' && b.strokeId.length > 0)) &&
+    (b.boats === undefined || (Number.isInteger(b.boats) && b.boats >= 1 && b.boats <= MAX_BOATS)) &&
+    validPoint(b) &&
+    Number.isFinite(b.rotation) &&
+    typeof b.id === 'string'
+  )
+}
+function validForestry(w: World) {
+  const f = w.forestry
+  if (f === undefined) return true
+  const trees = new Set(features(w.seed).filter(t => t.kind !== 'Boulder').map(t => t.id))
+  const time = (n: number) => Number.isFinite(n) && n >= 0
+  const wood = (n: number) => Number.isSafeInteger(n) && n >= 0
+  return wood(f.wood) && time(f.time) &&
+    Array.isArray(f.priority) && f.priority.every(id => trees.has(id)) &&
+    Array.isArray(f.planted) && f.planted.every(p => trees.has(p.tree) && time(p.at)) &&
+    Array.isArray(f.plans) && f.plans.every(p => validBuilding(p.building) && wood(p.paid) &&
+      Array.isArray(p.trees) && p.trees.every(id => trees.has(id))) &&
+    Array.isArray(f.jobs) && f.jobs.every(j => typeof j.mill === 'string' && trees.has(j.tree) &&
+      time(j.start) && typeof j.felled === 'boolean' && Array.isArray(j.path) && j.path.length >= 2 &&
+      j.path.every(p => Number.isFinite(p.x) && Number.isFinite(p.z) && Number.isFinite(p.y)))
 }
 function validWorld(w: World) {
   return (
@@ -18,16 +45,8 @@ function validWorld(w: World) {
     (w.clearedCamps === undefined ||
       (Array.isArray(w.clearedCamps) && w.clearedCamps.every((id) => typeof id === 'string'))) &&
     Array.isArray(w.buildings) &&
-    w.buildings.every(
-      (b) =>
-        Object.hasOwn(catalog, b.kind) &&
-        (b.kind !== 'wall' || (Number.isFinite(b.length) && b.length! > 0 && b.length! <= 3 * LIMIT)) &&
-        (b.strokeId === undefined || (b.kind === 'wall' && typeof b.strokeId === 'string' && b.strokeId.length > 0)) &&
-        (b.boats === undefined || (Number.isInteger(b.boats) && b.boats >= 1 && b.boats <= MAX_BOATS)) &&
-        validPoint(b) &&
-        Number.isFinite(b.rotation) &&
-        typeof b.id === 'string',
-    ) &&
+    w.buildings.every(validBuilding) &&
+    validForestry(w) &&
     Array.isArray(w.roads) &&
     w.roads.every(
       (r) =>
@@ -48,6 +67,7 @@ export function readSave(): Save | undefined {
     const s: Save | (Omit<Save, 'version'> & { version: 1 }) = JSON.parse(raw)
     if (s.version !== 1 && s.version !== 2) return
     if (
+      (s.gameMode === undefined || s.gameMode === 'resources' || s.gameMode === 'free') &&
       validWorld(s.world) &&
       typeof s.snap === 'boolean' &&
       Array.isArray(s.history) &&

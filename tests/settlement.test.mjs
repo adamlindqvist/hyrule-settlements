@@ -4,6 +4,9 @@ import assert from 'node:assert/strict'
 import { useGame, flushSave, onConstruction, onDemolition } from '../src/store.ts'
 import { readSave, target, home } from '../src/save.ts'
 import {
+  catalog,
+  categories,
+  tools,
   emptyWorld,
   inspect,
   overlap,
@@ -28,6 +31,11 @@ function place(kind, x, z) {
   game().confirm()
 }
 beforeEach(() => game().resetWorld())
+
+test('the build menu offers each building and the road exactly once', () => {
+  assert.deepEqual([...tools].sort(), [...Object.keys(catalog), 'road'].sort())
+  for (const { icon } of categories) assert.ok(tools.includes(icon))
+})
 
 test('construction feedback fires once for a new building and never on edits or restoration', (t) => {
   const built = []

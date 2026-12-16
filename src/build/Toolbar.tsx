@@ -1,7 +1,7 @@
 import { memo, useState } from 'react'
 import { pickBuilding } from '../input'
 import { strokes, useGame } from '../store'
-import { alreadyBuilt, tools, roadWidths, nameOf, hasBridge, itemName, boatCount, berths, type Tool } from './planning'
+import { alreadyBuilt, categories, roadWidths, nameOf, hasBridge, itemName, boatCount, berths, type Tool } from './planning'
 import { useThumbnails } from './thumbnails'
 
 const paths = {
@@ -23,32 +23,60 @@ function Icon({ type }: { type: keyof typeof paths }) {
 const shortNames: Partial<Record<Tool, string>> = { market: 'Torg', linkHouse: 'Link', zeldaHouse: 'Zelda' }
 
 const Palette = memo(function Palette({ tool }: { tool?: Tool }) {
+  const [category, setCategory] = useState(categories[0])
+  const open = useGame((s) => s.paletteOpen)
+  const setOpen = useGame((s) => s.setPaletteOpen)
+  const dragging = useGame((s) => s.action.mode === 'build' && s.action.dragging)
   const choose = useGame((s) => s.choose)
   const cancel = useGame((s) => s.cancel)
   const world = useGame((s) => s.world)
   const images = useThumbnails((s) => s.images)
   return (
-    <section className="palette" aria-label="Byggmeny">
-      <i className="tip left" />
-      <i className="tip right" />
-      {tools.map((kind) => (
-        <button
-          key={kind}
-          disabled={alreadyBuilt(world, kind)}
-          aria-pressed={kind === tool}
-          aria-label={nameOf(kind)}
-          data-building={kind === 'road' || kind === 'wall' ? undefined : kind}
-          onClick={(event) => {
-            if (kind === 'road' || kind === 'wall') return kind === tool ? cancel() : choose(kind)
-            // Pointer gestures are captured by the canvas. Keep keyboard and
-            // assistive activation available without replaying a drop as a click.
-            if (event.detail === 0) pickBuilding(kind)
-          }}
-        >
-          {images[kind] && <img src={images[kind]} draggable="false" alt="" />}
-          <span>{shortNames[kind] ?? nameOf(kind)}</span>
-        </button>
-      ))}
+    <section
+      className="palette"
+      aria-label="Byggmeny"
+      inert={dragging}
+      data-open={open}
+      data-editing={!!tool && !dragging}
+    >
+      <div className="tray categories">
+        <i className="tip left" />
+        <i className="tip right" />
+        {categories.map((group) => (
+          <button
+            key={group.name}
+            aria-expanded={open && category === group}
+            aria-controls="build-options"
+            onClick={() => {
+              setOpen(!open || category !== group)
+              setCategory(group)
+            }}
+          >
+            {images[group.icon] && <img src={images[group.icon]} draggable="false" alt="" />}
+            <span>{group.name}</span>
+          </button>
+        ))}
+      </div>
+      <div className="tray options" id="build-options" role="group" aria-label={category.name} inert={!open}>
+        {category.items.map((kind) => (
+          <button
+            key={kind}
+            disabled={alreadyBuilt(world, kind)}
+            aria-pressed={kind === tool}
+            aria-label={nameOf(kind)}
+            data-building={kind === 'road' || kind === 'wall' ? undefined : kind}
+            onClick={(event) => {
+              if (kind === 'road' || kind === 'wall') return kind === tool ? cancel() : choose(kind)
+              // Pointer gestures are captured by the canvas. Keep keyboard and
+              // assistive activation available without replaying a drop as a click.
+              if (event.detail === 0) pickBuilding(kind)
+            }}
+          >
+            {images[kind] && <img src={images[kind]} draggable="false" alt="" />}
+            <span>{shortNames[kind] ?? nameOf(kind)}</span>
+          </button>
+        ))}
+      </div>
     </section>
   )
 })

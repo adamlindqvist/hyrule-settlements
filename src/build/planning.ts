@@ -59,22 +59,13 @@ export const catalog = {
   tower: definition('tower', 'Vakttorn', 3, 3, 1.15),
   gate: definition('gate', 'Port', 4.5, 1.8, 0.9),
 }
-export const tools: Tool[] = [
-  'cottage',
-  'manor',
-  'linkHouse',
-  'zeldaHouse',
-  'forge',
-  'well',
-  'farm',
-  'harbor',
-  'market',
-  'road',
-  'barracks',
-  'wall',
-  'tower',
-  'gate',
-]
+export const categories = [
+  { name: 'Bostäder', icon: 'cottage', items: ['cottage', 'manor', 'linkHouse', 'zeldaHouse'] },
+  { name: 'Byliv', icon: 'farm', items: ['farm', 'well', 'forge', 'market'] },
+  { name: 'Vägar & hamn', icon: 'harbor', items: ['road', 'harbor'] },
+  { name: 'Försvar', icon: 'tower', items: ['barracks', 'wall', 'tower', 'gate'] },
+] satisfies { name: string; icon: Tool; items: Tool[] }[]
+export const tools: Tool[] = categories.flatMap<Tool>((category) => category.items)
 export function nameOf(kind: Item['kind']) {
   if (kind === 'road') return 'Grusväg'
   if (kind === 'Oak') return 'Ek'

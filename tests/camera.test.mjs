@@ -83,6 +83,29 @@ test('camera stays inside its limits and reset takes the short route to north', 
   reset()
   assert.deepEqual(target, { ...home, heading: Math.PI * 2 })
 })
+for (const input of ['mouse', 'touch']) {
+  test(`a ${input} tap closes the build menu while panning keeps it open`, () => {
+    useGame.getState().setPaletteOpen(true)
+    pointer('down', 1, 390, 400, 0, input)
+    pointer('move', 1, 460, 400, 0, input)
+    pointer('up', 1, 460, 400, 0, input)
+    assert.equal(useGame.getState().paletteOpen, true)
+    pointer('down', 2, 460, 400, 0, input)
+    pointer('up', 2, 460, 400, 0, input)
+    assert.equal(useGame.getState().paletteOpen, false)
+  })
+}
+test('Escape closes the build menu and cancels any active tool', () => {
+  globalThis.HTMLInputElement = class {}
+  const game = useGame.getState
+  for (const tool of [null, 'cottage', 'road', 'wall']) {
+    game().setPaletteOpen(true)
+    if (tool) game().choose(tool)
+    window.dispatchEvent(Object.assign(new Event('keydown'), { code: 'Escape' }))
+    assert.equal(game().paletteOpen, false)
+    assert.equal(game().action.mode, 'explore')
+  }
+})
 test('ending a gesture preserves selection, tapping empty ground clears it', () => {
   const tree = { id: 1, x: 2, z: 3, scale: 1, kind: 'Oak' }
   useGame.getState().select(tree)

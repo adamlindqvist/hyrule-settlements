@@ -8,11 +8,13 @@
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   --bottom: max(env(safe-area-inset-bottom), clamp(16px, 2.7vh, 34px));
-  --tray: min(calc(100vw - 4 * var(--size) - 2 * var(--gutter) - 48px), 1080px);
-  --tray-h: clamp(72px, calc(var(--tray) * 0.132), 146px);
+  --tray: min(96vw, 520px);
+  --category-h: clamp(62px, 9vh, 78px);
+  --options-h: clamp(74px, 11vh, 100px);
+  --tray-h: var(--category-h);
   --size: clamp(60px, 5vw, 66px);
   --gutter: clamp(16px, 2.4vw, 48px);
-  --mid: calc(var(--bottom) + var(--tray-h) / 2);
+  --mid: calc(var(--bottom) + var(--category-h) / 2);
 }
 html,
 body,
@@ -325,20 +327,53 @@ nav {
   left: 50%;
   transform: translateX(-50%);
 }
+:root:has(.palette[data-open='true']) {
+  --tray-h: calc(var(--category-h) + var(--options-h) + 6px);
+}
+:root:has(.palette[data-editing='true']) {
+  --tray-h: var(--options-h);
+  --mid: calc(var(--bottom) + var(--options-h) / 2);
+}
 .palette {
   width: var(--tray);
   height: var(--tray-h);
   bottom: var(--bottom);
+  font-size: clamp(11px, 3.45vw, 17px);
+  transition: opacity 140ms;
+}
+.palette[inert] {
+  opacity: 0;
+}
+.tray {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  height: var(--category-h);
   display: grid;
-  grid-template-columns: repeat(14, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   box-sizing: border-box;
-  padding: calc(var(--tray-h) * 0.084) calc(var(--tray) * 0.043);
+  padding: 5px 5%;
   isolation: isolate;
   filter: drop-shadow(0 5px 8px #0e2e2555);
-  font-size: clamp(12px, calc(var(--tray) * 0.015), 16px);
 }
-.palette:before,
-.palette:after {
+.options {
+  height: var(--options-h);
+  bottom: calc(var(--category-h) + 6px);
+  transition: opacity 160ms, transform 160ms;
+}
+.palette[data-open='false'] .options {
+  opacity: 0;
+  transform: translateY(10px);
+}
+.palette[data-editing='true'] .categories {
+  display: none;
+}
+.palette[data-editing='true'] .options {
+  bottom: 0;
+}
+.tray:before,
+.tray:after {
   content: '';
   position: absolute;
   inset: 0;
@@ -361,7 +396,7 @@ nav {
   );
   background: linear-gradient(180deg, #fff3bf, #dfb466 67%, #ffeda6);
 }
-.palette:after {
+.tray:after {
   inset: 2px 2.5px;
   background: radial-gradient(ellipse at 50% 30%, #3f5b41, #193c33 75%, #15372e);
 }
@@ -424,10 +459,31 @@ nav {
 }
 .palette button img {
   width: 93%;
-  height: calc(var(--tray-h) * 0.615);
+  height: calc(var(--options-h) * 0.61);
   object-fit: contain;
   filter: drop-shadow(0 3px 2px #0e221e8c);
   transition: transform 0.19s;
+}
+.categories button img {
+  height: calc(var(--category-h) * 0.54);
+}
+.categories::before,
+.categories .tip {
+  transition: opacity 160ms;
+}
+.categories button {
+  transition: opacity 160ms, filter 150ms, transform 150ms;
+}
+.palette[data-open='true'] .categories::before,
+.palette[data-open='true'] .categories .tip {
+  opacity: 0.25;
+}
+.palette[data-open='true'] .categories button[aria-expanded='false']:not(:hover, :focus-visible) {
+  opacity: 0.5;
+}
+.categories button[aria-expanded='true'] {
+  background: #ffdc7810;
+  box-shadow: inset 0 0 0 1px #f4d18c66;
 }
 .palette button[aria-pressed='true'] {
   background: radial-gradient(ellipse, #c3a84955, #ffdc7836);
@@ -446,6 +502,12 @@ nav {
   }
   .palette button:enabled:hover {
     background: #ffde8317;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .palette, .options, .palette button img,
+  .categories::before, .categories .tip, .categories button {
+    transition: none;
   }
 }
 .tip {
@@ -658,17 +720,10 @@ dialog {
   }
 }
 @media (max-width: 980px), (orientation: portrait) {
-  :root {
-    --tray: 96vw;
-    --tray-h: max(80px, 13vw);
-  }
   nav,
   .edit,
   .undo {
     bottom: calc(var(--bottom) + var(--tray-h) + 10px);
-  }
-  .palette {
-    font-size: clamp(11px, 1.28vw, 14px);
   }
   .hint {
     height: 43px;
@@ -683,14 +738,8 @@ dialog {
 }
 @media (max-width: 720px), (max-aspect-ratio: 1/1) {
   :root {
-    --tray: 97vw;
     --size: clamp(46px, 8vw, 60px);
     --gutter: 12px;
-    --tray-h: max(72px, 15vw);
-  }
-  .palette {
-    padding: 5px 4vw;
-    font-size: clamp(10px, 1.35vw, 14px);
   }
   .hint {
     font-size: 15px;
@@ -787,21 +836,6 @@ dialog {
   .management .boats :is(button, b) { font-size: 17px; }
   .management .boats button { min-width: 38px; }
 }
-@media (max-width: 680px) {
-  :root {
-    --tray-h: 124px;
-  }
-  .palette {
-    grid-template-columns: repeat(7, 1fr);
-    grid-template-rows: 1fr 1fr;
-    font-size: clamp(9px, 2.4vw, 12px);
-    padding: 5px 5vw;
-  }
-  .palette button img {
-    height: 39px;
-  }
-}
-
 /* Show the width picker above the palette, or in its place on small screens. */
 .width-tray {
   position: absolute;

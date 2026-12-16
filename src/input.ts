@@ -222,6 +222,7 @@ function interact(
     }
     return
   }
+  if (state.paletteOpen) state.setPaletteOpen(false)
   const hit = worldHit(scene, state.selection?.kind === 'road' ? state.selection : undefined)
   state.select(hit?.object.userData.item ?? hit?.object.userData.features?.[hit.instanceId!] ?? null)
 }
@@ -456,7 +457,10 @@ export function bindInput(
         return
       }
       if (e.metaKey || e.ctrlKey || e.altKey) return
-      if (e.code === 'Escape') game.cancel()
+      if (e.code === 'Escape') {
+        game.cancel()
+        if (game.paletteOpen) game.setPaletteOpen(false)
+      }
       if (e.code === 'KeyR') {
         if (game.action.mode === 'build') game.rotate(Math.PI / 2)
         else reset()

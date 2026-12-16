@@ -90,6 +90,8 @@ type State = {
   world: World
   history: World[]
   selection: Item | null
+  paletteOpen: boolean
+  setPaletteOpen: (open: boolean) => void
   action: Interaction
   snap: boolean
   help: boolean
@@ -194,6 +196,8 @@ export const useGame = create<State>((set, get) => {
     world: initial?.world ?? emptyWorld(),
     history: initial?.history ?? [],
     selection: null,
+    paletteOpen: false,
+    setPaletteOpen: (paletteOpen) => set({ paletteOpen }),
     action: explore,
     snap: initial?.snap ?? true,
     help: false,
@@ -357,6 +361,7 @@ export const useGame = create<State>((set, get) => {
         history: [],
         selection: null,
         action: explore,
+        paletteOpen: false,
         help: false,
         snap: true,
       })

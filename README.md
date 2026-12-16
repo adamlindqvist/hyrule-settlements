@@ -80,9 +80,9 @@ Once the village has a building, trolls approach after a random five to ten minu
 
 From 11 buildings, 18% of rolls bring just two or three green trolls. Of the remaining raids, 30% attempt to approach from two sides if terrain permits. From 21 buildings, a quarter of full-sized raids include a chief. The group is set when the warning begins. Time spent playing does not increase difficulty. **Spelkontroller → Föräldrameny → Starta anfall** uses the same rules as automatic raids.
 
-Knights respond automatically and archers defend from their towers. Walls and gates intercept trolls and take less damage per hit. Red and green bars show remaining health. Defeated characters disappear in a puff of smoke. The raid ends when all trolls are defeated, one structure has taken full damage or 36 seconds have passed.
+Knights respond automatically and archers defend from their towers. Walls and gates intercept trolls and take less damage per hit. Red and green bars show remaining health. Defeated characters disappear in a puff of smoke. When a structure collapses, trolls can cross the rubble and attack the next building. The battle clock starts after the warning and counts down from three minutes. Defeating all trolls ends the battle early. When time runs out, survivors stop attacking and run back to the forest.
 
-Smoke and a repair bar mark damaged structures. Repairs finish automatically within 12 seconds. All defenders return to their patrols. Raids and damage are temporary and do not change saved buildings or undo history. Reloading starts a new peaceful interval.
+Smoke and a repair bar mark damaged structures. Ruins stay in place until the battle ends. The village then spends 15 seconds rebuilding collapsed structures and repairing partial damage while survivors retreat. All defenders return to their patrols. Raids and damage are temporary and do not change saved buildings or undo history. Reloading starts a new peaceful interval.
 
 ## Controls
 

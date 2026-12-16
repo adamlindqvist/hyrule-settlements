@@ -5,7 +5,7 @@ import { useGame } from '../store'
 import { roof } from '../view'
 import { height } from '../world/field'
 import { raiderTypes } from './waves'
-import type { Raids } from './raids'
+import { repairDuration, type Raids } from './raids'
 
 function ring(audio: AudioContext) {
   for (const delay of [0, 0.62, 1.24]) {
@@ -68,7 +68,7 @@ export function RaidOverlay({ raids }: { raids: Raids }) {
       updateRaidControl(raids)
       last.current = phase
     }
-    const hidden = phase === 'quiet' || (phase === 'repair' && !damage.size && remaining < 8)
+    const hidden = phase === 'quiet' || (phase === 'repair' && !damage.size && remaining < repairDuration - 4)
     const display = hidden ? 'none' : 'block'
     if (layerCanvas.style.display !== display) layerCanvas.style.display = display
     if (hidden) return
@@ -109,7 +109,7 @@ export function RaidOverlay({ raids }: { raids: Raids }) {
       c.fillRect(-width / 2, 0, width * value, 4)
       c.restore()
     }
-    const alive = raids.trolls.filter((t) => t.hp > 0)
+    const alive = phase === 'repair' ? [] : raids.trolls.filter((t) => t.hp > 0)
     for (const t of alive) {
       const chief = t.kind === 'chief'
       bar(
@@ -125,9 +125,9 @@ export function RaidOverlay({ raids }: { raids: Raids }) {
     for (const b of useGame.getState().world.buildings) {
       const loss = damage.get(b.id)
       if (!loss) continue
-      const p = project(b.x, height(b.x, b.z) + roof[b.kind], b.z)
+      const p = project(b.x, height(b.x, b.z) + Math.max(1.4, roof[b.kind] * raids.buildingScale(b.id)), b.z)
       bar(p, 1 - loss, phase === 'repair' ? '#89e98b' : '#ffc452', 48)
-      if (p.behind) continue
+      if (p.behind || phase === 'repair') continue
       for (let i = 0; i < 5; i++) {
         const t = (clock.elapsedTime * 0.6 + i / 5) % 1
         c.fillStyle = 'rgba(77,57,51,' + (1 - t) * 0.7 + ')'
@@ -179,13 +179,15 @@ export function RaidOverlay({ raids }: { raids: Raids }) {
       : leads.length > 1
         ? 'Från två håll!'
         : 'Trollanfall!'
+    const seconds = Math.ceil(remaining)
+    const timer = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
     const label =
       phase === 'warning'
         ? warning + ' · ' + alive.length + ' troll · ' + Math.ceil(remaining) + ' s'
         : phase === 'battle'
-          ? 'Trollanfall!  ·  ' + alive.length + ' kvar'
+          ? 'Trollanfall! · ' + alive.length + ' kvar · ' + timer
           : damage.size
-            ? 'Faran över · Byn repareras'
+            ? 'Byn repareras · ' + seconds + ' s'
             : 'Faran är över!'
     const y = w < 680 ? 101 : 42
     c.font = w < 360 ? '600 16px Georgia, serif' : '600 19px "EB Garamond", Georgia, serif'

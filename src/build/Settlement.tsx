@@ -1,5 +1,5 @@
 import { useFrame, useThree } from '@react-three/fiber'
-import { Fragment, memo, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { type ReactNode, memo, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { BufferGeometry, EdgesGeometry, DoubleSide, Group, InstancedMesh, Mesh, Object3D } from 'three'
 import { strokes, useGame } from '../store'
 import { roadMesh } from './roads'
@@ -12,6 +12,7 @@ import {
   sameWallStroke,
   splitWall,
   footing,
+  footprint,
   hasBridge,
   transform,
   tools,
@@ -25,6 +26,62 @@ import {
 import { renderCatalog } from './thumbnails'
 import { ConstructionEffect } from './ConstructionEffect'
 import { Boats } from '../life/FishingBoats'
+
+import type { Raids } from '../life/raids'
+import { Batch } from '../world/geometry'
+import { height, random } from '../world/field'
+
+function rubbleGeometry() {
+  const batch = new Batch()
+  const rand = random(217)
+  const stone = ['#7a675e', '#aba091', '#574d49', '#986b50']
+  for (let i = 0; i < 48; i++) {
+    const x = rand() - 0.5
+    const z = rand() - 0.5
+    const mound = 1 - Math.hypot(x, z) * 1.4
+    const h = 0.18 + rand() * mound * 0.85
+    batch.box(x, h / 2, z, 0.18, h, 0.16, stone[i % 4], rand() - 0.5, rand() * 3)
+  }
+  batch.box(0, 0.56, 0, 0.8, 0.15, 0.06, '#553523', 0.4, 0.65)
+  batch.box(0, 0.48, 0.1, 0.65, 0.17, 0.06, '#70442a', -0.5, -0.4)
+  return batch.geometry()
+}
+
+type DamageProps = { raids: Raids; rubble: BufferGeometry }
+
+function Plot({ item, raids, rubble, children }: DamageProps & { item: Structure; children: ReactNode }) {
+  const structure = useRef<Group>(null!)
+  const debris = useRef<Mesh>(null!)
+  const floor = useMemo(() => item.kind === 'wall' ? height(item.x, item.z) : plotHeight(item), [item])
+  const { width, depth } = footprint(item)
+  useFrame(() => {
+    const scale = raids.buildingScale(item.id)
+    if (structure.current.scale.y === scale) return
+    structure.current.visible = scale > 0
+    structure.current.scale.y = scale
+    structure.current.position.y = floor * (1 - scale)
+    debris.current.visible = scale < 1
+    debris.current.scale.y = 1 - scale
+  })
+  return (
+    <>
+      <group ref={structure}>{children}</group>
+      <mesh
+        ref={debris}
+        visible={false}
+        geometry={rubble}
+        position={[item.x, floor, item.z]}
+        rotation-y={item.rotation}
+        scale={[width * 0.88, 1, depth * 0.88]}
+        userData={{ item }}
+        castShadow
+        receiveShadow
+      >
+        <meshLambertMaterial vertexColors />
+      </mesh>
+    </>
+  )
+}
 
 function plotHeight(b: Structure) {
   return Math.max(0, footing(b).top) - 0.1
@@ -297,9 +354,13 @@ function Wall({
 
 function Walls({
   walls,
+  raids,
+  rubble,
   selected,
   moving,
 }: {
+  raids: Raids
+  rubble: BufferGeometry
   walls: Structure[]
   selected?: string | number
   moving?: string | null
@@ -317,8 +378,13 @@ function Walls({
       {walls.map((wall) => {
         if (wall.id === moving) return null
         const cut = insert && splitWall(wall, insert)
-        if (cut) return cut.map((piece) => <Wall key={piece.id} item={piece} />)
-        return <Wall key={wall.id} item={wall} selected={selectedWall && sameWallStroke(wall, selectedWall)} />
+        return (
+          <Plot key={wall.id} item={wall} raids={raids} rubble={rubble}>
+            {cut ? cut.map((piece) => <Wall key={piece.id} item={piece} />) : (
+              <Wall item={wall} selected={selectedWall && sameWallStroke(wall, selectedWall)} />
+            )}
+          </Plot>
+        )
       })}
     </>
   )
@@ -338,7 +404,7 @@ function WallPreview() {
   ))
 }
 
-function Chimneys({ buildings, moving }: { buildings: Structure[]; moving?: string | null }) {
+function Chimneys({ buildings, moving, raids }: { raids: Raids; buildings: Structure[]; moving?: string | null }) {
   const plumes = useRef<InstancedMesh>(null!)
   const puff = useMemo(() => new Object3D(), [])
   const stacks = useMemo(
@@ -353,14 +419,16 @@ function Chimneys({ buildings, moving }: { buildings: Structure[]; moving?: stri
             : b.kind === 'cottage'
               ? [-0.9724, 4.7, -0.54]
               : [-1.2844, 6.19, -0.54]
-        return [{ ...transform(b, b.rotation, x, z), y: plotHeight(b) + y }]
+        return [{ id: b.id, ...transform(b, b.rotation, x, z), y: plotHeight(b) + y }]
       }),
     [buildings, moving],
   )
   useFrame(({ clock }) => {
     if (!plumes.current) return
     const t = clock.elapsedTime
-    stacks.forEach(({ x, y, z }, i) => {
+    plumes.current.count = 0
+    stacks.forEach(({ id, x, y, z }, i) => {
+      if (raids.buildingScale(id) < 1) return
       for (let j = 0; j < 4; j++) {
         const life = (t * 0.3 + j * 0.25 + i * 0.61) % 1
         const drift = life * (0.77 + 0.34 * Math.sin(t * 1.6 + i + life * 3))
@@ -369,7 +437,7 @@ function Chimneys({ buildings, moving }: { buildings: Structure[]; moving?: stri
         puff.scale.set(size * 1.2, size * 1.43, size)
         puff.rotation.y = life * 2 + i
         puff.updateMatrix()
-        plumes.current.setMatrixAt(i * 4 + j, puff.matrix)
+        plumes.current.setMatrixAt(plumes.current.count++, puff.matrix)
       }
     })
     plumes.current.instanceMatrix.needsUpdate = true
@@ -382,7 +450,9 @@ function Chimneys({ buildings, moving }: { buildings: Structure[]; moving?: stri
     </instancedMesh>
   )
 }
-export function Settlement() {
+export function Settlement({ raids }: { raids: Raids }) {
+  const rubble = useMemo(rubbleGeometry, [])
+  useEffect(() => () => rubble.dispose(), [rubble])
   const gl = useThree((s) => s.gl)
   const world = useGame((s) => s.world)
   const selected = useGame((s) => s.selection?.id)
@@ -425,6 +495,8 @@ export function Settlement() {
         )
       })}
       <Walls
+        raids={raids}
+        rubble={rubble}
         walls={world.buildings.filter((b) => b.kind === 'wall')}
         moving={moving}
         selected={selected}
@@ -434,7 +506,7 @@ export function Settlement() {
         (b) =>
           b.kind !== 'wall' &&
           b.id !== moving && (
-            <Fragment key={b.id}>
+            <Plot key={b.id} item={b} raids={raids} rubble={rubble}>
               <Building
                 geometry={
                   b.kind === 'cottage' || b.kind === 'manor'
@@ -447,7 +519,7 @@ export function Settlement() {
                 selected={selected === b.id}
               />
               {b.kind === 'harbor' && <Jetty item={b} parts={harbor} selected={selected === b.id} />}
-            </Fragment>
+            </Plot>
           ),
       )}
       {kind && kind !== 'wall' && (
@@ -458,7 +530,7 @@ export function Settlement() {
         />
       )}
       <Boats />
-      <Chimneys buildings={world.buildings} moving={moving} />
+      <Chimneys raids={raids} buildings={world.buildings} moving={moving} />
       <ConstructionEffect />
       <RoadPreview />
     </>

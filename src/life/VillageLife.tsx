@@ -199,11 +199,12 @@ function createCast(capacity: number) {
   return {
     meshes: Array.from(meshes.values()),
     draw,
-    drawDoors(people: Routine[], moving?: string | null) {
+    drawDoors(people: Routine[], raids: Raids, moving?: string | null) {
       for (const r of people) {
         const swing = open.get(r.owner)
         if (!r.door || swing === undefined || r.owner === moving) continue
         open.delete(r.owner)
+        if (raids.buildingScale(r.owner) < 1) continue
         const { x, y, z, heading } = r.door
         pose.position.set(x, y, z)
         pose.rotation.set(0, heading - 1.54 * swing, 0)
@@ -226,10 +227,12 @@ function createCast(capacity: number) {
 type Visitors = ReturnType<typeof sample>[]
 
 function GateDoors({
+  raids,
   item,
   visitors,
   geometry,
 }: {
+  raids: Raids
   item: Structure
   visitors: Visitors
   geometry: BufferGeometry
@@ -240,6 +243,7 @@ function GateDoors({
   const motion = useRef({ progress: 0, hold: 0 })
   const floor = useMemo(() => Math.max(0, footing(item).top) - 0.1, [item])
   useFrame((_, dt) => {
+    left.current.scale.y = right.current.scale.y = raids.buildingScale(item.id)
     const swing = advanceGate(motion.current, item, floor, visitors, dt)
     left.current.rotation.y = item.rotation - swing
     right.current.rotation.y = item.rotation + swing
@@ -291,6 +295,7 @@ export function VillageLife({ raids }: { raids: Raids }) {
     visitors.length = 0
     for (const person of people) {
       if (person.owner === moving) continue
+      if (person.role === 'archer' && raids.buildingScale(person.owner) < 1) continue
       const fighter = raids.poses.get(person)
       if (fighter && !fighter.hp) continue
       const normal = sample(person, clock.elapsedTime)
@@ -298,7 +303,7 @@ export function VillageLife({ raids }: { raids: Raids }) {
       if (gates.length && pose.activity !== 'inside') visitors.push(pose)
       cast.draw(person, pose, clock.elapsedTime, camera.position, fighter?.swing ?? 0)
     }
-    cast.drawDoors(people, moving)
+    cast.drawDoors(people, raids, moving)
     for (const mesh of cast.meshes) {
       mesh.visible = mesh.count > 0
       if (mesh.visible) mesh.instanceMatrix.needsUpdate = true
@@ -307,7 +312,7 @@ export function VillageLife({ raids }: { raids: Raids }) {
   return (
     <>
       {gates.map((item) => (
-        <GateDoors key={item.id} item={item} visitors={visitors} geometry={leaf} />
+        <GateDoors raids={raids} key={item.id} item={item} visitors={visitors} geometry={leaf} />
       ))}
       <group>
         {cast.meshes.map((mesh) => (

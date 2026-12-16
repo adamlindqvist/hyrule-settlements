@@ -2,13 +2,17 @@ import {
   bridgeSections,
   contains,
   distance,
+  nearby,
   walkable,
   type Point,
   type World,
 } from '../build/planning.ts'
 import { planWave, raiderTypes, villageSize, type RaiderType } from './waves.ts'
-import { bank, height } from '../world/field.ts'
+import { bank, height, smooth } from '../world/field.ts'
 import { sample, type Routine } from './routines.ts'
+
+export const repairDuration = 15
+const battleDuration = 3 * 60
 
 type Spot = Point & { y: number }
 type Pose = ReturnType<typeof sample>
@@ -28,6 +32,8 @@ export type Raider = Fighter & {
   kind: RaiderType
   group: number
   targetId: string
+  origin: Point
+  trail: Point[]
   offset: Point
 }
 type Effect = Spot & { age: number; kind: 'hit' | 'smoke' | 'bolt'; from?: Spot }
@@ -86,7 +92,7 @@ function passable(w: World, p: Point) {
 
 // Short, bounded searches on the same terrain and footprint checks as village walks.
 // Raiders stop at the first occupied plot. Only villagers can pass through gates.
-function route(w: World, start: Point, goal: Point, raid: boolean) {
+function route(w: World, start: Point, goal: Point, raid: boolean, range = 1.15) {
   type Node = Point & { previous?: Node; score: number }
   const open: Node[] = [{ x: start.x, z: start.z, score: 0 }]
   const seen = new Set<number>()
@@ -96,7 +102,7 @@ function route(w: World, start: Point, goal: Point, raid: boolean) {
     const node = open[best]
     open[best] = open[open.length - 1]
     open.pop()
-    if (raid ? w.buildings.some((b) => contains(b, node, 1.05)) : distance(node, goal) < 1.15) {
+    if (raid ? w.buildings.some((b) => contains(b, node, 1.05)) : distance(node, goal) < range) {
       const path: Point[] = []
       for (let n = node; n.previous; n = n.previous) path.push({ x: n.x, z: n.z })
       return path.reverse()
@@ -152,11 +158,58 @@ export class Raids {
   trolls: Raider[] = []
   defenders = new Map<string, Fighter>()
   damage = new Map<string, number>()
+  private ruins = new Map<string, number>()
+  private battlefield?: World
+
   effects: Effect[] = []
   poses = new Map<Routine, Fighter>()
   private world?: World
   private size = 0
   private rand: () => number
+
+  // Keep the collapse separate from health so a last-second hit still animates.
+  buildingScale(id: string) {
+    const age = this.ruins.get(id)
+    if (age === undefined) return 1
+    return 1 - smooth(0, 0.45, age) * (this.damage.get(id) ?? 1)
+  }
+
+  private retarget(w: World) {
+    const buildings = w.buildings.filter((b) => !this.ruins.has(b.id))
+    const field = { ...w, buildings }
+    this.battlefield = field
+    for (const t of this.trolls) {
+      if (!t.hp) continue
+      t.path = []
+      if (!buildings.length) continue
+      const target =
+        buildings.find((b) => b.id === t.targetId) ??
+        buildings.reduce((a, b) => distance(a, t) <= distance(b, t) ? a : b)
+      t.targetId = target.id
+      if (buildings.some((b) => contains(b, t, 1.06))) continue
+      const goal = { x: target.x + t.offset.x, z: target.z + t.offset.z }
+      t.path = route(field, t, goal, true)
+      if (!t.path.length) t.path = route(field, t, target, true)
+    }
+    for (const f of this.defenders.values()) f.retry = 0
+  }
+
+  private retreat(w: World) {
+    // Cross the ruins on the way out. Prefer a fresh route after village edits,
+    // with the actual approach as a fallback for winding paths.
+    const field = { ...w, buildings: w.buildings.filter((b) => !this.ruins.has(b.id)) }
+    this.battlefield = field
+    for (const t of this.trolls) {
+      t.swing = 0
+      t.path = route(field, t, t.origin, false)
+      if (!t.path.length && distance(t, t.origin) > 1.15) t.path = [...t.trail].reverse()
+      const edge = t.path.at(-1) ?? t
+      const tree = nearby(w, t.origin)
+        .filter((f) => f.kind !== 'Boulder' && !w.buildings.some((b) => contains(b, f, 12)))
+        .sort((a, b) => distance(a, t.origin) - distance(b, t.origin))[0]
+      if (tree) t.path.push(...route(field, edge, tree, false, 2.2))
+    }
+  }
 
   constructor(rand = Math.random) {
     this.rand = rand
@@ -210,6 +263,8 @@ export class Raids {
             party.push({
               ...fighter('troll', p, facing(p, goal)),
               path,
+              origin: p,
+              trail: [p],
               group,
               kind,
               maxHealth: raiderTypes[kind].health,
@@ -252,9 +307,14 @@ export class Raids {
       this.world = w
       this.size = villageSize(w)
       for (const id of this.damage.keys())
-        if (!w.buildings.some((b) => b.id === id)) this.damage.delete(id)
+        if (!w.buildings.some((b) => b.id === id)) {
+          this.damage.delete(id)
+          this.ruins.delete(id)
+        }
       if (!this.size) {
         this.damage.clear()
+        this.ruins.clear()
+        this.battlefield = undefined
         this.phase = 'quiet'
         this.remaining = this.peaceInterval()
         this.effects = []
@@ -262,14 +322,9 @@ export class Raids {
         this.defenders.clear()
         return
       }
-      for (const t of this.trolls) {
-        const target = w.buildings.find((b) => b.id === t.targetId) ?? w.buildings[0]
-        const goal = { x: target.x + t.offset.x, z: target.z + t.offset.z }
-        t.path = route(w, t, goal, true)
-        if (!t.path.length && !w.buildings.some((b) => contains(b, t, 1.06)))
-          t.path = route(w, t, target, true)
-      }
-      for (const f of this.defenders.values()) f.retry = 0
+      if (this.phase === 'repair' && this.trolls.length) this.retreat(w)
+      else if (this.trolls.length) this.retarget(w)
+      else this.battlefield = undefined
     }
     if (!this.size) return
     this.remaining -= dt
@@ -277,15 +332,22 @@ export class Raids {
       if (this.remaining <= 0) this.prepare(w)
       return
     }
+    for (const [id, age] of this.ruins) this.ruins.set(id, age + dt)
     for (const effect of this.effects) effect.age += dt
     this.effects = this.effects.filter((e) => e.age < 0.85)
     if (this.phase === 'repair') {
-      for (const [id, value] of this.damage) {
-        if (value <= dt / 12) this.damage.delete(id)
-        else this.damage.set(id, value - dt / 12)
+      for (const t of this.trolls) {
+        move(this.battlefield ?? w, t, dt, 3.8 + raiderTypes[t.kind].speed)
       }
+      this.trolls = this.trolls.filter((t) => t.path.length)
+      // Restore the same fraction of each building's initial damage over the repair phase.
+      const fraction = Math.max(0, this.remaining) / (this.remaining + dt)
+      for (const [id, value] of this.damage) this.damage.set(id, value * fraction)
       if (this.remaining <= 0) {
+        this.trolls = []
         this.damage.clear()
+        this.ruins.clear()
+        this.battlefield = undefined
         this.phase = 'quiet'
         this.remaining = this.peaceInterval()
       }
@@ -294,13 +356,15 @@ export class Raids {
     if (this.phase === 'warning') {
       if (this.remaining > 0) return
       this.phase = 'battle'
-      this.remaining = 36
+      this.remaining = battleDuration
     }
+    const field = this.battlefield ?? w
     const knights: Fighter[] = []
     const active = new Map<string, Fighter>()
     for (const person of people) {
       const role = person.role
       if (role !== 'knight' && role !== 'archer') continue
+      if (role === 'archer' && this.ruins.has(person.owner)) continue
       const key = person.owner + (active.has(person.owner) ? ':2' : '')
       const p = sample(person, time)
       const f = this.defenders.get(key) ?? fighter(role, p, p.heading)
@@ -331,14 +395,15 @@ export class Raids {
         if (distance(f, enemy) <= 1.3) this.hit(f, enemy)
         else {
           if (f.retry <= 0) {
-            f.path = route(w, f, enemy, false)
+            f.path = route(field, f, enemy, false)
             f.retry = f.path.length ? 0.65 : 2
           }
-          move(w, f, dt, 2.85)
+          move(field, f, dt, 2.85)
         }
       }
     }
     this.defenders = active
+    let collapsed = false
     for (const t of this.trolls) {
       if (!t.hp) continue
       t.walking = false
@@ -346,15 +411,24 @@ export class Raids {
       t.cooldown -= dt
       const knight = nearest(knights, t, 1.35)
       if (knight) this.hit(t, knight)
-      else if (t.path.length) move(w, t, dt, raiderTypes[t.kind].speed)
-      else {
-        const b = w.buildings.find((b) => contains(b, t, 1.06))
+      else if (t.path.length) {
+        const waypoint = t.path[0]
+        move(field, t, dt, raiderTypes[t.kind].speed)
+        if (waypoint !== t.path[0]) t.trail.push(waypoint)
+      } else {
+        const b = field.buildings.find((b) => !this.ruins.has(b.id) && contains(b, t, 1.06))
         if (!b || t.cooldown > 0) continue
         t.heading = facing(t, b)
         t.swing = 0.32
         t.cooldown = 1.35
         const fortified = b.kind === 'wall' || b.kind === 'gate' || b.kind === 'tower'
-        this.damage.set(b.id, Math.min(1, (this.damage.get(b.id) ?? 0) + (fortified ? 0.04 : 0.1)))
+        const loss = (this.damage.get(b.id) ?? 0) + (fortified ? 0.04 : 0.1)
+        if (loss >= 1 - Number.EPSILON) {
+          this.damage.set(b.id, 1)
+          this.ruins.set(b.id, 0)
+          collapsed = true
+          this.effects.push({ x: b.x, y: ground(b), z: b.z, kind: 'smoke', age: -0.25 })
+        } else this.damage.set(b.id, loss)
         this.effects.push({
           x: t.x + Math.sin(t.heading),
           y: t.y,
@@ -364,13 +438,12 @@ export class Raids {
         })
       }
     }
-    const overwhelmed = Array.from(this.damage.values()).some((loss) => loss >= 1)
-    if (this.remaining <= 0 || overwhelmed || !this.trolls.some((t) => t.hp)) {
-      for (const t of this.trolls)
-        if (t.hp) this.effects.push({ x: t.x, y: t.y, z: t.z, kind: 'smoke', age: 0 })
+    if (collapsed) this.retarget(w)
+    if (this.remaining <= 0 || !this.trolls.some((t) => t.hp)) {
       this.phase = 'repair'
-      this.remaining = 12
-      this.trolls = []
+      this.remaining = repairDuration
+      this.trolls = this.trolls.filter((t) => t.hp > 0)
+      if (this.trolls.length) this.retreat(w)
       this.defenders.clear()
     }
   }

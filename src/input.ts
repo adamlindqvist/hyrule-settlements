@@ -151,9 +151,10 @@ function aim(
   )
 }
 function worldHit(scene: Scene, selected?: Road) {
-  const roots = scene.children.filter(
-    (m) => m.userData.features || m.userData.item || m.name === 'terrain',
-  )
+  const roots: Scene['children'] = []
+  scene.traverseVisible((m) => {
+    if (m.userData.features || m.userData.item || m.name === 'terrain') roots.push(m)
+  })
   const hits = ray.intersectObjects(roots, false)
   const first = hits[0]
   if (!selected || first?.object.userData.item?.kind !== 'road') return first

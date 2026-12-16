@@ -6,7 +6,7 @@ import { Raids } from './life/raids'
 import { RaidOverlay } from './life/RaidOverlay'
 import { ForestLife } from './life/ForestLife'
 import { useGame } from './store'
-import { Canvas } from '@react-three/fiber'
+import { Canvas, useFrame } from '@react-three/fiber'
 import { AdaptiveDpr } from '@react-three/drei'
 import { PCFShadowMap } from 'three'
 import { CameraController } from './CameraController'
@@ -14,8 +14,22 @@ import { Terrain, Water, Sky } from './world/Terrain'
 import { Landmarks } from './world/Landmarks'
 import { Vegetation } from './world/Vegetation'
 
-function Lighting() {
+function Lighting({ raids }: { raids: Raids }) {
   const sun = useRef<DirectionalLight>(null!)
+  const wasAnimating = useRef(false)
+  useFrame(() => {
+    // The shadow map is cached. Refresh through the final frame of a collapse or rebuild.
+    let animating = false
+    for (const id of raids.damage.keys()) {
+      const scale = raids.buildingScale(id)
+      if (scale > 0 && scale < 1) {
+        animating = true
+        break
+      }
+    }
+    if (animating || wasAnimating.current) sun.current.shadow.needsUpdate = true
+    wasAnimating.current = animating
+  })
   const world = useGame((s) => s.world)
   const moving = useGame((s) => (s.action.mode === 'build' ? s.action.moving : null))
   useLayoutEffect(() => {
@@ -58,13 +72,13 @@ export function GameCanvas() {
       performance={{ min: 0.72, debounce: 700 }}
     >
       <CameraController />
-      <Lighting />
+      <Lighting raids={raids} />
       <Sky />
       <Terrain />
       <Water />
       <Landmarks />
       <Vegetation />
-      <Settlement />
+      <Settlement raids={raids} />
       <VillageLife raids={raids} />
       <ForestLife raids={raids} />
       <RaidOverlay raids={raids} />

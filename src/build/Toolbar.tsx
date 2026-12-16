@@ -112,11 +112,11 @@ export function Toolbar() {
     problem ||
     (mode === 'wall'
       ? !ready
-        ? 'Dra muren i steg om 22,5°'
+        ? 'Dra muren fritt'
         : 'Dra en ny del eller bekräfta muren'
       : mode === 'road'
         ? !ready
-          ? 'Dra vägen i steg om 22,5°'
+          ? 'Dra vägen fritt'
           : crossing
             ? 'Dra en ny del eller bekräfta bron'
             : 'Dra en ny del eller bekräfta vägen'

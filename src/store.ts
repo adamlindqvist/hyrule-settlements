@@ -13,7 +13,7 @@ import {
   wallRuns,
   sameWallStroke,
   strokeCorners,
-  anglePoint,
+  dragSamples,
   splitWall,
   distance,
   emptyWorld,
@@ -53,6 +53,7 @@ type Interaction =
       draft: World
       draftProblem: string
       samples?: Point[]
+      pointer?: Point
       problem: string
     }
 type Drawing = Extract<Interaction, { mode: 'road' | 'wall' }>
@@ -164,8 +165,9 @@ export const useGame = create<State>((set, get) => {
       })
     } else if ('points' in action) {
       const trace = action.samples ?? []
-      if (trace.length && distance(trace.at(-1)!, p) < 0.1) return
-      const samples = [...trace, p]
+      const previous = action.pointer
+      if (previous && distance(previous, p) < 0.1) return
+      const samples = drag && previous ? dragSamples(trace, previous, p) : [...trace, p]
       // Rebuild from pointer positions so small movements cannot accumulate angle errors.
       const corners = drag ? strokeCorners(samples) : samples
       let points: Point[] = []
@@ -174,8 +176,7 @@ export const useGame = create<State>((set, get) => {
         for (const corner of corners) {
           const target = snap ? snapWall(action.draft, corner, points) : corner
           const last = points.at(-1)
-          const end = last && drag && target === corner ? anglePoint(last, corner) : target
-          if (!last || distance(last, end) >= 0.1) points.push(end)
+          if (!last || distance(last, target) >= 0.1) points.push(target)
         }
         problem = checkWall(action.draft, points)
       } else {
@@ -186,7 +187,7 @@ export const useGame = create<State>((set, get) => {
           if (next) ({ points, problem } = next)
         }
       }
-      set({ action: { ...action, samples, points, problem: action.draftProblem || problem } })
+      set({ action: { ...action, samples, pointer: p, points, problem: action.draftProblem || problem } })
     }
   }
   return {
@@ -250,7 +251,7 @@ export const useGame = create<State>((set, get) => {
         const resize = (points: Point[]) => snap ? resizeDoorsteps(world, points, action.width, width) : points
         const updated = drawing(world, 'road', action.completed.map(resize), width)
         const points = resize(action.points)
-        set({ action: { ...updated, samples: action.samples, points, problem: updated.problem || checkRoad(updated.draft, points, width) } })
+        set({ action: { ...updated, samples: action.samples, pointer: action.pointer, points, problem: updated.problem || checkRoad(updated.draft, points, width) } })
       } else if (selection?.kind === 'road') {
         set({
           action: width === (selection.width ?? 1)

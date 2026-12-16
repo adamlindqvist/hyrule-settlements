@@ -485,14 +485,44 @@ for (const tool of ['road', 'wall']) {
 }
 
 for (const tool of ['road', 'wall']) {
-  test(tool + ' drag follows 16 world directions even with object snapping off', () => {
+  test(tool + ' retraces the active preview with some sideways drift and can turn again', () => {
+    game().choose(tool)
+    const start = point(-7, -9)
+    game().position(start)
+    const drag = (x, z) => game().position(point(x, z), true)
+    for (let x = -6; x <= 2; x++) drag(x, -9)
+    drag(2, -3)
+    drag(2.5, -6)
+    assert.deepEqual(game().action.points.at(-1), point(2, -6))
+    drag(2.1, -8.9)
+    drag(-2, -8.5)
+    assert.deepEqual(game().action.points, [start, point(-2, -9)])
+    drag(-2, -4)
+    assert.ok(game().action.points.every(p => p.x <= -2))
+    game().finishStroke()
+    assert.equal(game().action.completed.length, 1)
+    game().position(point(3, -9))
+    drag(6, -9)
+    for (let i = 1; i <= 20; i++) drag(6 - i * 0.15, -8.5)
+    assert.deepEqual(game().action.points, [point(3, -9)])
+    assert.equal(game().action.completed.length, 1)
+  })
+
+  test(tool + ' can cross the start of the stroke without erasing the loop', () => {
+    game().choose(tool)
+    for (const p of [point(-6, -9), point(2, -9), point(2, -4), point(-6, -4), point(-6, -9)])
+      game().position(p, true)
+    assert.ok(game().action.points.some(p => p.x === 2 && p.z === -4))
+  })
+
+  test(tool + ' drag preserves arbitrary angles with object snapping off', () => {
     if (game().snap) game().toggleSnap()
     const start = point(-3, -7)
     for (let i = 0; i < 16; i++) {
       game().choose(tool)
       game().position(start)
-      const angle = i * Math.PI / 8
-      const x = Math.cos(angle + 0.1), z = Math.sin(angle + 0.1)
+      const angle = i * Math.PI / 8 + 0.1
+      const x = Math.cos(angle), z = Math.sin(angle)
       for (let j = 1; j <= 20; j++) {
         game().position(point(start.x + j * x / 5, start.z + j * z / 5), true)
       }
@@ -504,21 +534,39 @@ for (const tool of ['road', 'wall']) {
     }
   })
 
-  test(tool + ' keeps straight runs on both sides of a turn through confirmation', () => {
+  test(tool + ' can retrace diagonally across bends with a wide margin', () => {
     game().choose(tool)
-    game().position(point(-7, -9))
-    game().position(point(2, -8.8), true)
-    game().position(point(2.2, -3), true)
+    const start = point(-7, -9)
+    game().position(start)
+    const drag = (x, z) => game().position(point(x, z), true)
+    drag(0, -9)
+    drag(0, -6)
+    drag(3, -6)
+    drag(1, -4.8)
+    assert.deepEqual(game().action.points.at(-1), point(1, -6))
+    drag(-2, -8)
+    assert.deepEqual(game().action.points, [start, point(-2, -9)])
+    drag(-7, -7.8)
+    assert.deepEqual(game().action.points, [start])
+  })
+
+  test(tool + ' keeps straight runs on both sides of a free turn through confirmation', () => {
+    game().choose(tool)
+    const start = point(-7, -9), bend = point(2, -8.8), end = point(2.2, -3)
+    game().position(start)
+    game().position(bend, true)
+    game().position(end, true)
     const points = game().action.points
-    assert.deepEqual(points.at(-1), point(2, -3))
-    assert.ok(points.some(p => p.x === 2 && p.z === -9))
+    assert.deepEqual(points.at(-1), end)
+    assert.ok(points.includes(bend))
     if (tool === 'road') {
-      assert.ok(path(points).every(p => Math.min(Math.abs(p.x - 2), Math.abs(p.z + 9)) < 0.1))
+      const offset = (p, a, b) => Math.abs((p.x - a.x) * (b.z - a.z) - (p.z - a.z) * (b.x - a.x)) / distance(a, b)
+      assert.ok(path(points).every(p => Math.min(offset(p, start, bend), offset(p, bend, end)) < 0.1))
     }
     game().finishStroke()
     assert.equal(game().action.problem, '')
     game().confirm()
     if (tool === 'road') assert.deepEqual(game().world.roads[0].points, points)
-    else assert.deepEqual(game().world.buildings.map(b => b.length), [9, 6])
+    else assert.deepEqual(game().world.buildings.map(b => b.length), [distance(start, bend), distance(bend, end)])
   })
 }

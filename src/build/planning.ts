@@ -487,23 +487,6 @@ function passingDoors(w: World, a: Point, b: Point, width?: RoadWidth) {
   return doors.sort((p, q) => progress(p) - progress(q))
 }
 
-// Project onto the nearest of 16 world directions, independent of camera yaw.
-export function anglePoint(start: Point, tip: Point): Point {
-  const x = tip.x - start.x, z = tip.z - start.z
-  const step = Math.PI / 8
-  const index = Math.round(Math.atan2(z, x) / step)
-  if (index % 8 === 0) return { x: tip.x, z: start.z }
-  if (index % 4 === 0) return { x: start.x, z: tip.z }
-  if (index % 2 === 0) {
-    const sign = Math.sign(x * z)
-    const offset = (x + sign * z) / 2
-    return { x: start.x + offset, z: start.z + sign * offset }
-  }
-  const dx = Math.cos(index * step), dz = Math.sin(index * step)
-  const length = x * dx + z * dz
-  return { x: start.x + dx * length, z: start.z + dz * length }
-}
-
 // Keep the road spline's rounding local to a turn, even on very long runs.
 function supportTurn(points: Point[], corner: number) {
   const center = points[corner]
@@ -518,20 +501,18 @@ function supportTurn(points: Point[], corner: number) {
 
 export function extendRoad(
   w: World, previous: Point[], raw: Point, snap: boolean, width?: RoadWidth, snapWorld = w,
-  constrain = false,
+  drag = false,
 ) {
   const last = previous.at(-1)
-  const target = snap ? snapWaypoint(snapWorld, raw, width) : raw
-  const tip = last && constrain ? anglePoint(last, raw) : raw
-  const point = target === raw ? tip : target
+  const point = snap ? snapWaypoint(snapWorld, raw, width) : raw
   if (last && distance(last, point) < 0.35) return
   const doors = snap && last ? passingDoors(w, last, point, width) : []
   function route(points: Point[]) {
-    if (constrain && previous.length >= 2) supportTurn(points, previous.length - 1)
+    if (drag && previous.length >= 2) supportTurn(points, previous.length - 1)
     return { points, problem: checkRoad(w, points, width) }
   }
   const proposed = route([...previous, ...doors, point])
-  if (!proposed.problem || (!doors.length && point === tip)) return proposed
+  if (!proposed.problem || (!doors.length && point === raw)) return proposed
 
   // A spline between two doorsteps can bow into the buildings. Shorten long
   // spans with a midpoint to keep the curve closer to the straight segment.
@@ -551,7 +532,7 @@ export function extendRoad(
     const direct = route([...previous, point])
     if (!direct.problem) return direct
   }
-  const fallback = route([...previous, tip])
+  const fallback = route([...previous, raw])
   return fallback.problem ? proposed : fallback
 }
 
@@ -751,6 +732,44 @@ export function strokeCorners(samples: Point[]) {
   }
   trace(0, samples.length - 1)
   return corners
+}
+
+// Look back around bends, but limit the length erased in one move so a
+// crossing or the far side of a loop cannot swallow the intervening stroke.
+export function dragSamples(samples: Point[], previous: Point, p: Point) {
+  const margin = 1.5
+  const corners = strokeCorners(samples)
+  const tip = corners.at(-1)!
+  // A cut leaves the projected endpoint in the trace and the pointer off it.
+  const retracing = previous !== tip
+  const reach = distance(tip, p) * 1.6 + 0.5
+  let walked = 0, nearest = margin
+  let match: { start: Point; cut: Point; along: number } | undefined
+  for (let i = corners.length - 1; i > 0 && walked < reach; i--) {
+    const a = corners[i - 1], b = corners[i]
+    const dx = b.x - a.x, dz = b.z - a.z
+    const length = Math.hypot(dx, dz)
+    if (!length) continue
+    const along = clamp(((p.x - a.x) * dx + (p.z - a.z) * dz) / length, 0, length)
+    walked += length
+    if (walked - along > reach) break
+    const cut = { x: a.x + dx * along / length, z: a.z + dz * along / length }
+    const gap = distance(p, cut)
+    if (gap >= nearest) continue
+    nearest = gap
+    // Starting a turn sideways should still extend the stroke. Once erasing,
+    // allow the pointer to round a corner ahead of the projected endpoint.
+    const back = distance(tip, cut)
+    if (back > 0.01 && (retracing || back >= distance(tip, p) * 0.4))
+      match = { start: a, cut, along }
+  }
+  if (match) {
+    const kept = samples.slice(0, samples.lastIndexOf(match.start) + 1)
+    if (match.along > 0.7) kept.push(match.cut)
+    return kept
+  }
+  if (retracing && distance(p, tip) <= margin) return samples
+  return [...samples, p]
 }
 
 export function wallBetween(a: Point, b: Point, id: string): Structure {

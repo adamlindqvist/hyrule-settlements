@@ -1,5 +1,5 @@
 import { PerspectiveCamera, Raycaster, Scene, Vector2, Vector3 } from 'three'
-import { clamp, LIMIT, height } from './world/field.ts'
+import { clamp, LIMIT, height, fortress, lookout } from './world/field.ts'
 import { useGame } from './store.ts'
 
 import { footprint, type Model, type Point, type Road, type World } from './build/planning.ts'
@@ -11,13 +11,22 @@ export function reset() {
   Object.assign(target, home, { heading: Math.round(target.heading / (2 * Math.PI)) * Math.PI * 2 })
   useGame.getState().select(null)
 }
+export function visitFortress(aspect = 1) {
+  const turn = Math.PI / 2 - target.heading
+  Object.assign(target, {
+    x: lookout.x, z: lookout.z, distance: clamp(10 / aspect, 16, limits.distance[1]),
+    pitch: Math.PI / 9, fov: 51,
+    heading: target.heading + Math.atan2(Math.sin(turn), Math.cos(turn)),
+  })
+  useGame.getState().select(null)
+}
 export function zoom(by: number) {
   target.distance = clamp(target.distance * by, ...limits.distance)
 }
 export function pan(side: number, forward: number) {
   const c = Math.cos(target.heading),
     s = Math.sin(target.heading)
-  target.x = clamp(target.x + side * c - forward * s, -LIMIT, LIMIT)
+  target.x = clamp(target.x + side * c - forward * s, fortress.x, LIMIT)
   target.z = clamp(target.z - side * s - forward * c, -LIMIT, LIMIT)
 }
 export function orbit(horizontal: number, vertical: number) {
@@ -345,7 +354,7 @@ export function bindInput(
   function dragGround(x0: number, y0: number, x: number, y: number, fromX: number, fromZ: number) {
     project(previous, x0, y0)
     project(direction, x, y)
-    target.x = clamp(fromX + previous.x - direction.x, -LIMIT, LIMIT)
+    target.x = clamp(fromX + previous.x - direction.x, fortress.x, LIMIT)
     target.z = clamp(fromZ + previous.z - direction.z, -LIMIT, LIMIT)
   }
   function move(e: PointerEvent) {

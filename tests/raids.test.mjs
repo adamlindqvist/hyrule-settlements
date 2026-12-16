@@ -145,10 +145,10 @@ test('raid size follows the village tiers without counting roads or walls', () =
   })
   assert.equal(villageSize(world), 0)
   assert.equal(raids.startNow(world), false)
-  assert.deepEqual(planWave(36, () => 0).types, ['regular', 'regular'])
+  assert.deepEqual(planWave(36, () => 0).types, ['ganondorf', 'regular'])
 })
 
-test('a large chief raid has two approaches and keeps its roster through edits', () => {
+test('a large Ganondorf raid with a chief has two approaches and keeps its roster through edits', () => {
   const { world } = simulation('cottage')
   world.buildings = Array.from({ length: 36 }, (_, i) => ({
     ...world.buildings[0],
@@ -162,6 +162,7 @@ test('a large chief raid has two approaches and keeps its roster through edits',
   const roster = raids.trolls.map((t) => t.kind)
   assert.equal(roster.length, 18)
   assert.equal(roster.filter((k) => k === 'chief').length, 1)
+  assert.equal(roster[0], 'ganondorf')
   assert.deepEqual(new Set(roster), new Set(Object.keys(raiderTypes)))
   const first = raids.trolls.filter((t) => t.group === 0)
   const second = raids.trolls.filter((t) => t.group === 1)
@@ -184,6 +185,7 @@ test('runner, brute and chief have different pace and endurance', () => {
     runner.health < regular.health && regular.health < brute.health && brute.health < chief.health,
   )
   for (const type of Object.values(raiderTypes)) {
+    if (type.variant === null) continue // Ganondorf has his own articulated model.
     for (const geo of [trollHead(type.variant), trollBody(type.variant)]) {
       assert.ok(geo.getAttribute('position').array.every(Number.isFinite))
       assert.ok(geo.getAttribute('color').array.every(Number.isFinite))

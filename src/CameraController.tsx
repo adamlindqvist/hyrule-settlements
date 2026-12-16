@@ -1,7 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef } from 'react'
 import { PerspectiveCamera, Vector3 } from 'three'
-import { height, lerp } from './world/field'
+import { focusHeight, height, lerp } from './world/field'
 import { viewPose, roof } from './view'
 import { bindInput, home, orbit, pan, target } from './input'
 import { useGame, connectStorage, scheduleSave } from './store'
@@ -17,7 +17,7 @@ export function CameraController() {
   const keys = useRef(new Set<string>())
   const markerPoint = useRef(new Vector3())
   const slowFrames = useRef(0)
-  const elevation = useRef(Math.max(1.7, height(target.x, target.z)))
+  const elevation = useRef(focusHeight(target.x, target.z))
   const projection = useRef({ width: 0, height: 0, offset: 0 })
   useEffect(connectStorage, [])
   useEffect(() => bindInput(canvas, camera, scene, keys.current), [camera, scene, canvas])
@@ -42,7 +42,7 @@ export function CameraController() {
     slowFrames.current = delta > 0.022 ? slowFrames.current + 1 : 0
     if (moving && (slowFrames.current > 2 || performance.current < 1)) performance.regress()
     const { x, z, heading, fov } = v
-    elevation.current = lerp(elevation.current, Math.max(1.7, height(x, z)), 1 - Math.exp(-dt * 6))
+    elevation.current = lerp(elevation.current, focusHeight(x, z), 1 - Math.exp(-dt * 6))
     const pose = viewPose(v, elevation.current, useGame.getState().world)
     camera.position.set(pose.x, pose.y, pose.z)
     camera.rotation.set(-pose.pitch, heading, 0, 'YXZ')

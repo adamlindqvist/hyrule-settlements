@@ -8,7 +8,7 @@ New games start with an open meadow. The village above was built using the toolb
 
 ## Run locally
 
-Use Node.js 24 and npm. Run `npm ci`, then `npm run dev`. For an iPad on the same Wi-Fi, run `npm run dev -- --host 0.0.0.0` and open the Network URL printed by Vite in Safari. The game uses WebGL 2. All models and thumbnails are generated locally, and the font is bundled.
+Use Node.js 24 and npm. Run `npm ci`, then `npm run dev`. For an iPad on the same Wi-Fi, run `npm run dev -- --host 0.0.0.0` and open the Network URL printed by Vite in Safari. The game uses WebGL 2. All models and building thumbnails are generated locally. The portrait and font are bundled.
 
 Run `npm test` to check gestures, placement rules, editing, roads and persistence. Run `npm run build` for type checking and the static production build in `dist/`. Use `npm run preview` to serve the build locally.
 
@@ -74,19 +74,28 @@ When a settlement gets too close, the fire goes out and the residents relocate t
 
 [View the eastern forest camp](docs/forest-camp.png)
 
+## Ganondorf and the Gerudo desert
+
+Open **Spelkontroller → Visa Ganondorfs borg** to visit the western cliff. Zoom out to see the dunes and sandstone mesas behind the fortress. Ganondorf stands between two guards at the gate and signals when he sends a patrol to raid the village. The camera can travel beyond the western edge of the building area. Use the circular arrow or **R** to return to the meadow.
+
+[View Ganondorf with his guards](docs/ganondorf.png) · [See the fortress and desert](docs/gerudo.png)
+
+From 12 buildings, Ganondorf personally leads every raid, including small parties. His fortress pulses red during the ten-second warning and his portrait appears in the banner. He fires dark energy orbs at defenders and buildings from a distance. Defeat him and he flies back to the fortress, the remaining trolls retreat and the next automatic raid is delayed by five extra minutes (10–15 minutes of peace after repairs). A timeout gives the usual 5–10 minutes. To try the encounter directly, use **Spelkontroller → Föräldrameny → Starta Ganondorfs anfall** once the village reaches 12 buildings.
+
 ## Troll raids
 
 Once the village has a building, trolls approach after a random five to ten minutes of play. Roads and wall segments do not count toward village size. A bell sounds after audio has been enabled by a tap or keypress. The banner counts down ten seconds and shows the number of trolls. Each group has a direction arrow and a gold marker above its leader.
 
-| Buildings | Usual number of trolls | New arrivals |
+| Buildings | Usual party size | New arrivals |
 | --- | --- | --- |
 | 1–5 | 2–3 | Green trolls |
 | 6–10 | 3–5 | Small blue runners with less health |
-| 11–20 | 5–8 | Slower, tougher red trolls |
-| 21–35 | 8–12 | A purple chief with a gold crown can lead a raid |
-| 36+ | 12–18 | All four types |
+| 11 | 5–8 | Slower, tougher red trolls |
+| 12–20 | 5–8 | Ganondorf leads every raid |
+| 21–35 | 8–12 | A purple chief can join Ganondorf |
+| 36+ | 12–18 | Larger parties |
 
-From 11 buildings, 18% of rolls bring just two or three green trolls. Of the remaining raids, 30% attempt to approach from two sides if terrain permits. From 21 buildings, a quarter of full-sized raids include a chief. The group is set when the warning begins. Time spent playing does not increase difficulty. **Spelkontroller → Föräldrameny → Starta anfall** uses the same rules as automatic raids.
+From 11 buildings, 18% of rolls bring a small party of two or three. Ganondorf takes the place of one green troll from 12 buildings. Of the remaining raids, 30% attempt to approach from two sides if terrain permits. From 21 buildings, a quarter of full-sized raids include a chief. The group is set when the warning begins. Time spent playing does not increase difficulty. Manual raids in **Spelkontroller → Föräldrameny** use the same rules as automatic raids.
 
 Knights respond automatically and archers defend from their towers. Walls and gates intercept trolls and take less damage per hit. Red and green bars show remaining health. Defeated characters disappear in a puff of smoke. When a structure collapses, trolls can cross the rubble and attack the next building. The battle clock starts after the warning and counts down from three minutes. Defeating all trolls ends the battle early. When time runs out, survivors stop attacking and run back to the forest.
 

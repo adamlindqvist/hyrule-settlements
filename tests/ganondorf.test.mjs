@@ -1,0 +1,179 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { emptyWorld, inspect } from '../src/build/planning.ts'
+import { ganondorfModel } from '../src/life/ganondorfModel.ts'
+import { planWave, raiderTypes } from '../src/life/waves.ts'
+import { Raids, repairDuration } from '../src/life/raids.ts'
+import { routine } from '../src/life/routines.ts'
+import { fortressModel } from '../src/world/fortressModel.ts'
+import {
+  cameraFloor,
+  focusHeight,
+  fortress,
+  fortressPeaks,
+  height,
+  lookout,
+  desert,
+  LIMIT,
+} from '../src/world/field.ts'
+import { target, visitFortress, zoom } from '../src/input.ts'
+import { viewPose } from '../src/view.ts'
+import { readSave } from '../src/save.ts'
+
+const village = () => ({
+  ...emptyWorld(),
+  buildings: Array.from({ length: 21 }, (_, i) => ({
+    id: String(i),
+    kind: 'cottage',
+    x: -3 - (i % 5) * 5,
+    z: -7 + Math.floor(i / 5) * 5,
+    rotation: 0,
+  })),
+})
+
+function battle(w, people = []) {
+  const raids = new Raids(() => 0.5)
+  assert.ok(raids.startNow(w))
+  const boss = raids.boss
+  assert.ok(boss)
+  assert.equal(raids.phase, 'warning')
+  assert.equal(boss.maxHealth, raiderTypes.ganondorf.health)
+  let time = 0
+  function advance(seconds) {
+    for (let i = 0; i < seconds * 20; i++) {
+      time += 0.05
+      raids.tick(w, people, time, 0.05)
+    }
+  }
+  return { raids, boss, advance }
+}
+
+test('Ganondorf leads every raid from 12 buildings, regardless of party size', () => {
+  for (const roll of [0, 0.17, 0.18, 0.32, 0.9]) {
+    assert.ok(!planWave(11, () => roll).types.includes('ganondorf'))
+    for (const size of [12, 20, 21, 36]) {
+      const { types } = planWave(size, () => roll)
+      assert.equal(types[0], 'ganondorf')
+      assert.equal(types.filter((kind) => kind === 'ganondorf').length, 1)
+      if (size === 12) assert.ok(types.length <= 8)
+    }
+  }
+})
+
+test('manual and automatic raids count the twelfth building but exclude walls', () => {
+  const w = village()
+  w.buildings.length = 12
+  for (const manual of [true, false]) {
+    for (const kind of ['wall', 'cottage']) {
+      w.buildings[0].kind = kind
+      const raids = new Raids(() => 0.5)
+      if (manual) assert.ok(raids.startNow(w))
+      else {
+        raids.remaining = 0
+        raids.tick(w, [], 0, 0.05)
+      }
+      assert.equal(raids.phase, 'warning')
+      assert.equal(!!raids.boss, kind === 'cottage')
+    }
+  }
+})
+
+test('dark orbs travel before impact and hit the wall protecting the village', () => {
+  const w = village()
+  w.buildings.push({ id: 'wall', kind: 'wall', length: 17, x: -32, z: -7, rotation: Math.PI / 2 })
+  const { raids, boss, advance } = battle(w)
+  raids.trolls = [boss]
+  for (let i = 0; i < 600 && !raids.effects.some((e) => e.kind === 'orb'); i++) advance(0.05)
+  const orb = raids.effects.find((e) => e.kind === 'orb')
+  assert.equal(orb.target, 'wall')
+  assert.ok(Math.abs(orb.from.x - orb.x) > 3)
+  assert.equal(raids.damage.size, 0)
+  advance(0.7)
+  assert.equal(raids.damage.size, 1)
+  assert.equal(raids.damage.get('wall'), 0.12)
+  assert.ok(!raids.effects.includes(orb))
+})
+
+test('Ganondorf attacks Link at range and escapes when beaten, granting extra peace', () => {
+  const w = village()
+  const original = structuredClone(w)
+  const link = routine('hero', 'link', [{ x: -42, y: height(-42, -7), z: -7 }], 1, 0)
+  link.wait(120, 'watch', 0)
+  const { raids, boss, advance } = battle(w, [link.finish()])
+  raids.trolls = [boss, raids.trolls.at(-1)]
+  advance(10.2)
+  assert.ok(raids.effects.some((e) => e.kind === 'orb' && e.target.role === 'link'))
+  advance(0.6)
+  assert.ok(raids.defenders.get('hero').hp < 1)
+  boss.hp = 0.001
+  for (let i = 0; i < 100 && !raids.flight; i++) advance(0.05)
+  assert.equal(raids.phase, 'repair')
+  assert.equal(raids.bossDefeated, true)
+  assert.equal(raids.flight.x, boss.x)
+  assert.equal(raids.boss, undefined)
+  assert.ok(raids.trolls.length && raids.trolls.every((t) => t.path.length))
+  advance(repairDuration + 0.1)
+  assert.equal(raids.phase, 'quiet')
+  assert.equal(raids.flight, undefined)
+  assert.equal(raids.remaining > 749 && raids.remaining <= 750, true)
+  assert.deepEqual(w, original)
+})
+
+test('timing out sends Ganondorf home without granting a victory bonus', () => {
+  const { raids, advance } = battle(village())
+  advance(11)
+  raids.remaining = 0.01
+  advance(0.1)
+  assert.ok(raids.flight)
+  assert.equal(raids.bossDefeated, false)
+  advance(repairDuration)
+  assert.ok(raids.remaining > 449 && raids.remaining <= 450)
+})
+
+test('the fortress terrace stays clear of the desert dunes', () => {
+  for (let dx = -12; dx <= 12; dx++) {
+    for (let dz = -12; dz <= 12; dz++) {
+      if (Math.hypot(dx, dz) > 12) continue
+      assert.ok(height(fortress.x + dx, fortress.z + dz) < fortress.y)
+    }
+  }
+})
+
+test('the camera clears the sandstone peaks and the pass in front of Ganondorf stays open', () => {
+  for (const [side, forward, radius, summit] of fortressPeaks) {
+    const x = fortress.x + forward
+    assert.ok(x + radius * 1.1 < -LIMIT)
+    assert.ok(cameraFloor(x, fortress.z - side) > summit)
+    assert.ok(cameraFloor(x, fortress.z) < lookout.y)
+  }
+})
+
+test('western lookout can be visited, zoomed and saved outside the village building limit', () => {
+  const world = emptyWorld()
+  visitFortress()
+  assert.ok(target.x < -LIMIT)
+  assert.equal(desert(-126, target.z), 1)
+  const view = () => viewPose(target, focusHeight(target.x, target.z), world)
+  const wide = view()
+  zoom(0.5)
+  assert.ok(view().x < wide.x && view().x > lookout.x)
+  assert.ok(view().y > lookout.y)
+  const save = { version: 2, world, history: [], camera: target, snap: true }
+  globalThis.window = { localStorage: { getItem: () => JSON.stringify(save) } }
+  assert.deepEqual(readSave().camera, target)
+  const plot = { kind: 'cottage', x: target.x, z: target.z, rotation: 0, id: 'invalid' }
+  assert.ok(inspect(world, plot))
+  world.buildings.push(plot)
+  assert.equal(readSave(), undefined)
+  delete globalThis.window
+})
+
+test('Ganondorf and his stronghold have finite geometry and vertex colours', () => {
+  for (const mesh of Object.values({ ...ganondorfModel(), ...fortressModel() })) {
+    for (const name of ['position', 'normal', 'color']) {
+      const data = mesh.getAttribute(name).array
+      assert.ok(data.length > 0 && data.every(Number.isFinite))
+    }
+    mesh.dispose()
+  }
+})

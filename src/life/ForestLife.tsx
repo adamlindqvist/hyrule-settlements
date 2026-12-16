@@ -13,7 +13,7 @@ import {
   Sphere,
 } from 'three'
 import { useGame } from '../store'
-import { height, smooth } from '../world/field'
+import { height, lookout, smooth } from '../world/field'
 import { Campsite } from './Campsite'
 import { battlePose, type Raider, type Raids } from './raids'
 import { raiderTypes, maxRaidSize } from './waves'
@@ -30,6 +30,14 @@ const raiders = variants.map((variant): Troll => {
   const idle = routine('raid', 'troll', [{ x: 0, y: 0, z: 0 }], 1, 0)
   idle.wait(1, 'rest', 0)
   return { ...idle.finish(), variant }
+})
+
+const guards = [-1, 1].map((s): Troll => {
+  const post = { ...lookout, x: lookout.x - 0.58, z: lookout.z + s * 3.13 }
+  const patrol = routine('fortress', 'troll', [post], 1, s > 0 ? 0.4 : 0, 1.28)
+  patrol.wait(6, 'watch', Math.PI / 2 - s * 0.21)
+  patrol.wait(4, 'rest', Math.PI / 2)
+  return { ...patrol.finish(), variant: 2 }
 })
 
 function createTrolls(capacity: number) {
@@ -76,7 +84,7 @@ function createTrolls(capacity: number) {
   function draw(person: Troll, time: number, i: number, fighter?: Raider) {
     const normal = sample(person, time)
     const p = fighter ? battlePose(normal, fighter) : normal
-    const y = fighter ? p.y : height(p.x, p.z) + 0.035
+    const y = fighter || person.owner === 'fortress' ? p.y : height(p.x, p.z) + 0.035
     bounds.center.set(p.x, y + 0.8, p.z)
     if (!view.intersectsSphere(bounds)) return
     const t = time + i * 1.37
@@ -170,14 +178,16 @@ function createTrolls(capacity: number) {
 export function ForestLife({ raids }: { raids: Raids }) {
   const world = useGame((s) => s.world)
   const { people, sites, occupied } = useMemo(() => forestLife(world), [world])
-  const cast = useMemo(() => createTrolls(people.length + maxRaidSize), [people.length])
+  const cast = useMemo(() => createTrolls(people.length + guards.length + maxRaidSize), [people.length])
   useEffect(() => () => cast.dispose(), [cast])
   useFrame(({ clock, camera }) => {
     cast.setView(camera.projectionMatrix, camera.matrixWorldInverse)
     for (const mesh of cast.meshes) mesh.count = 0
     people.forEach((person, i) => cast.draw(person, clock.elapsedTime, i))
+    guards.forEach((guard, i) => cast.draw(guard, clock.elapsedTime, i))
     raids.trolls.forEach((f, i) => {
-      if (f.hp) cast.draw(raiders[raiderTypes[f.kind].variant], clock.elapsedTime, i, f)
+      const variant = raiderTypes[f.kind].variant
+      if (f.hp && variant !== null) cast.draw(raiders[variant], clock.elapsedTime, i, f)
     })
     for (const mesh of cast.meshes) {
       mesh.visible = mesh.count > 0

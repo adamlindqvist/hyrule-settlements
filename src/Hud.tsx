@@ -2,9 +2,9 @@ import { CameraPanel } from './CameraPanel'
 import { Toolbar } from './build/Toolbar'
 import { itemName } from './build/planning'
 import { useEffect, useRef, useState } from 'react'
-import { orbit, reset, target, zoom } from './input'
+import { orbit, reset, target, visitFortress, zoom } from './input'
 import { useGame } from './store'
-import { villageSize } from './life/waves'
+import { bossThreshold, villageSize } from './life/waves'
 import { degree } from './view'
 
 function TiltControl() {
@@ -132,7 +132,8 @@ function Controls() {
   const [page, setPage] = useState<'help' | 'parents' | 'reset'>('help')
   const resetWorld = useGame((s) => s.resetWorld)
   const startRaid = useGame((s) => s.startRaid)
-  const hasVillage = useGame((s) => villageSize(s.world) > 0)
+  const count = useGame((s) => villageSize(s.world))
+  const hasVillage = count > 0
   const [retry, setRetry] = useState(false)
   useEffect(() => {
     const d = ref.current!
@@ -176,7 +177,11 @@ function Controls() {
                 else setRetry(true)
               }}
             >
-              {retry && startRaid ? 'Försök igen' : 'Starta anfall'}
+              {retry && startRaid
+                ? 'Försök igen'
+                : count >= bossThreshold
+                  ? 'Starta Ganondorfs anfall'
+                  : 'Starta anfall'}
             </button>
             {(!hasVillage || !startRaid) && (
               <small>{!hasVillage ? 'Bygg något först' : 'Anfall eller reparation pågår'}</small>
@@ -190,6 +195,10 @@ function Controls() {
           <>
             <h2 id="help-title">Spelkontroller</h2>
             <button className="menu-link jewel" onClick={() => setPage('parents')}>Föräldrameny</button>
+            <button className="menu-link jewel" onClick={() => {
+              visitFortress(window.innerWidth / window.innerHeight)
+              show(false)
+            }}>Visa Ganondorfs borg</button>
             <dl>
               {(matchMedia('(pointer:coarse)').matches ? touch : desktop).map(([name, value]) => (
                 <div key={name}>

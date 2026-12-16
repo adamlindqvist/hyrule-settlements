@@ -11,6 +11,8 @@ import { AdaptiveDpr } from '@react-three/drei'
 import { PCFShadowMap } from 'three'
 import { CameraController } from './CameraController'
 import { Terrain, Water, Sky } from './world/Terrain'
+import { Fortress } from './world/Fortress'
+import { Ganondorf } from './life/Ganondorf'
 import { Landmarks } from './world/Landmarks'
 import { Vegetation } from './world/Vegetation'
 
@@ -77,6 +79,8 @@ export function GameCanvas() {
       <Terrain />
       <Water />
       <Landmarks />
+      <Fortress raids={raids} />
+      <Ganondorf raids={raids} />
       <Vegetation />
       <Settlement raids={raids} />
       <VillageLife raids={raids} />

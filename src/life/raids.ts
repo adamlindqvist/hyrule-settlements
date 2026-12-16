@@ -12,6 +12,8 @@ import { bank, height, smooth } from '../world/field.ts'
 import { sample, type Routine } from './routines.ts'
 
 export const repairDuration = 15
+export const warningDuration = 10
+export const bonusPeaceMinutes = 5
 const battleDuration = 3 * 60
 
 type Spot = Point & { y: number }
@@ -36,7 +38,12 @@ export type Raider = Fighter & {
   trail: Point[]
   offset: Point
 }
-type Effect = Spot & { age: number; kind: 'hit' | 'smoke' | 'bolt'; from?: Spot }
+export const orbDuration = 0.6
+export const flightDuration = 5
+type Effect = Spot & { age: number } & (
+  | { kind: 'hit' | 'smoke' | 'bolt'; from?: Spot }
+  | { kind: 'orb'; from: Spot; target: Fighter | string }
+)
 const facing = (a: Point, b: Point) => Math.atan2(b.x - a.x, b.z - a.z)
 const ground = (p: Point) => height(p.x, p.z) + 0.035
 
@@ -161,6 +168,12 @@ export class Raids {
   private ruins = new Map<string, number>()
   private battlefield?: World
 
+  flight?: Spot
+  bossDefeated = false
+  get boss() {
+    return this.trolls.find((t) => t.kind === 'ganondorf')
+  }
+
   effects: Effect[] = []
   poses = new Map<Routine, Fighter>()
   private world?: World
@@ -282,7 +295,7 @@ export class Raids {
     if (party.length === types.length && party.length) {
       this.trolls = party
       this.phase = 'warning'
-      this.remaining = 10
+      this.remaining = warningDuration
     } else this.remaining = 15
   }
 
@@ -297,7 +310,30 @@ export class Raids {
     const { x, y, z } = victim
     if (ranged)
       this.effects.push({ x, y, z, age: 0, kind: 'bolt', from: { x: f.x, y: f.y, z: f.z } })
-    this.effects.push({ x, y, z, age: ranged ? -0.25 : 0, kind: victim.hp ? 'hit' : 'smoke' })
+    const escaped = !victim.hp && victim === this.boss
+    this.effects.push({ x, y, z, age: ranged ? -0.25 : 0, kind: victim.hp || escaped ? 'hit' : 'smoke' })
+  }
+
+  private castOrb(t: Raider, p: Spot, target: Fighter | string) {
+    t.heading = facing(t, p)
+    if (t.cooldown > 0) return
+    t.swing = 0.32
+    t.cooldown = 2.3
+    const from = { x: t.x, y: t.y + 1.35, z: t.z }
+    this.effects.push({ x: p.x, y: p.y, z: p.z, age: 0, kind: 'orb', from, target })
+  }
+
+  private damageBuilding(b: World['buildings'][number], power: number) {
+    const fortified = b.kind === 'wall' || b.kind === 'gate' || b.kind === 'tower'
+    const loss = (this.damage.get(b.id) ?? 0) + power * (fortified ? 0.04 : 0.1)
+    if (loss < 1 - Number.EPSILON) {
+      this.damage.set(b.id, loss)
+      return false
+    }
+    this.damage.set(b.id, 1)
+    this.ruins.set(b.id, 0)
+    this.effects.push({ x: b.x, y: ground(b), z: b.z, kind: 'smoke', age: -0.25 })
+    return true
   }
 
   tick(w: World, people: Routine[], time: number, dt: number) {
@@ -317,6 +353,8 @@ export class Raids {
         this.battlefield = undefined
         this.phase = 'quiet'
         this.remaining = this.peaceInterval()
+        this.flight = undefined
+        this.bossDefeated = false
         this.effects = []
         this.trolls = []
         this.defenders.clear()
@@ -349,7 +387,9 @@ export class Raids {
         this.ruins.clear()
         this.battlefield = undefined
         this.phase = 'quiet'
-        this.remaining = this.peaceInterval()
+        this.remaining = this.peaceInterval() + (this.bossDefeated ? bonusPeaceMinutes * 60 : 0)
+        this.flight = undefined
+        this.bossDefeated = false
       }
       return
     }
@@ -404,11 +444,50 @@ export class Raids {
     }
     this.defenders = active
     let collapsed = false
+    for (const e of this.effects) {
+      if (e.kind !== 'orb') continue
+      const victim = e.target
+      if (typeof victim !== 'string') {
+        e.x = victim.x
+        e.y = victim.y
+        e.z = victim.z
+      }
+      if (e.age < orbDuration) continue
+      if (typeof victim === 'string') {
+        const b = field.buildings.find((b) => b.id === victim && !this.ruins.has(b.id))
+        if (!b || !contains(b, e, 0.1)) continue
+        if (this.damageBuilding(b, 3)) collapsed = true
+      } else {
+        if (!victim.hp || !knights.includes(victim)) continue
+        victim.hp = Math.max(0, victim.hp - 0.38 / victim.maxHealth)
+      }
+      this.effects.push({
+        x: e.x, y: e.y, z: e.z, age: 0,
+        kind: typeof victim !== 'string' && !victim.hp ? 'smoke' : 'hit',
+      })
+    }
+    this.effects = this.effects.filter((e) => e.kind !== 'orb' || e.age < orbDuration)
     for (const t of this.trolls) {
       if (!t.hp) continue
       t.walking = false
       t.swing = Math.max(0, t.swing - dt)
       t.cooldown -= dt
+      if (t.kind === 'ganondorf') {
+        const defender = nearest(knights, t, 8)
+        if (defender) {
+          this.castOrb(t, defender, defender)
+          continue
+        }
+        // Aim at the first plot on this approach, so walls still intercept spells.
+        if (t.path.length <= 8) {
+          const end = t.path.at(-1) ?? t
+          const plot = field.buildings.find((b) => !this.ruins.has(b.id) && contains(b, end, 1.06))
+          if (plot) {
+            this.castOrb(t, { x: plot.x, z: plot.z, y: ground(plot) }, plot.id)
+            continue
+          }
+        }
+      }
       const knight = nearest(knights, t, 1.35)
       if (knight) this.hit(t, knight)
       else if (t.path.length) {
@@ -421,14 +500,7 @@ export class Raids {
         t.heading = facing(t, b)
         t.swing = 0.32
         t.cooldown = 1.35
-        const fortified = b.kind === 'wall' || b.kind === 'gate' || b.kind === 'tower'
-        const loss = (this.damage.get(b.id) ?? 0) + (fortified ? 0.04 : 0.1)
-        if (loss >= 1 - Number.EPSILON) {
-          this.damage.set(b.id, 1)
-          this.ruins.set(b.id, 0)
-          collapsed = true
-          this.effects.push({ x: b.x, y: ground(b), z: b.z, kind: 'smoke', age: -0.25 })
-        } else this.damage.set(b.id, loss)
+        if (this.damageBuilding(b, 1)) collapsed = true
         this.effects.push({
           x: t.x + Math.sin(t.heading),
           y: t.y,
@@ -439,10 +511,14 @@ export class Raids {
       }
     }
     if (collapsed) this.retarget(w)
-    if (this.remaining <= 0 || !this.trolls.some((t) => t.hp)) {
+    const boss = this.boss
+    this.bossDefeated = !!boss && !boss.hp
+    if (this.remaining <= 0 || this.bossDefeated || !this.trolls.some((t) => t.hp)) {
+      if (boss) this.flight = { x: boss.x, y: boss.y, z: boss.z }
+      this.effects = this.effects.filter((e) => e.kind !== 'orb')
       this.phase = 'repair'
       this.remaining = repairDuration
-      this.trolls = this.trolls.filter((t) => t.hp > 0)
+      this.trolls = this.trolls.filter((t) => t.hp > 0 && t !== boss)
       if (this.trolls.length) this.retreat(w)
       this.defenders.clear()
     }

@@ -1,5 +1,5 @@
 import { catalog, MAX_BOATS, roadWidths, type Point, type World } from './build/planning.ts'
-import { LIMIT } from './world/field.ts'
+import { LIMIT, fortress } from './world/field.ts'
 import { clearBuiltCamps } from './world/camps.ts'
 
 import { home, legacyView, limits } from './view.ts'
@@ -57,7 +57,8 @@ export function readSave(): Save | undefined {
       const c = s.version === 1 && s.camera ? legacyView(s.camera) : s.camera
       const valid =
         c &&
-        validPoint(c) &&
+        Number.isFinite(c.x) && c.x >= fortress.x && c.x <= LIMIT &&
+        Number.isFinite(c.z) && Math.abs(c.z) <= LIMIT &&
         Number.isFinite(c.heading) &&
         (['pitch', 'distance', 'fov'] as const).every(
           (k) => Number.isFinite(c[k]) && c[k] >= limits[k][0] && c[k] <= limits[k][1],

@@ -4,10 +4,12 @@ export const raiderTypes = {
   regular: { speed: 1.7, health: 1, scale: 1, variant: 3 },
   runner: { speed: 2.55, health: 0.65, scale: 0.79, variant: 4 },
   brute: { speed: 1.32, health: 1.8, scale: 1.27, variant: 2 },
+  ganondorf: { speed: 1.53, health: 5, scale: 1.96, variant: null },
   chief: { speed: 1.55, health: 2.6, scale: 1.46, variant: 5 },
 }
 export type RaiderType = keyof typeof raiderTypes
 
+export const bossThreshold = 12
 const tiers = [
   { buildings: 1, min: 2, max: 3 },
   { buildings: 6, min: 3, max: 5 },
@@ -34,6 +36,8 @@ export function planWave(size: number, rand: () => number) {
   if (tier.buildings >= 11) {
     for (let i = 3; i < count; i += 5) types[i] = 'brute'
   }
-  if (tier.buildings >= 21 && rand() < 0.25) types[0] = 'chief'
+  // The actual village size determines the leader, even on a small raid.
+  if (size >= bossThreshold) types[0] = 'ganondorf'
+  if (tier.buildings >= 21 && rand() < 0.25) types[2] = 'chief'
   return { types, split: tier.buildings >= 11 && rand() < 0.3 }
 }

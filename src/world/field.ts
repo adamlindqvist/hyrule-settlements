@@ -3,6 +3,35 @@ import { MathUtils } from 'three'
 export const WORLD_SEED = 12763
 export const LIMIT = 78
 export const SEA = 0
+// The lookout is outside the buildable meadow. Only the camera can go this far west.
+export const fortress = { x: -122, z: 10, y: 11, terrace: 9 }
+export const lookout = { x: fortress.x + fortress.terrace, z: fortress.z, y: fortress.y + 0.045 }
+
+// Two sandstone ridges flank the pass. Offsets are measured from the keep
+// towards screen right and towards the village when looking west.
+export const fortressPeaks = [
+  // side, forward, base radius, summit elevation
+  [-23, 19, 10, 12],
+  [-16, 21, 10, 17.5],
+  [-11, 16, 7, 14],
+  [-7.5, 18, 5, 9.5],
+  [-13, 26, 6, 10],
+  [9, 15, 6, 12.5],
+  [14, 19, 9, 15.5],
+  [20, 17, 9, 18.5],
+  [23, 24, 8, 11],
+  [11, 23, 6, 8],
+] as const
+
+export function desert(x: number, z: number) {
+  return smooth(80, 95, -x + 2 * Math.sin(z * 0.18)) * (1 - smooth(48, 87, Math.abs(z - fortress.z)))
+}
+
+export function focusHeight(x: number, z: number) {
+  const ground = Math.max(1.7, height(x, z))
+  const ledge = 1 - smooth(10, 20, Math.hypot(x - fortress.x, z - fortress.z))
+  return lerp(ground, fortress.y + 0.5, ledge)
+}
 export const { lerp, clamp } = MathUtils
 export const smooth = (lo: number, hi: number, x: number) => MathUtils.smoothstep(x, lo, hi)
 export function random(seed: number) {
@@ -59,6 +88,12 @@ export function height(x: number, z: number) {
   h +=
     smooth(LIMIT, 125, Math.max(Math.abs(x), Math.abs(z))) *
     (6 + 3.2 * Math.cos(z * 0.105 + x * 0.064) + 2.7 * Math.sin(x * 0.12 - z * 0.11))
+  if (x < -LIMIT) {
+    const crest = Math.sin(x * 0.24 + 1.8 * Math.cos(z * 0.093)) * 0.5 + 0.5
+    // Keep the taller dunes behind the cliff and clear of the terrace.
+    const dunes = smooth(-5, 28, fortress.x - x)
+    h = lerp(h, 1.9 + dunes * (3 + crest ** 2 * 8), desert(x, z))
+  }
   // Keep the decorative rock shelves above the surrounding hills.
   const castle = smooth(21, 38, Math.hypot(x + 4, z + 133))
   const tower = smooth(15, 27, Math.hypot(x + 63, z + 98))
@@ -69,7 +104,25 @@ export function height(x: number, z: number) {
 // A wide orbit can carry the eye beyond the playable area, even though its
 // focus is bounded. Ease over the outlying landmarks before reaching them.
 export function cameraFloor(x: number, z: number) {
-  const ground = Math.max(SEA, height(x, z)) + 0.9
+  let ground = Math.max(SEA, height(x, z)) + 0.9
+  if (x < -74) {
+    const dx = x - fortress.x
+    const dz = Math.abs(z - fortress.z)
+    for (const [side, forward, radius, summit] of fortressPeaks) {
+      const d = Math.hypot(dx - forward, z - fortress.z + side)
+      ground = Math.max(ground, (summit + 1.4) * (1 - smooth(radius * 0.32, radius * 1.3, d)))
+    }
+    // Let the lens approach the lower terrace without clipping the spires behind it.
+    ground = Math.max(
+      ground,
+      (fortress.y + 1) * (1 - smooth(12, 21, Math.hypot(dx, dz))),
+      40 * (1 - smooth(4, 10, Math.hypot(dx + 3.4, dz))),
+      32 * (1 - smooth(2.5, 7, Math.hypot(dx + 4.7, dz - 6.2))),
+      27 * (1 - smooth(2, 6, Math.hypot(dx - 3.4, dz - 4))),
+      26 * (1 - smooth(2, 6, Math.hypot(dx - 2.9, dz - 8.3))),
+      22 * (1 - smooth(4.9, 8, Math.max(Math.abs(dx), dz))),
+    )
+  }
   if (z > -64) return ground
   return Math.max(
     ground,
@@ -158,5 +211,6 @@ export function landscape(seed: number) {
     for (let j = 0; j < 3; j++)
       add(x + rand() * 2, z + rand() * 1.2, (j === 0 ? 0.52 : 0.16) + rand() * 0.6, 'Boulder')
   }
-  return items
+  // Filter after assigning IDs so old saves still refer to the same trees.
+  return items.filter((f) => desert(f.x, f.z) < 0.12)
 }

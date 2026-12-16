@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { BufferGeometry, Color, Float32BufferAttribute, Mesh, Group } from 'three'
-import { channel, bank, height, random, smooth, SEA } from './field'
+import { channel, bank, desert, height, random, smooth, SEA } from './field'
 import { Batch } from './geometry'
 
 function ground() {
@@ -13,6 +13,7 @@ function ground() {
   const lime = new Color('#b5d752'),
     lawn = new Color('#91c440'),
     deep = new Color('#57ac52')
+  const dune = new Color('#f4ba61')
   const sand = new Color('#efd387'),
     edge = new Color('#dfefae')
   const axis: number[] = []
@@ -38,6 +39,7 @@ function ground() {
         .lerp(deep, smooth(1, 8, y) * 0.76 + 0.18 * smooth(20, 65, Math.hypot(x, z)))
         .lerp(sand, 1 - smooth(0.5, 1.42, d))
         .lerp(edge, 1 - smooth(-0.32, 0.19, d))
+        .lerp(dune, desert(x, z))
         .multiplyScalar(0.976 + rand() * 0.048)
       pos.push(x, y, z)
       colors.push(paint.r, paint.g, paint.b)

@@ -18,9 +18,18 @@ import { smooth } from '../world/field'
 import { advanceGate } from './gates'
 import { figure, type Part } from './figures'
 import { battlePose, type Raids } from './raids'
-import { population, sample, type Routine } from './routines'
+import { population, sample, Shelter, type Routine } from './routines'
 
 const parts: Part[] = [
+  'link',
+  'zelda',
+  'linkArm',
+  'zeldaArm',
+  'linkBoot',
+  'sword',
+  'skirt',
+  'can',
+  'drop',
   'archer',
   'bow',
   'knight',
@@ -83,7 +92,8 @@ function createCast(capacity: number) {
   const pose = new Object3D(),
     root = new Matrix4(),
     upper = new Matrix4(),
-    hand = new Matrix4()
+    hand = new Matrix4(),
+    can = new Matrix4()
   function part(
     key: Part,
     parent: Matrix4,
@@ -126,7 +136,7 @@ function createCast(capacity: number) {
     const wave = Math.sin(p.stride * (animal ? 9 : 6.4)) * moving
     const work = p.activity === 'work' ? smooth(0, 0.24, Math.min(p.elapsed, p.remaining)) : 0
     const bob = Math.abs(wave) * 0.039 + 0.008 * Math.sin(t * 3)
-    const scanning = role === 'archer' && p.activity === 'watch'
+    const scanning = (role === 'archer' || role === 'link') && p.activity === 'watch'
     const look = walking ? 0 : scanning ? 0.32 * Math.sin(t * 1.8) : 0.12 * Math.sin(t * 2.7)
     pose.position.set(p.x, p.y, p.z)
     pose.rotation.set(0, p.heading, 0)
@@ -171,9 +181,11 @@ function createCast(capacity: number) {
       upper.copy(
         part(role, root, 0, 0.483 + bob, 0, work * lean + moving * 0.064, look * 0.7, wave * 0.04),
       )
+      if (role === 'zelda')
+        part('skirt', root, 0, 0.585 + bob, 0, wave * 0.093, wave * 0.15, wave * 0.045)
       if (p.cargo) part(p.cargo, upper, 0, 0.26, 0.42, -work * lean)
       for (const s of sides) {
-        part('boot', root, s * 0.102, 0.483, 0, wave * s * 0.55)
+        part(role === 'link' ? 'linkBoot' : 'boot', root, s * 0.102, 0.483, 0, wave * s * 0.55)
         const carryingBow = role === 'archer' && s === -1
         const strike = Math.sin((Math.PI * swingTime) / 0.32)
         const arm = carryingBow
@@ -184,11 +196,30 @@ function createCast(capacity: number) {
             ? -2.66 + beat * 0.82
             : role === 'farmer'
               ? -1.73 + beat * 0.57
-              : -1.54 + beat * 0.7
+              : role === 'zelda'
+                ? -1.84 - beat * 0.12
+                : -1.54 + beat * 0.7
         const swing = p.cargo ? -1.18 : arm + work * (reach - arm) * (s === 1 ? 1 : 0.68)
-        hand.copy(part('arm', upper, 0.25 * s, 0.406, 0, swing, 0, s * 0.105))
+        const sleeve = role === 'link' ? 'linkArm' : role === 'zelda' ? 'zeldaArm' : 'arm'
+        hand.copy(part(sleeve, upper, 0.25 * s, 0.406, 0, swing, 0, s * 0.105))
         if (carryingBow) part('bow', hand, 0, -0.36, 0.02, -swing, -0.35, 0.13)
         if (s !== 1) continue
+        if (role === 'link') part('sword', hand, 0, -0.35, 0.022, -0.38, 0.23)
+        if (role === 'zelda' && work > 0) {
+          const tilt = work * (0.77 + beat * 0.16)
+          can.copy(part('can', hand, 0, -0.36, 0, tilt - swing - work * lean))
+          // Pivot around the handle, keeping the stream vertical as the can tilts.
+          if (work > 0.86) {
+            for (let i = 0; i < 6; i++) {
+              const age = (t * 2.4 + i / 6) % 1
+              const fall = age * age * 0.46
+              part(
+                'drop', can, 0.045 * Math.sin(i * 4), -0.03 - fall * Math.cos(tilt),
+                0.43 + fall * Math.sin(tilt) + age * 0.07, -tilt,
+              )
+            }
+          }
+        }
         if (role === 'smith') part('hammer', hand, 0, -0.366, 0.02, 1.4)
         if (role === 'farmer') part('hoe', hand, 0, -0.366, 0.02, 0.53)
         if (role === 'carrier' && !person.delivery)
@@ -285,6 +316,7 @@ export function VillageLife({ raids }: { raids: Raids }) {
   )
   const leaf = useMemo(gateLeafGeometry, [])
   useEffect(() => () => leaf.dispose(), [leaf])
+  const shelter = useMemo(() => new Shelter(), [])
   const visitors = useMemo<Visitors>(() => [], [])
   const capacity = 2 ** Math.ceil(Math.log2(Math.max(8, people.length)))
   const cast = useMemo(() => createCast(capacity), [capacity])
@@ -298,7 +330,10 @@ export function VillageLife({ raids }: { raids: Raids }) {
       if (person.role === 'archer' && raids.buildingScale(person.owner) < 1) continue
       const fighter = raids.poses.get(person)
       if (fighter && !fighter.hp) continue
-      const normal = sample(person, clock.elapsedTime)
+      const normal = person.role === 'zelda'
+        ? shelter.pose(person, clock.elapsedTime, raids.phase === 'warning' || raids.phase === 'battle' ||
+            raids.buildingScale(person.owner) < 1)
+        : sample(person, clock.elapsedTime)
       const pose = fighter ? battlePose(normal, fighter) : normal
       if (gates.length && pose.activity !== 'inside') visitors.push(pose)
       cast.draw(person, pose, clock.elapsedTime, camera.position, fighter?.swing ?? 0)

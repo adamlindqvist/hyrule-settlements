@@ -11,13 +11,15 @@ import {
   type Structure,
   type World,
 } from '../build/planning.ts'
-import { houseDepth, marketStalls } from '../build/models.ts'
+import { flowerRows, homeFront, houseDepth, marketStalls } from '../build/models.ts'
 import { DECK, PIER } from '../build/planning.ts'
 import { height, lerp, random, smooth } from '../world/field.ts'
 
 export type Role =
   | 'archer'
   | 'knight'
+  | 'link'
+  | 'zelda'
   | 'local'
   | 'baker'
   | 'merchant'
@@ -45,6 +47,7 @@ export type Routine<R extends string = Role> = {
   duration: number
   phase: number
   scale: number
+  stroll?: { start: number; turn: number; end: number }
   delivery?: { cargo: 'produce' | 'catch'; pickup: number; dropoff: number }
   door?: Spot & { heading: number }
 }
@@ -95,7 +98,7 @@ export function routine<R extends string = Role>(
   function finish(): Routine<R> {
     return { owner, role, steps, duration, phase: phase * duration, scale }
   }
-  return { walk, wait, finish }
+  return { walk, wait, finish, get duration() { return duration } }
 }
 
 // Check the whole shortcut from the front step, not just its destination.
@@ -140,7 +143,7 @@ function lane(w: World, b: Structure, start: Point, side: number) {
   }
   const route: Spot[] = []
   if (line.length) {
-    const patrol = b.kind === 'barracks'
+    const patrol = b.kind === 'barracks' || b.kind === 'linkHouse'
     const margin = patrol ? Math.min(5, Math.floor(line.length / 2)) : 5
     const dir = index < margin ? 1 : index >= line.length - margin ? -1 : side
     const limit = patrol ? 180 : 70
@@ -297,17 +300,57 @@ function atBuilding(w: World, b: Structure, people: Routine[]) {
     : { ...threshold, y: floor + 0.16 }
   const facingOut = b.rotation
   const side = rand() > 0.5 ? 1 : -1
-  if (b.kind === 'barracks') {
+  if (b.kind === 'zeldaHouse') {
+    const door = local(0, homeFront - 0.38, 0.25)
+    const gate = local(0, 3.2, 0.21)
+    const garden = routine(b.id, 'zelda', [door], 1.04, rand(), 1.14)
+    for (const sign of [side, -side]) {
+      for (const row of sign === side ? flowerRows : [...flowerRows].reverse()) {
+        const path = local(0, row, 0.23)
+        garden.walk(path)
+        garden.walk(local(sign * 1.23, row, 0.23))
+        const look = b.rotation + sign * Math.PI / 2
+        garden.wait(2.8, 'work', look)
+        garden.wait(1.05, 'rest', look - 0.24 * sign)
+        garden.walk(path)
+      }
+    }
+    garden.walk(gate)
+    let stroll
+    if (distance(front, gate) > 0) {
+      const start = garden.duration
+      const road = lane(w, b, front, side)
+      const route = [front, ...(road.length > 1 ? road : yard(w, b, front, side, 2.5))]
+      for (const p of route) garden.walk(p)
+      const turn = garden.duration
+      garden.wait(1.9, 'rest', facingOut)
+      for (const p of route.reverse()) garden.walk(p)
+      garden.walk(gate)
+      stroll = { start, turn, end: garden.duration }
+    }
+    garden.walk(door)
+    garden.wait(2, 'inside', facingOut)
+    people.push({
+      ...garden.finish(),
+      stroll,
+      door: { ...local(-0.465, homeFront + 0.13, 0), heading: facingOut },
+    })
+    return
+  }
+  if (b.kind === 'barracks' || b.kind === 'linkHouse') {
+    const link = b.kind === 'linkHouse'
     const phase = rand()
-    for (const sign of [-1, 1]) {
-      const post = transform(threshold, b.rotation, sign * 0.46, 0)
+    for (const sign of link ? [side] : [-1, 1]) {
+      const post = transform(threshold, b.rotation, link ? 0 : sign * 0.46, 0)
       const start = transform(post, b.rotation, 0, 0.55)
       const route: Spot[] = [{ ...post, y: floor + 0.16 }]
       if (clear(w, b, post, start)) {
         const road = lane(w, b, start, sign)
         route.push(ground(start, 0.06), ...(road.length > 1 ? road : yard(w, b, start, sign, 4.8)))
       }
-      const patrol = routine(b.id, 'knight', route, 1.24, (phase + sign * 0.21 + 1) % 1, 1.06)
+      const patrol = link
+        ? routine(b.id, 'link', route, 1.42, phase, 1.15)
+        : routine(b.id, 'knight', route, 1.24, (phase + sign * 0.21 + 1) % 1, 1.06)
       for (const p of route.slice(1)) patrol.walk(p)
       const heading = route.length > 1 ? facing(route.at(-2)!, route.at(-1)!) : facingOut
       patrol.wait(1.3, 'watch', heading + sign * 0.74)
@@ -464,5 +507,55 @@ export function sample(r: Routine<string>, time: number) {
     nextActivity: r.steps[(lo + 1) % r.steps.length].activity,
     elapsed: t - s.start,
     remaining: s.end - t,
+  }
+}
+
+// During a warning, retrace an outbound walk or finish the return trip.
+// The garden's central path is clear straight through to the door.
+function runHome(person: Routine, time: number) {
+  const p = sample(person, time)
+  const t = (time + person.phase) % person.duration
+  const run = routine(person.owner, 'zelda', [p], 3.6, 0, person.scale)
+  const walk = person.stroll
+  if (walk && t >= walk.start && t < walk.end) {
+    if (t < walk.turn) {
+      for (const step of person.steps.slice().reverse())
+        if (step.start >= walk.start && step.start <= t) run.walk(step.from)
+    } else {
+      for (const step of person.steps)
+        if (step.end > t && step.end <= walk.end) run.walk(step.to)
+    }
+  } else if (p.activity !== 'inside') {
+    const door = person.steps[0].from
+    const heading = person.door!.heading
+    const depth = (p.x - door.x) * Math.sin(heading) + (p.z - door.z) * Math.cos(heading)
+    run.walk({ ...transform(door, heading, 0, depth), y: p.y })
+  }
+  run.walk(person.steps[0].from)
+  run.wait(1, 'inside', person.door!.heading)
+  return run.finish()
+}
+
+// There is one Zelda per settlement. Keep the shelter clock separate from
+// the saved world so editing a road during battle won't bring her back out.
+export class Shelter {
+  private flight?: Routine
+  private started = 0
+  private resumed?: number
+
+  pose(person: Routine, time: number, danger: boolean) {
+    if (!danger && this.flight) {
+      this.flight = undefined
+      this.resumed = time
+    }
+    const localTime = this.resumed === undefined ? time : time - this.resumed - person.phase
+    if (danger) {
+      if (!this.flight || this.flight.owner !== person.owner) {
+        this.flight = runHome(person, localTime)
+        this.started = time
+      }
+      return sample(this.flight, Math.min(time - this.started, this.flight.duration - 0.5))
+    }
+    return sample(person, localTime)
   }
 }

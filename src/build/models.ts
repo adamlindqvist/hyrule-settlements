@@ -15,6 +15,9 @@ const blue = ['#244e78', '#3379a1', '#429bb7', '#326992']
 type V3 = [number, number, number]
 const straw = ['#d68516', '#f5b22d', '#ffcb43', '#e69623']
 
+export const homeFront = 0.35
+export const flowerRows = [1.52, 2.42]
+
 export const marketStalls = [
   { x: -2.44, z: -0.5, color: '#1879b8' },
   { x: 0, z: -1.51, color: '#df3424' },
@@ -205,6 +208,96 @@ class Workshop extends Batch {
       for (const side of [-1, 1]) this.box(side * 0.86, 1.15, d * 0.5 + 0.38, 0.16, 2.21, 0.16, timber)
       this.roof(0, 2.17, d * 0.5 + 0.18, 2.05, 0.53, 0.78, red)
       this.chimney(w * 0.3, y + 1.37, -1.05)
+    }
+  }
+  heroHome(zelda: boolean, closed: boolean) {
+    const roof = zelda
+      ? ['#8151aa', '#b48add', '#ca9eec', '#9767c1']
+      : ['#164e3b', '#267045', '#529548', '#216344']
+    const rand = random(1843)
+    const w = zelda ? 4.9 : 4.32
+    const d = zelda ? 3.18 : 2.7
+    const z = homeFront - d / 2
+    const edge = zelda ? 3.2 : 2.7
+    const trim = zelda ? gold : oak
+    const colors = ['#fff8dd', '#fe4589', '#5289ff', '#b453ec', '#ffcc21']
+    const bloom = (x: number, y: number, z: number, color: string) => {
+      const h = 0.18 + rand() * 0.22
+      this.column(x, y, z, 0.032, 0.023, h, 5, '#37782d')
+      this.column(x, y + h, z, 0.048, 0.124, 0.09, 6, color)
+      this.column(x, y + h + 0.09, z, 0.05, 0.035, 0.03, 5, '#ffb819')
+    }
+    // A raised lawn keeps the garden and its paths level on sloping plots.
+    this.box(0, -0.5, 0, edge * 2 - 0.12, 1.26, edge * 2 - 0.12, '#856042')
+    this.box(0, 0.1, 0, edge * 2 - 0.08, 0.16, edge * 2 - 0.08, '#7aa637')
+    this.foundation(0, z, w + 0.09, d + 0.08)
+    for (let i = 0; i < 9; i++) {
+      const y = 0.34 + i * 0.25
+      this.box(0, y, z, w, 0.244, d, zelda ? '#f5e4ce' : i % 2 ? '#a26334' : '#b57641')
+      if (zelda) {
+        for (const s of [-1, 1]) {
+          for (let j = 0; j < 3; j++)
+            this.box(s * w / 2, y, z + j - 1, 0.05, 0.236, 0.98, ashlar[(j + i) % 4 + 1])
+          this.box(s * (w / 2 - 0.16), y, homeFront, i % 2 ? 0.51 : 0.36, 0.24, 0.12, stone[2])
+        }
+      }
+    }
+    this.roof(0, 2.5, z, w + 0.52, zelda ? 1.98 : 1.76, d + 0.52, roof)
+    this.door(0, homeFront)
+    if (closed) this.panel(0, homeFront)
+    this.box(0, 0.18, 0.79, 2.14, 0.13, 0.9, oak)
+    this.roof(0, 2.12, 0.85, 2.25, 0.57, 1.12, roof)
+    for (const s of [-1, 1]) {
+      this.box(s * 0.94, 1.16, 1.12, 0.14, 2.06, 0.14, timber)
+      this.box(s * 0.94, 1.98, 1.12, 0.23, 0.18, 0.23, trim)
+      if (!zelda) for (const end of [-1, 1])
+        this.box(s * w / 2, 1.33, z + end * d / 2, 0.18, 2.42, 0.18, timber)
+      this.window(s * w / 2, 1.27, z, true)
+      this.window(s * 1.53, 1.38, homeFront)
+      if (zelda) {
+        this.box(s * 1.53, 0.79, 0.58, 1.03, 0.24, 0.32, timber)
+        this.box(s * 1.53, 0.87, 0.58, 1.07, 0.055, 0.36, gold)
+        for (let j = -2; j <= 2; j++) bloom(s * 1.53 + j * 0.19, 0.87, 0.64, colors[j + 2])
+      }
+    }
+    for (let i = 0; i < (zelda ? 5 : 4); i++)
+      this.box(0, 0.195, 1.41 + i * 0.39, 1.08, 0.063, 0.35, stone[(i + 2) % 4], 0, 0.09 * (rand() - 0.5))
+    if (!zelda) {
+      this.chimney(-1.14, 3.65, -1.47)
+      this.pennant(0, 3.16, 0.58, 0.92)
+      for (let i = 0; i < 5; i++) {
+        const x = 1.24 + (i % 3) * 0.37 + (i > 2 ? 0.185 : 0)
+        const y = i > 2 ? 0.67 : 0.36
+        this.box(x, y, 1.21, 0.35, 0.34, 1.15, dark)
+        this.box(x, y, 1.8, 0.28, 0.27, 0.05, '#e6ac66')
+      }
+      for (let i = 0; i < 9; i++)
+        this.blob(-1.23 - rand() * 0.94, 0.38, 0.9 + rand() * 1.22, 0.44, 0.45, 0.43, 7,
+          i % 2 ? '#346d32' : '#608f28', rand)
+      return
+    }
+    this.box(0, 3.31, 0.46, 0.77, 0.77, 0.12, gold, Math.PI / 4)
+    this.box(0, 3.31, 0.54, 0.55, 0.55, 0.08, '#952e74', Math.PI / 4)
+    this.column(0, 4.6, 0.54, 0.15, 0, 0.42, 6, gold)
+    for (const s of [-1, 1]) {
+      for (let i = 0; i <= 5; i++) {
+        this.box(s * (0.78 + i * 0.45), 0.49, 3.02, 0.105, 0.68, 0.11, oak)
+        this.box(s * 3.03, 0.49, 2.56 - i * 0.46, 0.11, 0.68, 0.11, oak)
+      }
+      for (const y of [0.35, 0.64]) {
+        this.box(s * 1.9, y, 3.02, 2.33, 0.104, 0.074, '#d79a52')
+        this.box(s * 3.03, y, 1.66, 0.074, 0.104, 2.78, '#d79a52')
+      }
+      for (const [i, row] of flowerRows.entries()) {
+        this.box(s * 2.23, 0.21, row, 1.29, 0.105, 0.77, '#703e27')
+        this.box(s * 1.3, 0.196, row, 0.57, 0.06, 0.52, stone[i + 1])
+        for (let j = 0; j < 12; j++) {
+          const x = s * (1.71 + (j % 4) * 0.31)
+          const dz = row - 0.26 + Math.floor(j / 4) * 0.26 + rand() * 0.05
+          this.column(x, 0.25, dz, 0.145, 0.095, 0.19, 5, '#458829')
+          bloom(x, 0.29, dz, colors[(j + i * 2 + s + 1) % colors.length])
+        }
+      }
     }
   }
   well() {
@@ -771,6 +864,7 @@ export function doorGeometry() {
 export function modelGeometry(kind: Tool, closed = true) {
   const b = new Workshop()
   if (kind === 'cottage' || kind === 'manor') b.house(kind === 'manor', closed)
+  else if (kind === 'linkHouse' || kind === 'zeldaHouse') b.heroHome(kind === 'zeldaHouse', closed)
   else b[kind]()
   return b.geometry()
 }

@@ -410,12 +410,14 @@ function Chimneys({ buildings, moving, raids }: { raids: Raids; buildings: Struc
   const stacks = useMemo(
     () =>
       buildings.flatMap((b) => {
-        if (b.id === moving || !['cottage', 'manor', 'forge', 'harbor'].includes(b.kind)) return []
+        if (b.id === moving || !['cottage', 'manor', 'forge', 'harbor', 'linkHouse'].includes(b.kind)) return []
         const [x, y, z] =
           b.kind === 'harbor'
             ? [-1.35, 3.38, -0.35]
             : b.kind === 'forge'
             ? [0.93, 4.51, -0.76]
+            : b.kind === 'linkHouse'
+            ? [-1.14, 4.7, -1.47]
             : b.kind === 'cottage'
               ? [-0.9724, 4.7, -0.54]
               : [-1.2844, 6.19, -0.54]
@@ -467,6 +469,7 @@ export function Settlement({ raids }: { raids: Raids }) {
     () => ({
       cottage: modelGeometry('cottage', false),
       manor: modelGeometry('manor', false),
+      zeldaHouse: modelGeometry('zeldaHouse', false),
     }),
     [],
   )
@@ -509,7 +512,7 @@ export function Settlement({ raids }: { raids: Raids }) {
             <Plot key={b.id} item={b} raids={raids} rubble={rubble}>
               <Building
                 geometry={
-                  b.kind === 'cottage' || b.kind === 'manor'
+                  b.kind === 'cottage' || b.kind === 'manor' || b.kind === 'zeldaHouse'
                     ? houses[b.kind]
                     : b.kind === 'harbor'
                       ? harbor.base

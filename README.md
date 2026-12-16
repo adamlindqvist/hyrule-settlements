@@ -30,6 +30,14 @@ With **Fäst på**, drag **Vakttorn** to a wall or corner, or **Port** to a stra
 
 [View the watchtowers and gate](docs/fortifications.png)
 
+## Link and Zelda
+
+Choose **Link** or **Zelda** in the building menu to place their home. Each can be built once per village. A checkmark shows which homes you have built. Move or rotate them like other houses. Demolishing one removes its resident and makes the home available again.
+
+Link patrols from his green-roofed cottage. He responds to raids from farther away than the knights and has twice their health and damage. Zelda waters the four flower beds by her lavender-roofed house and takes walks between visits to the garden. When the warning bell sounds, she heads home and stays inside until the village is safe.
+
+[View Link and Zelda outside their homes](docs/heroes.png)
+
 ## Barracks and patrols
 
 Place **Kasern** with its entrance facing a road. Two knights patrol the nearest accessible road, heading in opposite directions where possible. They pause to look around and return to their posts. Each patrol follows one road, including its bridges. Without a road the knights walk the open ground in front of the barracks. If the entrance is blocked they stand watch on the steps. Patrols are peaceful and leave the forest trolls alone.

@@ -17,7 +17,7 @@ const battleDuration = 3 * 60
 type Spot = Point & { y: number }
 type Pose = ReturnType<typeof sample>
 export type Fighter = Spot & {
-  role: 'knight' | 'archer' | 'troll'
+  role: 'link' | 'knight' | 'archer' | 'troll'
   hp: number
   maxHealth: number
   heading: number
@@ -48,7 +48,7 @@ function fighter(role: Fighter['role'], p: Point, heading: number): Fighter {
     y: ground(p),
     heading,
     hp: 1,
-    maxHealth: 1,
+    maxHealth: role === 'link' ? 2 : 1,
     stride: 0,
     cooldown: 0,
     swing: 0,
@@ -292,7 +292,7 @@ export class Raids {
     const ranged = f.role === 'archer'
     f.swing = 0.32
     f.cooldown = ranged ? 1.45 : 0.95
-    const damage = ranged ? 0.25 : f.role === 'knight' ? 0.34 : 0.12
+    const damage = { archer: 0.25, link: 0.68, knight: 0.34, troll: 0.12 }[f.role]
     victim.hp = Math.max(0, victim.hp - damage / victim.maxHealth)
     const { x, y, z } = victim
     if (ranged)
@@ -363,7 +363,7 @@ export class Raids {
     const active = new Map<string, Fighter>()
     for (const person of people) {
       const role = person.role
-      if (role !== 'knight' && role !== 'archer') continue
+      if (role !== 'link' && role !== 'knight' && role !== 'archer') continue
       if (role === 'archer' && this.ruins.has(person.owner)) continue
       const key = person.owner + (active.has(person.owner) ? ':2' : '')
       const p = sample(person, time)
@@ -380,7 +380,7 @@ export class Raids {
       f.swing = Math.max(0, f.swing - dt)
       f.cooldown -= dt
       f.retry -= dt
-      const enemy = nearest(this.trolls, f, role === 'archer' ? 15 : 30)
+      const enemy = nearest(this.trolls, f, role === 'archer' ? 15 : role === 'link' ? 45 : 30)
       if (role === 'archer') {
         if (enemy) this.hit(f, enemy)
         else {
@@ -398,7 +398,7 @@ export class Raids {
             f.path = route(field, f, enemy, false)
             f.retry = f.path.length ? 0.65 : 2
           }
-          move(field, f, dt, 2.85)
+          move(field, f, dt, role === 'link' ? 3.6 : 2.85)
         }
       }
     }

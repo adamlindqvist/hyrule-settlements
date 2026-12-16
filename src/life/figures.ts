@@ -1,4 +1,5 @@
 import { Batch } from '../world/geometry.ts'
+import { heroArm, link, sword, zelda } from './heroes.ts'
 import type { Role } from './routines.ts'
 
 const leather = '#673618',
@@ -124,6 +125,13 @@ function hen(b: Batch) {
 
 export type Part =
   | Role
+  | 'linkArm'
+  | 'zeldaArm'
+  | 'linkBoot'
+  | 'sword'
+  | 'skirt'
+  | 'can'
+  | 'drop'
   | 'fisher'
   | 'bow'
   | 'arm'
@@ -141,6 +149,42 @@ export type Part =
 export function figure(part: Part) {
   const b = new Batch()
   switch (part) {
+    case 'link':
+      link(b)
+      break
+    case 'zelda':
+      zelda(b)
+      break
+    case 'sword':
+      sword(b)
+      break
+    case 'linkArm':
+    case 'zeldaArm':
+      heroArm(b, part === 'zeldaArm')
+      break
+    case 'linkBoot':
+      b.column(0, -0.31, 0, 0.086, 0.101, 0.34, 7, cream)
+      b.column(0, -0.411, 0, 0.094, 0.114, 0.226, 7, leather)
+      b.column(0, -0.274, 0, 0.122, 0.126, 0.085, 7, '#915124')
+      b.box(0, -0.409, 0.049, 0.202, 0.133, 0.287, leather)
+      b.box(0, -0.465, 0.049, 0.21, 0.045, 0.3, sole)
+      break
+    case 'skirt':
+      b.column(0, -0.544, 0, 0.418, 0.201, 0.548, 12, '#a91b65')
+      b.column(0, -0.533, 0, 0.423, 0.412, 0.044, 12, brass)
+      b.column(0, -0.48, 0, 0.405, 0.385, 0.046, 12, '#e569a0')
+      break
+    case 'can':
+      b.column(0, -0.198, 0, 0.154, 0.137, 0.225, 9, '#28999c')
+      b.column(0, 0.012, 0, 0.143, 0.143, 0.034, 9, brass)
+      b.column(0, -0.151, 0.08, 0.054, 0.032, 0.21, 7, '#4abbbc', 0, 0.3)
+      b.column(0, 0.052, 0.38, 0.042, 0.081, 0.063, 7, brass, 0, 0.044)
+      for (const s of [-1, 1]) b.box(0, 0.075, 0.111 * s, 0.038, 0.133, 0.032, leather)
+      b.box(0, 0.133, 0, 0.04, 0.039, 0.25, leather)
+      return b.geometry().translate(0, -0.133, 0)
+    case 'drop':
+      b.column(0, 0, 0, 0.034, 0, 0.086, 5, '#8eeaff')
+      break
     case 'bow': {
       // A curved gold silhouette in the archer's local YZ plane.
       for (let i = 0; i < 10; i++) {

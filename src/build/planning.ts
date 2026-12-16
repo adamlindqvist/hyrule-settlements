@@ -5,6 +5,8 @@ export type Point = { x: number; z: number }
 export type Model =
   | 'cottage'
   | 'manor'
+  | 'linkHouse'
+  | 'zeldaHouse'
   | 'barracks'
   | 'forge'
   | 'well'
@@ -45,6 +47,8 @@ function definition(id: Model, name: string, width: number, depth: number, relie
 export const catalog = {
   cottage: definition('cottage', 'Litet hus', 4.4, 3.8, 1.12),
   manor: definition('manor', 'Stort hus', 5.9, 4.6, 1.35),
+  linkHouse: definition('linkHouse', 'Links hus', 5.6, 5.4, 1),
+  zeldaHouse: definition('zeldaHouse', 'Zeldas hus', 6.4, 6.4, 1),
   barracks: definition('barracks', 'Kasern', 6.4, 4.8, 1.2),
   forge: definition('forge', 'Smedja', 4.9, 4, 1.1),
   well: definition('well', 'Brunn', 2.45, 2.4, 0.7),
@@ -58,6 +62,8 @@ export const catalog = {
 export const tools: Tool[] = [
   'cottage',
   'manor',
+  'linkHouse',
+  'zeldaHouse',
   'forge',
   'well',
   'farm',
@@ -353,7 +359,13 @@ function roadConflict(w: World, b: Structure) {
   }
 }
 
+export function alreadyBuilt(w: World, kind: Tool, except?: string) {
+  return (kind === 'linkHouse' || kind === 'zeldaHouse') &&
+    w.buildings.some((o) => o.kind === kind && o.id !== except)
+}
+
 export function inspect(w: World, b: Structure) {
+  if (alreadyBuilt(w, b.kind, b.id)) return nameOf(b.kind) + ' finns redan'
   const terrain = inspectTerrain(b)
   if (terrain) return terrain
   if (w.buildings.some((o) => o.id !== b.id && overlap(b, o) && !joined(b, o)))

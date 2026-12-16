@@ -290,7 +290,7 @@ export function bindInput(
     if (pointers.size || e.button !== 0) return
     const button = (e.target as Element)?.closest?.<HTMLButtonElement>('button[data-building]')
     const tray = button?.closest<HTMLElement>('.palette')
-    if (button && tray) down(e, { kind: button.dataset.building as Model, tray })
+    if (button && !button.disabled && tray) down(e, { kind: button.dataset.building as Model, tray })
   }
   function beginDrag(p: Finger) {
     const game = useGame.getState()

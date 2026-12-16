@@ -330,12 +330,12 @@ nav {
   height: var(--tray-h);
   bottom: var(--bottom);
   display: grid;
-  grid-template-columns: repeat(12, 1fr);
+  grid-template-columns: repeat(14, 1fr);
   box-sizing: border-box;
   padding: calc(var(--tray-h) * 0.084) calc(var(--tray) * 0.043);
   isolation: isolate;
   filter: drop-shadow(0 5px 8px #0e2e2555);
-  font-size: clamp(12px, calc(var(--tray) * 0.0175), 19px);
+  font-size: clamp(12px, calc(var(--tray) * 0.015), 16px);
 }
 .palette:before,
 .palette:after {
@@ -389,6 +389,27 @@ nav {
 .palette [data-building]:active {
   cursor: grabbing;
 }
+.palette button:disabled {
+  cursor: default;
+  opacity: 1;
+  filter: none;
+}
+.palette button:disabled :is(img, span) {
+  opacity: 0.55;
+  filter: saturate(0.5);
+}
+.palette button:disabled::after {
+  content: '✓';
+  position: absolute;
+  top: 6%;
+  right: 3%;
+  background: #184834;
+  color: #ffec95;
+  border: 1px solid;
+  border-radius: 50%;
+  width: 1.24em;
+  line-height: 1.24;
+}
 .palette button:before {
   content: '';
   position: absolute;
@@ -420,10 +441,10 @@ nav {
   transform: translateY(-3%) scale(1.05);
 }
 @media (hover: hover) {
-  .palette button:hover img {
+  .palette button:enabled:hover img {
     transform: translateY(-4%) scale(1.08);
   }
-  .palette button:hover {
+  .palette button:enabled:hover {
     background: #ffde8317;
   }
 }
@@ -669,7 +690,7 @@ dialog {
   }
   .palette {
     padding: 5px 4vw;
-    font-size: clamp(10px, 1.65vw, 15px);
+    font-size: clamp(10px, 1.35vw, 14px);
   }
   .hint {
     font-size: 15px;
@@ -750,9 +771,6 @@ dialog {
   background: #f5dc8c12;
 }
 @media (max-width: 500px) {
-  :root {
-    --tray-h: 124px;
-  }
   .magnet {
     gap: 4px;
     font-size: 15px;
@@ -768,10 +786,15 @@ dialog {
   .management .boats { font-size: 0; gap: 0; }
   .management .boats :is(button, b) { font-size: 17px; }
   .management .boats button { min-width: 38px; }
+}
+@media (max-width: 680px) {
+  :root {
+    --tray-h: 124px;
+  }
   .palette {
-    grid-template-columns: repeat(6, 1fr);
+    grid-template-columns: repeat(7, 1fr);
     grid-template-rows: 1fr 1fr;
-    font-size: clamp(9px, 2.65vw, 12px);
+    font-size: clamp(9px, 2.4vw, 12px);
     padding: 5px 5vw;
   }
   .palette button img {

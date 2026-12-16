@@ -1,7 +1,7 @@
 import { memo, useState } from 'react'
 import { pickBuilding } from '../input'
 import { strokes, useGame } from '../store'
-import { tools, roadWidths, nameOf, hasBridge, itemName, boatCount, berths, type Tool } from './planning'
+import { alreadyBuilt, tools, roadWidths, nameOf, hasBridge, itemName, boatCount, berths, type Tool } from './planning'
 import { useThumbnails } from './thumbnails'
 
 const paths = {
@@ -20,9 +20,12 @@ function Icon({ type }: { type: keyof typeof paths }) {
   )
 }
 
+const shortNames: Partial<Record<Tool, string>> = { market: 'Torg', linkHouse: 'Link', zeldaHouse: 'Zelda' }
+
 const Palette = memo(function Palette({ tool }: { tool?: Tool }) {
   const choose = useGame((s) => s.choose)
   const cancel = useGame((s) => s.cancel)
+  const world = useGame((s) => s.world)
   const images = useThumbnails((s) => s.images)
   return (
     <section className="palette" aria-label="Byggmeny">
@@ -31,6 +34,7 @@ const Palette = memo(function Palette({ tool }: { tool?: Tool }) {
       {tools.map((kind) => (
         <button
           key={kind}
+          disabled={alreadyBuilt(world, kind)}
           aria-pressed={kind === tool}
           aria-label={nameOf(kind)}
           data-building={kind === 'road' || kind === 'wall' ? undefined : kind}
@@ -42,7 +46,7 @@ const Palette = memo(function Palette({ tool }: { tool?: Tool }) {
           }}
         >
           {images[kind] && <img src={images[kind]} draggable="false" alt="" />}
-          <span>{kind === 'market' ? 'Torg' : nameOf(kind)}</span>
+          <span>{shortNames[kind] ?? nameOf(kind)}</span>
         </button>
       ))}
     </section>

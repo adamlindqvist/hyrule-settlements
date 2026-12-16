@@ -37,9 +37,9 @@ export function withPlans(w: World): World {
   return reserved
 }
 
-const prices: Partial<Record<Tool, number>> = { cottage: 5, manor: 15, farm: 10, sawmill: 20 }
+export const prices: Partial<Record<Tool, number>> = { cottage: 5, manor: 15, farm: 10, sawmill: 20 }
 export function woodCost(w: World, mode: GameMode, kind: Tool) {
-  if (mode === 'free' || (kind === 'sawmill' && !withPlans(w).buildings.some(b => b.kind === kind))) return 0
+  if (mode === 'free' || (kind === 'sawmill' && !withPlans(w).buildings.some(b => b.kind === kind && w.damage?.[b.id] !== 1))) return 0
   return prices[kind] ?? 0
 }
 
@@ -128,11 +128,12 @@ function findPath(w: World, exits: Point[], tree: Feature, crew = false) {
   }
 }
 
-export function reachable(w: World, tree: Feature) {
-  return w.buildings.some(b => b.kind === 'sawmill' && findPath(w, millExits(w, b), tree))
+export function reachable(w: World, tree: Feature, resources = false) {
+  return w.buildings.some(b => b.kind === 'sawmill' &&
+    (!resources || w.damage?.[b.id] !== 1) && findPath(w, millExits(w, b), tree))
 }
 
-function assign(w: World, f: Forestry, now: number) {
+function assign(w: World, f: Forestry, now: number, resources: boolean) {
   const sites = f.plans.filter(p => p.building.kind === 'sawmill')
   const mills = [...sites.map(p => p.building), ...w.buildings.filter(b => b.kind === 'sawmill')]
   if (!mills.length || f.jobs.length >= mills.length * 2) return f.jobs
@@ -143,7 +144,9 @@ function assign(w: World, f: Forestry, now: number) {
   const jobs = [...f.jobs]
   for (const mill of mills) {
     let count = jobs.filter(j => j.mill === mill.id).length
-    if (count >= 2) continue
+    const damage = resources ? w.damage?.[mill.id] ?? 0 : 0
+    const limit = damage === 1 ? 0 : damage >= 0.5 ? 1 : 2
+    if (count >= limit) continue
     const site = sites.find(p => p.building.id === mill.id)
     const exits = site ? [entrance(mill, 0.45)] : millExits(w, mill)
     const candidates = site ? available.filter(t => site.trees.includes(t.id)) : available
@@ -159,7 +162,7 @@ function assign(w: World, f: Forestry, now: number) {
       if (!path) continue
       jobs.push({ mill: mill.id, tree: t.id, start: now + (count ? 0.45 : 0), path, felled: false })
       busy.add(t.id)
-      if (++count === 2) break
+      if (++count === limit) break
     }
   }
   return jobs.length === f.jobs.length ? f.jobs : jobs
@@ -167,11 +170,15 @@ function assign(w: World, f: Forestry, now: number) {
 
 // Only publish changes at gameplay events. Interpolate all motion against
 // the same play clock between events, without saving a new world every frame.
-export function advanceForestry(world: World, now: number): World {
+export function advanceForestry(world: World, now: number, resources = true): World {
   const old = world.forestry ?? newForest()
   let w = world
   let f = old
   for (const job of old.jobs) {
+    if (resources && world.damage?.[job.mill] === 1) {
+      f = { ...f, jobs: f.jobs.filter(j => j !== job) }
+      continue
+    }
     const { person, fall } = loggerTrip(job, world.seed)
     const age = now - job.start
     if (!job.felled && age >= fall + fallTime) {
@@ -194,7 +201,7 @@ export function advanceForestry(world: World, now: number): World {
     w = installBuilding(w, plan.building)
     f = { ...f, plans: f.plans.filter(p => p !== plan) }
   }
-  const jobs = assign(w, f, now)
+  const jobs = assign(w, f, now, resources)
   if (f === old && jobs === f.jobs) return world
   return reconcileForest({ ...w, forestry: { ...f, jobs, time: now } })
 }

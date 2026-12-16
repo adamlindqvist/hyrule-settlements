@@ -4,8 +4,9 @@ import { Vector3 } from 'three'
 import { useGame } from '../store'
 import { roof } from '../view'
 import { height } from '../world/field'
+import { repairSeconds } from './repairs'
 import { raiderTypes } from './waves'
-import { orbDuration, repairDuration, type Raids } from './raids'
+import { orbDuration, type Raids } from './raids'
 
 function updateRaidControl(raids: Raids) {
   useGame.setState({
@@ -42,12 +43,13 @@ export function RaidOverlay({ raids }: { raids: Raids }) {
     const previous = useGame.getState().raidStatus
     const status = raids.status
     if (!previous || previous.seconds !== status.seconds || previous.phase !== phase ||
-      previous.alive !== status.alive || previous.duration !== status.duration) {
+      previous.alive !== status.alive || previous.repairing !== status.repairing || previous.duration !== status.duration) {
       useGame.setState({ raidStatus: status })
     }
     const escaping = raids.bossDefeated && !!raids.returningBoss
-    const hidden = phase === 'quiet' ||
-      (phase === 'repair' && !escaping && !damage.size && remaining < repairDuration - 4)
+    const resources = useGame.getState().gameMode === 'resources'
+    const hidden = (phase === 'quiet' && !damage.size) ||
+      (phase === 'repair' && !escaping && !damage.size && remaining < status.duration - 4)
     const display = hidden ? 'none' : 'block'
     if (layerCanvas.style.display !== display) layerCanvas.style.display = display
     if (hidden) return
@@ -101,11 +103,17 @@ export function RaidOverlay({ raids }: { raids: Raids }) {
     for (const f of raids.defenders.values()) {
       if (f.hp && (f.hp < 1 || f.cooldown > 0)) bar(project(f.x, f.y + 2.1, f.z), f.hp, '#8be870')
     }
-    for (const b of useGame.getState().world.buildings) {
+    const { buildings, repairs } = useGame.getState().world
+    for (const b of buildings) {
       const loss = damage.get(b.id)
       if (!loss) continue
       const p = project(b.x, height(b.x, b.z) + Math.max(1.4, roof[b.kind] * raids.buildingScale(b.id)), b.z)
-      bar(p, 1 - loss, phase === 'repair' ? '#89e98b' : '#ffc452', 48)
+      const job = resources && repairs?.[b.id]
+      if (job && (phase === 'quiet' || phase === 'repair')) {
+        bar(p, 1 - job.remaining / repairSeconds(job.loss), '#89e98b', 48)
+        continue
+      }
+      bar(p, 1 - loss, phase === 'repair' && !resources ? '#89e98b' : '#ffc452', 48)
       if (p.behind || phase === 'repair') continue
       for (let i = 0; i < 5; i++) {
         const t = (clock.elapsedTime * 0.6 + i / 5) % 1

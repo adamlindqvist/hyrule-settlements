@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { emptyWorld, inspect } from '../src/build/planning.ts'
 import { ganondorfModel } from '../src/life/ganondorfModel.ts'
 import { planWave, raiderTypes } from '../src/life/waves.ts'
-import { Raids, repairDuration } from '../src/life/raids.ts'
+import { Raids, retreatDuration } from '../src/life/raids.ts'
 import { routine } from '../src/life/routines.ts'
 import { fortressModel } from '../src/world/fortressModel.ts'
 import {
@@ -117,7 +117,7 @@ test('Ganondorf attacks Link at range and escapes when beaten, granting extra pe
   assert.equal(raids.returningBoss.x, boss.x)
   assert.equal(raids.boss, undefined)
   assert.ok(raids.trolls.length && raids.trolls.every((t) => t.path.length))
-  advance(repairDuration + 0.1)
+  advance(retreatDuration + 0.1)
   assert.equal(raids.phase, 'quiet')
   assert.equal(raids.returningBoss, undefined)
   assert.equal(raids.remaining > 749 && raids.remaining <= 750, true)
@@ -132,7 +132,7 @@ test('timing out sends Ganondorf home without granting a victory bonus', () => {
   assert.ok(raids.returningBoss)
   assert.equal(raids.bossDefeated, false)
   assert.equal(raids.wins, 0)
-  advance(repairDuration)
+  advance(retreatDuration)
   assert.ok(raids.remaining > 449 && raids.remaining <= 450)
 })
 
@@ -143,7 +143,7 @@ test('Ganondorf runs continuously across the ground and up the stairs to the loo
   advance(0.05)
   const runner = raids.returningBoss
   let climbed = false
-  for (let i = 0; i < repairDuration * 20 && raids.returningBoss; i++) {
+  for (let i = 0; i < retreatDuration * 20 && raids.returningBoss; i++) {
     const { x, z, stride } = runner
     advance(0.05)
     assert.ok(runner.walking && runner.stride > stride)

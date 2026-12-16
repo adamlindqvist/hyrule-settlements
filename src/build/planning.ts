@@ -41,6 +41,8 @@ export type World = {
   roads: Road[]
   removed: number[]
   clearedCamps?: string[]
+  damage?: Record<string, number>
+  repairs?: Record<string, { remaining: number; loss: number }>
   forestry?: Forestry
 }
 

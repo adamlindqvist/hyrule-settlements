@@ -475,7 +475,8 @@ function atBuilding(w: World, b: Structure, people: Routine[]) {
   }
 }
 
-export function population(w: World) {
+export function population(w: World, resources = false) {
+  if (resources && w.damage) w = { ...w, buildings: w.buildings.filter(b => w.damage?.[b.id] !== 1) }
   const people: Routine[] = []
   for (const b of w.buildings) atBuilding(w, b, people)
   return people

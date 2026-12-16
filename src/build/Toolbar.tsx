@@ -1,3 +1,4 @@
+import { repairCost, repairSeconds } from '../life/repairs'
 import { GameIcon } from '../GameIcon'
 import { reachable, treesOnPlot, withPlans, woodCost } from '../life/forestry'
 import { memo, useMemo, useState } from 'react'
@@ -181,21 +182,27 @@ export function Toolbar() {
   const world = useGame(s => s.world)
   const resources = useGame(s => s.gameMode === 'resources')
   const preview = useGame(s => s.action.mode === 'build' ? s.action.preview : null)
+  const selected = resources && world.buildings.find(b => b.id === selection?.id)
+  const loss = selected ? world.damage?.[selected.id] ?? 0 : 0
+  const job = selected && world.repairs?.[selected.id]
+  const cost = selected ? repairCost(world, selected) : 0
+  const safe = useGame(s => s.raidStatus?.phase !== 'battle' && s.raidStatus?.phase !== 'warning')
+  const repair = useGame(s => s.repair)
   const forest = world.forestry
   const plan = forest?.plans.find(p => p.building.id === selection?.id)
   const tree = selection?.kind === 'Oak' || selection?.kind === 'Pine' ? selection.id : undefined
-  const mill = world.buildings.some(b => b.kind === 'sawmill')
+  const mill = world.buildings.some(b => b.kind === 'sawmill' && (!resources || world.damage?.[b.id] !== 1))
   const priority = tree !== undefined && forest?.priority.includes(tree)
   const growing = forest?.planted.some(p => p.tree === tree)
   const assigned = forest?.jobs.some(j => j.tree === tree)
   const blocked = useMemo(() => {
     if (!mill || !selection) return false
     if (selection.kind === 'Oak' || selection.kind === 'Pine')
-      return !assigned && !growing && !reachable(world, selection)
+      return !assigned && !growing && !reachable(world, selection, resources)
     return plan && plan.building.kind !== 'sawmill' && features(world.seed).some(t =>
       plan.trees.includes(t.id) && !world.removed.includes(t.id) &&
-      !forest?.jobs.some(j => j.tree === t.id) && !reachable(world, t))
-  }, [world, mill, selection, assigned, growing, plan, forest])
+      !forest?.jobs.some(j => j.tree === t.id) && !reachable(world, t, resources))
+  }, [world, mill, selection, assigned, growing, plan, forest, resources])
   const treeStatus = growing ? 'Växer' : assigned ? 'Avverkning pågår'
     : !mill ? 'Bygg ett sågverk först' : blocked && !priority ? 'Ingen väg från sågverket' : ''
   const clearing = resources && preview && !moving && !problem && treesOnPlot(world, preview).length > 0
@@ -295,6 +302,15 @@ export function Toolbar() {
       )}
       {selection ? (
         <div className="management jewel" role="group" aria-label="Hantera markerat föremål">
+          {selected && loss > 0 && (
+            <div className="repairs jewel">
+              <strong>{loss === 1 ? 'Raserad' : Math.round(100 * (1 - loss)) + ' % hälsa'}</strong>
+              {job ? <strong>{safe ? 'Reparerar' : 'Pausad'} · {Math.ceil(job.remaining)} s</strong> :
+              <button disabled={!safe || cost > (forest?.wood ?? 0)} onClick={() => repair(selected.id)}>
+                {!safe ? 'Efter anfallet' : loss === 1 ? 'Återuppbygg' : 'Reparera'} · {cost} trä · {repairSeconds(loss).toLocaleString('sv-SE')} s
+              </button>}
+            </div>
+          )}
           {'rotation' in selection && !plan && <GameIcon name="hand" />}
           {selection.kind === 'road' ? <RoadWidths /> : <span>{itemName(selection)}</span>}
           {plan && <strong>{!mill && selection.kind !== 'sawmill' ? 'Väntar på sågverk'
@@ -307,7 +323,7 @@ export function Toolbar() {
             </button>
           )}
           {!plan && 'rotation' in selection && <RotateSelection key={selection.id} />}
-          {!plan && 'rotation' in selection && selection.kind === 'harbor' && (
+          {loss < 1 && !plan && 'rotation' in selection && selection.kind === 'harbor' && (
             <span className="boats" role="group" aria-label="Fiskebåtar">
               <button
                 aria-label="Färre båtar"

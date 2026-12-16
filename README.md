@@ -22,6 +22,12 @@ Each log adds 5 wood to the shared stock on delivery. The return walk takes long
 
 In resource mode, placing a new building over mature trees reserves the wood and leaves a blue blueprint. Loggers clear these sites first. A new mill brings its own team to clear its plot. The building appears when the last tree falls. **Avbryt bygge** cancels a blueprint and returns the reserved wood. Roads, wall strokes, moves and rotations still clear their sites immediately. Undo restores the previous village snapshot, including forestry progress.
 
+## Building repairs in Resursläge
+
+Damage is saved on each hit. At half health or below, sawmills dispatch one worker. Ruins stop operating until rebuilt. If all sawmills collapse, the next one is free. After combat, select a site for **Reparera** or **Återuppbygg**, or use **Reparera alla** beside the resource counter. Repair time scales with damage in both modes. A building at half health takes 15 seconds and a ruin takes 30 seconds. Bulk repairs run in parallel. Work pauses during warnings and battles and resumes afterward. Repairs cost wood proportional to damage, up to half the building price rounded up. Walls cost 1 per damaged section and other unpriced buildings cost up to 5.
+
+Switching to **Fritt bygge** hides resource damage. Returning to **Resursläge** restores saved damage for surviving buildings.
+
 ## Build a village
 
 The building area spans 200 × 200 world units. A gold and orange line marks its edge on land and water while the build menu or a tool is open. The ground outside is shaded red. When drawing a road, a red cross marks the first change between green and red. Confirm to build all green stretches in one undoable step. Red stretches are skipped, including incomplete crossings. Widening an existing road still requires the whole road to fit. Keep the entire footprint of a building, wall or road inside the line.
@@ -115,7 +121,7 @@ From 11 buildings, 30% of raids attempt to approach from two sides if terrain pe
 
 Knights respond automatically and archers defend from their towers. Walls and gates intercept trolls and take less damage per hit. Red and green bars show remaining health. Defeated characters disappear in a puff of smoke. When a structure collapses, trolls can cross the rubble and attack the next building. The battle clock starts after the warning and counts down from three minutes. Defeating all trolls ends the battle early. When time runs out, survivors stop attacking and run back to the forest.
 
-Smoke and a repair bar mark damaged structures. Ruins stay in place until the battle ends. The village then spends 15 seconds rebuilding collapsed structures and repairing partial damage while survivors retreat. All defenders return to their patrols. Raids and damage are temporary and do not change saved buildings or undo history. Reloading starts a new peaceful interval.
+Smoke and a repair bar mark damaged structures. Ruins stay in place until the battle ends. In free mode repairs start automatically while survivors retreat. Each building recovers at a rate of one full health bar per 30 seconds. All defenders return to their patrols. In free mode raids and damage are temporary and do not change saved buildings or undo history. In resource mode damage persists until repaired. Reloading starts a new peaceful interval.
 
 ## Controls
 

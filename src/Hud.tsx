@@ -1,3 +1,4 @@
+import { bulkRepairSeconds, repairTotal } from './life/repairs'
 import { CameraPanel } from './CameraPanel'
 import { Toolbar } from './build/Toolbar'
 import { itemName } from './build/planning'
@@ -139,7 +140,7 @@ function ModePicker() {
       </div>
       <p>{mode === 'free'
         ? 'Allt är gratis och byggs direkt. Du kan byta läge och behålla din by.'
-        : 'Bygg ditt första sågverk gratis under Resurser. Varje leverans ger 5 trä. Tryck på ett träd för att prioritera det. På skogsmark röjer skogshuggarna tomten före bygget.'}</p>
+        : 'Bygg ditt första sågverk gratis under Resurser. Varje leverans ger 5 trä. Tryck på ett träd för att prioritera det. På skogsmark röjer skogshuggarna tomten före bygget. Efter anfall kan du reparera skadade byggnader med trä.'}</p>
     </section>
   )
 }
@@ -147,8 +148,12 @@ function ModePicker() {
 function WoodStock() {
   const wood = useGame(s => s.world.forestry?.wood ?? 0)
   const resources = useGame(s => s.gameMode === 'resources')
-  const mill = useGame(s => s.world.buildings.some(b => b.kind === 'sawmill') ||
+  const mill = useGame(s => s.world.buildings.some(b => b.kind === 'sawmill' && (!resources || s.world.damage?.[b.id] !== 1)) ||
     s.world.forestry?.plans.some(p => p.building.kind === 'sawmill'))
+  const duration = useGame(s => s.gameMode === 'resources' && s.world.damage ? bulkRepairSeconds(s.world) : 0)
+  const total = useGame(s => s.gameMode === 'resources' && s.world.damage ? repairTotal(s.world) : 0)
+  const safe = useGame(s => s.action.mode === 'explore' && s.raidStatus?.phase !== 'battle' && s.raidStatus?.phase !== 'warning')
+  const repair = useGame(s => s.repair)
   if (!resources && !mill && !wood) return null
   return (
     <div className="stock jewel">
@@ -163,6 +168,8 @@ function WoodStock() {
         ))}
       </svg>
       <output aria-label="Trälager">{wood} trä</output>
+      {total > 0 && safe && <button className="repair-all jewel" disabled={wood < total}
+        onClick={() => repair()}>Reparera alla · {total} trä · {duration.toLocaleString("sv-SE")} s</button>}
       {resources && !mill && <small>Resurser → Sågverk</small>}
     </div>
   )

@@ -1137,3 +1137,50 @@ svg.action-cancel { color: #ff9986; stroke-width: 3.5; }
   stroke-width: 4.5;
   stroke-linecap: round;
 }
+
+.repair-all {
+  pointer-events: auto;
+  position: absolute;
+  left: -2px;
+  top: calc(100% + 9px);
+  height: 42px;
+  padding: 0 15px;
+  font-size: 17px;
+}
+.repairs {
+  position: absolute;
+  bottom: calc(100% + 9px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 94vw;
+  height: auto;
+  padding: 5px 15px;
+  border-radius: 24px;
+  color: #ffdf86;
+  font-size: clamp(15px, 1.4vw, 19px);
+  flex-wrap: wrap;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 10px;
+}
+.repairs button {
+  min-width: 0;
+  height: 38px;
+  white-space: nowrap;
+  padding: 0 8px;
+  color: #fff3cc;
+  background: #ffe6a41c;
+  border-radius: 16px;
+}
+.repairs button:disabled, .repair-all:disabled { color: #ffb29c; opacity: 1; }
+@media (max-width: 590px) {
+  :root:has(#raid-panel) .repair-all { top: calc(100% + 70px); }
+  .repairs { padding-inline: 8px; }
+}
+@media (max-width: 720px) {
+  /* Keep zoom and undo clear of the repair controls. */
+  :root:has(.repairs) { --tray-h: calc(var(--size) + 72px); }
+}

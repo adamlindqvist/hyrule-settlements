@@ -1,3 +1,4 @@
+import { fullRepairSeconds, repairSeconds } from './repairs.ts'
 import { deckAt, route } from './walking.ts'
 import {
   bridgeSections,
@@ -12,7 +13,7 @@ import { planWave, raiderTypes, villageSize, type RaiderType } from './waves.ts'
 import { bank, channel, height, LIMIT, lookout, smooth, stairs, stairHeight } from '../world/field.ts'
 import { sample, type Routine } from './routines.ts'
 
-export const repairDuration = 15
+export const retreatDuration = 15
 export const warningDuration = 10
 export const bonusPeaceMinutes = 5
 const battleDuration = 3 * 60
@@ -120,6 +121,7 @@ export type RaidStatus = {
   boss: boolean
   victory: boolean
   bonus: boolean
+  repairing: boolean
 }
 
 const entrance = { x: -LIMIT + 1, z: lookout.z }
@@ -151,11 +153,13 @@ export class Raids {
   sizeRoll?: number
   victory = false
   peaceDuration = 0
+  recoveryDuration = retreatDuration
 
   get status(): RaidStatus {
     const { phase, remaining, victory, bossDefeated } = this
-    const duration = { quiet: this.peaceDuration, warning: warningDuration, battle: battleDuration, repair: repairDuration }[phase]
+    const duration = { quiet: this.peaceDuration, warning: warningDuration, battle: battleDuration, repair: this.recoveryDuration }[phase]
     return {
+      repairing: phase === 'repair' && !this.persistent && this.damage.size > 0,
       phase, duration, seconds: Math.max(0, Math.ceil(remaining)),
       alive: this.trolls.filter(t => t.hp > 0).length,
       boss: !!this.boss, victory, bonus: bossDefeated,
@@ -167,6 +171,9 @@ export class Raids {
   trolls: Raider[] = []
   defenders = new Map<string, Fighter>()
   damage = new Map<string, number>()
+  readonly hits = new Map<string, number>()
+  private persistent = false
+  private savedDamage?: World['damage']
   private ruins = new Map<string, number>()
   private battlefield?: World
 
@@ -228,7 +235,7 @@ export class Raids {
     }
     path.push({ x: stairs.foot, z: lookout.z }, lookout)
     const length = pathLength(boss, path)
-    this.returningBoss = { ...boss, path, swing: 0, speed: Math.max(6, length / repairDuration) }
+    this.returningBoss = { ...boss, path, swing: 0, speed: Math.max(6, length / retreatDuration) }
   }
 
   private advanceHome(w: World, dt: number) {
@@ -249,9 +256,9 @@ export class Raids {
     for (const t of this.trolls) {
       t.swing = 0
       if (t.marchSpeed !== undefined) {
-        if (this.remaining < repairDuration) continue
+        if (this.remaining < this.recoveryDuration) continue
         t.path = [...t.trail].reverse()
-        t.marchSpeed = pathLength(t, t.path) / repairDuration
+        t.marchSpeed = pathLength(t, t.path) / retreatDuration
         continue
       }
       t.path = route(field, t, t.origin, false)
@@ -306,6 +313,10 @@ export class Raids {
   }
 
   private prepare(w: World) {
+    if (this.persistent && this.ruins.size) {
+      w = { ...w, buildings: w.buildings.filter(b => !this.ruins.has(b.id)) }
+      if (!villageSize(w)) return
+    }
     // Keep the base roll stable so a lucky roll cannot erase an earned increase.
     this.sizeRoll ??= this.rand()
     const { types, split } = planWave(villageSize(w), this.rand, this.wins, this.sizeRoll)
@@ -427,22 +438,41 @@ export class Raids {
 
   private damageBuilding(b: World['buildings'][number], power: number) {
     const fortified = b.kind === 'wall' || b.kind === 'gate' || b.kind === 'tower'
-    const loss = (this.damage.get(b.id) ?? 0) + power * (fortified ? 0.04 : 0.1)
-    if (loss < 1 - Number.EPSILON) {
-      this.damage.set(b.id, loss)
-      return false
-    }
-    this.damage.set(b.id, 1)
+    const points = Math.round((this.damage.get(b.id) ?? 0) * 100) + power * (fortified ? 4 : 10)
+    const loss = Math.min(points / 100, 1)
+    if (this.persistent) this.hits.set(b.id, loss)
+    this.damage.set(b.id, loss)
+    if (loss < 1) return false
     this.ruins.set(b.id, 0)
     this.effects.push({ x: b.x, y: ground(b), z: b.z, kind: 'smoke', age: -0.25 })
     return true
   }
 
-  tick(w: World, people: Routine[], time: number, dt: number) {
+  tick(w: World, people: Routine[], time: number, dt: number, resources = false) {
+    this.hits.clear()
+    const switched = this.persistent !== resources
+    let ruinsChanged = false
+    if (switched || (resources && this.savedDamage !== w.damage)) {
+      this.persistent = resources
+      this.savedDamage = w.damage
+      this.damage = new Map(resources ? Object.entries(w.damage ?? {}) : [])
+      for (const id of this.ruins.keys()) {
+        if (this.damage.get(id) === 1) continue
+        this.ruins.delete(id)
+        ruinsChanged = true
+      }
+      for (const [id, loss] of this.damage) {
+        if (loss !== 1 || this.ruins.has(id)) continue
+        this.ruins.set(id, 1)
+        ruinsChanged = true
+      }
+    }
     this.poses.clear()
-    const changed = this.world !== w
+    // Deliveries and nonfatal hits do not change navigation.
+    const changed = switched || ruinsChanged || this.world?.buildings !== w.buildings ||
+      this.world.roads !== w.roads || this.world.removed !== w.removed || this.world.seed !== w.seed
     if (changed) {
-      this.world = w
+      this.world = { ...w }
       this.size = villageSize(w)
       for (const id of this.damage.keys())
         if (!w.buildings.some((b) => b.id === id)) {
@@ -450,8 +480,10 @@ export class Raids {
           this.ruins.delete(id)
         }
       if (!this.size) {
-        this.damage.clear()
-        this.ruins.clear()
+        if (!resources) {
+          this.damage.clear()
+          this.ruins.clear()
+        }
         this.battlefield = undefined
         this.victory = false
         this.phase = 'quiet'
@@ -468,6 +500,8 @@ export class Raids {
       else this.battlefield = undefined
     }
     if (!this.size) return
+    if (resources && this.phase === 'quiet' && this.ruins.size &&
+      !w.buildings.some(b => b.kind !== 'wall' && !this.ruins.has(b.id))) return
     this.remaining -= dt
     if (this.phase === 'quiet') {
       if (this.remaining <= 0) this.prepare(w)
@@ -483,13 +517,23 @@ export class Raids {
         else stepAlongPath(this.battlefield ?? w, t, dt * (3.8 + raiderTypes[t.kind].speed))
       }
       this.trolls = this.trolls.filter((t) => t.path.length)
-      // Restore the same fraction of each building's initial damage over the repair phase.
-      const fraction = Math.max(0, this.remaining) / (this.remaining + dt)
-      for (const [id, value] of this.damage) this.damage.set(id, value * fraction)
-      if (this.remaining <= 0) {
+      // Every building regains health at the same rate, independently.
+      if (!resources) {
+        for (const [id, loss] of this.damage) {
+          const left = loss - dt / fullRepairSeconds
+          if (left > 1e-8) this.damage.set(id, left)
+          else {
+            this.damage.delete(id)
+            this.ruins.delete(id)
+          }
+        }
+      }
+      if (this.remaining <= 1e-8) {
         this.trolls = []
-        this.damage.clear()
-        this.ruins.clear()
+        if (!resources) {
+          this.damage.clear()
+          this.ruins.clear()
+        }
         this.battlefield = undefined
         this.victory = false
         this.phase = 'quiet'
@@ -622,14 +666,17 @@ export class Raids {
     if (collapsed) this.retarget(w)
     const boss = this.boss
     this.bossDefeated = !!boss && !boss.hp
-    if (this.remaining <= 0 || this.bossDefeated || !this.trolls.some((t) => t.hp)) {
+    const fallen = resources && this.ruins.size > 0 && !w.buildings.some(b => b.kind !== 'wall' && !this.ruins.has(b.id))
+    if (fallen || this.remaining <= 0 || this.bossDefeated || !this.trolls.some((t) => t.hp)) {
       this.victory = this.bossDefeated || !this.trolls.some(t => t.hp)
       if (this.victory) this.wins++
       if (boss) this.runHome(this.battlefield ?? w, boss)
       this.effects = this.effects.filter((e) => e.kind !== 'orb')
       this.phase = 'repair'
-      this.remaining = repairDuration
       this.trolls = this.trolls.filter((t) => t.hp > 0 && t !== boss)
+      const longest = resources ? 0 : repairSeconds(Math.max(0, ...this.damage.values()))
+      const retreat = this.trolls.length || this.returningBoss || !longest ? retreatDuration : 0
+      this.remaining = this.recoveryDuration = Math.max(retreat, longest)
       if (this.trolls.length) this.retreat(w)
       this.defenders.clear()
     }

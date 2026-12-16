@@ -1,11 +1,14 @@
 import { useState } from 'react'
 import { GameIcon } from './GameIcon'
-import { bonusPeaceMinutes, repairDuration } from './life/raids'
+import { bonusPeaceMinutes } from './life/raids'
 import { villageSize } from './life/waves'
 import { useGame } from './store'
 
 export function RaidPanel() {
-  const hasVillage = useGame(s => villageSize(s.world) > 0)
+  const resources = useGame(s => s.gameMode === 'resources')
+  const hasVillage = useGame(s => resources
+    ? s.world.buildings.some(b => b.kind !== 'wall' && s.world.damage?.[b.id] !== 1)
+    : villageSize(s.world) > 0)
   const status = useGame(s => s.raidStatus)
   const wins = useGame(s => s.raidWins)
   const start = useGame(s => s.startRaid)
@@ -14,7 +17,7 @@ export function RaidPanel() {
   const { phase, seconds, duration, alive, boss, victory, bonus } = status
   const quiet = phase === 'quiet'
   const repair = phase === 'repair'
-  const celebrate = victory && seconds > repairDuration - 4
+  const celebrate = victory && seconds > duration - 4
   const time = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
   return <section id="raid-panel" className="jewel" data-phase={phase} aria-label="Anfall">
     <div className="raid-clock">
@@ -32,7 +35,7 @@ export function RaidPanel() {
       <GameIcon name="troll" />{retry ? 'Försök igen' : 'Anfall nu!'}
     </button> : repair ? <div className="raid-result" role="status">
       {celebrate ? <><GameIcon name="shield" />★ Seger! ★</> :
-        <><GameIcon name="hammer" />Byn repareras</>}
+        <><GameIcon name="hammer" /> {status.repairing ? 'Byn repareras' : 'Anfallet är över'}</>}
       {bonus && <small>+{bonusPeaceMinutes} min fred</small>}
     </div> : <div className="raid-enemies">
       <span className="direction" aria-hidden="true" />

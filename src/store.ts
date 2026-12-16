@@ -1,6 +1,7 @@
 import {
   advanceForestry, newForest, reconcileForest, treesOnPlot, withPlans, woodCost, type GameMode,
 } from './life/forestry.ts'
+import { repairCost, repairSeconds } from './life/repairs.ts'
 import { create } from 'zustand'
 import { clearBuiltCamps } from './world/camps.ts'
 import {
@@ -140,6 +141,8 @@ type State = {
   move: (building?: Structure) => void
   turnSelected: () => string
   remove: () => void
+  repair: (id?: string) => void
+  recordDamage: (hits: Map<string, number>) => void
   setBoats: (count: number) => void
   setRoadWidth: (width: RoadWidth) => void
   undo: () => void
@@ -154,7 +157,14 @@ export function onDemolition(emit: DemolitionListener) {
 }
 
 export let forestTime = initial?.world.forestry?.time ?? 0
+// Keep sub-second progress per job so staggered repairs never share a tick.
+const partialTicks = new WeakMap<object, number>()
 function snapshot(world: World) {
+  if (world.repairs) {
+    const repairs = Object.fromEntries(Object.entries(world.repairs).map(([id, job]) =>
+      [id, { ...job, remaining: job.remaining - (partialTicks.get(job) ?? 0) }]))
+    world = { ...world, repairs }
+  }
   return world.forestry ? { ...world, forestry: { ...world.forestry, time: forestTime } } : world
 }
 
@@ -175,6 +185,11 @@ export const useGame = create<State>((set, get) => {
     for (const step of steps) {
       history = [...history.slice(-23), snapshot(world)]
       world = reconcileForest(clearBuiltCamps({ ...world, ...step(world) }))
+      if (world.damage) {
+        const ids = new Set(world.buildings.map(b => b.id))
+        if (world.repairs) world.repairs = Object.fromEntries(Object.entries(world.repairs).filter(([id]) => ids.has(id)))
+        world.damage = Object.fromEntries(Object.entries(world.damage).filter(([id]) => ids.has(id)))
+      }
     }
     set({ world, history, selection: null, action: explore })
   }
@@ -423,6 +438,38 @@ export const useGame = create<State>((set, get) => {
         commit({ removed: [...world.removed, b.id] })
       }
     },
+    repair: id => {
+      const { world, gameMode, raidStatus, selection } = get()
+      if (gameMode !== 'resources' || raidStatus?.phase === 'battle' || raidStatus?.phase === 'warning') return
+      const repairs = { ...world.repairs }
+      let cost = 0
+      for (const b of world.buildings) {
+        const loss = world.damage?.[b.id]
+        if (!loss || repairs[b.id] || (id !== undefined && id !== b.id)) continue
+        cost += repairCost(world, b)
+        repairs[b.id] = { remaining: repairSeconds(loss), loss }
+      }
+      const forestry = world.forestry ?? newForest()
+      if (!cost || cost > forestry.wood) return
+      commit({ repairs, forestry: { ...forestry, wood: forestry.wood - cost } })
+      set({ selection })
+    },
+    recordDamage: hits => {
+      const { world, history, action, gameMode } = get()
+      if (gameMode !== 'resources' || !hits.size) return
+      // An unrelated building undo must never heal a raid hit.
+      function apply(w: World) {
+        const damage = { ...w.damage }
+        for (const [id, loss] of hits) {
+          if (w.buildings.some(b => b.id === id)) damage[id] = Math.max(damage[id] ?? 0, loss)
+        }
+        return { ...w, damage }
+      }
+      const next = apply(world)
+      const preview = action.mode === 'build' && action.preview
+      set({ world: next, history: history.map(apply),
+        ...(preview && { action: { ...action, problem: placementProblem(next, gameMode, preview) } }) })
+    },
     setBoats: (count) => {
       const { world, selection: b } = get()
       if (!b || !('rotation' in b) || b.kind !== 'harbor') return
@@ -462,6 +509,35 @@ export const useGame = create<State>((set, get) => {
   }
 })
 
+// Publish only countdown changes and completions, not every animation frame.
+export function tickRepairs(dt: number) {
+  const { world, gameMode, raidStatus } = useGame.getState()
+  if (!world.repairs || gameMode !== 'resources' || raidStatus?.phase === 'warning' || raidStatus?.phase === 'battle') return
+  let repairs: World['repairs']
+  let updatedDamage: World['damage']
+  for (const [id, job] of Object.entries(world.repairs)) {
+    const elapsed = (partialTicks.get(job) ?? 0) + dt
+    const remaining = job.remaining - elapsed
+    if (remaining > 1e-8 && Math.ceil(remaining) === Math.ceil(job.remaining)) {
+      partialTicks.set(job, elapsed)
+      continue
+    }
+    repairs ??= { ...world.repairs }
+    if (remaining > 1e-8) repairs[id] = { ...job, remaining }
+    else {
+      delete repairs[id]
+      // A later raid can add damage beyond what the player paid to fix.
+      const damage = updatedDamage ??= { ...world.damage }
+      const extra = Math.round(((damage[id] ?? 0) - job.loss) * 100)
+      if (extra > 0) damage[id] = extra / 100
+      else delete damage[id]
+    }
+  }
+  if (!repairs) return
+  useGame.setState({ world: { ...world, damage: updatedDamage ?? world.damage,
+    repairs: Object.keys(repairs).length ? repairs : undefined } })
+}
+
 let nextCheck = 0
 let checked: World | undefined
 export function tickForestry(dt: number) {
@@ -470,7 +546,7 @@ export function tickForestry(dt: number) {
   forestTime += dt
   if (world === checked && forestTime < nextCheck) return
   nextCheck = forestTime + 0.2
-  const progress = advanceForestry(world, forestTime)
+  const progress = advanceForestry(world, forestTime, gameMode === 'resources')
   const next = progress.buildings === world.buildings ? progress : clearBuiltCamps(progress)
   checked = next
   if (next === world) return

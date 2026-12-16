@@ -12,7 +12,7 @@ import {
   Object3D,
 } from 'three'
 import { loggerTrip } from './forestry'
-import { forestTime, tickForestry, useGame } from '../store'
+import { forestTime, tickForestry, tickRepairs, useGame } from '../store'
 import { doorGeometry, gateLeafGeometry } from '../build/models'
 import { distance, footing, transform, type Structure } from '../build/planning'
 import { smooth } from '../world/field'
@@ -322,7 +322,11 @@ export function VillageLife({ raids }: { raids: Raids }) {
   const moving = useGame((s) => (s.action.mode === 'build' ? s.action.moving : null))
   // Deliveries change the stock without changing roads or the resident cast.
   const village = useMemo(() => world, [world.buildings, world.roads, world.removed, world.seed])
-  const people = useMemo(() => population(village), [village])
+  const resources = useGame(s => s.gameMode === 'resources')
+  const ruins = useMemo(() => resources && world.damage
+    ? Object.entries(world.damage).filter(([, loss]) => loss === 1).map(([id]) => id).join(',')
+    : '', [resources, world.damage])
+  const people = useMemo(() => population(world, resources), [village, resources, ruins])
   const jobs = world.forestry?.jobs ?? []
   const gates = useMemo(
     () => world.buildings.filter((b) => b.kind === 'gate' && b.id !== moving),
@@ -336,11 +340,13 @@ export function VillageLife({ raids }: { raids: Raids }) {
   const cast = useMemo(() => createCast(capacity), [capacity])
   useEffect(() => () => cast.dispose(), [cast])
   useFrame(({ clock, camera }, dt) => {
+    tickRepairs(Math.min(dt, 0.25))
     tickForestry(Math.min(dt, 0.25))
     const { raidWins: wins, raidRoll } = useGame.getState()
     raids.sizeRoll = raidRoll
     raids.wins = wins
-    raids.tick(village, people, clock.elapsedTime, Math.min(dt, 0.15))
+    raids.tick(world, people, clock.elapsedTime, Math.min(dt, 0.15), resources)
+    if (raids.hits.size) useGame.getState().recordDamage(raids.hits)
     if (raids.wins !== wins) useGame.setState({ raidWins: raids.wins })
     for (const mesh of cast.meshes) mesh.count = 0
     visitors.length = 0

@@ -1,3 +1,4 @@
+import { repairSeconds } from './life/repairs.ts'
 import type { GameMode } from './life/forestry.ts'
 import { catalog, features, type Structure, MAX_BOATS, roadWidths, type Point, type World } from './build/planning.ts'
 import { LIMIT, fortress } from './world/field.ts'
@@ -46,6 +47,11 @@ function validWorld(w: World) {
       (Array.isArray(w.clearedCamps) && w.clearedCamps.every((id) => typeof id === 'string'))) &&
     Array.isArray(w.buildings) &&
     w.buildings.every(validBuilding) &&
+    (w.damage === undefined || (typeof w.damage === 'object' && !Array.isArray(w.damage) &&
+      Object.values(w.damage).every(n => Number.isFinite(n) && n > 0 && n <= 1))) &&
+    (w.repairs === undefined || (typeof w.repairs === 'object' && !Array.isArray(w.repairs) &&
+      Object.entries(w.repairs).every(([id, job]) => Number.isFinite(job.remaining) && job.remaining > 0 &&
+        Number.isFinite(job.loss) && job.loss > 0 && job.loss <= (w.damage?.[id] ?? 0)))) &&
     validForestry(w) &&
     Array.isArray(w.roads) &&
     w.roads.every(
@@ -73,6 +79,11 @@ export function readSave(): Save | undefined {
       Array.isArray(s.history) &&
       s.history.every(validWorld)
     ) {
+      // Earlier saves assigned 30 seconds even to small repairs.
+      for (const world of [s.world, ...s.history]) {
+        for (const job of Object.values(world.repairs ?? {}))
+          job.remaining = Math.min(job.remaining, repairSeconds(job.loss))
+      }
       // Keep the entire village even if a camera preference is unsupported.
       const c = s.version === 1 && s.camera ? legacyView(s.camera) : s.camera
       const valid =

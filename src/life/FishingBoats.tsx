@@ -106,6 +106,7 @@ function createFleetMeshes(capacity: number) {
 export function Boats() {
   const world = useGame((s) => s.world)
   const moving = useGame((s) => (s.action.mode === 'build' ? s.action.moving : null))
+  const resources = useGame(s => s.gameMode === 'resources')
   const boats = useMemo(() => fleet(world), [world.buildings, world.roads, world.removed, world.seed])
   const capacity = 2 ** Math.ceil(Math.log2(Math.max(4, boats.length)))
   const cast = useMemo(() => createFleetMeshes(capacity), [capacity])
@@ -114,7 +115,7 @@ export function Boats() {
     const t = clock.elapsedTime
     for (const mesh of cast.meshes) mesh.count = 0
     boats.forEach((boat, i) => {
-      if (boat.owner !== moving) cast.draw(sample(boat, t), t, i)
+      if (boat.owner !== moving && (!resources || world.damage?.[boat.owner] !== 1)) cast.draw(sample(boat, t), t, i)
     })
     for (const mesh of cast.meshes) {
       mesh.visible = mesh.count > 0

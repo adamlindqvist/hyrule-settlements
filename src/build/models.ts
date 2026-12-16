@@ -70,17 +70,19 @@ class Workshop extends Batch {
         this.box(x, y, zz, w - 0.32, 0.17, 0.13, timber)
       }
     const length = Math.hypot(w / 2, h)
+    const n = Math.ceil(length / 0.49)
+    // Divide the full span, including the overhang, so coplanar bands never overlap.
+    const bandWidth = (length + 0.078) / n
     for (const sign of [-1, 1]) {
       const angle = -sign * Math.atan2(h, w / 2)
-      const n = Math.ceil(length / 0.49)
       this.box(x + sign * w * 0.25, y + h * 0.5, z, length, 0.22, d, timber, angle)
       for (let i = 0; i < n; i++) {
-        const f = (i + 0.5) / n
+        const f = 0.5 + ((i + 0.5 - n / 2) * bandWidth) / length
         this.box(
           x + sign * w * 0.5 * (1 - f),
           y + h * f + 0.145,
           z,
-          length / n + 0.078,
+          bandWidth,
           0.152,
           d + 0.09,
           palette[(i + 1) % 4],

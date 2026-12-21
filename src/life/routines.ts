@@ -12,7 +12,7 @@ import {
   type World,
 } from '../build/planning.ts'
 import { flowerRows, homeFront, houseDepth, marketStalls } from '../build/models.ts'
-import { approach } from '../build/castle.ts'
+import { approach, guardPost } from '../build/castle.ts'
 import { DECK, PIER } from '../build/planning.ts'
 import { height, lerp, random, smooth } from '../world/field.ts'
 
@@ -50,6 +50,7 @@ export type Routine<R extends string = Role> = {
   duration: number
   phase: number
   scale: number
+  guardSide?: number
   stroll?: { start: number; turn: number; end: number }
   delivery?: { cargo: 'produce' | 'catch' | 'log'; pickup: number; dropoff: number }
   door?: Spot & { heading: number }
@@ -150,7 +151,7 @@ function lane(w: World, b: Structure, start: Point, side: number) {
     const margin = patrol ? Math.min(5, Math.floor(line.length / 2)) : 5
     const dir = index < margin ? 1 : index >= line.length - margin ? -1 : side
     const limit = patrol ? 180 : 70
-    const offset = (patrol ? side : -1) * 0.25 * width
+    const offset = b.kind === 'castle' ? 0 : (patrol ? side : -1) * 0.25 * width
     for (let i = index; line[i] && Math.abs(i - index) < limit; i += dir) {
       route.push(roadStep(line[i], offset))
     }
@@ -160,12 +161,16 @@ function lane(w: World, b: Structure, start: Point, side: number) {
 
 function yard(w: World, b: Structure, start: Point, side: number, reach: number) {
   const route: Spot[] = []
-  for (const [x, z] of [
+  // Give the escort room to round the bend without doubling back on itself.
+  const points = b.kind === 'castle' ? [
+    [0, 0.42], [side * 0.12, 0.76], [side * 0.4, 0.96], [side * 0.9, 1], [side * 1.65, 1],
+  ] : [
     [side * 0.68, 0.5],
     [side, 0.76],
     [side * 0.56, 1],
     [-side * 0.3, 1],
-  ]) {
+  ]
+  for (const [x, z] of points) {
     const p = transform(start, b.rotation, x * reach, z * reach)
     if (clear(w, b, route.at(-1) ?? start, p)) route.push(ground(p))
   }
@@ -246,6 +251,41 @@ function marketTrip(w: World, source: Structure, front: Spot, side: number) {
   }
 }
 
+const royalPace = 1.02
+const royalPause = 2.2
+
+// Follow the same trail at staggered distances, including its bridge heights.
+// Reverse the formation on the way home so nobody has to pass on a narrow path.
+function escort(king: Routine, post: Spot, stair: Spot, side: number, heading: number, departure: number, turn: number) {
+  const guard = routine(king.owner, 'knight', [post], royalPace, 0, 1.06)
+  const gap = side < 0 ? 1.2 : 2.4
+  const stop = turn - gap / royalPace
+  if (stop <= departure) {
+    guard.wait(king.duration, 'watch', heading)
+    return { ...guard.finish(), guardSide: side }
+  }
+  const front = sample(king, departure)
+  const path: Spot[] = [post, stair, front]
+  for (const step of king.steps) {
+    if (step.start < departure) continue
+    if (step.start >= stop) break
+    if (step.end > stop) {
+      const { x, y, z } = sample(king, stop)
+      path.push({ x, y, z })
+      break
+    }
+    path.push(step.to)
+  }
+  const start = departure + (gap - distance(post, stair) - distance(stair, front)) / royalPace
+  guard.wait(start, 'watch', heading)
+  for (const p of path.slice(1)) guard.walk(p)
+  guard.wait(royalPause, 'watch', heading + side * 0.55)
+  for (const p of path.slice(0, -1).reverse()) guard.walk(p)
+  const end = guard.duration
+  guard.wait(king.duration - end, 'watch', heading)
+  return { ...guard.finish(), guardSide: side, stroll: { start, turn, end } }
+}
+
 function atBuilding(w: World, b: Structure, people: Routine[]) {
   if (b.kind === 'wall' || b.kind === 'gate' || b.kind === 'sawmill') return
   const rand = random(seed(b.id))
@@ -305,21 +345,31 @@ function atBuilding(w: World, b: Structure, people: Routine[]) {
   const side = rand() > 0.5 ? 1 : -1
   if (b.kind === 'castle') {
     const [door, ...route] = approach.map(({ z, y }) => local(0, z, y + 0.04))
-    const king = routine(b.id, 'rhomam', [door], 1.02, 0, 1.18)
+    const king = routine(b.id, 'rhomam', [door], royalPace, 0, 1.18)
     if (distance(front, threshold) > 0) {
       const road = lane(w, b, front, side)
       route.push(front, ...(road.length > 1 ? road : yard(w, b, front, side, 3.2)))
     }
     king.walk(route[0])
     king.wait(2.4, 'watch', facingOut)
-    for (const p of route.slice(1)) king.walk(p)
+    let departure = Infinity
+    for (const p of route.slice(1)) {
+      king.walk(p)
+      if (p === front) departure = king.duration
+    }
     const turn = king.duration
-    king.wait(2.2, 'rest', facingOut + side * 0.42)
+    king.wait(royalPause, 'rest', facingOut + side * 0.42)
     for (const p of route.slice(0, -1).reverse()) king.walk(p)
     king.walk(door)
     const end = king.duration
     king.wait(1.6, 'inside', facingOut)
-    people.push({ ...king.finish(), stroll: { start: 0, turn, end } })
+    const monarch = { ...king.finish(), stroll: { start: 0, turn, end } }
+    people.push(monarch)
+    for (const sign of [-1, 1]) {
+      const post = local(sign * guardPost.x, guardPost.z, guardPost.y + 0.01)
+      const step = local(sign * 0.27, catalog.castle.depth / 2, 0.2)
+      people.push(escort(monarch, post, step, sign, facingOut, departure, turn))
+    }
     return
   }
   if (b.kind === 'zeldaHouse') {
@@ -555,7 +605,7 @@ function runHome(person: Routine, time: number) {
     run.walk({ ...transform(door, heading, 0, depth), y: p.y })
   }
   run.walk(person.steps[0].from)
-  run.wait(1, 'inside', person.steps.at(-1)!.heading)
+  run.wait(1, person.guardSide ? 'watch' : 'inside', person.steps.at(-1)!.heading)
   return run.finish()
 }
 
@@ -568,7 +618,7 @@ export class Shelter {
 
   pose(person: Routine, time: number, danger: boolean) {
     // Begin at the castle gate even when construction happens late in the game.
-    if (person.role === 'rhomam') this.resumed ??= time
+    if (person.role === 'rhomam' || person.guardSide) this.resumed ??= time
     if (!danger && this.flight) {
       this.flight = undefined
       this.resumed = time

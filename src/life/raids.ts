@@ -559,7 +559,8 @@ export class Raids {
       if (role !== 'link' && role !== 'knight' && role !== 'archer') continue
       if (role === 'archer' && this.ruins.has(person.owner)) continue
       const key = person.owner + (active.has(person.owner) ? ':2' : '')
-      const p = sample(person, time)
+      // The royal escort returns to the gate during the warning.
+      const p = sample(person, person.guardSide ? 0 : time)
       const f = this.defenders.get(key) ?? fighter(role, p, p.heading)
       active.set(key, f)
       this.poses.set(person, f)

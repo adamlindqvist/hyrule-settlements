@@ -58,7 +58,7 @@ Link patrols from his green-roofed cottage. He responds to raids from farther aw
 
 [View Link and Zelda outside their homes](docs/heroes.png)
 
-Choose **Bostäder → Slott** to build King Rhomam's castle once per village. He greets the village from the steps, then walks along a nearby road or across the open ground in front of the gate. He returns to the castle when a raid warning sounds.
+Choose **Bostäder → Slott** to build King Rhomam's castle once per village. Two knights stand guard on either side of the gate. They escort the king on walks along a nearby road or across open ground, then return to their posts. When a raid warning sounds, the king takes shelter and his guards join the village defenders.
 
 ## Barracks and patrols
 

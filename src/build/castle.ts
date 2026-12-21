@@ -15,6 +15,7 @@ export const approach = [
   { z: 6.1, y: 0.48, steps: 0 },
   { z: 7, y: 0.16, steps: 4 },
 ]
+export const guardPost = { x: 1.49, y: 0.24, z: 6.66 }
 
 function windowArch(b: Batch, x: number, y: number, z: number, a: number, w: number, h: number, glass = recess) {
   function pane(width: number, height: number, depth: number, color: string) {
@@ -116,7 +117,12 @@ function stairs(b: Batch) {
   }
   // Twin gate towers stand well below the palace, with an open arcade above the entry.
   arch(b, 0, 5.57, 0.83, 2.29, 0.91, 3.4)
+  const capHeight = 0.14
+  const baseTop = guardPost.y - capHeight
+  const baseBottom = -1.9
   for (const s of sides) {
+    b.box(s * guardPost.x, (baseBottom + baseTop) / 2, 6.25, 0.87, baseTop - baseBottom, 1.49, shadow)
+    b.box(s * guardPost.x, guardPost.y - capHeight / 2, 6.25, 0.88, capHeight, 1.5, trim)
     tower(b, s * 1.51, 5.13, 0.73, -0.15, 4.02, 0)
     b.column(s * 1.51, -1.9, 5.13, 0.94, 0.86, 1.85, 8, shadow)
     b.box(s * 1.1, 1.84, 5.13, 0.38, 3.12, 0.88, stone)

@@ -345,7 +345,7 @@ export function VillageLife({ raids }: { raids: Raids }) {
   useEffect(() => () => leaf.dispose(), [leaf])
   const shelter = useMemo(() => new Shelter(), [])
   const castle = world.buildings.find(b => b.kind === 'castle')
-  const kingShelter = useMemo(() => new Shelter(), [castle])
+  const royalShelters = useMemo(() => [new Shelter(), new Shelter(), new Shelter()], [castle])
   const visitors = useMemo<Visitors>(() => [], [])
   const capacity = 2 ** Math.ceil(Math.log2(Math.max(8, people.length + jobs.length)))
   const cast = useMemo(() => createCast(capacity), [capacity])
@@ -366,7 +366,8 @@ export function VillageLife({ raids }: { raids: Raids }) {
       if (person.role === 'archer' && raids.buildingScale(person.owner) < 1) continue
       const fighter = raids.poses.get(person)
       if (fighter && !fighter.hp) continue
-      const refuge = person.role === 'rhomam' ? kingShelter : person.role === 'zelda' ? shelter : null
+      const refuge = person.role === 'zelda' ? shelter
+        : person.role === 'rhomam' || person.guardSide ? royalShelters[1 + (person.guardSide ?? 0)] : null
       const normal = refuge
         ? refuge.pose(person, clock.elapsedTime, raids.phase === 'warning' || raids.phase === 'battle' ||
             raids.buildingScale(person.owner) < 1)

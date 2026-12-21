@@ -41,7 +41,7 @@ for (const kind of ['linkHouse', 'zeldaHouse', 'castle']) {
     const saved = readSave()
     assert.deepEqual(saved.world.buildings, [{ ...original, x: -4, z: -9, rotation: Math.PI / 2 }])
     assert.ok(alreadyBuilt(saved.world, kind))
-    assert.equal(population(saved.world).length, 1)
+    assert.equal(population(saved.world).length, kind === 'castle' ? 3 : 1)
     game().remove()
     assert.equal(population(game().world).length, 0)
     assert.ok(!alreadyBuilt(game().world, kind))
@@ -90,11 +90,56 @@ test('Rhomam emerges from the rotated castle, greets the village and returns by 
   assert.deepEqual(population({ ...world, damage: { [b.id]: 1 } }, true), [])
 })
 
-test('Rhomam stays on the castle steps when another building blocks the exit', () => {
+test('two knights guard the rotated gate, escort Rhomam and return to their own posts', () => {
+  const b = home('castle')
+  const points = [-9, 9].map(x => transform(entrance(b), b.rotation, x, 1))
+  const road = { kind: 'road', id: 'main', points }
+  for (const roads of [[], [road]]) {
+    const [king, ...guards] = population({ ...emptyWorld(), buildings: [b], roads })
+    assert.deepEqual(guards.map(g => g.role), ['knight', 'knight'])
+    const turn = king.stroll.turn
+    for (const [i, guard] of guards.entries()) {
+      assert.equal(guard.owner, b.id)
+      const post = sample(guard, 0)
+      assert.equal(post.heading, b.rotation)
+      assert.ok(distance(post, transform(entrance(b), b.rotation, i ? 1.49 : -1.49, -0.34)) < 0.01)
+      assert.equal(sample(guard, 2).activity, 'watch')
+      assert.equal(guard.duration, king.duration)
+      assert.ok(distance(post, sample(guard, king.duration - 1)) < 0.001)
+      const shelter = new Shelter()
+      assert.ok(distance(shelter.pose(guard, 1234, false), post) < 0.001)
+      const away = shelter.pose(guard, 1234 + turn + 1, false)
+      assert.equal(away.activity, 'watch')
+      assert.ok(distance(post, away) > 2)
+      assert.ok(distance(away, sample(king, turn + 1)) < 2.5)
+      assert.ok(distance(away, sample(guard, turn + 2)) < 0.001)
+      assert.ok(distance(away, shelter.pose(guard, 1234 + turn + 1, true)) < 0.001)
+      const safe = shelter.pose(guard, 1234 + turn + 11, true)
+      assert.equal(safe.activity, 'watch')
+      assert.ok(distance(safe, post) < 0.001)
+    }
+    for (const t of [turn - 1, turn + 3.2]) {
+      const [a, c] = guards.map(g => sample(g, t))
+      assert.equal(a.activity, 'walk')
+      assert.equal(c.activity, 'walk')
+      assert.ok(distance(a, c) > 0.65)
+      assert.ok(distance(a, sample(king, t)) < 1.25)
+      assert.ok(distance(c, sample(king, t)) < 2.45)
+    }
+    for (let t = 0; t < king.duration; t += 0.05) {
+      const [a, c] = guards.map(g => sample(g, t))
+      const leader = sample(king, t)
+      assert.ok(Math.min(distance(a, c), distance(a, leader), distance(c, leader)) > 0.65)
+    }
+  }
+})
+
+test('Rhomam and his guards stay at the castle when another building blocks the exit', () => {
   const b = home('castle')
   const neighbor = { ...home('cottage'), ...entrance(b, 2.1) }
-  const [king] = population({ ...emptyWorld(), buildings: [b, neighbor] })
+  const [king, left, right] = population({ ...emptyWorld(), buildings: [b, neighbor] })
   assert.ok(king.steps.every(step => step.to.x <= entrance(b).x))
+  for (const guard of [left, right]) assert.ok(guard.steps.every(step => step.activity === 'watch'))
 })
 
 test('Link patrols a road and Zelda waters four beds, goes out and shelters from every step', () => {

@@ -36,6 +36,7 @@ const parts: Part[] = [
   'archer',
   'bow',
   'knight',
+  'royalGuard',
   'local',
   'baker',
   'merchant',
@@ -189,7 +190,7 @@ function createCast(capacity: number) {
       const lean =
         role === 'farmer' ? 0.21 + beat * 0.34 : role === 'smith' ? 0.18 * beat : 0.26 * beat
       upper.copy(
-        part(role, root, 0, 0.483 + bob - 0.15 * planting, 0, planting * 0.92 + work * lean + moving * 0.064, look * 0.7, wave * 0.04),
+        part(person.guardSide ? 'royalGuard' : role, root, 0, 0.483 + bob - 0.15 * planting, 0, planting * 0.92 + work * lean + moving * 0.064, look * 0.7, wave * 0.04),
       )
       if (role === 'zelda')
         part('skirt', root, 0, 0.585 + bob, 0, wave * 0.093, wave * 0.15, wave * 0.045)

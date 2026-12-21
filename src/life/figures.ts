@@ -1,5 +1,5 @@
 import { pineLog } from '../build/models.ts'
-import { Batch } from '../world/geometry.ts'
+import { Batch, type Point } from '../world/geometry.ts'
 import { heroArm, link, rhomam, royalSleeve, sword, zelda } from './heroes.ts'
 import type { Role } from './routines.ts'
 
@@ -23,8 +23,39 @@ const coats = {
   fisher: '#f0b631',
 }
 
+function royalCape(b: Batch) {
+  const blue = '#1661d9'
+  // The gold hem shares edges with the pleats so the two never overlap.
+  for (const s of [-1, 1]) {
+    const fold = (x: number, inset: number, drop: number): Point => [
+      s * x * (0.32 + 0.1 * drop),
+      0.45 - (0.85 - 0.09 * x) * drop,
+      -0.29 - 0.17 * drop + inset,
+    ]
+    const panels = [
+      [0, 0, blue],
+      [0.42, 0, '#103d9e'],
+      [0.67, 0.085, '#2675eb'],
+      [0.89, 0.06, brass],
+      [1, 0.12, brass],
+    ] as const
+    for (let i = 0; i < panels.length - 1; i++) {
+      const [x, z, color] = panels[i], [u, v] = panels[i + 1]
+      b.quad(fold(x, z, 0), fold(u, v, 0), fold(u, v, 0.92), fold(x, z, 0.92), color)
+      b.quad(fold(x, z, 0.92), fold(u, v, 0.92), fold(u, v, 1), fold(x, z, 1), brass)
+    }
+    // Drape the mantle over the pauldrons and fasten it beside the breastplate.
+    b.quad(fold(0, 0, 0), fold(0.42, 0, 0), [s * 0.21, 0.49, -0.035], [0, 0.49, -0.035], blue)
+    b.quad(fold(0.42, 0, 0), fold(0.67, 0.085, 0), [s * 0.29, 0.44, -0.06], [s * 0.21, 0.49, -0.035], blue)
+    b.column(s * 0.26, 0.34, 0, 0.19, 0.18, 0.045, 8, brass)
+    b.column(s * 0.26, 0.385, 0, 0.18, 0.1, 0.12, 8, blue, -s * 0.06)
+    b.box(s * 0.18, 0.41, 0.193, 0.085, 0.085, 0.055, brass, Math.PI / 4)
+  }
+  b.quad([0, 0.28, -0.34], [0.12, 0.09, -0.378], [0, -0.1, -0.416], [-0.12, 0.09, -0.378], brass)
+}
+
 // Figures face +Z. Bodies pivot at the waist, limbs at the shoulder or hip.
-function villager(b: Batch, role: keyof typeof coats) {
+function villager(b: Batch, role: keyof typeof coats, royalGuard = false) {
   const coat = coats[role],
     smith = role === 'smith'
   const hair = smith ? '#41201e' : role === 'local' ? '#e79227' : '#843713'
@@ -71,7 +102,8 @@ function villager(b: Batch, role: keyof typeof coats) {
       b.column(s * 0.275, 0.26, 0, 0.15, 0.1, 0.16, 7, steel)
       b.box(s * 0.29, 0.63, 0, 0.09, 0.29, 0.32, steel)
     }
-    b.box(0, 0.05, -0.26, 0.49, 0.72, 0.09, '#c52929')
+    if (royalGuard) royalCape(b)
+    else b.box(0, 0.05, -0.26, 0.49, 0.72, 0.09, '#c52929')
     b.box(0, 0.29, 0.247, 0.145, 0.145, 0.04, brass, Math.PI / 4)
   } else if (role === 'archer') {
     b.column(0, 0.83, -0.02, 0.38, 0.32, 0.09, 10, '#105442')
@@ -132,6 +164,7 @@ function hen(b: Batch) {
 
 export type Part =
   | Role
+  | 'royalGuard'
   | 'linkArm'
   | 'zeldaArm'
   | 'royalSleeve'
@@ -159,6 +192,9 @@ export type Part =
 export function figure(part: Part) {
   const b = new Batch()
   switch (part) {
+    case 'royalGuard':
+      villager(b, 'knight', true)
+      break
     case 'link':
       link(b)
       break

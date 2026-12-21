@@ -1,7 +1,8 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef } from 'react'
 import { PerspectiveCamera, Vector3 } from 'three'
-import { focusHeight, height, lerp } from './world/field'
+import { zoraLanding } from './build/planning'
+import { focusHeight, height, lerp, zora } from './world/field'
 import type { LandscapeSurface } from './world/surface'
 import { viewPose, roof, treeMarker } from './view'
 import { bindInput, home, orbit, pan, target } from './input'
@@ -66,6 +67,15 @@ export function CameraController({ surface }: { surface: LandscapeSurface }) {
       if (compass.style.transform !== rotation) compass.style.transform = rotation
     }
     const { selection, world, action } = useGame.getState()
+    const bridge = document.getElementById('zora-marker')
+    if (bridge) {
+      const road = action.mode === 'road'
+      const point = road ? zoraLanding(action.width) : { x: zora.x - 31, z: zora.z }
+      const p = markerPoint.current.set(point.x, road ? 1.7 : 5, point.z).project(camera)
+      const visible = x > 45 && Math.abs(p.x) < 0.97 && Math.abs(p.y) < 0.98 && Math.abs(p.z) < 1
+      bridge.style.visibility = visible ? 'visible' : 'hidden'
+      bridge.style.transform = `translate(${(1 + p.x) * size.width / 2}px, ${(1 - p.y) * size.height / 2}px) translate(-50%, -100%)`
+    }
     const blocked = 'blocked' in action && action.blocked
     if (blocked) {
       const pin = document.getElementById('placement-blocked')

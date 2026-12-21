@@ -179,6 +179,9 @@ export function height(x: number, z: number, lake = painted(x, z)) {
 export function cameraFloor(x: number, z: number) {
   let ground = Math.max(SEA, height(x, z)) + 0.9
   if (x > LIMIT) {
+    // Keep the lens above the approach while the individual blocks rise.
+    if (x < zora.x - 24 && Math.abs(z - zora.z) < 2.5)
+      ground = Math.max(ground, 2.6 + (x - LIMIT) * 0.19)
     const palace = Math.hypot(x - zora.x - 9, z - zora.z)
     ground = Math.max(ground, 28 * (1 - smooth(2, 10, palace)))
   }

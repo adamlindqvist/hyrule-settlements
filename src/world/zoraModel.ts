@@ -1,9 +1,16 @@
 import { Batch, outer, tau, type Point } from './geometry.ts'
-import { lerp } from './field.ts'
+import { clamp, lerp, LIMIT, random, zora } from './field.ts'
 
 const pearl = '#fff9df', ice = '#c9f4f4', stone = '#73b5d4', cobalt = '#235997'
 const gold = '#ffc759', teal = '#069fac', navy = '#193c74', aqua = '#52fff9'
 export const ringRadius = 23, ringHeight = 5.4
+export const landingZ = zora.x - LIMIT - 0.01
+export const gapStart = 26.5, gapEnd = 35.5, stones = 6
+export const stoneLength = (gapEnd - gapStart) / stones
+export function crossingHeight(z: number) {
+  return lerp(ringHeight, 1.66, clamp((z - 24.15) / (landingZ - 24.15), 0, 1))
+}
+
 const balcony = 8.4
 const sides = [-1, 1]
 
@@ -140,11 +147,43 @@ export function zoraModel() {
     pier(s * 15, 6.7, -7.82, 1)
   }
   span(0, ringHeight, 21.9, 0, ringHeight + 0.08, 17.4, 1.54)
-  span(0, ringHeight, 24.15, 0, 1.52, 41, 1.82)
-  for (let i = 1; i <= 3; i++) {
-    const y = lerp(ringHeight, 1.52, i / 4), z = 23 + i * 4.5
+  // Leave two solid abutments. The six missing stones share one sloping mesh.
+  span(0, ringHeight, 24.15, 0, crossingHeight(gapStart), gapStart, 1.82)
+  span(0, crossingHeight(gapEnd), gapEnd, 0, crossingHeight(landingZ), landingZ, 1.82)
+  for (const z of [gapStart - 0.45, gapEnd + 0.45]) {
+    const y = crossingHeight(z)
     pier(0, y, z, 1.24)
     for (const s of sides) jewel(s * 1.68, y + 0.14, z, 0.29)
+  }
+  const block = new Batch(), ruins = new Batch(), rand = random(829)
+  const half = stoneLength / 2
+  const slab = (x: number, y: number, z: number): Point => [x, y + crossingHeight(31 + z) - crossingHeight(31), z]
+  const band = (x: number, h: number, u: number, k: number, color: string) =>
+    block.quad(slab(x, h, -half), slab(x, h, half), slab(u, k, half), slab(u, k, -half), color)
+  band(-1.45, 0, 1.45, 0, pearl)
+  band(-1.82, -0.63, 1.82, -0.63, stone)
+  for (const s of sides) {
+    band(s * 1.45, 0, s * 1.57, 0.15, teal)
+    band(s * 1.57, 0.15, s * 1.91, 0.15, pearl)
+    band(s * 1.91, 0.15, s * 1.91, -0.32, cobalt)
+    band(s * 1.91, -0.32, s * 1.82, -0.42, gold)
+    band(s * 1.82, -0.42, s * 1.82, -0.63, stone)
+    const z = s * half
+    block.quad(slab(-1.82, 0, z), slab(1.82, 0, z), slab(1.82, -0.63, z), slab(-1.82, -0.63, z), stone)
+    block.quad(slab(-1.45, 0.008, z), slab(1.45, 0.008, z), slab(1.45, 0.008, z * 0.93), slab(-1.45, 0.008, z * 0.93), ice)
+    const lip = s < 0 ? gapEnd : gapStart
+    ruins.box(0, crossingHeight(lip) - 0.33, lip, 3.64, 0.62, 0.1, stone)
+    for (let i = 0; i < 7; i++) {
+      const x = (i - 3) * 0.51
+      ruins.box(x, crossingHeight(lip) - 0.29, lip + s * rand() * 0.45,
+        0.5, 0.54, 0.58, i % 2 ? ice : stone, rand() * 0.25, rand() * 0.35)
+    }
+  }
+  ruins.column(0, -0.5, 31, 1.55, 1.05, 1.65, 8, cobalt)
+  for (let i = 0; i < 17; i++) {
+    const [x, , z] = outer(0, 0, 31, 0.5 + rand() * 3.25, rand() * tau)
+    ruins.box(x, Math.abs(x) + Math.abs(z - 31) < 1.4 ? 1.14 : 0.04, z,
+      0.46 + rand(), 0.26 + rand() * 0.47, 0.72, [stone, pearl, cobalt][i % 3], rand() * 1.2, rand() * tau)
   }
   for (const s of sides) {
     b.column(2.2 * s, 0.45, 39.5, 0.72, 0.48, 2.3, 8, cobalt)
@@ -219,5 +258,5 @@ export function zoraModel() {
     }
   }
   jewel(0, 11.4, -2.04, 0.44)
-  return { city: b.geometry(), lights: glow.geometry() }
+  return { city: b.geometry(), lights: glow.geometry(), block: block.geometry(), ruins: ruins.geometry() }
 }

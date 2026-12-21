@@ -98,11 +98,13 @@ When a settlement gets too close, the fire goes out and the residents relocate t
 
 ## Zora Domain
 
-Open **Spelkontroller → Visa Zora Domain** or pan east beyond the meadow. Follow the stone bridge across the turquoise lake to the fountain and the palace. Residents stroll around the outer ring while swimmers pass beneath the bridges. Use the circular arrow or **R** to return to the meadow.
+Open **Spelkontroller → Visa Zora Domain** or pan east beyond the meadow. The palace, fountain, waterfalls and ring bridge are visible from the start in both modes. Use the circular arrow or **R** to return to the meadow.
 
-The city is open for sightseeing from the start in both modes. The village building boundary stays the same. Roads, water editing and construction stop at the edge of the meadow.
+Tap the broken bridge or the **!** above it. Choose **Bygg väg** to focus the camera on the landing and start drawing. Connect the marked end at the eastern building boundary to a village building's entrance. Any road width works, in either direction. You can use existing roads, intersections and river crossings. Walls, gates, watchtowers and unfinished blueprints do not count as village destinations.
 
-[View Zora Domain](docs/zora-domain.png)
+Confirm the last stretch to lift the stones out of the lake. Two residents cross into the village and follow the connected roads. Removing the road stops visits but leaves the bridge standing. Undoing the original connection also undoes the repair. Older villages with an existing connection open with the bridge restored. The building boundary stays the same.
+
+[View the broken bridge](docs/zora-crossing.png) · [View Zora Domain](docs/zora-domain.png)
 
 ## Ganondorf and the Gerudo desert
 

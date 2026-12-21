@@ -2,6 +2,7 @@ import { repairSeconds } from './life/repairs.ts'
 import type { GameMode } from './life/forestry.ts'
 import { catalog, features, type Structure, MAX_BOATS, roadWidths, type Point, type World } from './build/planning.ts'
 import { LIMIT, fortress, eastLimit, waterSize } from './world/field.ts'
+import { restoreZora } from './world/zoraRoad.ts'
 import { clearBuiltCamps } from './world/camps.ts'
 
 import { home, legacyView, limits } from './view.ts'
@@ -41,6 +42,7 @@ function validForestry(w: World) {
 function validWorld(w: World) {
   return (
     Number.isInteger(w.seed) &&
+    (w.zoraBridge === undefined || typeof w.zoraBridge === 'boolean') &&
     (w.water === undefined || (Array.isArray(w.water) && w.water.length <= waterSize ** 2 &&
       w.water.every(i => Number.isInteger(i) && i >= 0 && i < waterSize ** 2))) &&
     (w.floodedTrees === undefined || (Array.isArray(w.floodedTrees) && w.floodedTrees.every(Number.isInteger))) &&
@@ -115,7 +117,7 @@ export function readSave(): Save | undefined {
         version: 2,
         raidRoll: typeof s.raidRoll === 'number' && s.raidRoll >= 0 && s.raidRoll < 1 ? s.raidRoll : undefined,
         raidWins: Number.isSafeInteger(s.raidWins) && s.raidWins! >= 0 ? s.raidWins : 0,
-        world: clearBuiltCamps(s.world),
+        world: restoreZora(clearBuiltCamps(s.world)),
         history: s.history.map(clearBuiltCamps),
         camera: valid ? c : { ...home },
       }

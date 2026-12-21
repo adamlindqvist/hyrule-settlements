@@ -23,8 +23,16 @@ export function visitFortress(aspect = 1) {
 export function visitZora(aspect = 1) {
   const turn = -Math.PI / 2 - target.heading
   Object.assign(target, {
-    x: zora.x - 12.5, z: zora.z, distance: clamp(54 / aspect, 55, limits.distance[1]),
+    x: zora.x - 23, z: zora.z, distance: clamp(54 / aspect, 67, limits.distance[1]),
     pitch: Math.PI * 0.215, fov: clamp(56 / aspect, 53, 65),
+    heading: target.heading + Math.atan2(Math.sin(turn), Math.cos(turn)),
+  })
+  useGame.getState().select(null)
+}
+export function visitZoraBridge() {
+  const turn = -Math.PI / 6 - target.heading
+  Object.assign(target, {
+    x: LIMIT - 2, z: zora.z, distance: 36, pitch: Math.PI / 3, fov: 55,
     heading: target.heading + Math.atan2(Math.sin(turn), Math.cos(turn)),
   })
   useGame.getState().select(null)
@@ -171,7 +179,7 @@ function aim(
 function worldHit(scene: Scene, selected?: Road) {
   const roots: Scene['children'] = []
   scene.traverseVisible((m) => {
-    if (m.userData.features || m.userData.item || m.name === 'terrain') roots.push(m)
+    if (m.userData.features || m.userData.item || m.name === 'terrain' || m.name === 'zora-bridge') roots.push(m)
   })
   const hits = ray.intersectObjects(roots, false)
   // Axe markers draw above overlapping tree crowns and take the same priority on tap.
@@ -240,6 +248,11 @@ function interact(
   }
   if (state.paletteOpen) state.setPaletteOpen(false)
   const hit = worldHit(scene, state.selection?.kind === 'road' ? state.selection : undefined)
+  if (hit?.object.name === 'zora-bridge') {
+    state.select(null)
+    state.showHelp('zora')
+    return
+  }
   state.select(hit?.object.userData.item ?? hit?.object.userData.features?.[hit.instanceId!] ?? null)
 }
 export function bindInput(

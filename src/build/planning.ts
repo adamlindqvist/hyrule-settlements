@@ -1,6 +1,6 @@
 import type { Forestry } from '../life/forestry.ts'
 import { CatmullRomCurve3, Vector3 } from 'three'
-import { bank, channel, clamp, height, landscape, LIMIT, riverBank, terrainRevision, waterPoint, waterSize, WORLD_SEED, type Feature } from '../world/field.ts'
+import { bank, channel, clamp, height, landscape, LIMIT, riverBank, terrainRevision, waterPoint, waterSize, WORLD_SEED, zora, type Feature } from '../world/field.ts'
 
 export type Point = { x: number; z: number }
 export type Model =
@@ -44,6 +44,7 @@ export type World = {
   roads: Road[]
   removed: number[]
   clearedCamps?: string[]
+  zoraBridge?: boolean
   damage?: Record<string, number>
   repairs?: Record<string, { remaining: number; loss: number }>
   forestry?: Forestry
@@ -509,7 +510,14 @@ function nearestRoad(w: World, p: Point, range: number) {
 const doorReach = 1.9
 const doorstep = (b: Structure, width?: RoadWidth) => entrance(b, roadRadius(width) + 0.07)
 
+export function zoraLanding(width?: RoadWidth) {
+  return { x: LIMIT - roadRadius(width) - 0.02, z: zora.z }
+}
+
 export function snapWaypoint(w: World, point: Point, width?: RoadWidth) {
+  const landing = zoraLanding(width)
+  if (point.x > LIMIT - 2.4 && point.x < LIMIT + 5 && Math.abs(point.z - zora.z) < 2.25 &&
+    !checkRoad(w, [landing], width)) return landing
   const road = nearestRoad(w, point, 0.95)
   if (road) return road.point
   let closest = point, range = doorReach
@@ -537,6 +545,7 @@ export function snapWaypoint(w: World, point: Point, width?: RoadWidth) {
 export function resizeDoorsteps(w: World, points: Point[], from: RoadWidth | undefined, to: RoadWidth) {
   const plots = w.buildings.filter((b) => b.kind !== 'wall' && b.kind !== 'gate')
   return points.map((p) => {
+    if (distance(p, zoraLanding(from)) < 0.001) return zoraLanding(to)
     const owner = plots.find((b) => distance(p, doorstep(b, from)) < 0.001)
     return owner ? doorstep(owner, to) : p
   })

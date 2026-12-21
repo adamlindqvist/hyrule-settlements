@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { DoubleSide, Object3D, type InstancedMesh } from 'three'
+import { useGame } from '../store'
+import { zoraTrip } from './zoraTrip'
+import { sample } from './routines'
 import { Batch, tau } from '../world/geometry'
 import { ringHeight, ringRadius } from '../world/zoraModel'
 
@@ -34,7 +37,11 @@ function residents() {
   return { body: body.geometry(), arm: arm.geometry(), leg: leg.geometry(), trail: trail.geometry() }
 }
 
-export function ZoraLife() {
+export function ZoraLife({ connected }: { connected: boolean }) {
+  const roads = useGame(s => s.world.roads)
+  const buildings = useGame(s => s.world.buildings)
+  const trip = useMemo(() => connected ? zoraTrip({ roads, buildings }) : undefined, [connected, roads, buildings])
+  const travel = useRef(0)
   const model = useMemo(residents, [])
   const body = useRef<InstancedMesh>(null!), arms = useRef<InstancedMesh>(null!)
   const legs = useRef<InstancedMesh>(null!), wakes = useRef<InstancedMesh>(null!)
@@ -42,16 +49,23 @@ export function ZoraLife() {
   useEffect(() => () => {
     for (const part of Object.values(model)) part.dispose()
   }, [model])
-  useFrame(({ clock }) => {
+  useFrame(({ clock }, dt) => {
     const t = clock.elapsedTime
-    for (let i = 0; i < count; i++) {
-      const swimming = i >= walkers, dir = i % 2 ? 1 : -1
+    travel.current = trip ? travel.current + dt : 0
+    const total = trip ? count + (travel.current > 2.1 ? 2 : 1) : count
+    body.current.count = total
+    arms.current.count = legs.current.count = total * 2
+    for (let i = 0; i < total; i++) {
+      const visitor = trip && i >= count ? sample(trip, travel.current - (i - count) * 2.1) : undefined
+      const swimming = !visitor && i >= walkers, dir = i % 2 ? 1 : -1
       const r = swimming ? 20.32 + dir * 0.49 : ringRadius + dir * 0.43
       const a = i * tau / (swimming ? swimmers : walkers) + dir * t * (swimming ? 0.132 : 0.061)
-      const beat = Math.sin(i * 3.2 + t * (swimming ? 4.4 : 6.4))
+      const beat = visitor ? (visitor.activity === 'walk' ? Math.sin(visitor.stride * 3.6) : 0)
+        : Math.sin(i * 3.2 + t * (swimming ? 4.4 : 6.4))
       const y = swimming ? -0.24 + 0.074 * beat : ringHeight + 0.615 + 0.04 * Math.abs(beat)
-      root.position.set(Math.sin(a) * r, y, Math.cos(a) * r)
-      root.rotation.set(swimming ? 0.93 + 0.06 * beat : 0.05, a + dir * Math.PI / 2, 0, 'YXZ')
+      if (visitor) root.position.set(visitor.x, visitor.y + 0.615 + 0.04 * Math.abs(beat), visitor.z)
+      else root.position.set(Math.sin(a) * r, y, Math.cos(a) * r)
+      root.rotation.set(swimming ? 0.93 + 0.06 * beat : 0.05, visitor?.heading ?? a + dir * Math.PI / 2, 0, 'YXZ')
       root.updateMatrix()
       body.current.setMatrixAt(i, root.matrix)
       for (let j = 0; j < 2; j++) {
@@ -76,13 +90,13 @@ export function ZoraLife() {
   })
   return (
     <>
-      <instancedMesh ref={body} args={[model.body, undefined, count]}>
+      <instancedMesh ref={body} args={[model.body, undefined, count + 2]} frustumCulled={!trip}>
         <meshLambertMaterial vertexColors side={DoubleSide} />
       </instancedMesh>
-      <instancedMesh ref={arms} args={[model.arm, undefined, count * 2]}>
+      <instancedMesh ref={arms} args={[model.arm, undefined, (count + 2) * 2]} frustumCulled={!trip}>
         <meshLambertMaterial vertexColors />
       </instancedMesh>
-      <instancedMesh ref={legs} args={[model.leg, undefined, count * 2]}>
+      <instancedMesh ref={legs} args={[model.leg, undefined, (count + 2) * 2]} frustumCulled={!trip}>
         <meshLambertMaterial vertexColors />
       </instancedMesh>
       <instancedMesh ref={wakes} args={[model.trail, undefined, swimmers]}>

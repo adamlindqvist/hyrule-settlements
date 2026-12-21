@@ -3,6 +3,7 @@ import {
 } from './life/forestry.ts'
 import { repairCost, repairSeconds } from './life/repairs.ts'
 import { create } from 'zustand'
+import { restoreZora } from './world/zoraRoad.ts'
 import { clearBuiltCamps } from './world/camps.ts'
 import { setWater, waterDistance } from './world/field.ts'
 import { previewWater, type WaterMode, type WaterPreview } from './build/water.ts'
@@ -151,14 +152,14 @@ type State = {
   setPaletteOpen: (open: boolean) => void
   action: Interaction
   snap: boolean
-  help: boolean
+  help: boolean | 'zora'
   raidWins: number
   raidRoll: number
   raidStatus: import('./life/raids').RaidStatus | null
   startRaid: (() => boolean) | null
   saveFailed: boolean
   select: (item: Item | null) => void
-  showHelp: (help: boolean) => void
+  showHelp: (help: boolean | 'zora') => void
   choose: (tool: Tool) => void
   startWater: (tool?: WaterMode, radius?: number) => void
   waterDown: (p: Point) => void
@@ -216,7 +217,9 @@ export const useGame = create<State>((set, get) => {
     let { world, history } = get()
     for (const step of steps) {
       history = [...history.slice(-23), snapshot(world)]
-      world = reconcileForest(clearBuiltCamps({ ...world, ...step(world) }))
+      const patch = step(world)
+      world = reconcileForest(clearBuiltCamps({ ...world, ...patch }))
+      if (patch.roads || patch.buildings) world = restoreZora(world)
       if (world.damage) {
         const ids = new Set(world.buildings.map(b => b.id))
         if (world.repairs) world.repairs = Object.fromEntries(Object.entries(world.repairs).filter(([id]) => ids.has(id)))
@@ -567,7 +570,7 @@ export const useGame = create<State>((set, get) => {
       else if (history.length) {
         const previous = history.at(-1)!
         forestTime = previous.forestry?.time ?? 0
-        set({ world: previous, history: history.slice(0, -1), selection: null })
+        set({ world: restoreZora(previous), history: history.slice(0, -1), selection: null })
       }
     },
     resetWorld: () => {
@@ -631,7 +634,7 @@ export function tickForestry(dt: number) {
   if (world === checked && forestTime < nextCheck) return
   nextCheck = forestTime + 0.2
   const progress = advanceForestry(world, forestTime, gameMode === 'resources')
-  const next = progress.buildings === world.buildings ? progress : clearBuiltCamps(progress)
+  const next = progress.buildings === world.buildings ? progress : restoreZora(clearBuiltCamps(progress))
   checked = next
   if (next === world) return
   const treeGone = typeof selection?.id === 'number' &&

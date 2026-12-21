@@ -3,7 +3,7 @@ import { CameraPanel } from './CameraPanel'
 import { Toolbar } from './build/Toolbar'
 import { itemName } from './build/planning'
 import { useEffect, useRef, useState } from 'react'
-import { orbit, reset, target, visitFortress, visitZora, zoom } from './input'
+import { orbit, reset, target, visitFortress, visitZora, visitZoraBridge, zoom } from './input'
 import { useGame } from './store'
 import { RaidPanel } from './RaidPanel'
 import { GameIcon } from './GameIcon'
@@ -178,7 +178,38 @@ function WoodStock() {
   )
 }
 
+function ZoraNotice() {
+  const restored = useGame(s => !!s.world.zoraBridge)
+  const mode = useGame(s => s.action.mode)
+  const previous = useRef(restored)
+  const [celebrate, setCelebrate] = useState(false)
+  useEffect(() => {
+    const opened = restored && !previous.current
+    previous.current = restored
+    setCelebrate(opened)
+    if (!opened) return
+    const timer = setTimeout(() => setCelebrate(false), 8000)
+    return () => clearTimeout(timer)
+  }, [restored])
+  if (mode === 'road' && !restored)
+    return <div id="zora-marker" className="zora-target">Zora Domain</div>
+  if (mode !== 'explore') return null
+  if (!restored)
+    return <button id="zora-marker" className="zora-quest jewel" aria-label="Bron till Zora Domain"
+      onClick={() => useGame.getState().showHelp('zora')}>!</button>
+  if (celebrate) return (
+    <button className="zora-success jewel" onClick={() => {
+      visitZoraBridge()
+      setCelebrate(false)
+    }}>
+      <GameIcon name="brush" /> Vägen till Zora Domain är klar! <small>Visa bron</small>
+    </button>
+  )
+  return null
+}
+
 function Controls() {
+  const quest = useGame(s => s.help === 'zora')
   const show = useGame((s) => s.showHelp)
   const ref = useRef<HTMLDialogElement>(null)
   const [page, setPage] = useState<'help' | 'parents' | 'reset'>('help')
@@ -202,7 +233,19 @@ function Controls() {
           ×
         </button>
         <img src={`${import.meta.env.BASE_URL}crest.svg`} alt="" width="58" />
-        {page === 'reset' ? (
+        {quest ? (
+          <>
+            <h2 id="help-title">Bron till Zora Domain</h2>
+            <p>En del av stenbron har rasat i sjön. Bygg en sammanhängande väg från en byggnads entré i byn till det markerade brofästet i öster.</p>
+            <p>Du kan ansluta till befintliga vägar. När du bekräftar den sista sträckan återuppbyggs bron.</p>
+            <button className="menu-link jewel" onClick={() => {
+              show(false)
+              visitZoraBridge()
+              useGame.getState().setPaletteOpen(false)
+              useGame.getState().choose('road')
+            }}>Bygg väg</button>
+          </>
+        ) : page === 'reset' ? (
           <>
             <h2 id="help-title">Återställ världen?</h2>
             <p>Alla byggnader och vägar tas bort. Träd och stenar återställs. Ångrahistoriken och alla segrar nollställs.</p>
@@ -279,6 +322,7 @@ export function Hud() {
           </svg>
         </button>
       </div>
+      <ZoraNotice />
       <WoodStock />
       <RaidPanel />
       <Toolbar />

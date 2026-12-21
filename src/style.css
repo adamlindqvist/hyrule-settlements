@@ -1210,3 +1210,60 @@ svg.action-cancel { color: #ff9986; stroke-width: 3.5; }
   /* Keep zoom and undo clear of the repair controls. */
   :root:has(.repairs) { --tray-h: calc(var(--size) + 72px); }
 }
+
+#zora-marker {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  transition: filter 0.15s;
+  color: #ffdd76;
+  text-shadow: 0 2px 3px #122c36;
+}
+.zora-quest.jewel {
+  width: 42px;
+  height: 42px;
+  font-size: 32px;
+  line-height: 1;
+  box-shadow: 0 0 0 4px #ffe6a43b, 0 4px 12px #11293577;
+}
+#zora-marker::after {
+  content: '';
+  position: absolute;
+  bottom: -5px;
+  left: calc(50% - 5px);
+  width: 10px;
+  height: 10px;
+  background: #ffe6a4;
+  transform: rotate(45deg);
+}
+.zora-target {
+  pointer-events: none;
+  background: #103c3bf0;
+  border: 1px solid #ffdc7f;
+  border-radius: 20px;
+  padding: 4px 12px;
+  white-space: nowrap;
+}
+.zora-success.jewel {
+  position: absolute;
+  bottom: calc(var(--bottom) + var(--tray-h) + 22px);
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  gap: 8px;
+  padding: 0 18px;
+  width: max-content;
+  max-width: 90vw;
+  font-size: 18px;
+}
+.zora-success small {
+  color: #ffdd76;
+  white-space: nowrap;
+  text-decoration: underline;
+}
+@media (max-width: 980px), (orientation: portrait) {
+  .zora-success.jewel {
+    bottom: calc(var(--bottom) + var(--tray-h) + var(--size) + 24px);
+  }
+}

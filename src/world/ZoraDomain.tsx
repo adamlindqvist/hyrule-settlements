@@ -1,26 +1,68 @@
 import { ZoraLife } from '../life/ZoraLife'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { DoubleSide, type Mesh } from 'three'
-import { zora } from './field'
-import type { zoraModel } from './zoraModel'
+import { DoubleSide, type Group, type Mesh } from 'three'
+import { useGame } from '../store'
+import { smooth, zora } from './field'
+import { crossingHeight, gapEnd, stones, stoneLength, type zoraModel } from './zoraModel'
 import type { zoraLake } from './zoraLake'
 
 export type Domain = ReturnType<typeof zoraModel> & ReturnType<typeof zoraLake>
 
 export function ZoraDomain({ model }: { model: Domain }) {
+  const restored = useGame(s => !!s.world.zoraBridge)
+  const elapsed = useRef(restored ? 6 : 0)
+  const wave = useRef({ value: restored ? 90 : -1 })
+  const blocks = useRef<Group>(null!)
+  const [ready, setReady] = useState(restored)
   const ripples = useRef<Mesh>(null!)
   const time = useRef({ value: 0 })
   useEffect(() => () => {
     for (const part of Object.values(model)) part.dispose()
   }, [model])
-  useFrame(({ clock }) => {
+  useFrame(({ clock }, dt) => {
+    if (!restored) {
+      elapsed.current = 0
+      wave.current.value = -1
+      if (ready) setReady(false)
+    } else if (elapsed.current < 6) {
+      elapsed.current += Math.min(dt, 0.1)
+      wave.current.value = elapsed.current * 16
+      blocks.current.children.forEach((stone, i) => {
+        const rise = smooth(0, 0.84, elapsed.current - i * 0.37)
+        stone.position.y = (crossingHeight(stone.position.z) + 1) * rise - 1
+        stone.rotation.z = (i % 2 ? 0.17 : -0.17) * (1 - rise)
+      })
+      if (!ready && elapsed.current > 2.8) setReady(true)
+    }
     const t = time.current.value = clock.elapsedTime
     ripples.current.position.set(0.24 * Math.sin(t * 0.8), 0, 0.25 * Math.sin(t * 0.53))
   })
   return (
     <group position={[zora.x, 0, zora.z]} rotation-y={-Math.PI / 2}>
-      <ZoraLife />
+      <ZoraLife connected={restored && ready} />
+      {restored ? (
+        <group ref={blocks}>
+          {Array.from({ length: stones }, (_, i) => {
+            const z = gapEnd - (i + 0.5) * stoneLength
+            return (
+              <mesh key={i} position={[0, crossingHeight(z), z]} geometry={model.block} receiveShadow>
+                <meshLambertMaterial vertexColors side={DoubleSide} />
+              </mesh>
+            )
+          })}
+        </group>
+      ) : (
+        <>
+          <mesh geometry={model.ruins} receiveShadow>
+            <meshLambertMaterial vertexColors side={DoubleSide} />
+          </mesh>
+          <mesh name="zora-bridge" position={[0, 2.7, 34]}>
+            <boxGeometry args={[4.7, 5.6, 19.9]} />
+            <meshBasicMaterial visible={false} />
+          </mesh>
+        </>
+      )}
       <mesh geometry={model.cliffs}>
         <meshLambertMaterial vertexColors side={DoubleSide} />
       </mesh>
@@ -51,7 +93,20 @@ export function ZoraDomain({ model }: { model: Domain }) {
         <meshLambertMaterial vertexColors side={DoubleSide} />
       </mesh>
       <mesh geometry={model.lights}>
-        <meshBasicMaterial vertexColors side={DoubleSide} />
+        <meshBasicMaterial vertexColors side={DoubleSide} onBeforeCompile={shader => {
+          shader.uniforms.wave = wave.current
+          shader.vertexShader = 'varying float fromGate;\n' + shader.vertexShader.replace(
+            '#include <begin_vertex>', '#include <begin_vertex>\nfromGate = distance(position.xz, vec2(0., 44.));',
+          )
+          shader.fragmentShader = 'varying float fromGate; uniform float wave;\n' + shader.fragmentShader.replace(
+            '#include <color_fragment>', `
+            #include <color_fragment>
+            float front = wave - fromGate;
+            if (fromGate < 20. && front < 0.) diffuseColor.rgb *= .18;
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1., .94, .6), 1. - smoothstep(0., 6., abs(front)));
+            `,
+          )
+        }} />
       </mesh>
     </group>
   )

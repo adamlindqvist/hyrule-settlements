@@ -1,4 +1,5 @@
 import { repairCost, repairSeconds } from '../life/repairs'
+import { zoraHint } from '../world/zoraRoad'
 import { GameIcon } from '../GameIcon'
 import { reachable, treesOnPlot, withPlans, woodCost } from '../life/forestry'
 import { memo, useMemo, useState } from 'react'
@@ -222,6 +223,8 @@ export function Toolbar() {
   const failed = useGame((s) => s.saveFailed)
   const { rotate, cancel, confirm, undo, toggleSnap, remove, setBoats, prioritize } = useGame.getState()
   const world = useGame(s => s.world)
+  const draftRoads = useGame(s => s.action.mode === 'road' && !s.action.pointer ? s.action.draft.roads : null)
+  const connection = useMemo(() => draftRoads ? zoraHint(world, draftRoads) : '', [world, draftRoads])
   const resources = useGame(s => s.gameMode === 'resources')
   const preview = useGame(s => s.action.mode === 'build' ? s.action.preview : null)
   const selected = resources && world.buildings.find(b => b.id === selection?.id)
@@ -252,7 +255,7 @@ export function Toolbar() {
     ? ready ? 'Blockerade områden lämnas orörda' : 'Området är blockerat'
     : ready ? 'Fortsätt dra eller bekräfta'
     : waterTool === 'erase' ? 'Dra för att återställa marken' : 'Dra för att skapa vatten'
-  const hint = waterTool ? waterHint :
+  const hint = waterTool ? waterHint : connection ||
     (partial && 'Bygg den gröna delen') || problem ||
     (clearing && (mill || preview?.kind === 'sawmill' ? 'Placera ritning · Tomten röjs först' : 'Placera ritning · Kräver sågverk')) ||
     (mode === 'wall'

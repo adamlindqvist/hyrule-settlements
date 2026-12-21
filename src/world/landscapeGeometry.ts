@@ -1,6 +1,74 @@
 import { BufferGeometry, Color, Float32BufferAttribute } from 'three'
 import { Batch, outer, tau, type Point } from './geometry.ts'
-import { bank, beacon, citadel, desert, height, LIMIT, random, smooth } from './field.ts'
+import { bank, beacon, citadel, desert, height, LIMIT, random, riverBank, smooth, waterSize } from './field.ts'
+
+const lime = new Color('#b5d752'),
+  lawn = new Color('#91c440'),
+  deep = new Color('#57ac52')
+const dune = new Color('#f4ba61')
+const sand = new Color('#efd387'),
+  edge = new Color('#dfefae')
+
+function groundColor(paint: Color, x: number, z: number, y: number, d: number) {
+  const light =
+    0.5 +
+    0.24 * Math.cos(x * 0.18 + z * 0.135) +
+    0.17 * Math.sin(z * 0.39 - x * 0.21) +
+    0.09 * Math.cos(x * 0.6 - z * 0.5)
+  return paint
+    .copy(lawn)
+    .lerp(lime, light * 0.87)
+    .lerp(deep, smooth(1, 8, y) * 0.76 + 0.18 * smooth(20, 65, Math.hypot(x, z)))
+    .lerp(sand, 1 - smooth(0.5, 1.42, d))
+    .lerp(edge, 1 - smooth(-0.32, 0.19, d))
+    .lerp(dune, desert(x, z))
+}
+
+export function editGround(geometry: BufferGeometry, keys: number[], lake: (x: number, z: number) => number) {
+  const pos = geometry.getAttribute('position'), color = geometry.getAttribute('color')
+  const stride = Math.sqrt(pos.count)
+  const margin = (stride - waterSize) / 2
+  const indices = new Set<number>()
+  for (const key of keys) {
+    const center = (Math.floor(key / waterSize) + margin) * stride + key % waterSize + margin
+    for (let dz = -3; dz <= 3; dz++)
+      for (let dx = -3; dx <= 3; dx++) indices.add(center + dz * stride + dx)
+  }
+  const normal = geometry.getAttribute('normal')
+  const original = new Float32Array(indices.size * 7)
+  const paint = new Color()
+  let offset = 0
+  for (const i of indices) {
+    original[offset++] = pos.getY(i)
+    original[offset++] = color.getX(i)
+    original[offset++] = color.getY(i)
+    original[offset++] = color.getZ(i)
+    original[offset++] = normal.getX(i)
+    original[offset++] = normal.getY(i)
+    original[offset++] = normal.getZ(i)
+    const x = pos.getX(i), z = pos.getZ(i), distance = lake(x, z)
+    const y = height(x, z, distance)
+    groundColor(paint, x, z, y, Math.min(distance, riverBank(x, z)))
+    pos.setY(i, y)
+    color.setXYZ(i, paint.r, paint.g, paint.b)
+  }
+  for (const i of indices) {
+    const dx = pos.getY(i - 1) - pos.getY(i + 1)
+    const dz = pos.getY(i - stride) - pos.getY(i + stride)
+    const length = Math.hypot(dx, 1, dz)
+    normal.setXYZ(i, dx / length, 1 / length, dz / length)
+  }
+  pos.needsUpdate = color.needsUpdate = normal.needsUpdate = true
+  return () => {
+    let j = 0
+    for (const i of indices) {
+      pos.setY(i, original[j++])
+      color.setXYZ(i, original[j++], original[j++], original[j++])
+      normal.setXYZ(i, original[j++], original[j++], original[j++])
+    }
+    pos.needsUpdate = color.needsUpdate = normal.needsUpdate = true
+  }
+}
 
 export function ground() {
   const pos: number[] = [],
@@ -8,39 +76,23 @@ export function ground() {
     index: number[] = []
   const rand = random(1498),
     paint = new Color()
-  const lime = new Color('#b5d752'),
-    lawn = new Color('#91c440'),
-    deep = new Color('#57ac52')
-  const dune = new Color('#f4ba61')
-  const sand = new Color('#efd387'),
-    edge = new Color('#dfefae')
   const axis: number[] = []
-  // Keep the fine riverbank mesh under every possible road and harbour.
-  const fine = Math.ceil((LIMIT + 2) / 0.68)
-  for (let i = -178; i <= 178; i++) {
+  // Match painted half-unit samples and retain the outer scenery's extent.
+  const fine = (LIMIT + 2) * 2
+  const extent = fine + 28
+  for (let i = -extent; i <= extent; i++) {
     const u = Math.abs(i)
-    axis.push(Math.sign(i) * (u <= fine ? u * 0.68 : fine * 0.68 + (u - fine) * 3.4))
+    axis.push(Math.sign(i) * (u <= fine ? u * 0.5 : fine * 0.5 + (u - fine) * 3.4))
   }
   const len = axis.length
   for (let j = 0; j < len; j++)
     for (let i = 0; i < len; i++) {
-      const x = axis[i] + (rand() - 0.5) * 0.34,
-        z = axis[j] + (rand() - 0.5) * 0.34
+      const jitter = Math.max(Math.abs(axis[i]), Math.abs(axis[j])) <= LIMIT + 2 ? 0 : 0.34
+      const x = axis[i] + (rand() - 0.5) * jitter,
+        z = axis[j] + (rand() - 0.5) * jitter
       const y = height(x, z),
         d = bank(x, z)
-      const light =
-        0.5 +
-        0.24 * Math.cos(x * 0.18 + z * 0.135) +
-        0.17 * Math.sin(z * 0.39 - x * 0.21) +
-        0.09 * Math.cos(x * 0.6 - z * 0.5)
-      paint
-        .copy(lawn)
-        .lerp(lime, light * 0.87)
-        .lerp(deep, smooth(1, 8, y) * 0.76 + 0.18 * smooth(20, 65, Math.hypot(x, z)))
-        .lerp(sand, 1 - smooth(0.5, 1.42, d))
-        .lerp(edge, 1 - smooth(-0.32, 0.19, d))
-        .lerp(dune, desert(x, z))
-        .multiplyScalar(0.976 + rand() * 0.048)
+      groundColor(paint, x, z, y, d).multiplyScalar(0.976 + rand() * 0.048)
       pos.push(x, y, z)
       colors.push(paint.r, paint.g, paint.b)
       const a = j * len + i

@@ -15,10 +15,10 @@ import { Fortress } from './world/Fortress'
 import { fortressModel } from './world/fortressModel'
 import { landscapeSurface } from './world/surface'
 import { Ganondorf } from './life/Ganondorf'
-import { ground, landscapeArt } from './world/landscapeGeometry'
+import { editGround, ground, landscapeArt } from './world/landscapeGeometry'
 import { Landmarks } from './world/Landmarks'
 import { Vegetation } from './world/Vegetation'
-import { LIMIT } from './world/field'
+import { LIMIT, height, waterDistance, waterPoint } from './world/field'
 
 const daylight = new Color('#fff4d6'), moonlight = new Color('#ff926e')
 const blueHaze = new Color('#78bff3'), redHaze = new Color('#db4946')
@@ -48,10 +48,11 @@ function Lighting({ raids }: { raids: Raids }) {
     wasAnimating.current = animating
   })
   const world = useGame((s) => s.world)
+  const draft = useGame(s => s.action.mode === 'water' ? s.action.preview : null)
   const moving = useGame((s) => (s.action.mode === 'build' ? s.action.moving : null))
   useLayoutEffect(() => {
     sun.current.shadow.needsUpdate = true
-  }, [world, moving])
+  }, [world, moving, draft])
   return (
     <>
       <hemisphereLight ref={ambient} args={['#fffefa', '#a5bada', 1.45]} />
@@ -77,9 +78,53 @@ function Lighting({ raids }: { raids: Raids }) {
     </>
   )
 }
+function Landscape({ terrain, surface }: {
+  terrain: ReturnType<typeof ground>
+  surface: ReturnType<typeof landscapeSurface>
+}) {
+  const draft = useGame(s => s.action.mode === 'water' ? s.action.preview : null)
+  const lake = useMemo(() => draft?.allowed.length ? waterDistance(draft.water) : undefined, [draft])
+  const blocked = useMemo(() => {
+    if (!draft?.blocked.length) return null
+    const vertices = new Float32Array(draft.blocked.length * 18)
+    const corners = [[-1, -1], [-1, 1], [1, 1], [-1, -1], [1, 1], [1, -1]]
+    let i = 0
+    for (const key of draft.blocked) {
+      const p = waterPoint(key)
+      for (const [dx, dz] of corners) {
+        const x = p.x + dx / 4, z = p.z + dz / 4
+        vertices[i++] = x
+        vertices[i++] = Math.max(0, height(x, z)) + 0.06
+        vertices[i++] = z
+      }
+    }
+    return vertices
+  }, [draft])
+  useLayoutEffect(() => {
+    if (!lake || !draft) return
+    return editGround(terrain, draft.allowed, lake)
+  }, [terrain, draft, lake])
+  return (
+    <>
+      <Terrain geometry={terrain} />
+      <Water lake={lake} />
+      <Vegetation surface={surface} lake={lake} />
+      {blocked && (
+        <mesh renderOrder={100} frustumCulled={false} raycast={() => null}>
+          <bufferGeometry>
+            <bufferAttribute attach="attributes-position" args={[blocked, 3]} />
+          </bufferGeometry>
+          <meshBasicMaterial transparent opacity={0.55} depthTest={false} depthWrite={false} color="#ff3838" />
+        </mesh>
+      )}
+    </>
+  )
+}
+
 export function GameCanvas() {
   const raids = useMemo(() => new Raids(), [])
-  const terrain = useMemo(ground, [])
+  const water = useGame(s => s.world.water)
+  const terrain = useMemo(ground, [water])
   const landmarks = useMemo(landscapeArt, [])
   const keep = useMemo(fortressModel, [])
   const surface = useMemo(() => landscapeSurface(terrain, landmarks, keep.rock), [terrain, landmarks, keep])
@@ -95,12 +140,10 @@ export function GameCanvas() {
       <CameraController surface={surface} />
       <Lighting raids={raids} />
       <Sky raids={raids} />
-      <Terrain geometry={terrain} />
-      <Water />
+      <Landscape terrain={terrain} surface={surface} />
       <Landmarks {...landmarks} />
       <Fortress raids={raids} model={keep} />
       <Ganondorf raids={raids} />
-      <Vegetation surface={surface} />
       <Settlement raids={raids} />
       <VillageLife raids={raids} />
       <ForestLife raids={raids} />

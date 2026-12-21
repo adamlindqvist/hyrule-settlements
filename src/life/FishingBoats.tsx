@@ -107,7 +107,7 @@ export function Boats() {
   const world = useGame((s) => s.world)
   const moving = useGame((s) => (s.action.mode === 'build' ? s.action.moving : null))
   const resources = useGame(s => s.gameMode === 'resources')
-  const boats = useMemo(() => fleet(world), [world.buildings, world.roads, world.removed, world.seed])
+  const boats = useMemo(() => fleet(world), [world.buildings, world.roads, world.removed, world.seed, world.water])
   const capacity = 2 ** Math.ceil(Math.log2(Math.max(4, boats.length)))
   const cast = useMemo(() => createFleetMeshes(capacity), [capacity])
   useEffect(() => () => cast.dispose(), [cast])

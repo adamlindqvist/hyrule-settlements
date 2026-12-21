@@ -11,6 +11,20 @@ const hammer = <>
   <path fill="#d9eff5" d="M12 9Q22 0 29 8l5 5 3-1 2 4-9 9-4-3 1-3-7-7Z"/>
 </>
 const pictures = {
+  brush: <>
+    <path fill="#1885cb" d="M20 2C17 8 6 17 6 24a14 14 0 0 0 28 0C34 17 23 8 20 2Z"/>
+    <path fill="#49d6ed" stroke="none" d="M20 5C16 12 8 18 8 24a11 11 0 0 0 4 8C27 31 30 18 20 5Z"/>
+    <path stroke="#e4ffff" strokeWidth="3" d="M12 24q0-4 5-9"/>
+    <path stroke="#92efff" strokeWidth="2" d="M22 33q5-1 7-6"/>
+  </>,
+  erase: <>
+    <path fill="#bd7740" d="M3 16h34v12l-17 9-17-9Z"/>
+    <path fill="#895033" d="M20 24 37 16v12l-17 9Z"/>
+    <path fill="#6ba532" d="m3 16 17-8 17 8v5l-17 9-17-9Z"/>
+    <path fill="#abda54" d="m3 16 17-8 17 8-17 9Z"/>
+    <path fill="#68b63d" d="M17 18Q16 12 10 9q6 0 9 4 0-7 5-11l-1 11q3-4 8-4-6 4-8 9Z"/>
+    <path stroke="#f6c37c" strokeWidth="2" d="m8 26 2 1m4 3h.1"/>
+  </>,
   hammer,
   build: <>{house}<g transform="translate(13 11) scale(.71)">{hammer}</g></>,
   free: <>{house}<path stroke="#194939" strokeWidth="8" d="M20 28C3 8 3 48 20 28S37 48 20 28Z"/><path stroke={gold} strokeWidth="4" d="M20 28C3 8 3 48 20 28S37 48 20 28Z"/></>,

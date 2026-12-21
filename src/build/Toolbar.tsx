@@ -40,7 +40,7 @@ function AxeIcon({ cancel }: { cancel: boolean }) {
 
 const shortNames: Partial<Record<Tool, string>> = { market: 'Torg', linkHouse: 'Link', zeldaHouse: 'Zelda' }
 
-const Palette = memo(function Palette({ tool }: { tool?: Tool }) {
+const Palette = memo(function Palette({ tool }: { tool?: Tool | 'water' }) {
   const [category, setCategory] = useState(categories[0])
   const open = useGame((s) => s.paletteOpen)
   const setOpen = useGame((s) => s.setPaletteOpen)
@@ -102,6 +102,15 @@ const Palette = memo(function Palette({ tool }: { tool?: Tool }) {
             </button>
           )
         })}
+        {category.icon === 'road' && (
+          <button
+            aria-pressed={tool === 'water'}
+            onClick={() => tool === 'water' ? cancel() : useGame.getState().startWater('brush', 4)}
+          >
+            {images.water && <img src={images.water} draggable="false" alt="" />}
+            <span>Vatten</span>
+          </button>
+        )}
       </div>
       {open && !tool && (
         <button
@@ -116,6 +125,36 @@ const Palette = memo(function Palette({ tool }: { tool?: Tool }) {
     </section>
   )
 })
+const waterTools = { brush: 'Skapa vatten', erase: 'Återställ mark' } as const
+
+function WaterControls() {
+  const tool = useGame(s => s.action.mode === 'water' ? s.action.tool : null)
+  const radius = useGame(s => s.action.mode === 'water' ? s.action.radius : null)
+  const startWater = useGame(s => s.startWater)
+  if (!tool || !radius) return null
+  return (
+    <div className="width-tray jewel water-controls">
+      <div role="group" aria-label="Vattenverktyg">
+        {(['brush', 'erase'] as const).map(mode => (
+          <button key={mode} aria-label={waterTools[mode]} title={waterTools[mode]}
+            aria-pressed={tool === mode} onClick={() => startWater(mode, radius)}>
+            <GameIcon name={mode} />
+          </button>
+        ))}
+      </div>
+      <div role="group" aria-label="Radie">
+        {[2, 4, 7].map(size => (
+          <button key={size} aria-label={`Radie ${size}`} title={`Radie ${size}`}
+            aria-pressed={radius === size} onClick={() => startWater(tool, size)}>
+            <i style={{ width: size * 3, height: size * 3 }} />
+            {size}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 function RoadWidths() {
   const width = useGame((s) =>
     s.action.mode === 'road' || s.action.mode === 'resize'
@@ -158,17 +197,20 @@ export function Toolbar() {
   const mode = useGame((s) => s.action.mode)
   const tool = useGame((s) =>
     s.action.mode === 'build' ? s.action.kind
-      : s.action.mode === 'road' || s.action.mode === 'wall' ? s.action.mode : undefined,
+      : s.action.mode === 'road' || s.action.mode === 'wall' || s.action.mode === 'water' ? s.action.mode : undefined,
   )
-  const problem = useGame((s) => (s.action.mode !== 'explore' ? s.action.problem : ''))
+  const waterTool = useGame(s => s.action.mode === 'water' ? s.action.tool : null)
+  const waterBlocked = useGame(s => s.action.mode === 'water' && s.action.preview.blocked.length > 0)
+  const problem = useGame((s) => ('problem' in s.action ? s.action.problem : ''))
   const placementBlocked = useGame(s => 'blocked' in s.action && !!s.action.blocked)
   const ready = useGame((s) =>
+    s.action.mode === 'water' ? s.action.preview.allowed.length > 0 :
     'parts' in s.action ? s.action.parts.some(part => part.valid) :
       s.action.mode === 'build' && !!s.action.preview,
   )
   const partial = ready && placementBlocked
   const canUndoStroke = useGame(({ action }) =>
-    'points' in action && (action.completed.length > 0 || action.points.length > 0),
+    'completed' in action && (action.completed.length > 0 || action.points.length > 0),
   )
   const crossing = useGame(({ action }) =>
     action.mode === 'road' && action.parts.some(part => part.valid && hasBridge(part.points, action.width)),
@@ -206,7 +248,11 @@ export function Toolbar() {
   const treeStatus = growing ? 'Växer' : assigned ? 'Avverkning pågår'
     : !mill ? 'Bygg ett sågverk först' : blocked && !priority ? 'Ingen väg från sågverket' : ''
   const clearing = resources && preview && !moving && !problem && treesOnPlot(world, preview).length > 0
-  const hint =
+  const waterHint = waterBlocked
+    ? ready ? 'Blockerade områden lämnas orörda' : 'Området är blockerat'
+    : ready ? 'Fortsätt dra eller bekräfta'
+    : waterTool === 'erase' ? 'Dra för att återställa marken' : 'Dra för att skapa vatten'
+  const hint = waterTool ? waterHint :
     (partial && 'Bygg den gröna delen') || problem ||
     (clearing && (mill || preview?.kind === 'sawmill' ? 'Placera ritning · Tomten röjs först' : 'Placera ritning · Kräver sågverk')) ||
     (mode === 'wall'
@@ -292,6 +338,7 @@ export function Toolbar() {
           </div>
         </>
       )}
+      {mode === 'water' && <WaterControls />}
       {mode === 'road' && (
         <div className="width-tray jewel">
           <RoadWidths />

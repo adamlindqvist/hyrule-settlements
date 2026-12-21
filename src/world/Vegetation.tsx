@@ -20,7 +20,7 @@ import {
   TextureLoader,
   Vector3,
 } from 'three'
-import { height, bank, desert, LIMIT, random, smooth, type Feature } from './field'
+import { height, bank, riverBank, desert, LIMIT, random, smooth, type Feature } from './field'
 import { Batch, tau } from './geometry'
 import type { LandscapeSurface } from './surface'
 
@@ -98,12 +98,12 @@ function breeze(shader: Parameters<MeshLambertMaterial['onBeforeCompile']>[0]) {
   `,
     )
 }
-function grove(features: Feature[], surface: LandscapeSurface) {
+function grove(features: Feature[], surface: LandscapeSurface, flooded: Set<number>) {
   const groups = new Map<string, Feature[]>()
   const roots = new Map<number, number>()
   for (const f of features) {
     // Keep saved IDs stable when scenery covers a distant tree.
-    const y = surface.treeBase(f.x, f.z)
+    const y = flooded.has(f.id) ? height(f.x, f.z, Infinity) : surface.treeBase(f.x, f.z)
     if (y === undefined) continue
     roots.set(f.id, y)
     const far = Math.max(Math.abs(f.x), Math.abs(f.z)) > LIMIT + 2
@@ -143,9 +143,11 @@ function meadow() {
   for (let i = 0; i < span * span * 0.35; i++) {
     const x = (rand() - 0.5) * span,
       z = (rand() - 0.5) * span
-    if (bank(x, z) < 0.68 || desert(x, z) > 0.12) continue
+    // Keep the seeded distribution stable when individual blades are flooded.
+    const shore = riverBank(x, z)
+    if (shore < 0.68 || desert(x, z) > 0.12) continue
     const flowers = rand() < 0.115,
-      nearWater = bank(x, z) < 2.5
+      nearWater = shore < 2.5
     const color = rand() < 0.42 ? '#ffd337' : rand() < 0.38 ? '#ff9137' : '#fffce8'
     const size = 0.12 + rand() * 0.21 + (nearWater ? 0.24 : 0)
     for (let j = 0; j < (flowers ? 7 : 4); j++) {
@@ -157,14 +159,16 @@ function meadow() {
         dx = Math.sin(a) * 0.091,
         dz = Math.cos(a) * 0.091
       const end = u + Math.cos(a) * h * 0.59
+      const blade = nearWater ? '#649831' : rand() < 0.5 ? '#c5de40' : '#80b935'
+      const w = flowers ? 0.063 + rand() * 0.062 : 0
+      if (bank(u, v) < 0.4) continue
       b.tri(
         [u - dx, y, v - dz],
         [u + dx, y, v + dz],
         [end, y + h, v],
-        nearWater ? '#649831' : rand() < 0.5 ? '#c5de40' : '#80b935',
+        blade,
       )
       if (flowers) {
-        const w = 0.063 + rand() * 0.062
         b.tri([end - w, y + h, v], [end + w, y + h, v], [end, y + h + w * 1.12, v - w], color)
         b.tri([end - w, y + h, v], [end + w, y + h, v], [end, y + h - w * 0.59, v + w * 0.54], color)
       }
@@ -175,7 +179,7 @@ function meadow() {
 
 // Mask decorative grass under confirmed plots and paths without regenerating
 // the seeded meadow or changing its terrain.
-function grassMask(grass: ReturnType<typeof meadow>, world: World) {
+function grassMask(grass: ReturnType<typeof meadow>, world: World, lake?: (x: number, z: number) => number) {
   const pos = grass.getAttribute('position')
   if (!grass.index) grass.setIndex(new BufferAttribute(new Uint32Array(pos.count), 1))
   const index = grass.index!
@@ -205,6 +209,7 @@ function grassMask(grass: ReturnType<typeof meadow>, world: World) {
   }
   let count = 0
   for (let i = 0; i < pos.count; i += 3) {
+    if (lake && lake(pos.getX(i), pos.getZ(i)) < 1.5) continue
     if (occupied.has(key(pos.getX(i), pos.getZ(i)))) continue
     index.setX(count++, i)
     index.setX(count++, i + 1)
@@ -230,7 +235,7 @@ function TreeMarker({ tree }: { tree: Feature }) {
   )
 }
 
-export function Vegetation({ surface }: { surface: LandscapeSurface }) {
+export function Vegetation({ surface, lake }: { surface: LandscapeSurface; lake?: (x: number, z: number) => number }) {
   const world = useGame((s) => s.world)
   // Keep the ghost visible and grabbable through trees. Only confirmation
   // changes the saved landscape, so moving away or cancelling restores them.
@@ -241,20 +246,22 @@ export function Vegetation({ surface }: { surface: LandscapeSurface }) {
       return buildingClearing(world, action.parts.flatMap(part => part.valid ? wallRuns(part.points) : []))
     return []
   }))
-  const trees = useMemo(() => grove(features(world.seed), surface), [world.seed, surface])
-  const grass = useMemo(meadow, [])
+  const flooded = useMemo(() => new Set(world.floodedTrees), [world.floodedTrees])
+  const trees = useMemo(() => grove(features(world.seed), surface, flooded), [world.seed, surface, flooded])
+  const grass = useMemo(meadow, [world.water])
   useLayoutEffect(() => {
     const removed = new Set([...world.removed, ...clearing])
+    if (lake) for (const id of flooded) removed.delete(id)
     const hidden = new Matrix4().makeTranslation(0, -500, 0)
     for (const tree of trees) {
       tree.instanceMatrix.array.set(tree.userData.base)
       tree.userData.features.forEach((f: Feature, i: number) => {
-        if (removed.has(f.id)) tree.setMatrixAt(i, hidden)
+        if (removed.has(f.id) || (lake && lake(f.x, f.z) < 1.5)) tree.setMatrixAt(i, hidden)
       })
       tree.instanceMatrix.needsUpdate = true
     }
-  }, [trees, world.removed, clearing, world.forestry])
-  useLayoutEffect(() => grassMask(grass, world), [grass, world.buildings, world.roads, world.clearedCamps, world.seed])
+  }, [trees, world.removed, clearing, world.forestry, lake, flooded])
+  useLayoutEffect(() => grassMask(grass, world, lake), [grass, world.buildings, world.roads, world.clearedCamps, world.seed, lake])
   const instances = useMemo(() => {
     const index = new Map<number, { mesh: InstancedMesh; i: number; f: Feature }>()
     for (const mesh of trees)
@@ -296,7 +303,7 @@ export function Vegetation({ surface }: { surface: LandscapeSurface }) {
       const age = forestTime - at
       if (axis && age < 0) continue
       const instance = instances.get(id)
-      if (!instance) continue
+      if (!instance || (lake && lake(instance.f.x, instance.f.z) < 1.5)) continue
       const { mesh, i } = instance
       local.fromArray(mesh.userData.base, i * 16)
       position.setFromMatrixPosition(local)

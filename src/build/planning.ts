@@ -1,6 +1,6 @@
 import type { Forestry } from '../life/forestry.ts'
 import { CatmullRomCurve3, Vector3 } from 'three'
-import { bank, channel, clamp, height, landscape, LIMIT, WORLD_SEED, type Feature } from '../world/field.ts'
+import { bank, channel, clamp, height, landscape, LIMIT, riverBank, terrainRevision, waterPoint, waterSize, WORLD_SEED, type Feature } from '../world/field.ts'
 
 export type Point = { x: number; z: number }
 export type Model =
@@ -36,6 +36,8 @@ export type RoadWidth = (typeof roadWidths)[number]['width']
 export type Road = { id: string; kind: 'road'; points: Point[]; width?: RoadWidth }
 export type Item = Feature | Structure | Road
 export type World = {
+  water?: number[]
+  floodedTrees?: number[]
   seed: number
   buildings: Structure[]
   roads: Road[]
@@ -68,8 +70,8 @@ export const catalog = {
 export const categories = [
   { name: 'Bostäder', icon: 'cottage', items: ['cottage', 'manor', 'linkHouse', 'zeldaHouse'] },
   { name: 'Byliv', icon: 'farm', items: ['farm', 'well', 'forge', 'market'] },
-  { name: 'Resurser', icon: 'sawmill', items: ['sawmill'] },
-  { name: 'Vägar & hamn', icon: 'harbor', items: ['road', 'harbor'] },
+  { name: 'Resurser', icon: 'sawmill', items: ['sawmill', 'harbor'] },
+  { name: 'Vägar & Vatten', icon: 'road', items: ['road'] },
   { name: 'Försvar', icon: 'tower', items: ['barracks', 'wall', 'tower', 'gate'] },
 ] satisfies { name: string; icon: Tool; items: Tool[] }[]
 export const tools: Tool[] = categories.flatMap<Tool>((category) => category.items)
@@ -162,15 +164,16 @@ export function path(points: Point[]) {
 const bridgeRadius = (width: RoadWidth) => roadRadius(width) + 0.37
 const bankClearance = (width: RoadWidth = 1) => Math.max(0.88, roadRadius(width) + 0.31)
 export type Section = Point & { nx: number; nz: number; deck: number | null; radius: number }
-const profiles = new WeakMap<Point[], Map<RoadWidth, Section[]>>()
+const profiles = new WeakMap<Point[], { revision: number; widths: Map<RoadWidth, Section[]> }>()
 
 // The same cross-sections drive the mesh, obstacle checks and walking height.
 export function roadProfile(points: Point[], width: RoadWidth = 1) {
-  let variants = profiles.get(points)
-  if (!variants) {
-    variants = new Map()
-    profiles.set(points, variants)
+  let profile = profiles.get(points)
+  if (!profile || profile.revision !== terrainRevision) {
+    profile = { revision: terrainRevision, widths: new Map() }
+    profiles.set(points, profile)
   }
+  const variants = profile.widths
   const cached = variants.get(width)
   if (cached) return cached
   const line = path(points)
@@ -700,32 +703,48 @@ function alignToFront(w: World, b: Structure) {
   return b
 }
 
-// The river is fixed. Sample both banks once, placing the back of each quay
-// at the waterline and pointing its jetty perpendicular to the local shore.
-function harborSites() {
-  const sites = []
+function harborSites(water: number[] = []) {
+  const sites: (Point & { rotation: number })[] = []
+  function add(x: number, z: number, span: number) {
+    const rotation = Math.atan2(
+      bank(x + span, z) - bank(x - span, z),
+      bank(x, z + span) - bank(x, z - span),
+    )
+    sites.push({ ...transform({ x, z }, rotation, 0, catalog.harbor.depth / 2), rotation })
+  }
   for (let z = -LIMIT; z <= LIMIT; z += 0.25) {
     const center = channel(z)
     for (const side of [-1, 1]) {
       let low = 0, high = 8
       for (let i = 0; i < 12; i++) {
         const mid = (low + high) / 2
-        if (bank(center + side * mid, z) < -0.1) low = mid
+        if (riverBank(center + side * mid, z) < -0.1) low = mid
         else high = mid
       }
       const x = center + side * high
-      const rotation = Math.atan2(
-        bank(x + 0.05, z) - bank(x - 0.05, z),
-        bank(x, z + 0.05) - bank(x, z - 0.05),
-      )
-      sites.push({ ...transform({ x, z }, rotation, 0, catalog.harbor.depth / 2), rotation })
+      if (bank(x, z) >= -0.1) add(x, z, 0.05)
+    }
+  }
+  const wet = new Set(water)
+  const neighbors = [-1, 1, -waterSize, waterSize]
+  for (const key of water) {
+    for (const offset of neighbors) {
+      if (wet.has(key + offset)) continue
+      const land = waterPoint(key + offset)
+      if (bank(land.x, land.z) <= 0) continue
+      const cell = waterPoint(key)
+      add((cell.x + land.x) / 2, (cell.z + land.z) / 2, 1.25)
     }
   }
   return sites
 }
-let shoreline: ReturnType<typeof harborSites> | undefined
+let shoreline: ReturnType<typeof harborSites> = []
+let shorelineRevision = -1
 function shore(w: World, b: Structure) {
-  shoreline ??= harborSites()
+  if (shorelineRevision !== terrainRevision) {
+    shoreline = harborSites(w.water)
+    shorelineRevision = terrainRevision
+  }
   const sites = shoreline.filter((p) => Math.abs(p.z - b.z) <= 7 && distance(p, b) <= 7)
   sites.sort((p, q) => distance(p, b) - distance(q, b))
   for (const site of sites) {

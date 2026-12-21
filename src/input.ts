@@ -216,6 +216,12 @@ function interact(
         else high = mid
       }
       const a = state.action
+      if (a.mode === 'water') {
+        const p = { x: point.x, z: point.z }
+        if (drag) state.waterMove(p)
+        else state.waterDown(p)
+        return true
+      }
       const onWall = state.snap && a.mode === 'build' && (a.kind === 'gate' || a.kind === 'tower')
       const hit = onWall ? wallHit(state.world, point) : point
       state.position({ x: hit.x, z: hit.z }, drag)
@@ -281,6 +287,11 @@ export function bindInput(
       }
     }
     pointers.set(e.pointerId, finger)
+    if (action.mode === 'water' && pointers.size === 1 && !source && !e.button) {
+      finger.drag = true
+      beforeStroke = action
+      interact(e, canvas, camera, scene)
+    }
     if (pointers.size === 2) {
       const [a, b] = pointers.values()
       interruptStroke()
@@ -405,7 +416,10 @@ export function bindInput(
     if (beforeStroke) {
       if (e.type === 'pointerup') interact(e, canvas, camera, scene, true)
       const { action } = useGame.getState()
-      if (e.type !== 'pointerup' || !('points' in action) || action.points.length < 2)
+      if (e.type === 'pointerup' && action.mode === 'water') {
+        beforeStroke = undefined
+        useGame.getState().waterUp()
+      } else if (e.type !== 'pointerup' || !('points' in action) || action.points.length < 2)
         interruptStroke()
       else {
         beforeStroke = undefined

@@ -14,9 +14,28 @@ import {
   type WebGLRenderer,
 } from 'three'
 import { tools, type Tool } from './planning'
+import { Batch } from '../world/geometry'
 import { create } from 'zustand'
 
-export const useThumbnails = create<{ images: Partial<Record<Tool, string>> }>(() => ({ images: {} }))
+type Thumbnails = Partial<Record<Tool | 'water', string>>
+export const useThumbnails = create<{ images: Thumbnails }>(() => ({ images: {} }))
+
+function pond() {
+  const b = new Batch()
+  b.column(0, 0, 0, 1.48, 1.55, 0.19, 12, '#a86939')
+  b.column(0, 0.19, 0, 1.55, 1.48, 0.12, 12, '#82af35')
+  b.column(0, 0.31, 0, 1.34, 1.3, 0.03, 12, '#56d5c9')
+  b.column(0.06, 0.34, 0.08, 1.08, 1.05, 0.02, 11, '#148ac8')
+  for (const [x, z, width] of [[-0.42, 0.18, 0.68], [0.18, 0.63, 0.42], [0.52, -0.22, 0.55]])
+    b.box(x, 0.38, z, width, 0.02, 0.09, '#c6ffff', 0, -0.52)
+  for (const [x, z, h] of [[-0.9, -0.79, 0.7], [-0.69, -1.02, 0.92], [-0.47, -1.1, 0.54]]) {
+    b.column(x, 0.3, z, 0.045, 0.03, h, 5, '#689229')
+    b.column(x, h + 0.1, z, 0.085, 0.07, 0.32, 6, '#b05822')
+  }
+  b.column(1.09, 0.3, 0.69, 0.31, 0.19, 0.32, 6, '#9e9886')
+  b.column(0.8, 0.3, 0.99, 0.21, 0.12, 0.18, 5, '#cec6aa')
+  return b.geometry()
+}
 
 // Render the catalog once through the game's renderer. No extra WebGL contexts
 // or network assets are needed and the thumbnails track future model edits.
@@ -36,14 +55,14 @@ export function renderCatalog(gl: WebGLRenderer, models: Record<Tool, BufferGeom
   const pixels = new Uint8Array(size * size * 4)
   const alpha = gl.getClearAlpha()
   const prev = gl.getRenderTarget()
-  const images: Partial<Record<Tool, string>> = {}
+  const images: Thumbnails = {}
   try {
     gl.setClearAlpha(0)
 
-    for (const kind of tools) {
-      const mesh = new Mesh(models[kind].clone(), mat)
+    for (const kind of [...tools, 'water'] as const) {
+      const mesh = new Mesh(kind === 'water' ? pond() : models[kind].clone(), mat)
       scene.add(mesh)
-      camera.position.set(-12, kind === 'road' ? 27 : kind === 'farm' ? 16 : 10, 21)
+      camera.position.set(-12, kind === 'road' || kind === 'water' ? 27 : kind === 'farm' ? 16 : 10, 21)
       camera.lookAt(0, 0, 0)
       camera.updateMatrixWorld()
       const box = new Box3()

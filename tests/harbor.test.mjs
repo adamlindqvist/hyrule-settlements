@@ -23,6 +23,71 @@ function buildHarbor(p = shore) {
   return game().world.buildings.at(-1)
 }
 
+test('harbours follow painted shores after the river has already been sampled', () => {
+  const lake = { x: -40, z: 0 }
+  const edge = { x: -40, z: 7 }
+  game().choose('harbor')
+  game().position(edge)
+  assert.ok(game().action.problem)
+  game().cancel()
+  game().startWater('brush', 7)
+  game().waterDown(lake)
+  game().waterUp()
+  game().confirm()
+  const harbor = buildHarbor(edge)
+  assert.ok(harbor.z > edge.z)
+  assert.ok(distance(pier(harbor).at(-1), lake) < 4)
+  assert.ok(berths(harbor) >= 2)
+  game().undo()
+  game().undo()
+  game().choose('harbor')
+  game().position(edge)
+  assert.equal(game().action.snapped, false)
+  assert.ok(game().action.problem)
+})
+
+test('a river boat can fish in a painted side channel', () => {
+  const x = channel(10)
+  game().startWater('brush', 4)
+  game().waterDown({ x, z: 10 })
+  game().waterMove({ x: x + 26, z: 10 })
+  game().waterUp()
+  game().confirm()
+  buildHarbor()
+  const [boat] = fleet(game().world)
+  const spot = boat.steps.find(s => s.activity === 'work').to
+  assert.ok(spot.x > x + 8)
+  assert.ok(bank(spot.x, spot.z) <= -1.3)
+})
+
+test('boats follow a bent painted channel and return without crossing land', () => {
+  const lake = { x: -40, z: 0 }
+  game().startWater('brush', 7)
+  game().waterDown(lake)
+  game().waterUp()
+  game().startWater('brush', 4)
+  game().waterDown(lake)
+  game().waterMove({ x: -51, z: 0 })
+  game().waterMove({ x: -51, z: -11 })
+  game().waterUp()
+  game().confirm()
+  const harbor = buildHarbor({ x: -40, z: 7 })
+  const [boat] = fleet(game().world)
+  const spot = boat.steps.find(s => s.activity === 'work').to
+  assert.ok(spot.x < -47 && spot.z < -5)
+  for (let t = 0; t < boat.duration; t += 0.1) {
+    const p = sample(boat, t)
+    assert.ok(bank(p.x, p.z) < -0.7)
+  }
+  assert.equal(distance(boat.steps.at(-1).to, mooring(harbor)), 0)
+  game().startWater('erase', 4)
+  game().waterDown({ x: -49, z: 0 })
+  game().waterUp()
+  game().confirm()
+  const [rerouted] = fleet(game().world)
+  assert.ok(rerouted.steps.every(s => s.to.x > -49))
+})
+
 test('a harbour snaps to the bank with its jetty reaching into deep water', () => {
   const b = buildHarbor()
   assert.equal(b.kind, 'harbor')

@@ -4,8 +4,11 @@ import {
 import { repairCost, repairSeconds } from './life/repairs.ts'
 import { create } from 'zustand'
 import { clearBuiltCamps } from './world/camps.ts'
+import { setWater, waterDistance } from './world/field.ts'
+import { previewWater, type WaterMode, type WaterPreview } from './build/water.ts'
 import {
   align,
+  features,
   freePlot,
   roadFeedback,
   planRoad,
@@ -40,8 +43,33 @@ import { home, initial, SAVE_KEY, target, type Save } from './save.ts'
 
 type DrawnPart = StrokePart & { stroke: number }
 
+type WaterDrawing = {
+  mode: 'water'
+  tool: WaterMode
+  radius: number
+  points: Point[]
+  pointer?: Point
+  preview: WaterPreview
+  completed: WaterPreview[]
+}
+
+function waterDraft(world: World, completed: WaterPreview[]): WaterPreview {
+  return completed.at(-1) ?? { water: world.water ?? [], allowed: [], blocked: [] }
+}
+
+function waterStroke(world: World, action: WaterDrawing, points: Point[]): WaterDrawing {
+  const draft = action.preview
+  const { water, blocked } = previewWater(world, points.slice(-2), action.radius, action.tool, draft.water)
+  // Highlight the net edit, including earlier strokes and excluding cells painted then erased.
+  const changed = new Set(world.water)
+  for (const key of water) if (!changed.delete(key)) changed.add(key)
+  const preview = { water, allowed: [...changed], blocked: [...new Set([...draft.blocked, ...blocked])] }
+  return { ...action, points, pointer: points.at(-1), preview }
+}
+
 type Interaction =
   | { mode: 'explore' }
+  | WaterDrawing
   | { mode: 'resize'; width: RoadWidth; problem: string; blocked?: Section }
   | {
       mode: 'build'
@@ -132,6 +160,10 @@ type State = {
   select: (item: Item | null) => void
   showHelp: (help: boolean) => void
   choose: (tool: Tool) => void
+  startWater: (tool?: WaterMode, radius?: number) => void
+  waterDown: (p: Point) => void
+  waterMove: (p: Point) => void
+  waterUp: () => void
   position: (p: Point, drag?: boolean) => void
   finishStroke: () => void
   rotate: (by: number) => void
@@ -229,7 +261,7 @@ export const useGame = create<State>((set, get) => {
           problem: placementProblem(world, get().gameMode, preview),
         },
       })
-    } else if ('points' in action) {
+    } else if (action.mode === 'road' || action.mode === 'wall') {
       const trace = action.samples ?? []
       const previous = action.pointer
       if (previous && distance(previous, p) < 0.1) return
@@ -308,10 +340,39 @@ export const useGame = create<State>((set, get) => {
                 snapped: false,
               },
       }),
+    startWater: (tool, radius) => {
+      const { world, action } = get()
+      const current = action.mode === 'water' ? action : undefined
+      const completed = current?.completed ?? []
+      set({
+        selection: null,
+        action: {
+          mode: 'water', tool: tool ?? current?.tool ?? 'brush', radius: radius ?? current?.radius ?? 4,
+          points: [], completed, preview: waterDraft(world, completed),
+        },
+      })
+    },
+    waterDown: p => {
+      const { world, action } = get()
+      if (action.mode !== 'water') return
+      set({ action: waterStroke(world, action, [p]) })
+    },
+    waterMove: p => {
+      const { world, action } = get()
+      if (action.mode !== 'water' || !action.pointer || distance(action.pointer, p) < 0.1) return
+      set({ action: waterStroke(world, action, [...action.points, p]) })
+    },
+    waterUp: () => {
+      const { action } = get()
+      if (action.mode !== 'water' || !action.pointer) return
+      set({ action: {
+        ...action, points: [], pointer: undefined, completed: [...action.completed, action.preview],
+      } })
+    },
     position,
     finishStroke: () => {
       const { action } = get()
-      if (!('points' in action) || action.points.length < 2) return
+      if (!('parts' in action) || action.points.length < 2) return
       set({ action: appendStroke(action, action.points) })
     },
     rotate: (by) => {
@@ -352,6 +413,21 @@ export const useGame = create<State>((set, get) => {
     },
     confirm: () => {
       const { world, action, selection } = get()
+      if (action.mode === 'water') {
+        const { water, allowed } = action.preview
+        if (!allowed.length) return
+        const shore = waterDistance(water)
+        const removed = new Set(world.removed)
+        for (const id of world.floodedTrees ?? []) removed.delete(id)
+        const floodedTrees: number[] = []
+        for (const f of features(world.seed)) {
+          if (removed.has(f.id) || shore(f.x, f.z) >= 1.5) continue
+          removed.add(f.id)
+          if (f.kind !== 'Boulder') floodedTrees.push(f.id)
+        }
+        commit({ water, removed: [...removed], floodedTrees })
+        return
+      }
       if (action.mode === 'explore' || (!('parts' in action) && action.problem)) return
       if (action.mode === 'build') {
         const b = action.preview
@@ -481,7 +557,10 @@ export const useGame = create<State>((set, get) => {
     },
     undo: () => {
       const { action, history, world } = get()
-      if ('points' in action && (action.points.length || action.completed.length)) {
+      if (action.mode === 'water' && (action.points.length || action.completed.length)) {
+        const completed = action.points.length ? action.completed : action.completed.slice(0, -1)
+        set({ action: { ...action, points: [], pointer: undefined, completed, preview: waterDraft(world, completed) } })
+      } else if ('parts' in action && (action.points.length || action.completed.length)) {
         const kept = action.points.length ? action.completed : action.completed.slice(0, -1)
         set({ action: drawing(world, action.mode, kept, action.width) })
       } else if (action.mode !== 'explore') get().cancel()
@@ -507,6 +586,11 @@ export const useGame = create<State>((set, get) => {
       })
     },
   }
+})
+
+setWater(useGame.getState().world.water)
+useGame.subscribe(({ world }, before) => {
+  if (world.water !== before.world.water) setWater(world.water)
 })
 
 // Publish only countdown changes and completions, not every animation frame.

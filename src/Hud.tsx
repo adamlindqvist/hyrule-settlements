@@ -99,7 +99,9 @@ function Compass() {
   )
 }
 
+const waterHelp = ['Vatten', 'Välj Skapa vatten eller Återställ mark. Välj radie och dra över marken. Bekräfta med ✓ eller avbryt med ×.']
 const desktop = [
+  waterHelp,
   ['Panorera', 'Dra i marken eller använd W A S D'],
   ['Rotera', 'Håll ned höger musknapp och dra i sidled eller använd Q / E'],
   ['Luta', 'Håll ned höger musknapp och dra uppåt eller nedåt eller använd ↑ / ↓'],
@@ -115,7 +117,8 @@ const desktop = [
   ['Återställ vy', 'Tryck på R eller på återställningsknappen'],
 ]
 const touch = [
-  ['Panorera', 'Dra med två fingrar när du målar en väg eller mur, annars med ett finger'],
+  waterHelp,
+  ['Panorera', 'Dra med två fingrar när du målar vatten, väg eller mur, annars med ett finger'],
   ['Rotera', 'Vrid med två fingrar'],
   ['Luta', 'Dra pilarna bredvid kompassen uppåt eller nedåt'],
   ['Zooma', 'För ihop eller isär två fingrar'],

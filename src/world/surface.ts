@@ -1,5 +1,5 @@
 import { Ray, Vector3, type BufferGeometry } from 'three'
-import { fortress, height, LIMIT, SEA } from './field.ts'
+import { bank, fortress, height, LIMIT, riverBank, SEA } from './field.ts'
 import type { landscapeArt } from './landscapeGeometry.ts'
 
 // Index only the outer scenery. Inside the field the fine mesh already
@@ -70,6 +70,9 @@ export function landscapeSurface(
       return Math.max(SEA, base(x, z), rock(x, z))
     },
     treeBase(x: number, z: number) {
+      // Preserve the original river rocks, but hide newly flooded features.
+      const d = bank(x, z)
+      if (d < 0.5 && d < riverBank(x, z)) return undefined
       if (Math.max(Math.abs(x), Math.abs(z)) <= LIMIT) return height(x, z)
       const y = base(x, z)
       return rock(x, z) > y ? undefined : y

@@ -893,6 +893,32 @@ dialog {
   border-radius: 8px;
   background: currentColor;
 }
+.water-controls, .water-controls > div {
+  display: flex;
+  align-items: center;
+}
+.water-controls > div + div {
+  margin-left: 4px;
+  border-left: 1px solid #fff1be55;
+  padding-left: 4px;
+}
+.water-controls button {
+  height: var(--size);
+  min-width: clamp(40px, 12vw, 56px);
+  padding: 0 clamp(4px, 1.4vw, 14px);
+  border-radius: 32px;
+  font-size: clamp(14px, 4vw, 18px);
+  flex-direction: column;
+}
+.water-controls svg.game-icon {
+  width: 30px;
+  height: 30px;
+}
+.water-controls i {
+  border-radius: 50%;
+  background: currentColor;
+}
+.water-controls [aria-pressed='true'],
 .road-widths [aria-pressed='true'] {
   background: linear-gradient(#ffe9a8, #e1b15a);
   color: #203d31;

@@ -58,9 +58,57 @@ export function channel(z: number) {
     bend + 12 + 9 * Math.sin(z * 0.092 + 0.5) + 5 * Math.sin(z * 0.045 + 0.28) + 2.2 * Math.sin(z * 0.16)
   )
 }
-export function bank(x: number, z: number) {
+export function riverBank(x: number, z: number) {
   const width = 4.65 + 1.1 * Math.cos(z * 0.16) + 0.75 * Math.sin(z * 0.25)
   return Math.abs(x - channel(z)) - width + 0.32 * Math.cos(x * 1.12 + z * 0.8)
+}
+
+export const waterSize = LIMIT * 4 + 1
+export const waterPoint = (key: number) => ({
+  x: (key % waterSize) / 2 - LIMIT,
+  z: Math.floor(key / waterSize) / 2 - LIMIT,
+})
+
+const dry = () => Infinity
+export function waterDistance(keys?: number[]): (x: number, z: number) => number {
+  if (!keys?.length) return dry
+  const n = waterSize
+  const wet = new Uint8Array(n * n)
+  for (const key of keys) wet[key] = 1
+  const d = new Float32Array(wet.length).fill(n)
+  function relax(i: number, j: number, step: number) {
+    d[i] = Math.min(d[i], wet[i] === wet[j] ? d[j] + step : step / 2)
+  }
+  for (const dir of [1, -1]) {
+    for (let z = 1; z < n - 1; z++) {
+      for (let x = 1; x < n - 1; x++) {
+        const k = z * n + x
+        const i = dir === 1 ? k : wet.length - 1 - k
+        relax(i, i - dir, 0.5)
+        relax(i, i - dir * n, 0.5)
+        relax(i, i - dir * n - 1, Math.SQRT1_2)
+        relax(i, i - dir * n + 1, Math.SQRT1_2)
+      }
+    }
+  }
+  for (const i of keys) d[i] *= -1
+  return (x, z) => {
+    if (Math.max(Math.abs(x), Math.abs(z)) >= LIMIT - 0.5) return Infinity
+    const u = (x + LIMIT) * 2, v = (z + LIMIT) * 2
+    const i = Math.floor(v) * n + Math.floor(u)
+    return lerp(lerp(d[i], d[i + 1], u % 1), lerp(d[i + n], d[i + n + 1], u % 1), v % 1)
+  }
+}
+
+let painted = waterDistance()
+export let terrainRevision = 0
+export function setWater(keys?: number[]) {
+  painted = waterDistance(keys)
+  terrainRevision++
+}
+
+export function bank(x: number, z: number) {
+  return Math.min(riverBank(x, z), painted(x, z))
 }
 
 const hills = [
@@ -76,9 +124,10 @@ const hills = [
   [-74, 70, 30, 8],
   [-15, 89, 29, 8],
 ]
-export function height(x: number, z: number) {
-  const d = bank(x, z)
+export function height(x: number, z: number, lake = painted(x, z)) {
+  const d = riverBank(x, z)
   if (d < -1) return -0.95
+  if (lake <= 0) return Math.min(d * 0.43, Math.max(-0.95, lake * 0.8))
   const baseHeight = 1.55
   let h =
     baseHeight +
@@ -109,7 +158,8 @@ export function height(x: number, z: number) {
   const castle = smooth(21, 38, Math.hypot(x - citadel.x, z - citadel.z))
   const tower = smooth(15, 27, Math.hypot(x - beacon.x + 6, z - beacon.z + 3))
   h = lerp(Math.min(4, h), h, Math.min(castle, tower))
-  return lerp(clamp(0.43 * d, -0.95, 0.6), h, smooth(0.25, 7, d))
+  const original = lerp(clamp(0.43 * d, -0.95, 0.6), h, smooth(0.25, 7, d))
+  return original <= 0 || lake >= 1.5 ? original : original * smooth(0, 1.5, lake)
 }
 
 // A wide orbit can carry the eye beyond the playable area, even though its
@@ -155,7 +205,7 @@ export function landscape(seed: number) {
   const rand = random(seed)
   const items: Feature[] = []
   function add(x: number, z: number, scale: number, kind: Feature['kind']) {
-    if (bank(x, z) < (kind === 'Boulder' ? -0.95 : 1.55)) return
+    if (riverBank(x, z) < (kind === 'Boulder' ? -0.95 : 1.55)) return
     if (kind !== 'Boulder' && Math.hypot(x, z) > 65) {
       if (z < -87 && (Math.abs(x) < 27 || Math.abs(x + 58) < 19)) return
       scale *= 0.73
@@ -219,7 +269,7 @@ export function landscape(seed: number) {
   for (let i = 0; i < 218; i++) {
     const z = rand() * 190 - 95
     const x = i % 2 ? rand() * 190 - 95 : channel(z) + (rand() < 0.5 ? -1 : 1) * (3.6 + rand() * 2.2)
-    if (Math.hypot(x, z) < 15 && bank(x, z) > 1) continue
+    if (Math.hypot(x, z) < 15 && riverBank(x, z) > 1) continue
     for (let j = 0; j < 3; j++)
       add(x + rand() * 2, z + rand() * 1.2, (j === 0 ? 0.52 : 0.16) + rand() * 0.6, 'Boulder')
   }

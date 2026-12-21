@@ -1,7 +1,7 @@
 import { repairSeconds } from './life/repairs.ts'
 import type { GameMode } from './life/forestry.ts'
 import { catalog, features, type Structure, MAX_BOATS, roadWidths, type Point, type World } from './build/planning.ts'
-import { LIMIT, fortress } from './world/field.ts'
+import { LIMIT, fortress, waterSize } from './world/field.ts'
 import { clearBuiltCamps } from './world/camps.ts'
 
 import { home, legacyView, limits } from './view.ts'
@@ -41,6 +41,9 @@ function validForestry(w: World) {
 function validWorld(w: World) {
   return (
     Number.isInteger(w.seed) &&
+    (w.water === undefined || (Array.isArray(w.water) && w.water.length <= waterSize ** 2 &&
+      w.water.every(i => Number.isInteger(i) && i >= 0 && i < waterSize ** 2))) &&
+    (w.floodedTrees === undefined || (Array.isArray(w.floodedTrees) && w.floodedTrees.every(Number.isInteger))) &&
     Array.isArray(w.removed) &&
     w.removed.every(Number.isInteger) &&
     (w.clearedCamps === undefined ||
@@ -83,6 +86,19 @@ export function readSave(): Save | undefined {
       for (const world of [s.world, ...s.history]) {
         for (const job of Object.values(world.repairs ?? {}))
           job.remaining = Math.min(job.remaining, repairSeconds(job.loss))
+      }
+      const versions = [...s.history, s.world]
+      for (let i = 1; i < versions.length; i++) {
+        const world = versions[i], previous = versions[i - 1]
+        if (!world.water?.length || world.floodedTrees) continue
+        const flooded = new Set<number>(previous.floodedTrees)
+        if (world.water.some((key, j) => key !== previous.water?.[j])) {
+          const before = new Set(previous.removed)
+          const removed = new Set(world.removed)
+          for (const f of features(world.seed))
+            if (f.kind !== 'Boulder' && removed.has(f.id) && !before.has(f.id)) flooded.add(f.id)
+        }
+        world.floodedTrees = [...flooded]
       }
       // Keep the entire village even if a camera preference is unsupported.
       const c = s.version === 1 && s.camera ? legacyView(s.camera) : s.camera

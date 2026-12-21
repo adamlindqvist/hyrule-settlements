@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { BufferGeometry, Color, Float32BufferAttribute, Mesh, Group, MeshLambertMaterial, ShaderMaterial, Vector3 } from 'three'
-import { channel, bank, random, smooth, LIMIT, SEA } from './field'
+import { bank, riverBank, random, smooth, LIMIT, SEA } from './field'
 import { useGame } from '../store'
 import type { Raids } from '../life/raids'
 import { bloodMoonIntensity } from './bloodMoon'
@@ -66,7 +66,18 @@ export function Terrain({ geometry }: { geometry: BufferGeometry }) {
   )
 }
 
-export function Water() {
+export function Water({ lake }: { lake?: (x: number, z: number) => number }) {
+  const water = useGame((s) => s.world.water)
+  const shore = useMemo(() => lake ? (x: number, z: number) => Math.min(riverBank(x, z), lake(x, z)) : bank, [lake])
+  const half = (LIMIT + 4) * 2
+  const riverBed = useMemo(() => {
+    const width = 2 * half + 1
+    const depths = new Float32Array(761 * width)
+    for (let j = 0; j <= 760; j++)
+      for (let i = 0; i < width; i++)
+        depths[j * width + i] = -riverBank((i - half) * 0.5, j * 0.5 - 190)
+    return depths
+  }, [half])
   const river = useMemo(() => {
     const vertices: number[] = [],
       colors: number[] = [],
@@ -76,22 +87,35 @@ export function Water() {
       foam = new Color('#e3fff6')
     const paint = new Color()
     const rand = random(177)
-    // Colour a narrow ribbon by depth, leaving a bright lip at the shore.
+    // Share vertices across the river and painted channels. Keep a dry margin
+    // under the banks so the terrain, not the mesh cutoff, defines the shore.
+    const row = new Int32Array(2 * half + 1).fill(-1)
     for (let j = 0; j <= 760; j++) {
-      const z = j * 0.5 - 190,
-        center = channel(z)
-      for (let i = 0; i <= 36; i++) {
-        const x = center + (i - 18) * 0.5
-        const depth = -bank(x, z)
+      const z = j * 0.5 - 190
+      let left = -1, aboveLeft = -1
+      for (let i = 0; i < row.length; i++) {
+        const x = (i - half) * 0.5
+        const base = riverBed[j * row.length + i]
+        const depth = lake ? Math.max(base, -lake(x, z)) : water?.length ? -bank(x, z) : base
+        const above = row[i]
+        const tint = 0.92 + rand() * 0.14
+        if (depth < -2) {
+          left = row[i] = -1
+          aboveLeft = above
+          continue
+        }
         paint
           .copy(shallow)
           .lerp(deep, smooth(0.14, 4.8, depth) * 0.94)
           .lerp(foam, 1 - smooth(-0.04, 0.4, depth))
-          .multiplyScalar(0.92 + rand() * 0.14)
+          .multiplyScalar(tint)
+        const a = vertices.length / 3
         vertices.push(x, 0, z)
         colors.push(paint.r, paint.g, paint.b)
-        const a = j * 37 + i
-        if (i && j) indices.push(a - 38, a - 1, a - 37, a - 1, a, a - 37)
+        if (aboveLeft >= 0 && left >= 0 && above >= 0)
+          indices.push(aboveLeft, left, above, left, a, above)
+        left = row[i] = a
+        aboveLeft = above
       }
     }
     const geo = new BufferGeometry()
@@ -100,26 +124,28 @@ export function Water() {
     geo.setIndex(indices)
     geo.computeVertexNormals()
     return geo
-  }, [])
+  }, [water, lake, riverBed, half])
   const ripples = useMemo(() => {
     const b = new Batch(),
-      rand = random(957)
-    for (let i = 0; i < 5400; i++) {
-      const x = rand() * 51 - 13,
+      rand = random(957),
+      style = random(958)
+    for (let i = 0; i < 2 * LIMIT * 106; i++) {
+      const x = (rand() * 2 - 1) * LIMIT,
         z = rand() * 230 - 115
-      if (bank(x, z) > -0.15) continue
-      const w = 0.08 + rand() ** 2 * 0.71,
-        l = 0.03 + rand() * 0.084
+      const w = 0.08 + style() ** 2 * 0.71,
+        l = 0.03 + style() * 0.084
+      const color = style() < 0.5 ? '#e1ffff' : '#74e8ea'
+      if (shore(x, z) > -0.15) continue
       b.quad(
         [x - w, 0, z],
         [x, 0, z + l],
         [x + w, 0, z],
         [x + 0.07, 0, z - l],
-        rand() < 0.5 ? '#e1ffff' : '#74e8ea',
+        color,
       )
     }
     return b.geometry()
-  }, [])
+  }, [water, shore])
   useEffect(
     () => () => {
       river.dispose()

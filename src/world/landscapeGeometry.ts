@@ -1,6 +1,6 @@
 import { BufferGeometry, Color, Float32BufferAttribute } from 'three'
 import { Batch, outer, tau, type Point } from './geometry.ts'
-import { bank, beacon, northBluff, desert, height, LIMIT, random, riverBank, smooth, waterSize } from './field.ts'
+import { bank, beacon, northBluff, desert, height, LIMIT, random, riverBank, smooth, waterSize, zora } from './field.ts'
 
 const lime = new Color('#b5d752'),
   lawn = new Color('#91c440'),
@@ -91,7 +91,7 @@ export function ground() {
       const x = axis[i] + (rand() - 0.5) * jitter,
         z = axis[j] + (rand() - 0.5) * jitter
       const y = height(x, z),
-        d = bank(x, z)
+        d = x > LIMIT ? Math.hypot(x - zora.x, z - zora.z) - zora.radius - 1 : bank(x, z)
       groundColor(paint, x, z, y, d).multiplyScalar(0.976 + rand() * 0.048)
       pos.push(x, y, z)
       colors.push(paint.r, paint.g, paint.b)
@@ -138,10 +138,13 @@ export function landscapeArt() {
       const gap = Math.hypot(Math.max(0, Math.abs(x) - LIMIT), Math.max(0, Math.abs(z) - LIMIT))
       const r = Math.min(28 + rand() * 36, gap / 1.44),
         h = (j ? 10 : 17) + rand() * (j ? 10 : 20)
+      // Push the old ridges behind the lake without changing the seeded skyline elsewhere.
+      const distance = Math.hypot(x - zora.x, z - zora.z)
+      const scale = Math.max(1, (zora.radius + r * 1.44) / distance)
       const mesa = x < -106 && Math.abs(z - 10) < 96
       hill(
-        x,
-        z,
+        zora.x + (x - zora.x) * scale,
+        zora.z + (z - zora.z) * scale,
         9,
         [
           [r, -4, ''],

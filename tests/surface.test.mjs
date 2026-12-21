@@ -2,18 +2,21 @@ import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { emptyWorld, features } from '../src/build/planning.ts'
 import { degree, home, limits, viewPose } from '../src/view.ts'
-import { cameraFloor, focusHeight, height, LIMIT, northBluff } from '../src/world/field.ts'
+import { cameraFloor, focusHeight, height, LIMIT, northBluff, zora } from '../src/world/field.ts'
 import { fortressModel } from '../src/world/fortressModel.ts'
 import { ground, landscapeArt } from '../src/world/landscapeGeometry.ts'
+import { ringHeight, ringRadius, zoraModel } from '../src/world/zoraModel.ts'
+import { zoraLake } from '../src/world/zoraLake.ts'
 import { landscapeSurface } from '../src/world/surface.ts'
 
 const terrain = ground()
 const landmarks = landscapeArt()
 const keep = fortressModel()
-const surface = landscapeSurface(terrain, landmarks, keep.rock)
+const domain = { ...zoraModel(), ...zoraLake() }
+const surface = landscapeSurface(terrain, landmarks, keep.rock, domain)
 const world = emptyWorld()
 after(() => {
-  for (const mesh of [terrain, ...Object.values(landmarks), ...Object.values(keep)]) mesh.dispose()
+  for (const mesh of [terrain, ...Object.values(landmarks), ...Object.values(keep), ...Object.values(domain)]) mesh.dispose()
 })
 
 test('the northern bluff has an open summit below the camera', () => {
@@ -59,7 +62,7 @@ test('small forward steps towards the fortress move the eye by the same amount',
 })
 
 test('wide orbits stay above the rendered ground, volcano and outer cliffs', () => {
-  for (const [x, z] of [[100, 100], [-100, 100], [88, -90], [-57, -100], [-131, 10]]) {
+  for (const [x, z] of [[100, 100], [-100, 100], [zora.x, zora.z], [88, -90], [-57, -100], [-131, 10]]) {
     for (const pitch of [5, 10, 22.5, 45, 90]) {
       for (let angle = 0; angle < 360; angle += 10) {
         const view = { ...home, x, z, pitch: pitch * degree, heading: angle * degree, distance: limits.distance[1] }
@@ -85,4 +88,37 @@ test('outer trees use the visible ground or are omitted under rock, without chan
     }
   }
   assert.ok(buried > 0 && exposed > 0)
+})
+
+test('the eastern basin is clear of hills and trees with a continuous elevated ring', () => {
+  for (let i = 0; i < 360; i++) {
+    const a = i * degree
+    const x = r => zora.x - r * Math.cos(a)
+    const z = r => zora.z + r * Math.sin(a)
+    assert.ok(height(x(30), z(30)) < 0)
+    assert.equal(surface.treeBase(x(30), z(30)), undefined)
+    assert.ok(surface.top(x(ringRadius), z(ringRadius)) >= ringHeight - 0.01)
+  }
+  assert.ok(surface.top(zora.x + 8.7, zora.z) > 27)
+})
+
+test('the camera clears the palace and waterfalls when orbiting close to the city', () => {
+  for (const distance of [9, 23, 28, 38]) {
+    for (let angle = 0; angle < 360; angle += 5) {
+      const view = { ...home, x: zora.x, z: zora.z, pitch: 5 * degree, heading: angle * degree, distance }
+      const pose = viewPose(view, focusHeight(view.x, view.z), world, surface)
+      assert.ok(pose.y >= surface.top(pose.x, pose.z) + 0.89)
+    }
+  }
+})
+
+test('all parts of Zora Domain have finite geometry outside the build area', () => {
+  for (const mesh of Object.values(domain)) {
+    mesh.computeBoundingBox()
+    assert.ok(zora.x - mesh.boundingBox.max.z > LIMIT)
+    for (const key of ['position', 'normal', 'color']) {
+      const data = mesh.getAttribute(key).array
+      assert.ok(data.length && data.every(Number.isFinite))
+    }
+  }
 })

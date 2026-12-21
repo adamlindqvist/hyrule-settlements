@@ -2,9 +2,10 @@ import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { BoxGeometry, DoubleSide, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene } from 'three'
 import { modelGeometry } from '../src/build/models.ts'
-import { footing, overlap } from '../src/build/planning.ts'
-import { bindInput, home, orbit, pan, reset, target, zoom } from '../src/input.ts'
-import { beacon, cameraFloor, northBluff, height, LIMIT, landscape, WORLD_SEED } from '../src/world/field.ts'
+import { emptyWorld, footing, inspect, overlap } from '../src/build/planning.ts'
+import { bindInput, home, orbit, pan, reset, target, visitZora, zoom } from '../src/input.ts'
+import { beacon, cameraFloor, northBluff, height, LIMIT, eastLimit, landscape, WORLD_SEED } from '../src/world/field.ts'
+import { readSave } from '../src/save.ts'
 import { useGame } from '../src/store.ts'
 import { degree, limits, viewPose } from '../src/view.ts'
 
@@ -76,7 +77,7 @@ test('camera stays inside its limits and reset takes the short route to north', 
   pan(5000, 5000)
   zoom(200)
   orbit(2 * Math.PI + 0.2, 10)
-  assert.equal(target.x, LIMIT)
+  assert.equal(target.x, eastLimit)
   assert.equal(target.z, -LIMIT)
   assert.equal(target.pitch, Math.PI / 2)
   assert.equal(target.distance, limits.distance[1])
@@ -538,4 +539,25 @@ test('cleanup detaches wheel handlers', () => {
   release()
   canvas.dispatchEvent(Object.assign(new Event('wheel'), { deltaY: 127 }))
   assert.deepEqual(target, home)
+})
+
+test('Zora Domain is reachable and saved in both orientations without expanding village plots', () => {
+  const world = emptyWorld()
+  try {
+    for (const aspect of [430 / 932, 1440 / 900]) {
+      visitZora(aspect)
+      assert.ok(target.x > LIMIT && target.x <= eastLimit)
+      assert.ok(Math.abs(Math.sin(target.heading) + 1) < 1e-8)
+      const save = { version: 2, world, history: [], camera: target, snap: true }
+      window.localStorage = { getItem: () => JSON.stringify(save) }
+      assert.deepEqual(readSave().camera, target)
+      assert.ok(inspect(world, { kind: 'cottage', x: target.x, z: target.z, rotation: 0, id: 'outside' }))
+      reset()
+      assert.equal(target.x, home.x)
+      assert.equal(target.z, home.z)
+      assert.equal(Math.cos(target.heading), 1)
+    }
+  } finally {
+    delete window.localStorage
+  }
 })

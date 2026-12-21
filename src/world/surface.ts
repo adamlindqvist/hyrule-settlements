@@ -1,5 +1,5 @@
 import { Ray, Vector3, type BufferGeometry } from 'three'
-import { bank, fortress, height, LIMIT, riverBank, SEA } from './field.ts'
+import { bank, fortress, height, LIMIT, riverBank, SEA, zora } from './field.ts'
 import type { landscapeArt } from './landscapeGeometry.ts'
 
 // Index only the outer scenery. Inside the field the fine mesh already
@@ -49,17 +49,18 @@ export function landscapeSurface(
   terrain: BufferGeometry,
   landmarks: ReturnType<typeof landscapeArt>,
   desertRock: BufferGeometry,
+  domain: { city: BufferGeometry; cliffs: BufferGeometry; falls: BufferGeometry; lights: BufferGeometry },
 ) {
   const ground = sampler(terrain), hills = sampler(landmarks.stone)
   // The lava strips fill gaps between the rocky faces of the volcano.
   const cone = sampler(landmarks.volcano), lava = sampler(landmarks.glow)
   const cliffs = sampler(desertRock, true)
+  const eastern = [domain.cliffs, domain.city, domain.falls, domain.lights].map(g => sampler(g, true))
   function rock(x: number, z: number) {
-    // The fortress model faces east, with local +Z towards the village.
-    return Math.max(
-      hills(x, z), cone(x, z), lava(x, z),
-      fortress.y + cliffs(fortress.z - z, x - fortress.x),
-    )
+    // Both landmarks face the meadow with local +Z pointing towards the village.
+    let y = Math.max(hills(x, z), cone(x, z), lava(x, z), fortress.y + cliffs(fortress.z - z, x - fortress.x))
+    if (x > LIMIT) for (const sample of eastern) y = Math.max(y, sample(z - zora.z, zora.x - x))
+    return y
   }
   function base(x: number, z: number) {
     const y = ground(x, z)
@@ -74,6 +75,7 @@ export function landscapeSurface(
       const d = bank(x, z)
       if (d < 0.5 && d < riverBank(x, z)) return undefined
       if (Math.max(Math.abs(x), Math.abs(z)) <= LIMIT) return height(x, z)
+      if (x > LIMIT && Math.hypot(x - zora.x, z - zora.z) < zora.radius + 3) return undefined
       const y = base(x, z)
       return rock(x, z) > y ? undefined : y
     },

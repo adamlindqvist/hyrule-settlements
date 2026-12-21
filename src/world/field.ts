@@ -3,6 +3,8 @@ import { MathUtils } from 'three'
 export const WORLD_SEED = 12763
 export const LIMIT = 100
 export const SEA = 0
+export const zora = { x: 144, z: 0, radius: 34 }
+export const eastLimit = zora.x + 14
 // Leave room for the rock shelves beyond the north edge of the meadow.
 export const northBluff = { x: -4, z: -LIMIT - 46 }
 export const beacon = { x: -57, z: -LIMIT - 32 }
@@ -39,6 +41,11 @@ export function desert(x: number, z: number) {
 
 export function focusHeight(x: number, z: number) {
   const ground = Math.max(1.7, height(x, z))
+  if (x > LIMIT) {
+    const r = Math.hypot(x - zora.x, z - zora.z)
+    const deck = 6 + 2.5 * (1 - smooth(8, 15, Math.hypot(x - zora.x - 6, z - zora.z)))
+    return lerp(deck, ground, smooth(25, zora.radius, r))
+  }
   const ledge = 1 - smooth(10, 20, Math.hypot(x - fortress.x, z - fortress.z))
   return lerp(ground, fortress.y + 0.5, ledge)
 }
@@ -147,6 +154,11 @@ export function height(x: number, z: number, lake = painted(x, z)) {
   h +=
     smooth(LIMIT, 125, Math.max(Math.abs(x), Math.abs(z))) *
     (6 + 3.2 * Math.cos(z * 0.105 + x * 0.064) + 2.7 * Math.sin(x * 0.12 - z * 0.11))
+  if (x > LIMIT) {
+    // Carve only the outer hills. Painted lakes and village plots retain their original heights.
+    const r = Math.hypot(x - zora.x, z - zora.z)
+    h = lerp(-2, h, smooth(zora.radius - 1, zora.radius + 7, r))
+  }
   const sand = desert(x, z)
   if (sand > 0) {
     const crest = Math.sin(x * 0.24 + 1.8 * Math.cos(z * 0.093)) * 0.5 + 0.5
@@ -166,6 +178,10 @@ export function height(x: number, z: number, lake = painted(x, z)) {
 // focus is bounded. Ease over the outlying landmarks before reaching them.
 export function cameraFloor(x: number, z: number) {
   let ground = Math.max(SEA, height(x, z)) + 0.9
+  if (x > LIMIT) {
+    const palace = Math.hypot(x - zora.x - 9, z - zora.z)
+    ground = Math.max(ground, 28 * (1 - smooth(2, 10, palace)))
+  }
   if (x < -74) {
     if (Math.abs(z - fortress.z) < 2.4 && x <= stairs.foot) ground = Math.max(ground, stairHeight(x) + 0.9)
     const dx = x - fortress.x

@@ -1,7 +1,7 @@
 import { repairSeconds } from './life/repairs.ts'
 import type { GameMode } from './life/forestry.ts'
 import { catalog, features, type Structure, MAX_BOATS, roadWidths, type Point, type World } from './build/planning.ts'
-import { LIMIT, fortress, waterSize } from './world/field.ts'
+import { LIMIT, fortress, eastLimit, waterSize } from './world/field.ts'
 import { clearBuiltCamps } from './world/camps.ts'
 
 import { home, legacyView, limits } from './view.ts'
@@ -104,7 +104,7 @@ export function readSave(): Save | undefined {
       const c = s.version === 1 && s.camera ? legacyView(s.camera) : s.camera
       const valid =
         c &&
-        Number.isFinite(c.x) && c.x >= fortress.x && c.x <= LIMIT &&
+        Number.isFinite(c.x) && c.x >= fortress.x && c.x <= eastLimit &&
         Number.isFinite(c.z) && Math.abs(c.z) <= LIMIT &&
         Number.isFinite(c.heading) &&
         (['pitch', 'distance', 'fov'] as const).every(

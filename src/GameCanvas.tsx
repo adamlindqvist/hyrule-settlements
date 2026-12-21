@@ -11,6 +11,9 @@ import { Canvas, useFrame } from '@react-three/fiber'
 import { AdaptiveDpr } from '@react-three/drei'
 import { CameraController } from './CameraController'
 import { Terrain, Water, Sky } from './world/Terrain'
+import { ZoraDomain } from './world/ZoraDomain'
+import { zoraLake } from './world/zoraLake'
+import { zoraModel } from './world/zoraModel'
 import { Fortress } from './world/Fortress'
 import { fortressModel } from './world/fortressModel'
 import { landscapeSurface } from './world/surface'
@@ -127,7 +130,8 @@ export function GameCanvas() {
   const terrain = useMemo(ground, [water])
   const landmarks = useMemo(landscapeArt, [])
   const keep = useMemo(fortressModel, [])
-  const surface = useMemo(() => landscapeSurface(terrain, landmarks, keep.rock), [terrain, landmarks, keep])
+  const domain = useMemo(() => ({ ...zoraModel(), ...zoraLake() }), [])
+  const surface = useMemo(() => landscapeSurface(terrain, landmarks, keep.rock, domain), [terrain, landmarks, keep, domain])
   return (
     <Canvas
       flat
@@ -142,6 +146,7 @@ export function GameCanvas() {
       <Sky raids={raids} />
       <Landscape terrain={terrain} surface={surface} />
       <Landmarks {...landmarks} />
+      <ZoraDomain model={domain} />
       <Fortress raids={raids} model={keep} />
       <Ganondorf raids={raids} />
       <Settlement raids={raids} />

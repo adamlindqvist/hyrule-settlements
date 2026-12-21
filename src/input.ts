@@ -1,5 +1,5 @@
 import { PerspectiveCamera, Raycaster, Scene, Vector2, Vector3 } from 'three'
-import { clamp, LIMIT, height, fortress, lookout } from './world/field.ts'
+import { clamp, LIMIT, height, fortress, lookout, eastLimit, zora } from './world/field.ts'
 import { useGame } from './store.ts'
 
 import { footprint, type Model, type Point, type Road, type World } from './build/planning.ts'
@@ -20,13 +20,22 @@ export function visitFortress(aspect = 1) {
   })
   useGame.getState().select(null)
 }
+export function visitZora(aspect = 1) {
+  const turn = -Math.PI / 2 - target.heading
+  Object.assign(target, {
+    x: zora.x - 12.5, z: zora.z, distance: clamp(54 / aspect, 55, limits.distance[1]),
+    pitch: Math.PI * 0.215, fov: clamp(56 / aspect, 53, 65),
+    heading: target.heading + Math.atan2(Math.sin(turn), Math.cos(turn)),
+  })
+  useGame.getState().select(null)
+}
 export function zoom(by: number) {
   target.distance = clamp(target.distance * by, ...limits.distance)
 }
 export function pan(side: number, forward: number) {
   const c = Math.cos(target.heading),
     s = Math.sin(target.heading)
-  target.x = clamp(target.x + side * c - forward * s, fortress.x, LIMIT)
+  target.x = clamp(target.x + side * c - forward * s, fortress.x, eastLimit)
   target.z = clamp(target.z - side * s - forward * c, -LIMIT, LIMIT)
 }
 export function orbit(horizontal: number, vertical: number) {
@@ -368,7 +377,7 @@ export function bindInput(
   function dragGround(x0: number, y0: number, x: number, y: number, fromX: number, fromZ: number) {
     project(previous, x0, y0)
     project(direction, x, y)
-    target.x = clamp(fromX + previous.x - direction.x, fortress.x, LIMIT)
+    target.x = clamp(fromX + previous.x - direction.x, fortress.x, eastLimit)
     target.z = clamp(fromZ + previous.z - direction.z, -LIMIT, LIMIT)
   }
   function move(e: PointerEvent) {

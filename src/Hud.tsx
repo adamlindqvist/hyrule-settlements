@@ -3,7 +3,7 @@ import { CameraPanel } from './CameraPanel'
 import { Toolbar } from './build/Toolbar'
 import { itemName } from './build/planning'
 import { useEffect, useRef, useState } from 'react'
-import { orbit, reset, target, visitFortress, zoom } from './input'
+import { orbit, reset, target, visitFortress, visitZora, zoom } from './input'
 import { useGame } from './store'
 import { RaidPanel } from './RaidPanel'
 import { GameIcon } from './GameIcon'
@@ -231,6 +231,10 @@ function Controls() {
               visitFortress(window.innerWidth / window.innerHeight)
               show(false)
             }}><GameIcon name="castle" />Visa Ganondorfs borg</button>
+            <button className="menu-link jewel" onClick={() => {
+              visitZora(window.innerWidth / window.innerHeight)
+              show(false)
+            }}><GameIcon name="brush" />Visa Zora Domain</button>
             <dl>
               {(matchMedia('(pointer:coarse)').matches ? touch : desktop).map(([name, value]) => (
                 <div key={name}>

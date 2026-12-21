@@ -96,6 +96,14 @@ When a settlement gets too close, the fire goes out and the residents relocate t
 
 [View the eastern forest camp](docs/forest-camp.png)
 
+## Zora Domain
+
+Open **Spelkontroller → Visa Zora Domain** or pan east beyond the meadow. Follow the stone bridge across the turquoise lake to the fountain and the palace. Residents stroll around the outer ring while swimmers pass beneath the bridges. Use the circular arrow or **R** to return to the meadow.
+
+The city is open for sightseeing from the start in both modes. The village building boundary stays the same. Roads, water editing and construction stop at the edge of the meadow.
+
+[View Zora Domain](docs/zora-domain.png)
+
 ## Ganondorf and the Gerudo desert
 
 Open **Spelkontroller → Visa Ganondorfs borg** to visit the western cliff. Zoom out to see the dunes and sandstone mesas behind the fortress. Ganondorf stands between two guards at the gate and signals when he sends a patrol to raid the village. The camera can travel beyond the western edge of the building area. Use the circular arrow or **R** to return to the meadow.

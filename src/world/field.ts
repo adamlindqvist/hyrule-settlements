@@ -4,7 +4,7 @@ export const WORLD_SEED = 12763
 export const LIMIT = 100
 export const SEA = 0
 // Leave room for the rock shelves beyond the north edge of the meadow.
-export const citadel = { x: -4, z: -LIMIT - 46 }
+export const northBluff = { x: -4, z: -LIMIT - 46 }
 export const beacon = { x: -57, z: -LIMIT - 32 }
 // The lookout is outside the buildable meadow. The pass leads up to the terrace.
 export const fortress = { x: -140, z: 10, y: 11, terrace: 9 }
@@ -51,7 +51,7 @@ export function random(seed: number) {
   }
 }
 
-// A deep bend passes the clearing, then turns back towards the castle.
+// A deep bend passes the clearing, then turns back towards the northern bluff.
 export function channel(z: number) {
   const bend = 8.5 * smooth(-42, -23, z) * (1 - smooth(-7, 10, z))
   return (
@@ -155,9 +155,9 @@ export function height(x: number, z: number, lake = painted(x, z)) {
     h = lerp(h, 1.9 + dunes * (3 + crest ** 2 * 8), sand)
   }
   // Keep the decorative rock shelves above the surrounding hills.
-  const castle = smooth(21, 38, Math.hypot(x - citadel.x, z - citadel.z))
+  const bluff = smooth(21, 38, Math.hypot(x - northBluff.x, z - northBluff.z))
   const tower = smooth(15, 27, Math.hypot(x - beacon.x + 6, z - beacon.z + 3))
-  h = lerp(Math.min(4, h), h, Math.min(castle, tower))
+  h = lerp(Math.min(4, h), h, Math.min(bluff, tower))
   const original = lerp(clamp(0.43 * d, -0.95, 0.6), h, smooth(0.25, 7, d))
   return original <= 0 || lake >= 1.5 ? original : original * smooth(0, 1.5, lake)
 }
@@ -188,7 +188,7 @@ export function cameraFloor(x: number, z: number) {
   if (z > beacon.z + 33) return ground
   return Math.max(
     ground,
-    36 * (1 - smooth(8, 41, Math.hypot(x - citadel.x, z - citadel.z))),
+    21 * (1 - smooth(17, 41, Math.hypot(x - northBluff.x, z - northBluff.z))),
     31 * (1 - smooth(4, 33, Math.hypot(x - beacon.x, z - beacon.z))),
     42 * (1 - smooth(9, 60, Math.hypot(x - 88, z + 173))),
   )

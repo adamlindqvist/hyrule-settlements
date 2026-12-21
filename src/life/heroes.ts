@@ -103,3 +103,56 @@ export function sword(b: Batch) {
     b.box(0, s * 0.056, 0.469, 0.052, 0.016, 0.623, '#fffaff')
   }
 }
+
+const mantle = '#007f9e'
+const velvet = '#473135'
+const pearl = '#fff8de'
+const kingSkin = '#efac6b'
+
+export function rhomam(b: Batch) {
+  // Flared coat, ivory waistcoat and the jewelled belt.
+  b.column(0, -0.233, -0.042, 0.402, 0.304, 0.341, 10, velvet)
+  b.column(0, -0.242, -0.042, 0.41, 0.394, 0.045, 10, gold)
+  b.column(0, 0.078, 0, 0.307, 0.366, 0.363, 10, velvet)
+  b.box(0, 0.215, 0.282, 0.314, 0.404, 0.097, '#ffe4a0')
+  b.column(0, 0.015, 0, 0.352, 0.333, 0.092, 10, leather)
+  b.box(0, 0.063, 0.345, 0.14, 0.14, 0.04, gold, Math.PI / 4)
+  b.box(0, 0.063, 0.372, 0.088, 0.088, 0.04, mantle, Math.PI / 4)
+  b.column(0, 0.341, 0, 0.438, 0.433, 0.068, 10, gold)
+  b.column(0, 0.4, 0, 0.441, 0.291, 0.142, 10, mantle)
+  // Hair falls over the back of the cape. The beard projects over the collar.
+  b.column(0, 0.41, -0.126, 0.425, 0.316, 0.514, 10, '#ddd8c2')
+  b.column(0, 0.51, 0.07, 0.271, 0.31, 0.455, 10, kingSkin)
+  b.column(0, 0.929, 0, 0.339, 0.25, 0.126, 10, pearl)
+  b.column(0, 0.216, 0.32, 0.068, 0.303, 0.26, 10, '#e6dfc7')
+  b.column(0, 0.455, 0.32, 0.3, 0.238, 0.139, 10, pearl)
+  b.column(0, 0.291, 0.466, 0.052, 0.183, 0.224, 8, pearl)
+  for (const s of [-1, 1]) {
+    b.box(s * 0.17, 0.18, 0.31, 0.049, 0.41, 0.073, gold, -s * 0.08)
+    b.box(s * 0.2, -0.102, 0.252, 0.052, 0.302, 0.056, gold, s * 0.27)
+    b.column(s * 0.272, 0.623, 0.07, 0.102, 0, 0.194, 6, kingSkin, s * 0.227, -0.072)
+    b.column(s * 0.28, 0.458, 0.178, 0.117, 0.079, 0.493, 7, pearl, -s * 0.041, -0.051)
+    b.box(s * 0.113, 0.753, 0.34, 0.078, 0.081, 0.04, '#332436')
+    b.box(s * 0.113, 0.743, 0.365, 0.055, 0.05, 0.015, '#00796c')
+    b.box(s * 0.102, 0.767, 0.378, 0.021, 0.021, 0.01, 'white')
+    b.box(s * 0.122, 0.825, 0.347, 0.177, 0.053, 0.065, pearl, s * 0.19)
+    b.column(s * 0.159, 0.515, 0.421, 0.091, 0.1, 0.128, 7, pearl, -s * 0.103, 0.012)
+  }
+  b.column(0, 0.642, 0.372, 0.069, 0.045, 0.105, 7, kingSkin)
+  b.column(0, 1.01, 0, 0.268, 0.312, 0.101, 10, gold)
+  for (const s of [-1, 1]) {
+    b.column(s * 0.256, 1.06, 0, 0.059, 0.032, 0.21, 5, gold, s * 0.145)
+    b.box(s * 0.339, 1.168, 0, 0.143, 0.051, 0.062, gold, s * 0.44)
+    b.box(s * 0.106, 1.121, 0.273, 0.042, 0.17, 0.044, gold, -s * 0.69)
+  }
+  b.box(0, 1.14, 0.29, 0.136, 0.136, 0.046, gold, Math.PI / 4)
+  b.box(0, 1.14, 0.322, 0.079, 0.079, 0.03, '#cf1638', Math.PI / 4)
+}
+
+export function royalSleeve(b: Batch) {
+  b.column(0, -0.431, 0.022, 0.082, 0.095, 0.159, 7, kingSkin)
+  b.column(0, -0.319, 0, 0.122, 0.154, 0.363, 8, velvet)
+  b.column(0, -0.326, 0, 0.14, 0.128, 0.096, 8, gold)
+  b.column(0, -0.083, 0, 0.163, 0.182, 0.064, 8, gold)
+  b.column(0, -0.026, 0, 0.182, 0.103, 0.133, 8, mantle)
+}

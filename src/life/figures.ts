@@ -1,6 +1,6 @@
 import { pineLog } from '../build/models.ts'
 import { Batch } from '../world/geometry.ts'
-import { heroArm, link, sword, zelda } from './heroes.ts'
+import { heroArm, link, rhomam, royalSleeve, sword, zelda } from './heroes.ts'
 import type { Role } from './routines.ts'
 
 const leather = '#673618',
@@ -134,6 +134,7 @@ export type Part =
   | Role
   | 'linkArm'
   | 'zeldaArm'
+  | 'royalSleeve'
   | 'linkBoot'
   | 'sword'
   | 'skirt'
@@ -163,6 +164,12 @@ export function figure(part: Part) {
       break
     case 'zelda':
       zelda(b)
+      break
+    case 'rhomam':
+      rhomam(b)
+      break
+    case 'royalSleeve':
+      royalSleeve(b)
       break
     case 'sword':
       sword(b)

@@ -2,7 +2,7 @@ import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { emptyWorld, features } from '../src/build/planning.ts'
 import { degree, home, limits, viewPose } from '../src/view.ts'
-import { focusHeight, height, LIMIT } from '../src/world/field.ts'
+import { cameraFloor, focusHeight, height, LIMIT, northBluff } from '../src/world/field.ts'
 import { fortressModel } from '../src/world/fortressModel.ts'
 import { ground, landscapeArt } from '../src/world/landscapeGeometry.ts'
 import { landscapeSurface } from '../src/world/surface.ts'
@@ -14,6 +14,13 @@ const surface = landscapeSurface(terrain, landmarks, keep.rock)
 const world = emptyWorld()
 after(() => {
   for (const mesh of [terrain, ...Object.values(landmarks), ...Object.values(keep)]) mesh.dispose()
+})
+
+test('the northern bluff has an open summit below the camera', () => {
+  const { x, z } = northBluff
+  const summit = surface.top(x, z)
+  assert.ok(summit > 15 && summit < 18)
+  assert.ok(cameraFloor(x, z) > summit + 0.9)
 })
 
 test('a low orbit lifts above the southern ridge without changing zoom', () => {

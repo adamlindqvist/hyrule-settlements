@@ -24,6 +24,8 @@ import { population, sample, Shelter, type Routine } from './routines'
 const parts: Part[] = [
   'link',
   'zelda',
+  'rhomam',
+  'royalSleeve',
   'linkArm',
   'zeldaArm',
   'linkBoot',
@@ -194,7 +196,14 @@ function createCast(capacity: number) {
       if (p.cargo === 'log') part('log', upper, 0.393, 0.64, -0.035, -0.09, -0.07)
       else if (p.cargo) part(p.cargo, upper, 0, 0.26, 0.42, -work * lean)
       for (const s of sides) {
-        part(role === 'link' ? 'linkBoot' : 'boot', root, s * 0.102, 0.483, 0, wave * s * 0.55)
+        const king = role === 'rhomam'
+        part(role === 'link' || king ? 'linkBoot' : 'boot', root, s * (king ? 0.133 : 0.102), 0.483, 0, wave * s * 0.55)
+        if (king) {
+          const greet = s === -1 && p.activity === 'watch' ? smooth(0, 0.5, Math.min(p.elapsed, p.remaining)) : 0
+          part('royalSleeve', upper, s * 0.366, 0.402, 0, -0.15 - wave * s * 0.35 - greet * 2.15, 0,
+            s * (0.15 + greet * (0.56 + 0.16 * Math.sin(p.elapsed * 8))))
+          continue
+        }
         const carryingBow = role === 'archer' && s === -1
         const strike = Math.sin((Math.PI * swingTime) / 0.32)
         const arm = carryingBow
@@ -335,6 +344,8 @@ export function VillageLife({ raids }: { raids: Raids }) {
   const leaf = useMemo(gateLeafGeometry, [])
   useEffect(() => () => leaf.dispose(), [leaf])
   const shelter = useMemo(() => new Shelter(), [])
+  const castle = world.buildings.find(b => b.kind === 'castle')
+  const kingShelter = useMemo(() => new Shelter(), [castle])
   const visitors = useMemo<Visitors>(() => [], [])
   const capacity = 2 ** Math.ceil(Math.log2(Math.max(8, people.length + jobs.length)))
   const cast = useMemo(() => createCast(capacity), [capacity])
@@ -355,8 +366,9 @@ export function VillageLife({ raids }: { raids: Raids }) {
       if (person.role === 'archer' && raids.buildingScale(person.owner) < 1) continue
       const fighter = raids.poses.get(person)
       if (fighter && !fighter.hp) continue
-      const normal = person.role === 'zelda'
-        ? shelter.pose(person, clock.elapsedTime, raids.phase === 'warning' || raids.phase === 'battle' ||
+      const refuge = person.role === 'rhomam' ? kingShelter : person.role === 'zelda' ? shelter : null
+      const normal = refuge
+        ? refuge.pose(person, clock.elapsedTime, raids.phase === 'warning' || raids.phase === 'battle' ||
             raids.buildingScale(person.owner) < 1)
         : sample(person, clock.elapsedTime)
       const pose = fighter ? battlePose(normal, fighter) : normal

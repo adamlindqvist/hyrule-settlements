@@ -1,6 +1,6 @@
 import { BufferGeometry, Color, Float32BufferAttribute } from 'three'
 import { Batch, outer, tau, type Point } from './geometry.ts'
-import { bank, beacon, citadel, desert, height, LIMIT, random, riverBank, smooth, waterSize } from './field.ts'
+import { bank, beacon, northBluff, desert, height, LIMIT, random, riverBank, smooth, waterSize } from './field.ts'
 
 const lime = new Color('#b5d752'),
   lawn = new Color('#91c440'),
@@ -109,8 +109,8 @@ export function ground() {
 export function landscapeArt() {
   const b = new Batch(),
     light = new Batch(),
-    volcano = new Batch(),
-    rand = random(6234)
+    volcano = new Batch()
+  let rand = random(6234)
   // Layer irregular rock shelves and ridges, sharing edges between successive rings.
   function hill(x: number, z: number, n: number, layers: [number, number, string][], rough = 0.14) {
     const offsets = Array.from({ length: n }, () => 1 + (rand() - 0.5) * rough * 2)
@@ -154,8 +154,8 @@ export function landscapeArt() {
     }
   }
 
-  // Walled citadel with clustered spires, lanterns and swallowtail pennants.
-  const { x: cx, z: cz } = citadel
+  // Wooded bluff above the northern river bend.
+  const { x: cx, z: cz } = northBluff
   hill(cx, cz, 23, [
     [39, 0, ''],
     [27, 10, '#4e7870'],
@@ -163,7 +163,7 @@ export function landscapeArt() {
     [15, 16, '#566473'],
     [0, 16.3, '#59914d'],
   ])
-  // Buttresses, clustered pines and a gate break up the two cliff profiles.
+  // Buttresses and clustered pines break up the two cliff profiles.
   const ledges = random(826)
   function promontory(x: number, z: number, r: number, y: number) {
     for (let i = 0; i < 32; i++) {
@@ -181,55 +181,9 @@ export function landscapeArt() {
     }
   }
   promontory(cx, cz, 16, 16)
-  function spire(x: number, y: number, z: number, r: number, h: number, flag = false) {
-    b.column(x, y - 2, z, r, r * 0.81, h + 2, 8, '#888195')
-    b.column(x, y + h - 0.75, z, r * 0.85, r * 1.13, 0.64, 8, '#55587a')
-    b.column(x, y + h - 0.12, z, r * 1.11, r * 1.11, 0.58, 8, '#bdb3ac')
-    b.column(x, y + h + 0.44, z, r * 1.44, r * 0.73, r * 0.78, 8, '#324373')
-    b.column(x, y + h + 0.44 + r * 0.78, z, r * 0.74, 0.035, r * 2.7, 8, '#273666')
-    const tip = y + h + 0.44 + r * 3.48
-    b.column(x, tip - 0.3, z, 0.095, 0, flag ? 2.16 : 0.94, 6, '#ffd583')
-    if (flag) {
-      light.tri([x, tip + 1.79, z], [x + 2.6, tip + 1.27, z], [x, tip + 0.93, z], '#f0485e')
-    }
-    for (let i = 0; i < 8; i++) {
-      const a = (i * tau) / 8
-      const p = outer(x, y + h - 2, z, r * 0.88, a)
-      light.column(...p, r * 0.102, r * 0.082, 1.08, 4, '#ffb06e')
-    }
-  }
-  for (let i = 0; i < 14; i++) {
-    const a = (i * tau) / 14
-    spire(
-      cx + Math.sin(a) * 12,
-      12,
-      cz + Math.cos(a) * 8,
-      0.53 + rand() * 0.45,
-      3 + rand() * 2.2,
-      i % 5 === 0,
-    )
-  }
-  b.column(cx, 12, cz, 12, 11, 4.6, 14, '#5d6481')
-  b.column(cx, 16, cz, 7, 6, 4.6, 9, '#767897')
-  for (let i = 0; i < 9; i++) {
-    const a = (i * tau) / 9
-    spire(
-      cx + Math.sin(a) * 6,
-      16,
-      cz + Math.cos(a) * 4,
-      1.04 + rand() * 0.43,
-      3.8 + rand() * 3,
-      i % 4 === 0,
-    )
-  }
-  spire(cx - 2.6, 18, cz, 1.47, 5.2)
-  spire(cx + 2, 18, cz - 1, 1.24, 5.4)
-  spire(cx, 18, cz, 1.84, 7.85, true)
-  spire(cx, 16, cz + 5, 1.29, 5.23)
-  b.column(cx, 13, cz + 10, 2.4, 2.16, 4.4, 6, '#777994')
-  b.column(cx, 17.4, cz + 10, 2.68, 0.03, 2.9, 6, '#344064')
-  b.column(cx, 14.4, cz + 12, 0.8, 0.78, 2.13, 7, '#222a4a')
 
+  // Keep the beacon and volcano independent of changes to the northern skyline.
+  rand = random(4287347794)
   // Grassy promontory with a copper lattice around a luminous blue core.
   const { x: tx, z: tz } = beacon
   hill(tx - 6, tz - 3, 18, [

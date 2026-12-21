@@ -38,7 +38,7 @@ function AxeIcon({ cancel }: { cancel: boolean }) {
   )
 }
 
-const shortNames: Partial<Record<Tool, string>> = { market: 'Torg', linkHouse: 'Link', zeldaHouse: 'Zelda' }
+const shortNames: Partial<Record<Tool, string>> = { market: 'Torg', linkHouse: 'Link', zeldaHouse: 'Zelda', castle: 'Slott' }
 
 const Palette = memo(function Palette({ tool }: { tool?: Tool | 'water' }) {
   const [category, setCategory] = useState(categories[0])

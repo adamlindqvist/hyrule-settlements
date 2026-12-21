@@ -1,6 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { emptyWorld, entrance, transform, distance, alreadyBuilt } from '../src/build/planning.ts'
+import { catalog, emptyWorld, entrance, transform, distance, alreadyBuilt } from '../src/build/planning.ts'
+import { modelGeometry } from '../src/build/models.ts'
+import { roof } from '../src/view.ts'
 import { useGame, flushSave } from '../src/store.ts'
 import { readSave } from '../src/save.ts'
 import { population, sample, Shelter } from '../src/life/routines.ts'
@@ -9,7 +11,7 @@ import { Raids } from '../src/life/raids.ts'
 const game = useGame.getState
 const home = (kind) => ({ kind, x: -4, z: -10, rotation: Math.PI / 2, id: kind })
 
-for (const kind of ['linkHouse', 'zeldaHouse']) {
+for (const kind of ['linkHouse', 'zeldaHouse', 'castle']) {
   test(kind + ' stays unique through edits, saves, removal and undo', (t) => {
     game().resetWorld()
     game().toggleSnap()
@@ -50,6 +52,50 @@ for (const kind of ['linkHouse', 'zeldaHouse']) {
     assert.deepEqual(game().world, saved.world)
   })
 }
+
+test('the castle fits its plot and the camera clears the tallest spire', () => {
+  const model = modelGeometry('castle')
+  model.computeBoundingBox()
+  const { min, max } = model.boundingBox
+  assert.ok(Math.max(-min.x, max.x) <= catalog.castle.width / 2)
+  assert.ok(Math.max(-min.z, max.z) <= catalog.castle.depth / 2 + 0.001)
+  assert.ok(Math.abs(max.z - catalog.castle.entrance.z) < 0.001)
+  assert.ok(max.y > roof.manor && max.y <= roof.castle + 0.001)
+  model.dispose()
+})
+
+test('Rhomam emerges from the rotated castle, greets the village and returns by the same road', () => {
+  const b = home('castle')
+  const points = [-9, 9].map(x => transform(entrance(b), b.rotation, x, 1))
+  const world = { ...emptyWorld(), buildings: [b], roads: [{ kind: 'road', id: 'main', points }] }
+  const [king] = population(world)
+  assert.equal(king.role, 'rhomam')
+  assert.equal(king.owner, b.id)
+  const shelter = new Shelter()
+  const first = shelter.pose(king, 1234, false)
+  assert.ok(distance(first, king.steps[0].from) < 0.001)
+  assert.equal(first.heading, b.rotation)
+  assert.equal(shelter.pose(king, 1235, false).activity, 'watch')
+  const stair = king.steps.find(step => distance(step.to, entrance(b)) < 0.001)
+  assert.ok(stair.to.y < first.y)
+  assert.ok(king.steps.some(step => points.some(p => distance(p, step.to) < 0.3)))
+  assert.deepEqual(king.steps.at(-1).to, king.steps[0].from)
+  const outside = 1234 + king.stroll.turn
+  const before = shelter.pose(king, outside, false)
+  assert.ok(distance(shelter.pose(king, outside, true), before) < 0.001)
+  const safe = shelter.pose(king, outside + 10, true)
+  assert.equal(safe.activity, 'inside')
+  assert.ok(distance(safe, first) < 0.001)
+  assert.equal(shelter.pose(king, outside + 11, false).activity, 'walk')
+  assert.deepEqual(population({ ...world, damage: { [b.id]: 1 } }, true), [])
+})
+
+test('Rhomam stays on the castle steps when another building blocks the exit', () => {
+  const b = home('castle')
+  const neighbor = { ...home('cottage'), ...entrance(b, 2.1) }
+  const [king] = population({ ...emptyWorld(), buildings: [b, neighbor] })
+  assert.ok(king.steps.every(step => step.to.x <= entrance(b).x))
+})
 
 test('Link patrols a road and Zelda waters four beds, goes out and shelters from every step', () => {
   for (const kind of ['linkHouse', 'zeldaHouse']) {

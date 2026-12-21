@@ -4,7 +4,7 @@ import { BoxGeometry, DoubleSide, Mesh, MeshBasicMaterial, PerspectiveCamera, Sc
 import { modelGeometry } from '../src/build/models.ts'
 import { footing, overlap } from '../src/build/planning.ts'
 import { bindInput, home, orbit, pan, reset, target, zoom } from '../src/input.ts'
-import { beacon, cameraFloor, citadel, height, LIMIT, landscape, WORLD_SEED } from '../src/world/field.ts'
+import { beacon, cameraFloor, northBluff, height, LIMIT, landscape, WORLD_SEED } from '../src/world/field.ts'
 import { useGame } from '../src/store.ts'
 import { degree, limits, viewPose } from '../src/view.ts'
 
@@ -118,7 +118,8 @@ test('ending a gesture preserves selection, tapping empty ground clears it', () 
   assert.equal(useGame.getState().selection, null)
 })
 test('camera stays clear of tall landmarks and hills', () => {
-  assert.ok(cameraFloor(citadel.x, citadel.z) > 34)
+  const bluff = cameraFloor(northBluff.x, northBluff.z)
+  assert.ok(bluff > 16 && bluff < 23)
   assert.ok(cameraFloor(beacon.x, beacon.z) > 27)
   assert.ok(cameraFloor(beacon.x, -LIMIT) < 4)
   for (let x = -140; x <= 140; x += 8) {
@@ -156,6 +157,18 @@ test('the eye clears a building and trees without tilting down', () => {
   const aboveTree = viewPose({ ...v, x: tree.x, z: tree.z - 5 * Math.cos(v.pitch) }, 1.7, world)
   assert.ok(aboveTree.y > height(tree.x, tree.z) + 5)
   assert.equal(aboveTree.pitch, v.pitch)
+})
+test('a close orbit clears the castle spire and drops back down over the gatehouse', () => {
+  const b = { id: 'keep', kind: 'castle', x: -6, z: -10, rotation: Math.PI / 2 }
+  const world = { ...useGame.getState().world, buildings: [b] }
+  const pitch = 5 * degree
+  const above = (offset, elevation) => viewPose({
+    ...home, pitch, distance: 5, x: b.x + offset, z: b.z - 5 * Math.cos(pitch),
+  }, elevation, world).y
+  const floor = footing(b).top
+  assert.ok(above(-2.82, floor + 12) > floor + 15)
+  const gate = above(5.1, floor)
+  assert.ok(gate > floor + 4.2 && gate < floor + 6)
 })
 test('an asymmetric pinch cannot drag the tilt with it', () => {
   pair()

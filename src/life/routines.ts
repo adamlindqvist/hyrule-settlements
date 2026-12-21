@@ -12,6 +12,7 @@ import {
   type World,
 } from '../build/planning.ts'
 import { flowerRows, homeFront, houseDepth, marketStalls } from '../build/models.ts'
+import { approach } from '../build/castle.ts'
 import { DECK, PIER } from '../build/planning.ts'
 import { height, lerp, random, smooth } from '../world/field.ts'
 
@@ -20,6 +21,7 @@ export type Role =
   | 'knight'
   | 'link'
   | 'zelda'
+  | 'rhomam'
   | 'local'
   | 'baker'
   | 'merchant'
@@ -301,6 +303,25 @@ function atBuilding(w: World, b: Structure, people: Routine[]) {
     : { ...threshold, y: floor + 0.16 }
   const facingOut = b.rotation
   const side = rand() > 0.5 ? 1 : -1
+  if (b.kind === 'castle') {
+    const [door, ...route] = approach.map(({ z, y }) => local(0, z, y + 0.04))
+    const king = routine(b.id, 'rhomam', [door], 1.02, 0, 1.18)
+    if (distance(front, threshold) > 0) {
+      const road = lane(w, b, front, side)
+      route.push(front, ...(road.length > 1 ? road : yard(w, b, front, side, 3.2)))
+    }
+    king.walk(route[0])
+    king.wait(2.4, 'watch', facingOut)
+    for (const p of route.slice(1)) king.walk(p)
+    const turn = king.duration
+    king.wait(2.2, 'rest', facingOut + side * 0.42)
+    for (const p of route.slice(0, -1).reverse()) king.walk(p)
+    king.walk(door)
+    const end = king.duration
+    king.wait(1.6, 'inside', facingOut)
+    people.push({ ...king.finish(), stroll: { start: 0, turn, end } })
+    return
+  }
   if (b.kind === 'zeldaHouse') {
     const door = local(0, homeFront - 0.38, 0.25)
     const gate = local(0, 3.2, 0.21)
@@ -517,7 +538,7 @@ export function sample(r: Routine<string>, time: number) {
 function runHome(person: Routine, time: number) {
   const p = sample(person, time)
   const t = (time + person.phase) % person.duration
-  const run = routine(person.owner, 'zelda', [p], 3.6, 0, person.scale)
+  const run = routine(person.owner, person.role, [p], 3.6, 0, person.scale)
   const walk = person.stroll
   if (walk && t >= walk.start && t < walk.end) {
     if (t < walk.turn) {
@@ -527,25 +548,27 @@ function runHome(person: Routine, time: number) {
       for (const step of person.steps)
         if (step.end > t && step.end <= walk.end) run.walk(step.to)
     }
-  } else if (p.activity !== 'inside') {
+  } else if (p.activity !== 'inside' && person.door) {
     const door = person.steps[0].from
-    const heading = person.door!.heading
+    const heading = person.door.heading
     const depth = (p.x - door.x) * Math.sin(heading) + (p.z - door.z) * Math.cos(heading)
     run.walk({ ...transform(door, heading, 0, depth), y: p.y })
   }
   run.walk(person.steps[0].from)
-  run.wait(1, 'inside', person.door!.heading)
+  run.wait(1, 'inside', person.steps.at(-1)!.heading)
   return run.finish()
 }
 
-// There is one Zelda per settlement. Keep the shelter clock separate from
-// the saved world so editing a road during battle won't bring her back out.
+// Each royal resident keeps a separate clock so editing roads during battle
+// won't bring them back outside.
 export class Shelter {
   private flight?: Routine
   private started = 0
   private resumed?: number
 
   pose(person: Routine, time: number, danger: boolean) {
+    // Begin at the castle gate even when construction happens late in the game.
+    if (person.role === 'rhomam') this.resumed ??= time
     if (!danger && this.flight) {
       this.flight = undefined
       this.resumed = time

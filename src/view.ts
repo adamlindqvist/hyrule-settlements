@@ -37,6 +37,7 @@ export const roof = {
   manor: 6.5,
   linkHouse: 5,
   zeldaHouse: 5.2,
+  castle: 15.1,
   well: 3.6,
   farm: 3,
   market: 2.9,
@@ -71,12 +72,12 @@ export function viewPose(view: View, focusY: number, world: World, surface?: Lan
       y = Math.max(y, base + (p.deck + 1.98 - base) * (1 - smooth(p.radius + 0.36, reach, d)))
     }
   }
-  if (y < base + 11) {
+  if (y < base + roof.castle + 2) {
     for (const b of world.buildings) {
-      const range = b.kind === 'wall' ? footprint(b).width / 2 + 4 : 8
+      const plot = footprint(b)
+      const range = Math.hypot(plot.width / 2 + 3, plot.depth / 2 + 3)
       if (Math.abs(b.x - x) > range || Math.abs(b.z - z) > range) continue
       const local = transform({ x: 0, z: 0 }, -b.rotation, x - b.x, z - b.z)
-      const plot = footprint(b)
       const gap = Math.max(Math.abs(local.x) - plot.width / 2, Math.abs(local.z) - plot.depth / 2)
       if (gap > 3) continue
       if (b.kind === 'wall') {
@@ -84,7 +85,13 @@ export function viewPose(view: View, focusY: number, world: World, surface?: Lan
         continue
       }
       if (!tops.has(b)) tops.set(b, footing(b).top + roof[b.kind] + 0.4)
-      y = Math.max(y, base + (tops.get(b)! - base) * (1 - smooth(0.35, 3, gap)))
+      let top = tops.get(b)!
+      if (b.kind === 'castle') {
+        // Descend in stages over the lower towers and the gatehouse.
+        const radius = Math.hypot(local.x, local.z + 2.82)
+        top -= 3.4 * smooth(1, 3, radius) + 2.9 * smooth(4.7, 7, radius) + 3.6 * smooth(2, 5, local.z)
+      }
+      y = Math.max(y, base + (top - base) * (1 - smooth(0.35, 3, gap)))
     }
     for (const f of nearby(world, { x, z })) {
       const d = Math.hypot(f.x - x, f.z - z)

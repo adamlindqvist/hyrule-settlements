@@ -1,4 +1,5 @@
 import { Color } from 'three'
+import { castle } from './castle.ts'
 import { Batch, tau } from '../world/geometry.ts'
 import { random, height } from '../world/field.ts'
 import { transform, footprint, type Structure, type Tool } from './planning.ts'
@@ -930,6 +931,7 @@ export function modelGeometry(kind: Tool, closed = true) {
   const b = new Workshop()
   if (kind === 'cottage' || kind === 'manor') b.house(kind === 'manor', closed)
   else if (kind === 'linkHouse' || kind === 'zeldaHouse') b.heroHome(kind === 'zeldaHouse', closed)
+  else if (kind === 'castle') castle(b)
   else b[kind]()
   return b.geometry()
 }

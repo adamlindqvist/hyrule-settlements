@@ -8,6 +8,7 @@ export type Model =
   | 'manor'
   | 'linkHouse'
   | 'zeldaHouse'
+  | 'castle'
   | 'barracks'
   | 'sawmill'
   | 'forge'
@@ -56,6 +57,7 @@ export const catalog = {
   manor: definition('manor', 'Stort hus', 5.9, 4.6, 1.35),
   linkHouse: definition('linkHouse', 'Links hus', 5.6, 5.4, 1),
   zeldaHouse: definition('zeldaHouse', 'Zeldas hus', 6.4, 6.4, 1),
+  castle: definition('castle', 'Kung Rhomams slott', 16.8, 14, 1.8),
   barracks: definition('barracks', 'Kasern', 6.4, 4.8, 1.2),
   sawmill: definition('sawmill', 'Sågverk', 5.8, 4.6, 1.2),
   forge: definition('forge', 'Smedja', 4.9, 4, 1.1),
@@ -68,7 +70,7 @@ export const catalog = {
   gate: definition('gate', 'Port', 4.5, 1.8, 0.9),
 }
 export const categories = [
-  { name: 'Bostäder', icon: 'cottage', items: ['cottage', 'manor', 'linkHouse', 'zeldaHouse'] },
+  { name: 'Bostäder', icon: 'cottage', items: ['cottage', 'manor', 'linkHouse', 'zeldaHouse', 'castle'] },
   { name: 'Byliv', icon: 'farm', items: ['farm', 'well', 'forge', 'market'] },
   { name: 'Resurser', icon: 'sawmill', items: ['sawmill', 'harbor'] },
   { name: 'Vägar & Vatten', icon: 'road', items: ['road'] },
@@ -364,7 +366,7 @@ function roadConflict(w: World, b: Structure) {
 }
 
 export function alreadyBuilt(w: World, kind: Tool, except?: string) {
-  return (kind === 'linkHouse' || kind === 'zeldaHouse') &&
+  return (kind === 'linkHouse' || kind === 'zeldaHouse' || kind === 'castle') &&
     w.buildings.some((o) => o.kind === kind && o.id !== except)
 }
 
@@ -465,16 +467,17 @@ export function roadClearing(w: World, points: Point[], width?: RoadWidth) {
   return [...ids]
 }
 
-// Sample along long walls as their ends can be outside the centre's spatial bucket.
+// Both long walls and deep plots can extend beyond the centre's spatial bucket.
 export function buildingClearing(w: World, plots: Structure[]) {
   const ids = new Set<number>()
   for (const b of plots) {
-    const width = footprint(b).width
-    const count = Math.ceil(width / 8)
-    for (let i = 0; i < count; i++) {
-      const center = transform(b, b.rotation, width * ((i + 0.5) / count - 0.5), 0)
-      for (const f of nearby(w, center)) if (contains(b, f, radius(f))) ids.add(f.id)
-    }
+    const { width, depth } = footprint(b)
+    const nx = Math.ceil(width / 8), nz = Math.ceil(depth / 8)
+    for (let i = 0; i < nx; i++)
+      for (let j = 0; j < nz; j++) {
+        const center = transform(b, b.rotation, width * ((i + 0.5) / nx - 0.5), depth * ((j + 0.5) / nz - 0.5))
+        for (const f of nearby(w, center)) if (contains(b, f, radius(f))) ids.add(f.id)
+      }
     if (b.kind === 'harbor')
       for (const p of pier(b))
         for (const f of nearby(w, p)) if (distance(f, p) < radius(f) + 1.7) ids.add(f.id)

@@ -4,22 +4,24 @@
 
 När bron är återuppbyggd byter byggmenyn innehåll i Zora Domain. Dra ut en byggnad på ledigt vatten så följer plattformen och gångbron med. Samma verktyg som i byn används för att flytta, rotera, riva och ångra. Ledigt utrymme avgör hur mycket staden kan växa.
 
-## 2. Bygg och få en belöning
+## 2. Bygg fritt i Zora Domain
 
-Varje fiskodling ger en fisk var tionde sekund och varje kristalltorn ger en kristall var trettionde sekund. Bostäder ger fler invånare som rör sig i staden. Produktionen fungerar även utan bostäder.
+Alla fyra byggnader är gratis i båda spellägena. Bostäder ger fler invånare som går mellan byggnaderna. Fiskarna hoppar i odlingarna och kristallerna glittrar på tornen. Byn behåller sitt valbara resursläge med trä.
 
-Visa trä, fisk och kristaller med bilder och antal. En fisk hoppar upp ur odlingen eller en kristall glittrar till i tornet. Belöningen flyger till räknaren med ett litet pling.
+## Nästa etapper
 
-## 3. Byt trä mot fisk och kristaller
+### 3. Försvara alliansen
 
-Låt karavaner automatiskt hämta trä i byn, följa den byggda vägen över bron och återvända med varor. Visa lasten på vagnen och uppdatera lagren vid hämtning och leverans. Om vägen bryts får varorna vänta tills det finns en sammanhängande väg igen.
+Varje helig källa ger tre Zora-krigare med spjut. I fredstid patrullerar de staden. När Ganondorf anfaller lyser källan upp och krigarna samlas. De springer över bron och följer vägen till byn. Efter striden återvänder de hem.
 
-## 4. Använd varorna i byn
+### 4. Uppgradera byn med magi
 
-Börja med fisk till rekrytering och återhämtning i kasernen. Lägg sedan till fördelar för bostäder och sågverk. Behåll invånarna om fisken tar slut. Börja kristalluppgraderingarna med vakttorn och murar. Utöka därefter med läkande brunnar, smide och en barriär för slottet. Låt uppgraderingarna synas på modellerna.
+Ett kristalltorn låser upp gratis uppgraderingar i byn. Låt spelaren välja en byggnad och trycka på en knapp för att uppgradera den. Visa förändringen direkt på modellen. Vakttorn får magiska pilar, murar blir starkare, brunnar läker soldater, smedjor ger magiska vapen och slottet får en skyddsbarriär.
 
-## 5. Försvara alliansen
+### 5. Ge vägen liv med karavaner
 
-Bygg en helig källa för att få hjälp av Zora-krigare. När byn anfalls kommer krigarna längs vägen över bron.
+Låt vagnar med fisk och kristaller följa vägen till byns torg och återvända med trä. Lasten är en visuell detalj. Karavanerna påverkar varken trälagret eller spelets regler.
 
-Fiender kan skada bron. En förstörd bro stoppar transporter och förstärkningar tills den reparerats. Staden och byggnaderna finns kvar.
+### 6. Försvara bron
+
+Låt Ganondorfs styrkor skada bron. En förstörd bro stoppar karavaner och förstärkningar tills den reparerats. Staden och byggnaderna finns kvar.

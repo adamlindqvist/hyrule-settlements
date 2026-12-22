@@ -1,4 +1,3 @@
-import { loadStock } from './life/zoraWork.ts'
 import { readPlots } from './build/zoraPlots.ts'
 import { repairSeconds } from './life/repairs.ts'
 import type { GameMode } from './life/forestry.ts'
@@ -46,9 +45,7 @@ function validWorld(w: World) {
     const plots = readPlots(w.zoraPlots)
     if (!w.zoraBridge || !plots) return false
     w.zoraPlots = plots
-    w.zoraStock = loadStock(plots, w.zoraStock)
-    if (!w.zoraStock) return false
-  } else if (w.zoraStock !== undefined) return false
+  }
   return (
     Number.isInteger(w.seed) &&
     (w.zoraBridge === undefined || typeof w.zoraBridge === 'boolean') &&
@@ -95,6 +92,8 @@ export function readSave(): Save | undefined {
     ) {
       // Earlier saves assigned 30 seconds even to small repairs.
       for (const world of [s.world, ...s.history]) {
+        // Retire the old lake inventory in the current world and every undo snapshot.
+        if ('zoraStock' in world) delete world.zoraStock
         for (const job of Object.values(world.repairs ?? {}))
           job.remaining = Math.min(job.remaining, repairSeconds(job.loss))
       }

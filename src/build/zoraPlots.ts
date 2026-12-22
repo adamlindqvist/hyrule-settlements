@@ -2,10 +2,10 @@ import { zora } from '../world/field.ts'
 import { ringHeight, ringRadius } from '../world/zoraModel.ts'
 
 export const zoraCatalog = {
-  shellHouse: { name: 'Zora-bostad', wood: 5, height: 5.3 },
-  fishPool: { name: 'Fiskodling', wood: 10, height: 3.2 },
-  crystalSpire: { name: 'Kristalltorn', wood: 15, height: 7.5 },
-  spring: { name: 'Helig källa', wood: 20, height: 5.8 },
+  shellHouse: { name: 'Zora-bostad', height: 5.3 },
+  fishPool: { name: 'Fiskodling', height: 3.2 },
+  crystalSpire: { name: 'Kristalltorn', height: 7.5 },
+  spring: { name: 'Helig källa', height: 5.8 },
 } as const
 export type ZoraKind = keyof typeof zoraCatalog
 export const zoraKinds = Object.keys(zoraCatalog) as ZoraKind[]

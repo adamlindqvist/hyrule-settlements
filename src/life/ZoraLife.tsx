@@ -1,10 +1,8 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { DoubleSide, Object3D, type InstancedMesh } from 'three'
-import { tickZora, useGame } from '../store'
-import { showRewards } from '../zoraRewards'
-import { commute, product } from './zoraWork'
-import { zoraTrip } from './zoraTrip'
+import { useGame } from '../store'
+import { commute, zoraTrip } from './zoraTrip'
 import { sample } from './routines'
 import { Batch, tau } from '../world/geometry'
 import { ringHeight, ringRadius } from '../world/zoraModel'
@@ -42,7 +40,7 @@ function residents() {
 export function ZoraLife({ connected }: { connected: boolean }) {
   const plots = useGame(s => s.world.zoraPlots)
   const routes = useMemo(() => {
-    const destinations = plots?.filter(product) ?? []
+    const destinations = plots?.filter(b => b.kind === 'fishPool' || b.kind === 'crystalSpire') ?? []
     return (plots ?? []).filter(b => b.kind === 'shellHouse').map((home, i) => {
       const work = destinations[i]
       return work && { out: commute(home, work), back: commute(work, home) }
@@ -61,10 +59,8 @@ export function ZoraLife({ connected }: { connected: boolean }) {
   useEffect(() => () => {
     for (const part of Object.values(model)) part.dispose()
   }, [model])
-  useFrame(({ clock, camera }, dt) => {
+  useFrame(({ clock }, dt) => {
     const t = clock.elapsedTime
-    const rewards = connected && tickZora(Math.min(dt, 0.25))
-    if (rewards && useGame.getState().inZora) showRewards(rewards, camera)
     travel.current = trip ? travel.current + dt : 0
     const total = trip ? count + (travel.current > 2.1 ? 2 : 1) : count
     body.current.count = total

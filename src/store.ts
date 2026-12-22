@@ -1,5 +1,4 @@
-import { advanceStock, syncStock, product, type ZoraStock } from './life/zoraWork.ts'
-import { isZoraKind, lakePosition, lakeProblem, type ZoraPlot, zoraCatalog, type ZoraKind } from './build/zoraPlots.ts'
+import { isZoraKind, lakePosition, lakeProblem, type ZoraPlot, type ZoraKind } from './build/zoraPlots.ts'
 import {
   advanceForestry, newForest, reconcileForest, treesOnPlot, withPlans, woodCost, type GameMode,
 } from './life/forestry.ts'
@@ -199,34 +198,7 @@ export function onDemolition(emit: DemolitionListener) {
 export let forestTime = initial?.world.forestry?.time ?? 0
 // Keep sub-second progress per job so staggered repairs never share a tick.
 const partialTicks = new WeakMap<object, number>()
-// Only publish completed goods. Preserve fractional time when saving or editing.
-const workTime = new WeakMap<ZoraStock, number>()
-function workElapsed(stock: ZoraStock) {
-  return workTime.get(stock) ?? 0
-}
-
-export function tickZora(dt: number) {
-  const { world } = useGame.getState()
-  const { zoraStock: stock, zoraPlots: plots } = world
-  if (!world.zoraBridge || !plots || !stock?.timers.length || !Number.isFinite(dt) || dt <= 0) return
-  const seconds = workElapsed(stock) + dt
-  const ready = stock.timers.some(timer => {
-    const plot = plots.find(b => b.id === timer.workplace)!
-    return timer.progress + seconds + 1e-8 >= product(plot)!.seconds
-  })
-  if (!ready) {
-    workTime.set(stock, seconds)
-    return
-  }
-  const rewards: ZoraPlot[] = []
-  const zoraStock = advanceStock(plots, stock, seconds, rewards)
-  useGame.setState({ world: { ...world, zoraStock } })
-  return rewards
-}
-
 function snapshot(world: World) {
-  if (world.zoraStock && world.zoraPlots)
-    world = { ...world, zoraStock: advanceStock(world.zoraPlots, world.zoraStock, workElapsed(world.zoraStock)) }
   if (world.repairs) {
     const repairs = Object.fromEntries(Object.entries(world.repairs).map(([id, job]) =>
       [id, { ...job, remaining: job.remaining - (partialTicks.get(job) ?? 0) }]))
@@ -250,10 +222,8 @@ export const useGame = create<State>((set, get) => {
     if (!steps.length) return
     let { world, history } = get()
     for (const step of steps) {
-      const before = snapshot(world)
-      history = [...history.slice(-23), before]
+      history = [...history.slice(-23), snapshot(world)]
       const patch = step(world)
-      if (patch.zoraPlots) patch.zoraStock = syncStock(patch.zoraPlots, before.zoraStock)
       world = reconcileForest(clearBuiltCamps({ ...world, ...patch }))
       if (patch.roads || patch.buildings) world = restoreZora(world)
       if (world.damage) {
@@ -499,11 +469,8 @@ export const useGame = create<State>((set, get) => {
         const { preview, moving } = action
         const plots = world.zoraPlots ?? []
         if (!world.zoraBridge || !preview || lakeProblem(plots, preview, moving)) return
-        const cost = !moving && get().gameMode === 'resources' ? zoraCatalog[preview.kind].wood : 0
-        if (cost > (world.forestry?.wood ?? 0)) return
         const zoraPlots = moving ? plots.map(b => b.id === moving ? preview : b) : [...plots, { ...preview, id: id() }]
-        const forestry = world.forestry
-        commit({ zoraPlots, ...(cost && forestry ? { forestry: { ...forestry, wood: forestry.wood - cost } } : {}) })
+        commit({ zoraPlots })
         return
       }
       if (action.mode === 'explore' || (!('parts' in action) && action.problem)) return

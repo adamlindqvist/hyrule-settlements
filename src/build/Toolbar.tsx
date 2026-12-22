@@ -130,8 +130,6 @@ const Palette = memo(function Palette({ tool }: { tool?: Tool | 'water' }) {
 function LakePalette() {
   const lake = useGame(s => s.action.mode === 'zora' ? s.action : undefined)
   const images = useThumbnails(s => s.images)
-  const resources = useGame(s => s.gameMode === 'resources')
-  const wood = useGame(s => s.world.forestry?.wood ?? 0)
   return (
     <section className="palette" aria-label="Bygg i Zora Domain" data-open="true"
       data-editing="true" inert={lake?.dragging}>
@@ -143,7 +141,6 @@ function LakePalette() {
               data-building={kind} onClick={event => { if (!event.detail) pickBuilding(kind) }}>
               {images[kind] && <img src={images[kind]} draggable="false" alt="" />}
               <span>{item.name}</span>
-              {resources && <small className="price" data-short={wood < item.wood}>{item.wood} trä</small>}
             </button>
           )
         })}
@@ -235,10 +232,7 @@ export function Toolbar() {
   )
   const waterTool = useGame(s => s.action.mode === 'water' ? s.action.tool : null)
   const waterBlocked = useGame(s => s.action.mode === 'water' && s.action.preview.blocked.length > 0)
-  const shortage = useGame(s => s.action.mode === 'zora' && !s.action.moving && s.gameMode === 'resources'
-    ? zoraCatalog[s.action.kind].wood - (s.world.forestry?.wood ?? 0) : 0)
-  const problem = useGame((s) => ('problem' in s.action ? s.action.problem : '')) ||
-    (shortage > 0 ? 'Du behöver ' + shortage + ' trä till' : '')
+  const problem = useGame(s => 'problem' in s.action ? s.action.problem : '')
   const placementBlocked = useGame(s => 'blocked' in s.action && !!s.action.blocked)
   const ready = useGame((s) =>
     s.action.mode === 'water' ? s.action.preview.allowed.length > 0 :

@@ -108,13 +108,11 @@ Once the bridge is complete, choose **Besök staden**. The building tray switche
 
 Drag a finished building to move it, or select it to rotate or demolish it. Moves are free. The available water determines how many platforms fit. Older saves keep their existing buildings. Pan back to the village for the regular building menu.
 
-In resource mode, **Zora-bostad** costs 5 wood and adds one resident. **Fiskodling** costs 10, **Kristalltorn** 15 and **Helig källa** 20. In free mode all four are free. The platforms stay built if you remove the connecting road.
+All four lake buildings are free in both game modes. **Zora-bostad** adds a resident who walks along the bridges and visits the buildings. Fish jump in **Fiskodling** pools and the gem atop each **Kristalltorn** sparkles. **Helig källa** adds a flower fountain. The platforms stay built if you remove the connecting road.
 
-Every **Fiskodling** produces one fish every 10 seconds and every **Kristalltorn** produces one crystal every 30 seconds, even without houses. Both modes use the same timing. Houses add residents who walk along the bridges and visit the buildings. Production continues while you play elsewhere on the map.
+The village wood counter returns when you leave Zora Domain. Loading an older game keeps the buildings, village wood and undo history. The next save omits old fish and crystal inventories and production timers.
 
-In Zora Domain, the three icons in the upper left show wood, fish and crystals. Fish jump from the pools and towers sparkle when a crystal is ready. Each reward flies to its counter with a soft chime. With reduced motion enabled, the counters update without the flight. Fish and crystals stay in Zora Domain until trade is introduced.
-
-[View production](docs/zora-work.png) · [View the broken bridge](docs/zora-crossing.png) · [View Zora Domain](docs/zora-domain.png) · [View the building menu](docs/zora-build.png) · [Development plan in Swedish](docs/zora-plan.md)
+[View the lake in resource mode](docs/zora-work.png) · [View the broken bridge](docs/zora-crossing.png) · [View Zora Domain](docs/zora-domain.png) · [View the building menu](docs/zora-build.png) · [Development plan in Swedish](docs/zora-plan.md)
 
 ## Ganondorf and the Gerudo desert
 

@@ -10,6 +10,7 @@ import { setWater, waterDistance } from './world/field.ts'
 import { previewWater, type WaterMode, type WaterPreview } from './build/water.ts'
 import {
   align,
+  canEnchant,
   features,
   freePlot,
   roadFeedback,
@@ -183,6 +184,7 @@ type State = {
   repair: (id?: string) => void
   recordDamage: (hits: Map<string, number>) => void
   setBoats: (count: number) => void
+  enchant: () => void
   setRoadWidth: (width: RoadWidth) => void
   undo: () => void
   resetWorld: () => void
@@ -603,6 +605,16 @@ export const useGame = create<State>((set, get) => {
       const preview = action.mode === 'build' && action.preview
       set({ world: next, history: history.map(apply),
         ...(preview && { action: { ...action, problem: placementProblem(next, gameMode, preview) } }) })
+    },
+    enchant: () => {
+      const { selection, world, gameMode } = get()
+      const b = world.buildings.find(o => o.id === selection?.id)
+      if (!b || !canEnchant(world, b) || (gameMode === 'resources' && world.damage?.[b.id] === 1)) return
+      const next = { ...b, enchanted: true }
+      const buildings = world.buildings.map(o =>
+        o === b ? next : sameWallStroke(o, b) ? { ...o, enchanted: true } : o)
+      commit({ buildings })
+      set({ selection: next })
     },
     setBoats: (count) => {
       const { world, selection: b } = get()

@@ -157,12 +157,40 @@ export function RaidOverlay({ raids }: { raids: Raids }) {
         if (t > 1) continue
         const a = project(e.from.x, e.from.y + 1, e.from.z)
         if (a.behind) continue
-        c.strokeStyle = '#fff4af'
-        c.lineWidth = 3
+        c.save()
+        const magic = e.kind === 'magic'
+        c.strokeStyle = magic ? '#91ffff' : '#fff4af'
+        c.lineWidth = magic ? 5 : 3
+        if (magic) {
+          c.shadowBlur = 10
+          c.shadowColor = '#8348ff'
+        }
         c.beginPath()
         for (const k of [Math.max(0, t - 0.17), t])
           c.lineTo(a.x + (p.x - a.x) * k, a.y + (p.y - a.y) * k - 60 * k * (1 - k))
         c.stroke()
+        c.restore()
+        continue
+      }
+      if (e.kind === 'heal' || e.kind === 'shield') {
+        const t = e.age / 0.85
+        c.save()
+        c.globalAlpha = 1 - t
+        c.translate(p.x, p.y - t * 26)
+        if (e.kind === 'heal') {
+          c.fillStyle = '#64ffb2'
+          c.shadowColor = '#087050'
+          c.shadowBlur = 4
+          c.fillRect(-3, -10, 6, 20)
+          c.fillRect(-10, -3, 20, 6)
+        } else {
+          c.strokeStyle = '#b2ffff'
+          c.lineWidth = 4
+          c.beginPath()
+          c.arc(0, 0, 14 + 45 * t, 0, Math.PI * 2)
+          c.stroke()
+        }
+        c.restore()
         continue
       }
       const smoke = e.kind === 'smoke'
@@ -174,7 +202,7 @@ export function RaidOverlay({ raids }: { raids: Raids }) {
         c.save()
         c.translate(p.x, p.y - (smoke ? t * 28 : 0))
         c.rotate(a)
-        c.fillStyle = smoke ? '#fff6dc' : i % 2 ? '#ff943e' : '#fff3a0'
+        c.fillStyle = smoke ? '#fff6dc' : e.kind === 'magic' ? (i % 2 ? '#a981ff' : '#8affff') : i % 2 ? '#ff943e' : '#fff3a0'
         if (smoke) {
           c.beginPath()
           c.arc(16 * t, 0, 6 + t * 6, 0, 2 * Math.PI)

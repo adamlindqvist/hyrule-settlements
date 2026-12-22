@@ -1,7 +1,7 @@
 import { readPlots } from './build/zoraPlots.ts'
 import { repairSeconds } from './life/repairs.ts'
 import type { GameMode } from './life/forestry.ts'
-import { catalog, features, type Structure, MAX_BOATS, roadWidths, type Point, type World } from './build/planning.ts'
+import { catalog, features, spells, type Structure, MAX_BOATS, roadWidths, type Point, type World } from './build/planning.ts'
 import { LIMIT, fortress, eastLimit, waterSize } from './world/field.ts'
 import { restoreZora } from './world/zoraRoad.ts'
 import { clearBuiltCamps } from './world/camps.ts'
@@ -17,6 +17,7 @@ function validPoint(p: Point) {
 function validBuilding(b: Structure) {
   return (
     Object.hasOwn(catalog, b.kind) &&
+    (b.enchanted === undefined || (b.enchanted === true && !!spells[b.kind])) &&
     (b.kind !== 'wall' || (Number.isFinite(b.length) && b.length! > 0 && b.length! <= 3 * LIMIT)) &&
     (b.strokeId === undefined || (b.kind === 'wall' && typeof b.strokeId === 'string' && b.strokeId.length > 0)) &&
     (b.boats === undefined || (Number.isInteger(b.boats) && b.boats >= 1 && b.boats <= MAX_BOATS)) &&

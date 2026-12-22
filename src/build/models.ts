@@ -1,4 +1,5 @@
 import { Color } from 'three'
+import { gem } from './zoraModels.ts'
 import { castle } from './castle.ts'
 import { Batch, tau } from '../world/geometry.ts'
 import { random, height } from '../world/field.ts'
@@ -688,7 +689,7 @@ class Workshop extends Batch {
     this.column(-2.14, 2.55, -1.68, 0.53, 0.22, 0.3, 9, '#ffcc42')
   }
   // Stone courses step with the terrain. The recessed core fills the joints.
-  wall(length = 4.5, rise: (x: number) => number = () => 0) {
+  wall(length = 4.5, rise: (x: number) => number = () => 0, enchanted = false) {
     const n = Math.max(1, Math.round(length / 1.1))
     const step = length / n
     for (let i = 0; i < n; i++) {
@@ -715,6 +716,13 @@ class Workshop extends Batch {
       this.box(x, y + 2.48, 0, step - 0.01, 0.2, 1.08, '#e1cda8')
       this.box(x, y + 2.8, 0, step * 0.58, 0.47, 0.93, ashlar[(i + 1) % 5])
       this.box(x, y + 3.06, 0, step * 0.64, 0.12, 1.01, '#f5dfb9')
+      if (!enchanted) continue
+      this.box(x, y + 2.32, 0, step, 0.22, 1.04, '#54ffff')
+      if (i % 3 !== 0) continue
+      this.box(x, y + 1.39, 0, 0.46, 2.24, 1.06, '#324b9b')
+      this.box(x, y + 1.65, 0, 0.63, 0.63, 1.12, gold, Math.PI / 4)
+      this.box(x, y + 1.65, 0, 0.43, 0.43, 1.16, '#54ffff', Math.PI / 4)
+      gem(this, x, y + 3.06, 0, 0.26, '#a482ff')
     }
   }
   spire(x: number, y: number, r: number, h: number, colors: string[]) {
@@ -966,7 +974,7 @@ export function wallGeometry(item: Structure) {
   b.wall(footprint(item).width, (x) => {
     const p = transform(item, item.rotation, x, 0)
     return height(p.x, p.z) - 0.1
-  })
+  }, item.enchanted)
   return b.geometry()
 }
 

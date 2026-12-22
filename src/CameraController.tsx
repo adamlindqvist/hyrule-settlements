@@ -97,7 +97,7 @@ export function CameraController({ surface }: { surface: LandscapeSurface }) {
           ? selection.scale * (selection.kind === 'Boulder' ? 1.31 : marked ? treeMarker.height : 5.97)
           : selection.kind === 'road'
             ? 0.4
-            : roof[selection.kind]
+            : roof[selection.kind] + (selection.enchanted ? 2 : 0)
       const p = markerPoint.current.set(sx, height(sx, sz) + lift, sz).project(camera)
       marker.style.visibility = p.z > 1 || p.z < 0 ? 'hidden' : 'visible'
       marker.style.transform =

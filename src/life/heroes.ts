@@ -94,12 +94,13 @@ export function heroArm(b: Batch, zelda: boolean) {
   }
 }
 
-export function sword(b: Batch) {
+export function sword(b: Batch, magic = false) {
+  const blade = magic ? '#51ffff' : silver
   b.box(0, 0, 0, 0.066, 0.064, 0.31, leather)
-  b.box(0, 0, 0.134, 0.098, 0.322, 0.063, '#50526a')
-  b.box(0, 0, 0.469, 0.05, 0.126, 0.623, silver)
+  b.box(0, 0, 0.134, 0.098, 0.322, 0.063, magic ? '#ffbe37' : '#50526a')
+  b.box(0, 0, 0.469, 0.05, 0.126, 0.623, blade)
   for (const s of [-1, 1]) {
-    b.tri([s * 0.026, -0.063, 0.777], [s * 0.026, 0.063, 0.777], [0, 0, 0.928], silver)
+    b.tri([s * 0.026, -0.063, 0.777], [s * 0.026, 0.063, 0.777], [0, 0, 0.928], blade)
     b.box(0, s * 0.056, 0.469, 0.052, 0.016, 0.623, '#fffaff')
   }
 }

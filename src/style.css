@@ -714,6 +714,39 @@ button:disabled {
 .management .remove {
   padding: 0 0.4em;
 }
+.management .magic {
+  border: 2px solid #ffe197;
+  background: linear-gradient(#714aba, #402581);
+  border-radius: 40px;
+  padding: 0 14px;
+  white-space: nowrap;
+}
+.management .magic:disabled {
+  color: #b6fff8;
+  background: #193753;
+  border-color: #73e5e3;
+  opacity: 1;
+}
+.management .magic b { font-weight: inherit; }
+@media (max-width: 360px) {
+  .management .magic:disabled svg { display: none; }
+  .management .magic b { white-space: normal; line-height: 1; }
+}
+.management strong:has(.game-icon) {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+@media (max-width: 860px) {
+  .management:has(.magic, strong .game-icon) > :is(.game-icon, span) { display: none; }
+  .management:has(.magic, strong .game-icon) :is(.turn, .remove) {
+    font-size: 0;
+    padding: 0;
+    gap: 0;
+  }
+  .management:has(.magic, strong .game-icon) :is(.turn, .remove) svg { width: 26px; }
+  .management .magic { padding: 0 6px; }
+}
 .reset-world {
   margin: 14px auto 0;
   color: #ffbd97;

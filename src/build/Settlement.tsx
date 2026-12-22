@@ -1,3 +1,4 @@
+import { Enchantment } from './Enchantment'
 import { Line } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
 import { type ReactNode, memo, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
@@ -69,7 +70,10 @@ function Plot({ item, raids, rubble, children }: DamageProps & { item: Structure
   })
   return (
     <>
-      <group ref={structure}>{children}</group>
+      <group ref={structure}>
+        {children}
+        {item.enchanted && item.kind !== 'wall' && <Enchantment item={item} floor={floor} raids={raids} />}
+      </group>
       <mesh
         ref={debris}
         visible={false}
@@ -368,10 +372,10 @@ function Wall({
   invalid?: boolean
 }) {
   // Earlier spans keep the same coordinates while the last endpoint moves.
-  const { x, z, rotation, length } = item
+  const { x, z, rotation, length, enchanted } = item
   const geo = useMemo(
-    () => wallGeometry({ x, z, rotation, length, id: '', kind: 'wall' }),
-    [x, z, rotation, length],
+    () => wallGeometry({ x, z, rotation, length, enchanted, id: '', kind: 'wall' }),
+    [x, z, rotation, length, enchanted],
   )
   useEffect(() => () => geo.dispose(), [geo])
   return (
@@ -426,7 +430,7 @@ function Walls({
         const cut = insert && splitWall(wall, insert)
         return (
           <Plot key={wall.id} item={wall} raids={raids} rubble={rubble}>
-            {cut ? cut.map((piece) => <Wall key={piece.id} item={piece} />) : (
+            {cut ? cut.map((piece) => <Wall key={piece.id} item={{ ...piece, enchanted: wall.enchanted }} />) : (
               <Wall item={wall} selected={selectedWall && sameWallStroke(wall, selectedWall)} />
             )}
           </Plot>

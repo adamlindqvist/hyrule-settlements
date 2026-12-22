@@ -36,7 +36,7 @@ export function platform(radius: number) {
   return b.geometry()
 }
 
-function gem(b: Batch, x: number, y: number, z: number, r: number, color: string) {
+export function gem(b: Batch, x: number, y: number, z: number, r: number, color: string) {
   b.column(x, y, z, 0.06, r, r * 1.35, 6, blue)
   b.column(x, y + r * 1.35, z, r, r * 0.82, r * 1.45, 6, color)
   b.column(x, y + r * 2.8, z, r * 0.82, 0, r * 1.41, 6, ice)

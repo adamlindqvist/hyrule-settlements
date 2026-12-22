@@ -14,11 +14,23 @@ Varje helig källa ger tre Zora-krigare med spjut. I fredstid patrullerar de sta
 
 Utan en sammanhängande väg till byn stannar krigarna i Zora Domain. Efter striden återhämtar de sig hemma inför nästa anfall.
 
+## 4. Uppgradera byn med magi
+
+Bygg ett kristalltorn i Zora Domain. Välj sedan en byggnad i byn och tryck på **Magi**. Uppgraderingen syns direkt på byggnaden och är gratis i båda spellägena. Den följer med när byggnaden flyttas och kan ångras. Om det sista kristalltornet rivs behåller byn sin magi, men nya uppgraderingar kräver ett nytt torn.
+
+| Byggnad | Effekt |
+| --- | --- |
+| Vakttorn | Magiska pilar gör dubbel skada. |
+| Mur | Hela muren som ritades i samma drag tar halv skada. |
+| Brunn | Levande försvarare inom 12 längdenheter får tillbaka 12 % av sin maximala hälsa varannan sekund under strid. |
+| Smedja | Link, riddarna och Zora-krigarna gör 50 % mer skada i närstrid. |
+| Slott | Barriären tar de första 30 skadepoängen under varje anfall. Det motsvarar tre vanliga träffar eller en magisk kula. |
+
+Flera smedjor eller överlappande brunnar ger samma styrka som en. Raserade byggnader behöver byggas upp igen för att magin ska fungera.
+
+[Se de fem uppgraderingarna i byn](zora-magic.png)
+
 ## Nästa etapper
-
-### 4. Uppgradera byn med magi
-
-Ett kristalltorn låser upp gratis uppgraderingar i byn. Låt spelaren välja en byggnad och trycka på en knapp för att uppgradera den. Visa förändringen direkt på modellen. Vakttorn får magiska pilar, murar blir starkare, brunnar läker soldater, smedjor ger magiska vapen och slottet får en skyddsbarriär.
 
 ### 5. Ge vägen liv med karavaner
 

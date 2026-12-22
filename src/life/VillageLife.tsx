@@ -30,6 +30,7 @@ const parts: Part[] = [
   'zeldaArm',
   'linkBoot',
   'sword',
+  'magicSword',
   'skirt',
   'can',
   'drop',
@@ -126,6 +127,7 @@ function createCast(capacity: number) {
     time: number,
     camera: { x: number; y: number; z: number },
     swingTime: number,
+    magicWeapons = false,
   ) {
     if (person.door) {
       const swing =
@@ -223,7 +225,9 @@ function createCast(capacity: number) {
         hand.copy(part(sleeve, upper, 0.25 * s, 0.406, 0, swing, 0, s * 0.105))
         if (carryingBow) part('bow', hand, 0, -0.36, 0.02, -swing, -0.35, 0.13)
         if (s !== 1) continue
-        if (role === 'link') part('sword', hand, 0, -0.35, 0.022, -0.38, 0.23)
+        if (magicWeapons && (role === 'link' || role === 'knight'))
+          part('magicSword', hand, 0, -0.35, 0.022, -swing - 0.65 + strike * 0.86, 0.23)
+        else if (role === 'link') part('sword', hand, 0, -0.35, 0.022, -0.38, 0.23)
         if (role === 'zelda' && work > 0) {
           const tilt = work * (0.77 + beat * 0.16)
           can.copy(part('can', hand, 0, -0.36, 0, tilt - swing - work * lean))
@@ -358,6 +362,7 @@ export function VillageLife({ raids }: { raids: Raids }) {
     raids.sizeRoll = raidRoll
     raids.wins = wins
     raids.tick(world, people, clock.elapsedTime, Math.min(dt, 0.15), resources)
+    const magicWeapons = raids.magicWeapons
     if (raids.hits.size) useGame.getState().recordDamage(raids.hits)
     if (raids.wins !== wins) useGame.setState({ raidWins: raids.wins })
     for (const mesh of cast.meshes) mesh.count = 0
@@ -379,7 +384,7 @@ export function VillageLife({ raids }: { raids: Raids }) {
         : sample(person, clock.elapsedTime)
       const pose = fighter ? battlePose(normal, fighter) : normal
       if (gates.length && pose.activity !== 'inside') visitors.push(pose)
-      cast.draw(person, pose, clock.elapsedTime, camera.position, fighter?.swing ?? 0)
+      cast.draw(person, pose, clock.elapsedTime, camera.position, fighter?.swing ?? 0, magicWeapons)
     }
     for (const job of jobs) {
       if (job.mill === moving || forestTime < job.start || raids.buildingScale(job.mill) < 1) continue

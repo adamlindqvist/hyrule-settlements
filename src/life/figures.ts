@@ -170,6 +170,7 @@ export type Part =
   | 'royalSleeve'
   | 'linkBoot'
   | 'sword'
+  | 'magicSword'
   | 'skirt'
   | 'can'
   | 'drop'
@@ -207,8 +208,9 @@ export function figure(part: Part) {
     case 'royalSleeve':
       royalSleeve(b)
       break
+    case 'magicSword':
     case 'sword':
-      sword(b)
+      sword(b, part === 'magicSword')
       break
     case 'linkArm':
     case 'zeldaArm':

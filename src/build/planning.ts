@@ -28,6 +28,7 @@ export type Structure = Point & {
   length?: number
   strokeId?: string
   boats?: number
+  enchanted?: boolean
 }
 export const roadWidths = [
   { width: 0.6, name: 'Stig' },
@@ -88,6 +89,17 @@ export function nameOf(kind: Item['kind']) {
   return catalog[kind].name
 }
 export const emptyWorld = (): World => ({ seed: WORLD_SEED, buildings: [], roads: [], removed: [] })
+export const spells: Partial<Record<Model, string>> = {
+  tower: 'Magiska pilar',
+  wall: 'Starkare mur',
+  well: 'Läkande vatten',
+  forge: 'Magiska vapen',
+  castle: 'Skyddsbarriär',
+}
+export function canEnchant(w: World, b: Structure) {
+  return !!spells[b.kind] && !b.enchanted && w.zoraBridge &&
+    w.zoraPlots?.some(p => p.kind === 'crystalSpire')
+}
 export const halfPath = 0.57
 export const roadRadius = (width: RoadWidth = 1) => halfPath * width
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z)
@@ -928,6 +940,7 @@ export function installBuilding(w: World, b: Structure) {
     if (!pieces) return [o]
     return pieces.map((piece, i) => ({
       ...piece, id: b.id + '-' + o.id + '-' + i, strokeId: o.strokeId ?? o.id,
+      ...(o.enchanted && { enchanted: true }),
     }))
   })
   if (!w.buildings.some(o => o.id === b.id)) buildings.push(b)

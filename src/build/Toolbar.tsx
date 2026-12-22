@@ -6,7 +6,7 @@ import { reachable, treesOnPlot, withPlans, woodCost } from '../life/forestry'
 import { memo, useMemo, useState } from 'react'
 import { pickBuilding } from '../input'
 import { useGame } from '../store'
-import { features, alreadyBuilt, categories, roadWidths, nameOf, hasBridge, itemName, boatCount, berths, type Tool } from './planning'
+import { features, alreadyBuilt, categories, roadWidths, nameOf, hasBridge, itemName, boatCount, berths, canEnchant, spells, type Tool } from './planning'
 import { useThumbnails } from './thumbnails'
 import axeUrl from './axe.svg'
 
@@ -257,7 +257,8 @@ export function Toolbar() {
   const connection = useMemo(() => draftRoads ? zoraHint(world, draftRoads) : '', [world, draftRoads])
   const resources = useGame(s => s.gameMode === 'resources')
   const preview = useGame(s => s.action.mode === 'build' ? s.action.preview : null)
-  const selected = resources && world.buildings.find(b => b.id === selection?.id)
+  const building = world.buildings.find(b => b.id === selection?.id)
+  const selected = resources && building
   const loss = selected ? world.damage?.[selected.id] ?? 0 : 0
   const job = selected && world.repairs?.[selected.id]
   const cost = selected ? repairCost(world, selected) : 0
@@ -393,6 +394,13 @@ export function Toolbar() {
           )}
           {'rotation' in selection && !plan && <GameIcon name="hand" />}
           {selection.kind === 'road' ? <RoadWidths /> : <span>{itemName(selection)}</span>}
+          {building && loss < 1 && (building.enchanted || canEnchant(world, building)) && (
+            <button className="magic" disabled={building.enchanted} onClick={useGame.getState().enchant}
+              title={spells[building.kind]} aria-label={building.enchanted ? spells[building.kind] : 'Uppgradera med magi – ' + spells[building.kind]}>
+              <GameIcon name="magic" />
+              {building.enchanted ? <b>{spells[building.kind]}</b> : 'Magi'}
+            </button>
+          )}
           {plan && <strong>{!mill && selection.kind !== 'sawmill' ? 'Väntar på sågverk'
             : blocked ? 'Ingen väg till tomten' : 'Röjning · ' + plan.trees.filter(id => !world.removed.includes(id)).length + ' träd'}</strong>}
           {tree !== undefined && (mill || resources) && (
@@ -445,6 +453,7 @@ export function Toolbar() {
         <div className="management jewel" role="group" aria-label="Hantera markerat föremål">
           <GameIcon name="hand" />
           <span>{zoraCatalog[plot.kind].name}</span>
+          {plot.kind === 'crystalSpire' && <strong><GameIcon name="magic" /> Magi i byn</strong>}
           <RotateSelection />
           <button className="remove" onClick={remove}><Icon type="remove" />Riv</button>
           <button aria-label="Avmarkera" onClick={cancel}><Icon type="cancel" /></button>

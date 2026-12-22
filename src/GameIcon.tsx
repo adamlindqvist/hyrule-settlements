@@ -11,6 +11,14 @@ const hammer = <>
   <path fill="#d9eff5" d="M12 9Q22 0 29 8l5 5 3-1 2 4-9 9-4-3 1-3-7-7Z"/>
 </>
 const pictures = {
+  magic: <>
+    <path fill="#734eea" d="M17 3 30 14 26 30 17 38 6 29 4 14Z"/>
+    <path fill="#60ecff" stroke="none" d="M17 4 12 15 17 36 6 28 5 14Z"/>
+    <path fill="#efeaff" stroke="none" d="M17 4 22 15 12 15Z"/>
+    <path fill="#bfacff" stroke="none" d="M12 15H22L17 36Z"/>
+    <path fill={gold} d="M31 1 33 8 40 10 33 12 31 19 29 12 22 10 29 8Z"/>
+    <path fill={cream} stroke="none" d="M34 22 35 26 39 27 35 28 34 32 33 28 29 27 33 26Z"/>
+  </>,
   brush: <>
     <path fill="#1885cb" d="M20 2C17 8 6 17 6 24a14 14 0 0 0 28 0C34 17 23 8 20 2Z"/>
     <path fill="#49d6ed" stroke="none" d="M20 5C16 12 8 18 8 24a11 11 0 0 0 4 8C27 31 30 18 20 5Z"/>

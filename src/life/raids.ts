@@ -45,7 +45,7 @@ export type Raider = Fighter & {
 }
 export const orbDuration = 0.6
 type Effect = Spot & { age: number } & (
-  | { kind: 'hit' | 'smoke' | 'bolt'; from?: Spot }
+  | { kind: 'hit' | 'smoke' | 'bolt' | 'magic' | 'heal' | 'shield'; from?: Spot }
   | { kind: 'orb'; from: Spot; target: Fighter | string }
 )
 const facing = (a: Point, b: Point) => Math.atan2(b.x - a.x, b.z - a.z)
@@ -171,6 +171,10 @@ export class Raids {
   remaining: number
   trolls: Raider[] = []
   readonly zora = new ZoraGuard(p => fighter('zora', p, 0))
+  private healingIn = 0
+  private shields = new Map<string, number>()
+  private forges: string[] = []
+  private magicTowers = new Set<string>()
   defenders = new Map<string, Fighter>()
   damage = new Map<string, number>()
   readonly hits = new Map<string, number>()
@@ -190,6 +194,14 @@ export class Raids {
   private world?: World
   private size = 0
   private rand: () => number
+
+  shield(id: string) {
+    return this.shields.get(id) ?? 30
+  }
+
+  get magicWeapons() {
+    return this.forges.some(id => !this.ruins.has(id))
+  }
 
   // Keep the collapse separate from health so a last-second hit still animates.
   buildingScale(id: string) {
@@ -318,6 +330,7 @@ export class Raids {
     if (this.persistent && this.ruins.size) {
       w = { ...w, buildings: w.buildings.filter(b => !this.ruins.has(b.id)) }
       if (!villageSize(w)) return
+      this.battlefield = w
     }
     // Keep the base roll stable so a lucky roll cannot erase an earned increase.
     this.sizeRoll ??= this.rand()
@@ -414,19 +427,21 @@ export class Raids {
     } else this.remaining = this.peaceDuration = 15
   }
 
-  private hit(f: Fighter, victim: Fighter) {
+  private hit(f: Fighter, victim: Fighter, magic = false) {
     f.heading = facing(f, victim)
     if (f.cooldown > 0) return
     const ranged = f.role === 'archer'
     f.swing = 0.32
     f.cooldown = ranged ? 1.45 : 0.95
     const damage = { archer: 0.25, link: 0.68, knight: 0.34, zora: 0.34, troll: 0.12 }[f.role]
-    victim.hp = Math.max(0, victim.hp - damage / victim.maxHealth)
+    const power = magic ? (ranged ? 2 : 1.5) : 1
+    victim.hp = Math.max(0, victim.hp - damage * power / victim.maxHealth)
     const { x, y, z } = victim
     if (ranged)
-      this.effects.push({ x, y, z, age: 0, kind: 'bolt', from: { x: f.x, y: f.y, z: f.z } })
+      this.effects.push({ x, y, z, age: 0, kind: magic ? 'magic' : 'bolt', from: { x: f.x, y: f.y, z: f.z } })
     const escaped = !victim.hp && victim === this.boss
-    this.effects.push({ x, y, z, age: ranged ? -0.25 : 0, kind: victim.hp || escaped ? 'hit' : 'smoke' })
+    const kind = !victim.hp && !escaped ? 'smoke' : magic ? 'magic' : 'hit'
+    this.effects.push({ x, y, z, age: ranged ? -0.25 : 0, kind })
   }
 
   private castOrb(t: Raider, p: Spot, target: Fighter | string) {
@@ -440,7 +455,16 @@ export class Raids {
 
   private damageBuilding(b: World['buildings'][number], power: number) {
     const fortified = b.kind === 'wall' || b.kind === 'gate' || b.kind === 'tower'
-    const points = Math.round((this.damage.get(b.id) ?? 0) * 100) + power * (fortified ? 4 : 10)
+    let impact = power * (fortified ? 4 : 10)
+    if (b.enchanted && b.kind === 'wall') impact /= 2
+    if (b.enchanted && b.kind === 'castle' && this.shield(b.id)) {
+      const absorbed = Math.min(impact, this.shield(b.id))
+      this.shields.set(b.id, this.shield(b.id) - absorbed)
+      this.effects.push({ x: b.x, y: ground(b) + 8, z: b.z, age: 0, kind: 'shield' })
+      impact -= absorbed
+      if (!impact) return false
+    }
+    const points = Math.round((this.damage.get(b.id) ?? 0) * 100) + impact
     const loss = Math.min(points / 100, 1)
     if (this.persistent) this.hits.set(b.id, loss)
     this.damage.set(b.id, loss)
@@ -474,6 +498,15 @@ export class Raids {
     const changed = switched || ruinsChanged || this.world?.buildings !== w.buildings ||
       this.world.roads !== w.roads || this.world.removed !== w.removed || this.world.seed !== w.seed
     if (changed) {
+      if (this.world?.buildings !== w.buildings) {
+        this.forges = []
+        this.magicTowers.clear()
+        for (const b of w.buildings) {
+          if (!b.enchanted) continue
+          if (b.kind === 'forge') this.forges.push(b.id)
+          if (b.kind === 'tower') this.magicTowers.add(b.id)
+        }
+      }
       this.world = { ...w }
       this.size = villageSize(w)
       for (const id of this.damage.keys())
@@ -482,6 +515,7 @@ export class Raids {
           this.ruins.delete(id)
         }
       if (!this.size) {
+        this.shields.clear()
         if (!resources) {
           this.damage.clear()
           this.ruins.clear()
@@ -556,6 +590,7 @@ export class Raids {
       this.remaining = battleDuration
     }
     const field = this.battlefield ?? w
+    const forge = this.magicWeapons
     const knights: Fighter[] = []
     const active = new Map<string, Fighter>()
     for (const person of people) {
@@ -580,7 +615,7 @@ export class Raids {
       f.retry -= dt
       const enemy = nearest(this.trolls, f, role === 'archer' ? 15 : role === 'link' ? 45 : 30)
       if (role === 'archer') {
-        if (enemy) this.hit(f, enemy)
+        if (enemy) this.hit(f, enemy, this.magicTowers.has(person.owner))
         else {
           f.x = p.x
           f.z = p.z
@@ -590,7 +625,7 @@ export class Raids {
       } else {
         knights.push(f)
         if (!enemy) continue
-        if (distance(f, enemy) <= 1.3) this.hit(f, enemy)
+        if (distance(f, enemy) <= 1.3) this.hit(f, enemy, forge)
         else {
           if (f.retry <= 0) {
             f.path = route(field, f, enemy, false)
@@ -614,7 +649,7 @@ export class Raids {
         ? nearest(this.trolls.filter(t => !engaged.has(t)), f, distance(f, closest) + 6) ?? closest
         : closest
       engaged.add(enemy)
-      if (distance(f, enemy) <= 2.1) this.hit(f, enemy)
+      if (distance(f, enemy) <= 2.1) this.hit(f, enemy, forge)
       else {
         if (f.retry <= 0) {
           f.path = route(field, f, enemy, false, 1.8)
@@ -625,6 +660,16 @@ export class Raids {
       }
     }
     this.defenders = active
+    this.healingIn -= dt
+    if (this.healingIn <= 0) {
+      this.healingIn = 2
+      const wells = field.buildings.filter(b => b.enchanted && b.kind === 'well')
+      for (const f of active.values()) {
+        if (!f.hp || f.hp >= 1 || !wells.some(b => distance(b, f) <= 12)) continue
+        f.hp = Math.min(1, f.hp + 0.12)
+        this.effects.push({ x: f.x, y: f.y + 1, z: f.z, age: 0, kind: 'heal' })
+      }
+    }
     let collapsed = false
     for (const e of this.effects) {
       if (e.kind !== 'orb') continue
@@ -702,6 +747,8 @@ export class Raids {
       if (boss) this.runHome(this.battlefield ?? w, boss)
       this.effects = this.effects.filter((e) => e.kind !== 'orb')
       this.phase = 'repair'
+      this.shields.clear()
+      this.healingIn = 0
       this.trolls = this.trolls.filter((t) => t.hp > 0 && t !== boss)
       const longest = resources ? 0 : repairSeconds(Math.max(0, ...this.damage.values()))
       const retreat = this.trolls.length || this.returningBoss || !longest ? retreatDuration : 0

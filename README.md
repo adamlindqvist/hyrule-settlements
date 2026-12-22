@@ -110,9 +110,11 @@ Drag a finished building to move it, or select it to rotate or demolish it. Move
 
 All four lake buildings are free in both game modes. **Zora-bostad** adds a resident who walks along the bridges and visits the buildings. Fish jump in **Fiskodling** pools and the gem atop each **Kristalltorn** sparkles. **Helig källa** adds a flower fountain. The platforms stay built if you remove the connecting road.
 
+Each **Helig källa** brings three spear warriors who patrol the ring bridge. When a raid starts, the spring lights up and the warriors follow the connecting road to defend the village. Without a continuous road they stay in Zora Domain. After the battle they return home and recover for the next raid.
+
 The village wood counter returns when you leave Zora Domain. Loading an older game keeps the buildings, village wood and undo history. The next save omits old fish and crystal inventories and production timers.
 
-[View the lake in resource mode](docs/zora-work.png) · [View the broken bridge](docs/zora-crossing.png) · [View Zora Domain](docs/zora-domain.png) · [View the building menu](docs/zora-build.png) · [Development plan in Swedish](docs/zora-plan.md)
+[View the warriors crossing the bridge](docs/zora-guard.png) · [View the lake in resource mode](docs/zora-work.png) · [View the broken bridge](docs/zora-crossing.png) · [View Zora Domain](docs/zora-domain.png) · [View the building menu](docs/zora-build.png) · [Development plan in Swedish](docs/zora-plan.md)
 
 ## Ganondorf and the Gerudo desert
 

@@ -59,6 +59,28 @@ function CrystalGlint({ phase }: { phase: number }) {
   )
 }
 
+function SpringSignal({ reduced }: { reduced: boolean }) {
+  const pulse = useRef<Group>(null!)
+  useFrame(({ clock }) => {
+    const t = reduced ? 0.5 : clock.elapsedTime
+    pulse.current.children.forEach((ring, i) => {
+      const phase = (t * 0.8 + i / 3) % 1
+      ring.position.y = 0.2 + phase * 5.7
+      ring.scale.setScalar((3.45 - phase * 2.8) * (1 + 0.05 * Math.sin(phase * tau)))
+    })
+  })
+  return (
+    <group ref={pulse}>
+      {[0, 1, 2].map(i => (
+        <mesh key={i} rotation-x={-Math.PI / 2}>
+          <ringGeometry args={[0.94, 1, 40]} />
+          <meshBasicMaterial color="#83ffff" side={DoubleSide} />
+        </mesh>
+      ))}
+    </group>
+  )
+}
+
 function LakeBuilding({ plot, preview, selected, blocked }: {
   plot: ZoraPlot; preview?: boolean; selected?: boolean; blocked?: boolean
 }) {
@@ -71,6 +93,8 @@ function LakeBuilding({ plot, preview, selected, blocked }: {
   useEffect(() => () => building.dispose(), [building])
   useEffect(() => () => fish?.dispose(), [fish])
   const data = preview ? {} : { zoraSite: plot.id }
+  const alarm = useGame(s => s.raidStatus?.phase === 'warning')
+  const calling = !preview && plot.kind === 'spring' && alarm
   const tint = preview ? blocked ? '#9a1209' : '#085536' : '#000000'
   return (
     <group position={[x, deckHeight, z]} rotation-y={facing}>
@@ -86,8 +110,9 @@ function LakeBuilding({ plot, preview, selected, blocked }: {
       <group rotation-y={plot.rotation}>
         <mesh name={preview ? 'placement' : undefined} geometry={building} userData={data}
           receiveShadow castShadow={!preview}>
-          <meshLambertMaterial vertexColors side={DoubleSide} emissive={tint} />
+          <meshLambertMaterial vertexColors side={DoubleSide} emissive={calling ? '#089fff' : tint} />
         </mesh>
+        {calling && <SpringSignal reduced={reduced} />}
         {fish && <Fish geometry={fish} reduced={reduced} />}
         {plot.kind === 'crystalSpire' && !preview && !reduced &&
           <CrystalGlint phase={facing} />}

@@ -1,3 +1,4 @@
+import { ZoraGuard } from './zoraGuard.ts'
 import { fullRepairSeconds, repairSeconds } from './repairs.ts'
 import { deckAt, route } from './walking.ts'
 import {
@@ -21,7 +22,7 @@ const battleDuration = 3 * 60
 type Spot = Point & { y: number }
 type Pose = ReturnType<typeof sample>
 export type Fighter = Spot & {
-  role: 'link' | 'knight' | 'archer' | 'troll'
+  role: 'link' | 'knight' | 'archer' | 'troll' | 'zora'
   hp: number
   maxHealth: number
   heading: number
@@ -169,6 +170,7 @@ export class Raids {
   phase: 'quiet' | 'warning' | 'battle' | 'repair' = 'quiet'
   remaining: number
   trolls: Raider[] = []
+  readonly zora = new ZoraGuard(p => fighter('zora', p, 0))
   defenders = new Map<string, Fighter>()
   damage = new Map<string, number>()
   readonly hits = new Map<string, number>()
@@ -418,7 +420,7 @@ export class Raids {
     const ranged = f.role === 'archer'
     f.swing = 0.32
     f.cooldown = ranged ? 1.45 : 0.95
-    const damage = { archer: 0.25, link: 0.68, knight: 0.34, troll: 0.12 }[f.role]
+    const damage = { archer: 0.25, link: 0.68, knight: 0.34, zora: 0.34, troll: 0.12 }[f.role]
     victim.hp = Math.max(0, victim.hp - damage / victim.maxHealth)
     const { x, y, z } = victim
     if (ranged)
@@ -493,12 +495,14 @@ export class Raids {
         this.effects = []
         this.trolls = []
         this.defenders.clear()
+        this.zora.update(w, false, dt)
         return
       }
       if (this.phase === 'repair' && this.trolls.length) this.retreat(w)
       else if (this.trolls.length) this.retarget(w)
       else this.battlefield = undefined
     }
+    this.zora.update(w, this.phase === 'warning' || this.phase === 'battle', dt)
     if (!this.size) return
     if (resources && this.phase === 'quiet' && this.ruins.size &&
       !w.buildings.some(b => b.kind !== 'wall' && !this.ruins.has(b.id))) return
@@ -594,6 +598,30 @@ export class Raids {
           }
           stepAlongPath(field, f, dt * (role === 'link' ? 3.6 : 2.85))
         }
+      }
+    }
+    const engaged = new Set<Fighter>()
+    for (const f of this.zora.warriors) {
+      if (f.state !== 'defend' || !f.hp) continue
+      knights.push(f)
+      active.set(f.id, f)
+      f.swing = Math.max(0, f.swing - dt)
+      f.cooldown -= dt
+      f.retry -= dt
+      const closest = nearest(this.trolls, f, Infinity)
+      if (!closest) continue
+      const enemy = engaged.has(closest) && distance(f, closest) > 2.1
+        ? nearest(this.trolls.filter(t => !engaged.has(t)), f, distance(f, closest) + 6) ?? closest
+        : closest
+      engaged.add(enemy)
+      if (distance(f, enemy) <= 2.1) this.hit(f, enemy)
+      else {
+        if (f.retry <= 0) {
+          f.path = route(field, f, enemy, false, 1.8)
+          f.retry = f.path.length ? 0.65 : 2
+        }
+        let budget = dt * 4.5
+        while (budget > 0 && f.path.length) budget -= stepAlongPath(field, f, budget)
       }
     }
     this.defenders = active

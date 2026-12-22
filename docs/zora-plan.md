@@ -8,11 +8,13 @@ När bron är återuppbyggd byter byggmenyn innehåll i Zora Domain. Dra ut en b
 
 Alla fyra byggnader är gratis i båda spellägena. Bostäder ger fler invånare som går mellan byggnaderna. Fiskarna hoppar i odlingarna och kristallerna glittrar på tornen. Byn behåller sitt valbara resursläge med trä.
 
-## Nästa etapper
-
-### 3. Försvara alliansen
+## 3. Försvara alliansen
 
 Varje helig källa ger tre Zora-krigare med spjut. I fredstid patrullerar de staden. När Ganondorf anfaller lyser källan upp och krigarna samlas. De springer över bron och följer vägen till byn. Efter striden återvänder de hem.
+
+Utan en sammanhängande väg till byn stannar krigarna i Zora Domain. Efter striden återhämtar de sig hemma inför nästa anfall.
+
+## Nästa etapper
 
 ### 4. Uppgradera byn med magi
 

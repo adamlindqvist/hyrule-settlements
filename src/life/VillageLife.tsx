@@ -276,7 +276,7 @@ function createCast(capacity: number) {
   }
 }
 
-type Visitors = ReturnType<typeof sample>[]
+type Visitors = Parameters<typeof advanceGate>[3]
 
 function GateDoors({
   raids,
@@ -362,6 +362,10 @@ export function VillageLife({ raids }: { raids: Raids }) {
     if (raids.wins !== wins) useGame.setState({ raidWins: raids.wins })
     for (const mesh of cast.meshes) mesh.count = 0
     visitors.length = 0
+    if (gates.length) {
+      for (const f of raids.zora.warriors)
+        if (f.hp && f.state !== 'patrol') visitors.push({ ...f, activity: f.walking ? 'walk' : 'rest' })
+    }
     for (const person of people) {
       if (person.owner === moving) continue
       if (person.role === 'archer' && raids.buildingScale(person.owner) < 1) continue

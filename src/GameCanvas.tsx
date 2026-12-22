@@ -2,6 +2,7 @@ import { useLayoutEffect, useMemo, useRef } from 'react'
 import { Color, DirectionalLight, Fog, HemisphereLight, PCFShadowMap } from 'three'
 import { bloodMoonIntensity } from './world/bloodMoon'
 import { Settlement } from './build/Settlement'
+import { ZoraWarriors } from './life/ZoraWarriors'
 import { VillageLife } from './life/VillageLife'
 import { Raids } from './life/raids'
 import { RaidOverlay } from './life/RaidOverlay'
@@ -151,6 +152,7 @@ export function GameCanvas() {
       <Ganondorf raids={raids} />
       <Settlement raids={raids} />
       <VillageLife raids={raids} />
+      <ZoraWarriors raids={raids} />
       <ForestLife raids={raids} />
       <RaidOverlay raids={raids} />
       <AdaptiveDpr />

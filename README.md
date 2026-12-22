@@ -12,6 +12,12 @@ Use Node.js 24 and npm. Run `npm ci`, then `npm run dev`. For an iPad on the sam
 
 Run `npm test` to check gestures, placement rules, editing, roads and persistence. Run `npm run build` for type checking and the static production build in `dist/`. Use `npm run preview` to serve the build locally.
 
+## Offline play
+
+Open the production game over HTTPS or on localhost and let it finish downloading once. You can then reopen the same URL offline while the browser retains the site data. To test locally, run `npm run build` and `npm run preview`. The development server skips service worker registration.
+
+Each launch or reload checks the server for the latest page. If the server fails or takes over five seconds to respond, the game uses the saved copy. A new build replaces the offline copy only after all files have downloaded and passed their integrity checks. An update never forces a reload during play.
+
 ## Game modes and forestry
 
 Open **Spelkontroller → Spelläge** to switch modes in the same village. New and existing saves start in **Fritt bygge** with instant, free construction. In **Resursläge**, a small house costs 5 wood, a farm 10, a large house 15 and each additional sawmill 20. The other tools, moving and rotating remain free.

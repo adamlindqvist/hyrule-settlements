@@ -9,3 +9,8 @@ createRoot(document.getElementById('root')!).render(
     <Hud />
   </>,
 )
+
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+    .catch(error => console.warn('Offline support unavailable', error))
+}

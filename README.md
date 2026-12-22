@@ -112,7 +112,7 @@ All four lake buildings are free in both game modes. **Zora-bostad** adds a resi
 
 Each **Helig källa** brings three spear warriors who patrol the ring bridge. When a raid starts, the spring lights up and the warriors follow the connecting road to defend the village. Without a continuous road they stay in Zora Domain. After the battle they return home and recover for the next raid.
 
-Build a **Kristalltorn** in the lake, then select a village building and tap **Magi**. [Magic upgrades](docs/zora-magic.png) are free in both modes. Towers shoot stronger arrows, walls resist damage, wells heal nearby defenders, forges empower melee weapons and the castle gains a shield each raid. Removing the last crystal spire leaves existing upgrades intact.
+Build a **Kristalltorn** in the lake, then select a village building and tap **Magi**. Tap the spell name to switch its appearance and effects off or on. [Magic upgrades](docs/zora-magic.png) are free in both modes. Towers shoot stronger arrows, walls resist damage, wells heal nearby defenders, forges empower melee weapons and the castle gains a shield each raid. Removing the last crystal spire leaves existing upgrades intact.
 
 Connect the bridge by road to the entrance of a **Marknadstorg**. Two Zora merchants push carts of fish and crystals to the market and return with logs. These trips are purely visual in both modes and never change village stock.
 

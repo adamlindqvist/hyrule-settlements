@@ -28,7 +28,7 @@ export type Structure = Point & {
   length?: number
   strokeId?: string
   boats?: number
-  enchanted?: boolean
+  enchanted?: boolean // undefined until unlocked, then on or off
 }
 export const roadWidths = [
   { width: 0.6, name: 'Stig' },
@@ -99,8 +99,8 @@ export const spells: Partial<Record<Model, string>> = {
   castle: 'Skyddsbarriär',
 }
 export function canEnchant(w: World, b: Structure) {
-  return !!spells[b.kind] && !b.enchanted && w.zoraBridge &&
-    w.zoraPlots?.some(p => p.kind === 'crystalSpire')
+  return !!spells[b.kind] && (b.enchanted !== undefined ||
+    (w.zoraBridge && w.zoraPlots?.some(p => p.kind === 'crystalSpire')))
 }
 export const halfPath = 0.57
 export const roadRadius = (width: RoadWidth = 1) => halfPath * width
@@ -942,7 +942,7 @@ export function installBuilding(w: World, b: Structure) {
     if (!pieces) return [o]
     return pieces.map((piece, i) => ({
       ...piece, id: b.id + '-' + o.id + '-' + i, strokeId: o.strokeId ?? o.id,
-      ...(o.enchanted && { enchanted: true }),
+      ...(o.enchanted !== undefined && { enchanted: o.enchanted }),
     }))
   })
   if (!w.buildings.some(o => o.id === b.id)) buildings.push(b)

@@ -394,11 +394,11 @@ export function Toolbar() {
           )}
           {'rotation' in selection && !plan && <GameIcon name="hand" />}
           {selection.kind === 'road' ? <RoadWidths /> : <span>{itemName(selection)}</span>}
-          {building && loss < 1 && (building.enchanted || canEnchant(world, building)) && (
-            <button className="magic" disabled={building.enchanted} onClick={useGame.getState().enchant}
-              title={spells[building.kind]} aria-label={building.enchanted ? spells[building.kind] : 'Uppgradera med magi – ' + spells[building.kind]}>
+          {building && loss < 1 && canEnchant(world, building) && (
+            <button className="magic" aria-pressed={building.enchanted} onClick={useGame.getState().enchant}
+              title={spells[building.kind]} aria-label={building.enchanted !== undefined ? spells[building.kind] : 'Uppgradera med magi – ' + spells[building.kind]}>
               <GameIcon name="magic" />
-              {building.enchanted ? <b>{spells[building.kind]}</b> : 'Magi'}
+              {building.enchanted === undefined ? 'Magi' : <><b>{spells[building.kind]}</b><i aria-hidden="true" /></>}
             </button>
           )}
           {plan && <strong>{!mill && selection.kind !== 'sawmill' ? 'Väntar på sågverk'

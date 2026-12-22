@@ -622,9 +622,9 @@ export const useGame = create<State>((set, get) => {
       const { selection, world, gameMode } = get()
       const b = world.buildings.find(o => o.id === selection?.id)
       if (!b || !canEnchant(world, b) || (gameMode === 'resources' && world.damage?.[b.id] === 1)) return
-      const next = { ...b, enchanted: true }
+      const next = { ...b, enchanted: !b.enchanted }
       const buildings = world.buildings.map(o =>
-        o === b ? next : sameWallStroke(o, b) ? { ...o, enchanted: true } : o)
+        o === b ? next : sameWallStroke(o, b) ? { ...o, enchanted: next.enchanted } : o)
       commit({ buildings })
       set({ selection: next })
     },

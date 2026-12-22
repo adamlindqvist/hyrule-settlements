@@ -30,7 +30,6 @@ for (const mode of ['free', 'resources']) {
     assert.equal(game().history.length, 0)
     game().select(tower)
     game().enchant()
-    game().enchant()
     assert.equal(game().history.length, 1)
     assert.equal(game().selection.enchanted, true)
     assert.equal(game().world.forestry.wood, 0)
@@ -47,6 +46,24 @@ for (const mode of ['free', 'resources']) {
   })
 }
 
+for (const kind of ['castle', 'well', 'tower', 'forge', 'wall']) {
+  test(kind + ' can be turned off, saved and turned back on without another spire', () => {
+    const b = { ...enchanted(kind), ...(kind === 'wall' && { length: 10 }) }
+    const world = { ...emptyWorld(), buildings: [b], zoraBridge: true }
+    useGame.setState({ world, selection: b, history: [] })
+    game().enchant()
+    assert.equal(game().selection.enchanted, false)
+    flushSave()
+    const saved = readSave()
+    assert.equal(saved.world.buildings[0].enchanted, false)
+    useGame.setState({ world: saved.world, selection: saved.world.buildings[0] })
+    game().enchant()
+    assert.equal(game().world.buildings[0].enchanted, true)
+    game().undo()
+    assert.equal(game().world.buildings[0].enchanted, false)
+  })
+}
+
 test('one tap reinforces a full stroke, including sections left after cutting a gate', () => {
   const wall = { ...building('wall'), length: 14, strokeId: 'a' }
   const next = { ...wall, id: 'next', x: 14 }
@@ -57,6 +74,10 @@ test('one tap reinforces a full stroke, including sections left after cutting a 
   const { buildings } = installBuilding(game().world, building('gate'))
   assert.equal(buildings.filter(b => b.enchanted).length, 3)
   assert.ok(buildings.every(b => !!b.enchanted === (b.strokeId === 'a')))
+  game().enchant()
+  const cut = installBuilding(game().world, building('gate'))
+  assert.equal(cut.buildings.filter(b => b.enchanted === false).length, 3)
+  game().undo()
   game().undo()
   assert.deepEqual(game().world.buildings, world.buildings)
 })
@@ -80,7 +101,7 @@ function fight(buildings, role, damage) {
   raids.trolls = [enemy]
   Object.assign(enemy, { x: 0, z: -7, path: [], cooldown: 0 })
   tick()
-  return { raids, enemy, tick }
+  return { raids, enemy, tick, world }
 }
 
 test('only enchanted towers fire double-strength magic arrows', () => {
@@ -115,6 +136,20 @@ test('enchanted walls take half damage', () => {
   const house = building('cottage', 10)
   assert.equal(fight([{ ...enchanted('wall'), length: 5 }, house]).raids.damage.get('wall'), 0.02)
   assert.equal(fight([{ ...building('wall'), length: 5 }, house]).raids.damage.get('wall'), 0.04)
+})
+
+test('switching off the castle barrier lets damage through without recharging it', () => {
+  const { raids, world, enemy, tick } = fight([enchanted('castle')])
+  assert.equal(raids.shield('castle'), 20)
+  world.buildings = [{ ...building('castle'), enchanted: false }]
+  enemy.cooldown = 0
+  tick()
+  assert.equal(raids.damage.get('castle'), 0.1)
+  world.buildings = [enchanted('castle')]
+  enemy.cooldown = 0
+  tick()
+  assert.equal(raids.shield('castle'), 10)
+  assert.equal(raids.damage.get('castle'), 0.1)
 })
 
 test('castle shield absorbs three ordinary attacks, then recharges after combat', () => {

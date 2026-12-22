@@ -17,7 +17,7 @@ function validPoint(p: Point) {
 function validBuilding(b: Structure) {
   return (
     Object.hasOwn(catalog, b.kind) &&
-    (b.enchanted === undefined || (b.enchanted === true && !!spells[b.kind])) &&
+    (b.enchanted === undefined || (typeof b.enchanted === 'boolean' && !!spells[b.kind])) &&
     (b.kind !== 'wall' || (Number.isFinite(b.length) && b.length! > 0 && b.length! <= 3 * LIMIT)) &&
     (b.strokeId === undefined || (b.kind === 'wall' && typeof b.strokeId === 'string' && b.strokeId.length > 0)) &&
     (b.boats === undefined || (Number.isInteger(b.boats) && b.boats >= 1 && b.boats <= MAX_BOATS)) &&

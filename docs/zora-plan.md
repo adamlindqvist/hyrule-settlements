@@ -16,7 +16,7 @@ Utan en sammanhängande väg till byn stannar krigarna i Zora Domain. Efter stri
 
 ## 4. Uppgradera byn med magi
 
-Bygg ett kristalltorn i Zora Domain. Välj sedan en byggnad i byn och tryck på **Magi**. Uppgraderingen syns direkt på byggnaden och är gratis i båda spellägena. Den följer med när byggnaden flyttas och kan ångras. Om det sista kristalltornet rivs behåller byn sin magi, men nya uppgraderingar kräver ett nytt torn.
+Bygg ett kristalltorn i Zora Domain. Välj sedan en byggnad i byn och tryck på **Magi**. Tryck på uppgraderingens namn, till exempel **Skyddsbarriär**, för att slå av eller på magin. Valet sparas, följer med när byggnaden flyttas och kan ångras. Det är gratis i båda spellägena. Om det sista kristalltornet rivs kan du fortfarande slå av och på upplåst magi, men nya uppgraderingar kräver ett nytt torn.
 
 | Byggnad | Effekt |
 | --- | --- |

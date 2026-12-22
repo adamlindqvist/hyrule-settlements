@@ -1321,3 +1321,81 @@ svg.action-cancel { color: #ff9986; stroke-width: 3.5; }
     bottom: calc(var(--bottom) + var(--tray-h) + var(--size) + 24px);
   }
 }
+
+.sheet:has(.bridge-guide) {
+  padding: 18px;
+}
+.bridge-guide h2 {
+  margin: 0 32px 14px;
+  font-size: clamp(23px, 6vw, 30px);
+}
+.bridge-map {
+  display: block;
+  width: 100%;
+  margin: auto;
+  border-radius: 14px;
+  outline: 2px solid #ffe6a4;
+}
+.road-hand {
+  transform: translate(267px, 68px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .road-hand {
+    transform: none;
+    offset-path: path('M63 93C127 149 188 68 267 68');
+    offset-rotate: 0deg;
+    animation: drag-road 4s ease-in-out infinite;
+  }
+  .road-trace {
+    stroke-dasharray: 1;
+    animation: draw-road 4s ease-in-out infinite;
+  }
+}
+@keyframes drag-road {
+  0%, 15% { offset-distance: 0%; }
+  75%, 100% { offset-distance: 100%; }
+}
+@keyframes draw-road {
+  0%, 15% { stroke-dashoffset: 1; }
+  75%, 100% { stroke-dashoffset: 0; }
+}
+.bridge-guide p {
+  margin: 12px 0 0;
+  font-size: clamp(18px, 4vw, 22px);
+}
+.bridge-guide .accept {
+  display: inline-grid;
+  place-items: center;
+  vertical-align: middle;
+  width: 36px;
+  height: 36px;
+  margin-left: 4px;
+}
+.bridge-guide .jewel svg {
+  width: 23px;
+}
+.bridge-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 16px;
+}
+.bridge-actions button {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  height: 54px;
+  padding: 0 clamp(10px, 3vw, 24px);
+  font-size: 19px;
+}
+.bridge-actions button:last-child {
+  background: linear-gradient(#ffe69e, #f1bd61);
+  color: #14372f;
+}
+@media (max-height: 480px) {
+  .bridge-map { width: min(100%, 64dvh); }
+  .bridge-guide h2, .bridge-guide p, .bridge-actions { margin-block: 4px; }
+  .bridge-guide h2 { font-size: 23px; }
+  .bridge-guide p { font-size: 18px; }
+  .bridge-actions button { height: 46px; }
+}

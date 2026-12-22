@@ -14,9 +14,9 @@ function landingIndex(road: Road) {
 
 export function zoraHint(world: World, draft: Road[]) {
   if (world.zoraBridge || draft.length <= world.roads.length) return ''
-  if (zoraRoute({ roads: draft, buildings: world.buildings })) return 'Bekräfta för att återuppbygga bron till Zora Domain'
+  if (zoraRoute({ roads: draft, buildings: world.buildings })) return 'Tryck på den gröna bocken för att laga bron!'
   if (draft.slice(world.roads.length).some(road => landingIndex(road) >= 0))
-    return 'Brofästet är nått. Anslut vägen till en entré i byn.'
+    return 'Dra vägen ända fram till en dörr i byn.'
   return ''
 }
 

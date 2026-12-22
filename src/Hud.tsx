@@ -1,4 +1,5 @@
 import { bulkRepairSeconds, repairTotal } from './life/repairs'
+import { ZoraQuest } from './ZoraQuest'
 import { CameraPanel } from './CameraPanel'
 import { Toolbar } from './build/Toolbar'
 import { itemName } from './build/planning'
@@ -196,7 +197,7 @@ function ZoraNotice() {
     return () => clearTimeout(timer)
   }, [restored])
   if (mode === 'road' && !restored)
-    return <div id="zora-marker" className="zora-target">Zora Domain</div>
+    return <div id="zora-marker" className="zora-target">! Zora Domain</div>
   if (mode !== 'explore') return null
   if (restored && (broken || danger)) {
     return (
@@ -244,19 +245,14 @@ function Controls() {
         <button className="close" aria-label="Stäng menyn" onClick={() => show(false)}>
           ×
         </button>
-        <img src={`${import.meta.env.BASE_URL}crest.svg`} alt="" width="58" />
+        {!quest && <img src={`${import.meta.env.BASE_URL}crest.svg`} alt="" width="58" />}
         {quest ? (
-          <>
-            <h2 id="help-title">Bron till Zora Domain</h2>
-            <p>En del av stenbron har rasat i sjön. Bygg en sammanhängande väg från en byggnads entré i byn till det markerade brofästet i öster.</p>
-            <p>Du kan ansluta till befintliga vägar. Bekräfta den sista sträckan så återuppbyggs bron och du får bygga fritt på sjön i Zora Domain.</p>
-            <button className="menu-link jewel" onClick={() => {
-              show(false)
-              visitZoraBridge()
-              useGame.getState().setPaletteOpen(false)
-              useGame.getState().choose('road')
-            }}>Bygg väg</button>
-          </>
+          <ZoraQuest start={() => {
+            show(false)
+            visitZoraBridge()
+            useGame.getState().setPaletteOpen(false)
+            useGame.getState().choose('road')
+          }} />
         ) : page === 'reset' ? (
           <>
             <h2 id="help-title">Återställ världen?</h2>

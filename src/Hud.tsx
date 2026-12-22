@@ -1,3 +1,5 @@
+import { enableRewardSound } from './zoraRewards'
+import { ZoraInventory } from './ZoraInventory'
 import { bulkRepairSeconds, repairTotal } from './life/repairs'
 import { CameraPanel } from './CameraPanel'
 import { Toolbar } from './build/Toolbar'
@@ -148,7 +150,8 @@ function ModePicker() {
   )
 }
 
-function WoodStock() {
+function Stock() {
+  useEffect(enableRewardSound, [])
   const wood = useGame(s => s.world.forestry?.wood ?? 0)
   const resources = useGame(s => s.gameMode === 'resources')
   const mill = useGame(s => s.world.buildings.some(b => b.kind === 'sawmill' && (!resources || s.world.damage?.[b.id] !== 1)) ||
@@ -157,7 +160,9 @@ function WoodStock() {
   const total = useGame(s => s.gameMode === 'resources' && s.world.damage ? repairTotal(s.world) : 0)
   const safe = useGame(s => s.action.mode === 'explore' && s.raidStatus?.phase !== 'battle' && s.raidStatus?.phase !== 'warning')
   const repair = useGame(s => s.repair)
-  if (!resources && !mill && !wood) return null
+  const inZora = useGame(s => s.inZora && s.world.zoraBridge)
+  const showWood = inZora || resources || mill || wood > 0
+  if (!showWood) return null
   return (
     <div className="stock jewel">
       <svg viewBox="0 0 42 36" aria-hidden="true">
@@ -170,10 +175,11 @@ function WoodStock() {
           </g>
         ))}
       </svg>
-      <output aria-label="Trälager">{wood} trä</output>
-      {total > 0 && safe && <button className="repair-all jewel" disabled={wood < total}
+      <output aria-label="Trälager">{wood}{!inZora && ' trä'}</output>
+      {inZora && <ZoraInventory />}
+      {total > 0 && safe && !inZora && <button className="repair-all jewel" disabled={wood < total}
         onClick={() => repair()}>Reparera alla · {total} trä · {duration.toLocaleString("sv-SE")} s</button>}
-      {resources && !mill && <small>Resurser → Sågverk</small>}
+      {resources && !mill && !inZora && <small>Resurser → Sågverk</small>}
     </div>
   )
 }
@@ -324,7 +330,7 @@ export function Hud() {
         </button>
       </div>
       <ZoraNotice />
-      <WoodStock />
+      <Stock />
       <RaidPanel />
       <Toolbar />
       {!editing && (

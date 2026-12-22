@@ -1,3 +1,4 @@
+import type { ZoraStock } from '../life/zoraWork.ts'
 import type { ZoraPlot } from './zoraPlots.ts'
 import type { Forestry } from '../life/forestry.ts'
 import { CatmullRomCurve3, Vector3 } from 'three'
@@ -47,6 +48,7 @@ export type World = {
   clearedCamps?: string[]
   zoraBridge?: boolean
   zoraPlots?: ZoraPlot[]
+  zoraStock?: ZoraStock
   damage?: Record<string, number>
   repairs?: Record<string, { remaining: number; loss: number }>
   forestry?: Forestry

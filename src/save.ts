@@ -1,3 +1,4 @@
+import { loadStock } from './life/zoraWork.ts'
 import { readPlots } from './build/zoraPlots.ts'
 import { repairSeconds } from './life/repairs.ts'
 import type { GameMode } from './life/forestry.ts'
@@ -45,7 +46,9 @@ function validWorld(w: World) {
     const plots = readPlots(w.zoraPlots)
     if (!w.zoraBridge || !plots) return false
     w.zoraPlots = plots
-  }
+    w.zoraStock = loadStock(plots, w.zoraStock)
+    if (!w.zoraStock) return false
+  } else if (w.zoraStock !== undefined) return false
   return (
     Number.isInteger(w.seed) &&
     (w.zoraBridge === undefined || typeof w.zoraBridge === 'boolean') &&

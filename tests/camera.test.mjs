@@ -367,6 +367,50 @@ test('drag from a thumbnail previews while held and builds on release', () => {
   assert.equal(game().world.buildings.length, 2)
   assert.deepEqual(game().world.buildings[1], { ...well, id: game().world.buildings[1].id })
 })
+test('lake thumbnails use the same drag, drop and cancellation gestures as village buildings', () => {
+  const game = useGame.getState
+  const original = camera.clone()
+  const house = new Mesh(new BoxGeometry(4, 4, 4), new MeshBasicMaterial())
+  useGame.setState({ world: { ...emptyWorld(), zoraBridge: true }, inZora: true })
+  camera.position.set(119, 40, -14)
+  camera.rotation.set(-Math.PI / 2, 0, 0)
+  camera.updateMatrixWorld()
+  try {
+    grabThumbnail('shellHouse')
+    pointer('move', 1, 590, 410)
+    assert.equal(game().action.preview.kind, 'shellHouse')
+    assert.equal(game().world.zoraPlots, undefined)
+    pointer('up', 1, 590, 410)
+    assert.equal(game().world.zoraPlots.length, 1)
+    assert.equal(game().action.mode, 'explore')
+    for (const [event, y] of [['up', 410], ['up', 750], ['cancel', 320]]) {
+      grabThumbnail('fishPool')
+      pointer('move', 1, 590, 410)
+      assert.ok(game().action.problem)
+      pointer(event, 1, 590, y)
+      assert.equal(game().action.mode, 'explore')
+      assert.equal(game().history.length, 1)
+    }
+    const built = game().world.zoraPlots[0]
+    house.userData.zoraSite = built.id
+    house.position.set(built.x, 7.5, built.z)
+    house.updateMatrixWorld()
+    scene.add(house)
+    pointer('down', 1, 590, 410)
+    pointer('move', 1, 980, 410)
+    assert.equal(game().action.moving, built.id)
+    pointer('up', 1, 980, 410)
+    assert.equal(game().world.zoraPlots.length, 1)
+    assert.equal(game().world.zoraPlots[0].id, built.id)
+    assert.ok(game().world.zoraPlots[0].x > built.x + 5)
+  } finally {
+    scene.remove(house)
+    house.geometry.dispose()
+    house.material.dispose()
+    camera.copy(original)
+    camera.updateMatrixWorld()
+  }
+})
 test('dropping on the palette, in the sky or losing touch cancels the draft', () => {
   const game = useGame.getState
   for (const [event, y] of [

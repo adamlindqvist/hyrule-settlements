@@ -1,3 +1,5 @@
+import { ZoraPlatforms } from '../build/ZoraPlatforms'
+import { target } from '../save'
 import { ZoraLife } from '../life/ZoraLife'
 import { useEffect, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
@@ -35,12 +37,19 @@ export function ZoraDomain({ model }: { model: Domain }) {
       })
       if (!ready && elapsed.current > 2.8) setReady(true)
     }
+    const game = useGame.getState()
+    const nearby = restored && ready && Math.hypot(target.x - zora.x, target.z - zora.z) < zora.radius
+    if (nearby !== game.inZora) {
+      if (!nearby && (game.action.mode === 'zora' || (game.action.mode === 'explore' && game.action.zora))) game.cancel()
+      useGame.setState({ inZora: nearby, ...(nearby && { paletteOpen: false }) })
+    }
     const t = time.current.value = clock.elapsedTime
     ripples.current.position.set(0.24 * Math.sin(t * 0.8), 0, 0.25 * Math.sin(t * 0.53))
   })
   return (
     <group position={[zora.x, 0, zora.z]} rotation-y={-Math.PI / 2}>
       <ZoraLife connected={restored && ready} />
+      {restored && ready && <ZoraPlatforms />}
       {restored ? (
         <group ref={blocks}>
           {Array.from({ length: stones }, (_, i) => {

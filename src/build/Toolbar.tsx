@@ -1,3 +1,4 @@
+import { zoraCatalog, zoraKinds } from './zoraPlots'
 import { repairCost, repairSeconds } from '../life/repairs'
 import { zoraHint } from '../world/zoraRoad'
 import { GameIcon } from '../GameIcon'
@@ -45,7 +46,7 @@ const Palette = memo(function Palette({ tool }: { tool?: Tool | 'water' }) {
   const [category, setCategory] = useState(categories[0])
   const open = useGame((s) => s.paletteOpen)
   const setOpen = useGame((s) => s.setPaletteOpen)
-  const dragging = useGame((s) => s.action.mode === 'build' && s.action.dragging)
+  const dragging = useGame((s) => (s.action.mode === 'build' || s.action.mode === 'zora') && s.action.dragging)
   const choose = useGame((s) => s.choose)
   const cancel = useGame((s) => s.cancel)
   const world = useGame((s) => s.world)
@@ -126,6 +127,31 @@ const Palette = memo(function Palette({ tool }: { tool?: Tool | 'water' }) {
     </section>
   )
 })
+function LakePalette() {
+  const lake = useGame(s => s.action.mode === 'zora' ? s.action : undefined)
+  const images = useThumbnails(s => s.images)
+  const resources = useGame(s => s.gameMode === 'resources')
+  const wood = useGame(s => s.world.forestry?.wood ?? 0)
+  return (
+    <section className="palette" aria-label="Bygg i Zora Domain" data-open="true"
+      data-editing="true" inert={lake?.dragging}>
+      <div className="tray options">
+        {zoraKinds.map(kind => {
+          const item = zoraCatalog[kind]
+          return (
+            <button key={kind} aria-label={item.name} aria-pressed={kind === lake?.kind}
+              data-building={kind} onClick={event => { if (!event.detail) pickBuilding(kind) }}>
+              {images[kind] && <img src={images[kind]} draggable="false" alt="" />}
+              <span>{item.name}</span>
+              {resources && <small className="price" data-short={wood < item.wood}>{item.wood} trä</small>}
+            </button>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
+
 const waterTools = { brush: 'Skapa vatten', erase: 'Återställ mark' } as const
 
 function WaterControls() {
@@ -194,6 +220,13 @@ function RotateSelection() {
 }
 
 export function Toolbar() {
+  const zora = useGame(s => s.world.zoraBridge && (s.action.mode === 'zora' ||
+    (s.action.mode === 'explore' && s.inZora && !s.selection)))
+  const plot = useGame(s => {
+    const id = s.action.mode === 'explore' && s.action.zora
+    return id ? s.world.zoraPlots?.find(p => p.id === id) : undefined
+  })
+  const lake = useGame(s => s.action.mode === 'zora' ? s.action : undefined)
   const selection = useGame((s) => s.selection)
   const mode = useGame((s) => s.action.mode)
   const tool = useGame((s) =>
@@ -202,12 +235,15 @@ export function Toolbar() {
   )
   const waterTool = useGame(s => s.action.mode === 'water' ? s.action.tool : null)
   const waterBlocked = useGame(s => s.action.mode === 'water' && s.action.preview.blocked.length > 0)
-  const problem = useGame((s) => ('problem' in s.action ? s.action.problem : ''))
+  const shortage = useGame(s => s.action.mode === 'zora' && !s.action.moving && s.gameMode === 'resources'
+    ? zoraCatalog[s.action.kind].wood - (s.world.forestry?.wood ?? 0) : 0)
+  const problem = useGame((s) => ('problem' in s.action ? s.action.problem : '')) ||
+    (shortage > 0 ? 'Du behöver ' + shortage + ' trä till' : '')
   const placementBlocked = useGame(s => 'blocked' in s.action && !!s.action.blocked)
   const ready = useGame((s) =>
     s.action.mode === 'water' ? s.action.preview.allowed.length > 0 :
     'parts' in s.action ? s.action.parts.some(part => part.valid) :
-      s.action.mode === 'build' && !!s.action.preview,
+      (s.action.mode === 'build' || s.action.mode === 'zora') && !!s.action.preview,
   )
   const partial = ready && placementBlocked
   const canUndoStroke = useGame(({ action }) =>
@@ -217,8 +253,8 @@ export function Toolbar() {
     action.mode === 'road' && action.parts.some(part => part.valid && hasBridge(part.points, action.width)),
   )
   const snap = useGame((s) => s.snap)
-  const dragging = useGame((s) => s.action.mode === 'build' && s.action.dragging)
-  const moving = useGame((s) => s.action.mode === 'build' && !!s.action.moving)
+  const dragging = useGame((s) => (s.action.mode === 'build' || s.action.mode === 'zora') && s.action.dragging)
+  const moving = useGame((s) => (s.action.mode === 'build' || s.action.mode === 'zora') && !!s.action.moving)
   const canUndo = useGame((s) => s.history.length > 0)
   const failed = useGame((s) => s.saveFailed)
   const { rotate, cancel, confirm, undo, toggleSnap, remove, setBoats, prioritize } = useGame.getState()
@@ -269,7 +305,7 @@ export function Toolbar() {
             ? 'Dra en ny del eller bekräfta bron'
             : 'Dra en ny del eller bekräfta vägen'
         : !ready
-          ? 'Dra ut på marken'
+          ? lake ? 'Dra ut på sjön' : 'Dra ut på marken'
           : dragging
             ? moving ? 'Släpp för att flytta' : 'Släpp för att bygga'
             : 'Dra byggnaden eller tryck på ✓')
@@ -295,16 +331,16 @@ export function Toolbar() {
         <Icon type="snap" />
         Fäst {snap ? 'på' : 'av'}
       </button>
-      {tool && (
+      {(tool || lake) && (
         <div className={problem && !partial ? 'hint jewel bad' : 'hint jewel'} role="status">
-          {partial ? <Icon type="check" /> : placementBlocked ? <Icon type="cancel" /> : <GameIcon name={moving || mode !== 'build' || !ready ? 'hand' : 'build'} />}
+          {partial ? <Icon type="check" /> : placementBlocked ? <Icon type="cancel" /> : <GameIcon name={moving || (mode !== 'build' && !lake) || !ready ? 'hand' : 'build'} />}
           {hint}
         </div>
       )}
-      {tool && !dragging && (
+      {(tool || lake) && !dragging && (
         <>
           <div className="edit left">
-            {mode === 'build' ? (
+            {mode === 'build' || lake ? (
               <button
                 className="jewel"
                 aria-label="Rotera 90°"
@@ -411,7 +447,15 @@ export function Toolbar() {
             <Icon type="cancel" />
           </button>
         </div>
-      ) : (
+      ) : plot ? (
+        <div className="management jewel" role="group" aria-label="Hantera markerat föremål">
+          <GameIcon name="hand" />
+          <span>{zoraCatalog[plot.kind].name}</span>
+          <RotateSelection />
+          <button className="remove" onClick={remove}><Icon type="remove" />Riv</button>
+          <button aria-label="Avmarkera" onClick={cancel}><Icon type="cancel" /></button>
+        </div>
+      ) : zora ? <LakePalette /> : (
         <Palette tool={tool} />
       )}
     </>

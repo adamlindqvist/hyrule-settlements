@@ -1,3 +1,4 @@
+import { readPlots } from './build/zoraPlots.ts'
 import { repairSeconds } from './life/repairs.ts'
 import type { GameMode } from './life/forestry.ts'
 import { catalog, features, type Structure, MAX_BOATS, roadWidths, type Point, type World } from './build/planning.ts'
@@ -40,6 +41,11 @@ function validForestry(w: World) {
       j.path.every(p => Number.isFinite(p.x) && Number.isFinite(p.z) && Number.isFinite(p.y)))
 }
 function validWorld(w: World) {
+  if (w.zoraPlots !== undefined) {
+    const plots = readPlots(w.zoraPlots)
+    if (!w.zoraBridge || !plots) return false
+    w.zoraPlots = plots
+  }
   return (
     Number.isInteger(w.seed) &&
     (w.zoraBridge === undefined || typeof w.zoraBridge === 'boolean') &&

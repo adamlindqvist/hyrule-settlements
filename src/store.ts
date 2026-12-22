@@ -1,3 +1,4 @@
+import { isZoraKind, lakePosition, lakeProblem, type ZoraPlot, zoraCatalog, type ZoraKind } from './build/zoraPlots.ts'
 import {
   advanceForestry, newForest, reconcileForest, treesOnPlot, withPlans, woodCost, type GameMode,
 } from './life/forestry.ts'
@@ -69,7 +70,9 @@ function waterStroke(world: World, action: WaterDrawing, points: Point[]): Water
 }
 
 type Interaction =
-  | { mode: 'explore' }
+  | { mode: 'explore'; zora?: string }
+  | { mode: 'zora'; kind: ZoraKind; moving?: string; dragging?: boolean; angle: number
+      raw: Point | null; preview: ZoraPlot | null; problem: string; snapped: boolean }
   | WaterDrawing
   | { mode: 'resize'; width: RoadWidth; problem: string; blocked?: Section }
   | {
@@ -148,6 +151,9 @@ type State = {
   prioritize: () => void
   history: World[]
   selection: Item | null
+  inZora: boolean
+  selectPlot: (id: string) => void
+  movePlot: (plot: ZoraPlot) => void
   paletteOpen: boolean
   setPaletteOpen: (open: boolean) => void
   action: Interaction
@@ -160,7 +166,7 @@ type State = {
   saveFailed: boolean
   select: (item: Item | null) => void
   showHelp: (help: boolean | 'zora') => void
-  choose: (tool: Tool) => void
+  choose: (tool: Tool | ZoraKind) => void
   startWater: (tool?: WaterMode, radius?: number) => void
   waterDown: (p: Point) => void
   waterMove: (p: Point) => void
@@ -249,6 +255,13 @@ export const useGame = create<State>((set, get) => {
   }
   function position(p: Point, drag = false) {
     const { world, action, snap } = get()
+    if (action.mode === 'zora') {
+      const point = snap ? lakePosition(world.zoraPlots, p, action.moving) : p
+      const preview = { x: point.x, z: point.z, kind: action.kind, id: action.moving ?? '', rotation: action.angle }
+      set({ action: { ...action, raw: p, preview, snapped: point !== p,
+        problem: lakeProblem(world.zoraPlots, preview, action.moving) } })
+      return
+    }
     if (action.mode === 'build') {
       const raw = { x: p.x, z: p.z }
       const original = { ...raw, kind: action.kind, id: action.moving ?? '', rotation: action.angle }
@@ -305,6 +318,16 @@ export const useGame = create<State>((set, get) => {
     },
     history: initial?.history ?? [],
     selection: null,
+    inZora: false,
+    selectPlot: id => {
+      if (get().world.zoraPlots?.some(p => p.id === id))
+        set({ action: { mode: 'explore', zora: id }, selection: null, paletteOpen: false })
+    },
+    movePlot: plot => {
+      if (!get().world.zoraPlots?.includes(plot)) return
+      set({ selection: null, action: { mode: 'zora', moving: plot.id, kind: plot.kind,
+        angle: plot.rotation, raw: plot, preview: plot, problem: '', snapped: false } })
+    },
     paletteOpen: false,
     setPaletteOpen: (paletteOpen) => set({ paletteOpen }),
     action: explore,
@@ -323,11 +346,16 @@ export const useGame = create<State>((set, get) => {
         : undefined
       set(({ action }) => ({
         selection: plan?.building ?? selection,
-        action: action.mode === 'resize' ? explore : action,
+        action: action.mode === 'resize' || action.mode === 'explore' ? explore : action,
       }))
     },
     showHelp: (help) => set({ help }),
-    choose: (kind) =>
+    choose: (kind) => {
+      if (isZoraKind(kind)) {
+        if (get().world.zoraBridge) set({ selection: null, action: { mode: 'zora', kind,
+          angle: 0, raw: null, preview: null, problem: '', snapped: false } })
+        return
+      }
       set({
         selection: null,
         action:
@@ -342,7 +370,8 @@ export const useGame = create<State>((set, get) => {
                 problem: '',
                 snapped: false,
               },
-      }),
+      })
+    },
     startWater: (tool, radius) => {
       const { world, action } = get()
       const current = action.mode === 'water' ? action : undefined
@@ -380,6 +409,11 @@ export const useGame = create<State>((set, get) => {
     },
     rotate: (by) => {
       const { world, action, snap } = get()
+      if (action.mode === 'zora') {
+        const angle = action.angle + by
+        set({ action: { ...action, angle, preview: action.preview && { ...action.preview, rotation: angle } } })
+        return
+      }
       if (action.mode !== 'build') return
       const angle = (action.preview?.rotation ?? action.angle) + by
       const rotated = action.preview ? { ...action.preview, rotation: angle } : null
@@ -397,7 +431,7 @@ export const useGame = create<State>((set, get) => {
     toggleSnap: () => {
       const { action, snap } = get()
       set({ snap: !snap })
-      if (action.mode === 'build' && action.raw) position(action.raw)
+      if ((action.mode === 'build' || action.mode === 'zora') && action.raw) position(action.raw)
     },
     setRoadWidth: (width) => {
       const { world, action, selection, snap } = get()
@@ -429,6 +463,17 @@ export const useGame = create<State>((set, get) => {
           if (f.kind !== 'Boulder') floodedTrees.push(f.id)
         }
         commit({ water, removed: [...removed], floodedTrees })
+        return
+      }
+      if (action.mode === 'zora') {
+        const { preview, moving } = action
+        const plots = world.zoraPlots ?? []
+        if (!world.zoraBridge || !preview || lakeProblem(plots, preview, moving)) return
+        const cost = !moving && get().gameMode === 'resources' ? zoraCatalog[preview.kind].wood : 0
+        if (cost > (world.forestry?.wood ?? 0)) return
+        const zoraPlots = moving ? plots.map(b => b.id === moving ? preview : b) : [...plots, { ...preview, id: id() }]
+        const forestry = world.forestry
+        commit({ zoraPlots, ...(cost && forestry ? { forestry: { ...forestry, wood: forestry.wood - cost } } : {}) })
         return
       }
       if (action.mode === 'explore' || (!('parts' in action) && action.problem)) return
@@ -470,6 +515,15 @@ export const useGame = create<State>((set, get) => {
     },
     cancel: () => set({ action: explore, selection: null }),
     turnSelected: () => {
+      const { action } = get()
+      if (action.mode === 'explore' && action.zora) {
+        const plots = get().world.zoraPlots
+        if (plots) {
+          commit({ zoraPlots: plots.map(b => b.id === action.zora ? { ...b, rotation: b.rotation + Math.PI / 2 } : b) })
+          set({ action })
+        }
+        return ''
+      }
       const { selection, world } = get()
       if (!selection || !('rotation' in selection)) return ''
       const rotated = { ...selection, rotation: selection.rotation + Math.PI / 2 }
@@ -498,7 +552,11 @@ export const useGame = create<State>((set, get) => {
       })
     },
     remove: () => {
-      const { world, selection: b } = get()
+      const { world, selection: b, action } = get()
+      if (action.mode === 'explore' && action.zora) {
+        if (world.zoraPlots) commit({ zoraPlots: world.zoraPlots.filter(b => b.id !== action.zora) })
+        return
+      }
       if (!b) return
       if (b.kind === 'road') {
         commit({ roads: world.roads.filter((o) => o.id !== b.id) })
@@ -570,7 +628,7 @@ export const useGame = create<State>((set, get) => {
       else if (history.length) {
         const previous = history.at(-1)!
         forestTime = previous.forestry?.time ?? 0
-        set({ world: restoreZora(previous), history: history.slice(0, -1), selection: null })
+        set({ world: restoreZora(previous), action: explore, history: history.slice(0, -1), selection: null })
       }
     },
     resetWorld: () => {
@@ -578,6 +636,7 @@ export const useGame = create<State>((set, get) => {
       Object.assign(target, home)
       set({
         world: emptyWorld(),
+        inZora: false,
         raidWins: 0,
         raidRoll: Math.random(),
         history: [],

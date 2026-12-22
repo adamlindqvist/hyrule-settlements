@@ -181,6 +181,7 @@ function WoodStock() {
 function ZoraNotice() {
   const restored = useGame(s => !!s.world.zoraBridge)
   const mode = useGame(s => s.action.mode)
+  const inZora = useGame(s => s.inZora)
   const previous = useRef(restored)
   const [celebrate, setCelebrate] = useState(false)
   useEffect(() => {
@@ -197,12 +198,12 @@ function ZoraNotice() {
   if (!restored)
     return <button id="zora-marker" className="zora-quest jewel" aria-label="Bron till Zora Domain"
       onClick={() => useGame.getState().showHelp('zora')}>!</button>
-  if (celebrate) return (
+  if (celebrate && !inZora) return (
     <button className="zora-success jewel" onClick={() => {
-      visitZoraBridge()
+      visitZora(window.innerWidth / window.innerHeight)
       setCelebrate(false)
     }}>
-      <GameIcon name="brush" /> Vägen till Zora Domain är klar! <small>Visa bron</small>
+      <GameIcon name="brush" /> Vägen till Zora Domain är klar! <small>Besök staden</small>
     </button>
   )
   return null
@@ -237,7 +238,7 @@ function Controls() {
           <>
             <h2 id="help-title">Bron till Zora Domain</h2>
             <p>En del av stenbron har rasat i sjön. Bygg en sammanhängande väg från en byggnads entré i byn till det markerade brofästet i öster.</p>
-            <p>Du kan ansluta till befintliga vägar. När du bekräftar den sista sträckan återuppbyggs bron.</p>
+            <p>Du kan ansluta till befintliga vägar. Bekräfta den sista sträckan så återuppbyggs bron och du får bygga fritt på sjön i Zora Domain.</p>
             <button className="menu-link jewel" onClick={() => {
               show(false)
               visitZoraBridge()

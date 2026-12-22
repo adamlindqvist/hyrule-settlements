@@ -13,11 +13,13 @@ import {
   type BufferGeometry,
   type WebGLRenderer,
 } from 'three'
+import { zoraKinds, type ZoraKind } from './zoraPlots'
+import { zoraBuilding } from './zoraModels'
 import { tools, type Tool } from './planning'
 import { Batch } from '../world/geometry'
 import { create } from 'zustand'
 
-type Thumbnails = Partial<Record<Tool | 'water', string>>
+type Thumbnails = Partial<Record<Tool | 'water' | ZoraKind, string>>
 export const useThumbnails = create<{ images: Thumbnails }>(() => ({ images: {} }))
 
 function pond() {
@@ -59,10 +61,12 @@ export function renderCatalog(gl: WebGLRenderer, models: Record<Tool, BufferGeom
   try {
     gl.setClearAlpha(0)
 
-    for (const kind of [...tools, 'water'] as const) {
-      const mesh = new Mesh(kind === 'water' ? pond() : models[kind].clone(), mat)
+    for (const kind of [...tools, 'water', ...zoraKinds] as const) {
+      const geometry = kind === 'water' ? pond() : Object.hasOwn(models, kind)
+        ? models[kind as Tool].clone() : zoraBuilding(kind as ZoraKind)
+      const mesh = new Mesh(geometry, mat)
       scene.add(mesh)
-      camera.position.set(-12, kind === 'road' || kind === 'water' ? 27 : kind === 'farm' ? 16 : 10, 21)
+      camera.position.set(-12, kind === 'road' || kind === 'water' ? 27 : kind === 'farm' || kind === 'fishPool' ? 16 : 10, 21)
       camera.lookAt(0, 0, 0)
       camera.updateMatrixWorld()
       const box = new Box3()

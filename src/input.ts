@@ -1,3 +1,4 @@
+import { deckHeight, isZoraKind, lakeStart, type ZoraKind } from './build/zoraPlots.ts'
 import { PerspectiveCamera, Raycaster, Scene, Vector2, Vector3 } from 'three'
 import { clamp, LIMIT, height, fortress, lookout, eastLimit, zora } from './world/field.ts'
 import { useGame } from './store.ts'
@@ -22,9 +23,10 @@ export function visitFortress(aspect = 1) {
 }
 export function visitZora(aspect = 1) {
   const turn = -Math.PI / 2 - target.heading
+  const open = useGame.getState().world.zoraBridge
   Object.assign(target, {
-    x: zora.x - 23, z: zora.z, distance: clamp(54 / aspect, 67, limits.distance[1]),
-    pitch: Math.PI * 0.215, fov: clamp(56 / aspect, 53, 65),
+    x: zora.x - (open ? 18 : 23), z: zora.z, distance: clamp(54 / aspect, open ? 65 : 67, limits.distance[1]),
+    pitch: Math.PI * (open ? 0.222 : 0.215), fov: clamp(56 / aspect, 53, 65),
     heading: target.heading + Math.atan2(Math.sin(turn), Math.cos(turn)),
   })
   useGame.getState().select(null)
@@ -51,11 +53,11 @@ export function orbit(horizontal: number, vertical: number) {
   target.pitch = clamp(target.pitch + vertical, ...limits.pitch)
 }
 // A short tap or keyboard activation picks up the model at the camera focus.
-export function pickBuilding(kind: Model) {
+export function pickBuilding(kind: Model | ZoraKind) {
   const game = useGame.getState()
-  if (game.action.mode === 'build' && game.action.kind === kind) return game.cancel()
+  if ((game.action.mode === 'build' || game.action.mode === 'zora') && game.action.kind === kind) return game.cancel()
   game.choose(kind)
-  game.position(target)
+  game.position(isZoraKind(kind) ? lakeStart(game.world.zoraPlots, target) : target)
 }
 
 // Ignore tiny changes in the other two axes during a deliberate gesture.
@@ -132,7 +134,7 @@ type Finger = {
   button: number
   drag: boolean
   grip?: Point & { y: number }
-  source?: { kind: Model; tray: HTMLElement }
+  source?: { kind: Model | ZoraKind; tray: HTMLElement }
 }
 const ray = new Raycaster()
 const direction = new Vector3()
@@ -179,7 +181,8 @@ function aim(
 function worldHit(scene: Scene, selected?: Road) {
   const roots: Scene['children'] = []
   scene.traverseVisible((m) => {
-    if (m.userData.features || m.userData.item || m.name === 'terrain' || m.name === 'zora-bridge') roots.push(m)
+    if (m.userData.features || m.userData.item || m.userData.zoraSite !== undefined ||
+      m.name === 'terrain' || m.name === 'zora-bridge') roots.push(m)
   })
   const hits = ray.intersectObjects(roots, false)
   // Axe markers draw above overlapping tree crowns and take the same priority on tap.
@@ -206,7 +209,7 @@ function interact(
 ) {
   aim(e, canvas, camera)
   const state = useGame.getState()
-  if (grip && state.action.mode === 'build') {
+  if (grip && (state.action.mode === 'build' || state.action.mode === 'zora')) {
     // Keep the grabbed screen point anchored to the model, including its roof.
     if (ray.ray.direction.y < -0.01) {
       const point = ray.ray.at((grip.y - ray.ray.origin.y) / ray.ray.direction.y, new Vector3())
@@ -214,6 +217,12 @@ function interact(
       return true
     }
     return
+  }
+  if (state.action.mode === 'zora') {
+    if (ray.ray.direction.y >= -0.01 || ray.ray.origin.y <= deckHeight) return
+    const point = ray.ray.at((deckHeight - ray.ray.origin.y) / ray.ray.direction.y, new Vector3())
+    state.position({ x: point.x, z: point.z })
+    return true
   }
   if (state.action.mode !== 'explore') {
     // March over the same analytic field used for construction. Picking the
@@ -248,6 +257,12 @@ function interact(
   }
   if (state.paletteOpen) state.setPaletteOpen(false)
   const hit = worldHit(scene, state.selection?.kind === 'road' ? state.selection : undefined)
+  const site = hit?.object.userData.zoraSite
+  if (site !== undefined && state.world.zoraBridge) {
+    if (!state.inZora) visitZora(canvas.clientWidth / canvas.clientHeight)
+    state.selectPlot(site)
+    return
+  }
   if (hit?.object.name === 'zora-bridge') {
     state.select(null)
     state.showHelp('zora')
@@ -276,7 +291,7 @@ export function bindInput(
   const prevent = (e: Event) => e.preventDefault()
   function interruptDrop() {
     const game = useGame.getState()
-    if (game.action.mode === 'build' && game.action.dragging) game.cancel()
+    if ((game.action.mode === 'build' || game.action.mode === 'zora') && game.action.dragging) game.cancel()
   }
   const clear = () => {
     interruptStroke()
@@ -294,7 +309,7 @@ export function bindInput(
     if (!pointers.size) multiTouch = false
     const finger: Finger = { x, y, startX: x, startY: y, button: e.button, drag: false, source }
     const { action } = useGame.getState()
-    if (!source && action.mode === 'build' && action.preview && pointers.size === 0 && e.button === 0) {
+    if (!source && (action.mode === 'build' || action.mode === 'zora') && action.preview && pointers.size === 0 && e.button === 0) {
       const model = scene.getObjectByName('placement')
       aim(e, canvas, camera)
       const hit = model && ray.intersectObject(model, false)[0]
@@ -334,28 +349,30 @@ export function bindInput(
     if (pointers.size || e.button !== 0) return
     const button = (e.target as Element)?.closest?.<HTMLButtonElement>('button[data-building]')
     const tray = button?.closest<HTMLElement>('.palette')
-    if (button && !button.disabled && tray) down(e, { kind: button.dataset.building as Model, tray })
+    if (button && !button.disabled && tray) down(e, { kind: button.dataset.building as Model | ZoraKind, tray })
   }
   function beginDrag(p: Finger) {
     const game = useGame.getState()
     if (p.source) game.choose(p.source.kind)
-    else if (game.action.mode === 'explore' && game.world.buildings.length) {
+    else if (game.action.mode === 'explore' && (game.world.buildings.length || game.world.zoraPlots?.length)) {
       // Pick at the original contact, even if the first move is a long swipe.
       aim({ clientX: p.startX, clientY: p.startY }, canvas, camera)
       const hit = worldHit(scene)
-      const item = hit?.object.userData.item
+      const plot = hit && game.world.zoraPlots?.find(b => b.id === hit.object.userData.zoraSite)
+      const item = plot ?? hit?.object.userData.item
       if (!item || !('rotation' in item) || ray.ray.direction.y >= -0.01) return
       if (game.world.forestry?.plans.some(plan => plan.building.id === item.id)) return
       p.grip = { x: item.x - hit.point.x, y: hit.point.y, z: item.z - hit.point.z }
-      game.move(item)
+      if (plot) game.movePlot(plot)
+      else game.move(item)
     }
     const { action } = useGame.getState()
-    if (action.mode === 'build' && (p.source || p.grip))
+    if ((action.mode === 'build' || action.mode === 'zora') && (p.source || p.grip))
       useGame.setState({ action: { ...action, dragging: true } })
   }
   function carry(e: PointerEvent, p: Finger) {
     const { action } = useGame.getState()
-    if (action.mode !== 'build' || !action.dragging) return false
+    if ((action.mode !== 'build' && action.mode !== 'zora') || !action.dragging) return false
     const tray = p.source?.tray ?? canvas.ownerDocument?.querySelector('.palette')
     const rect = tray?.getBoundingClientRect()
     const overTray = rect && e.clientX >= rect.left && e.clientX <= rect.right &&
@@ -455,7 +472,7 @@ export function bindInput(
       pickBuilding(p.source.kind)
     } else if (!p.drag && !p.button && !p.grip && e.type === 'pointerup') {
       const { action } = useGame.getState()
-      if (action.mode === 'explore' || (action.mode === 'build' && !action.preview))
+      if (action.mode === 'explore' || ((action.mode === 'build' || action.mode === 'zora') && !action.preview))
         interact(e, canvas, camera, scene)
     }
     pointers.delete(e.pointerId)
@@ -500,7 +517,7 @@ export function bindInput(
         if (game.paletteOpen) game.setPaletteOpen(false)
       }
       if (e.code === 'KeyR') {
-        if (game.action.mode === 'build') game.rotate(Math.PI / 2)
+        if (game.action.mode === 'build' || game.action.mode === 'zora') game.rotate(Math.PI / 2)
         else reset()
       }
       if (e.code === 'Enter' && !(e.target instanceof HTMLButtonElement)) game.confirm()

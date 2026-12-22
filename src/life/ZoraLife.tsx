@@ -7,7 +7,7 @@ import { sample } from './routines'
 import { Batch, tau } from '../world/geometry'
 import { ringHeight, ringRadius } from '../world/zoraModel'
 
-const walkers = 12, swimmers = 5, count = walkers + swimmers
+const walkers = 12, swimmers = 5
 const blue = '#147bc4', sky = '#44d6f1', pearl = '#effffc', gold = '#ffbf40'
 
 function residents() {
@@ -38,6 +38,8 @@ function residents() {
 }
 
 export function ZoraLife({ connected }: { connected: boolean }) {
+  const homes = useGame(s => s.world.zoraPlots?.filter(b => b.kind === 'shellHouse').length ?? 0)
+  const count = walkers + swimmers + homes, capacity = count + 2
   const roads = useGame(s => s.world.roads)
   const buildings = useGame(s => s.world.buildings)
   const trip = useMemo(() => connected ? zoraTrip({ roads, buildings }) : undefined, [connected, roads, buildings])
@@ -57,9 +59,11 @@ export function ZoraLife({ connected }: { connected: boolean }) {
     arms.current.count = legs.current.count = total * 2
     for (let i = 0; i < total; i++) {
       const visitor = trip && i >= count ? sample(trip, travel.current - (i - count) * 2.1) : undefined
-      const swimming = !visitor && i >= walkers, dir = i % 2 ? 1 : -1
+      const swimming = i >= walkers && i < walkers + swimmers, dir = i % 2 ? 1 : -1
       const r = swimming ? 20.32 + dir * 0.49 : ringRadius + dir * 0.43
-      const a = i * tau / (swimming ? swimmers : walkers) + dir * t * (swimming ? 0.132 : 0.061)
+      // Keep existing walkers and swimmers in place when a house is added.
+      const offset = i < walkers + swimmers ? i : (i - walkers - swimmers) * 1.618 + 0.5
+      const a = offset * tau / (swimming ? swimmers : walkers) + dir * t * (swimming ? 0.132 : 0.061)
       const beat = visitor ? (visitor.activity === 'walk' ? Math.sin(visitor.stride * 3.6) : 0)
         : Math.sin(i * 3.2 + t * (swimming ? 4.4 : 6.4))
       const y = swimming ? -0.24 + 0.074 * beat : ringHeight + 0.615 + 0.04 * Math.abs(beat)
@@ -90,13 +94,13 @@ export function ZoraLife({ connected }: { connected: boolean }) {
   })
   return (
     <>
-      <instancedMesh ref={body} args={[model.body, undefined, count + 2]} frustumCulled={!trip}>
+      <instancedMesh ref={body} args={[model.body, undefined, capacity]} frustumCulled={!trip}>
         <meshLambertMaterial vertexColors side={DoubleSide} />
       </instancedMesh>
-      <instancedMesh ref={arms} args={[model.arm, undefined, (count + 2) * 2]} frustumCulled={!trip}>
+      <instancedMesh ref={arms} args={[model.arm, undefined, capacity * 2]} frustumCulled={!trip}>
         <meshLambertMaterial vertexColors />
       </instancedMesh>
-      <instancedMesh ref={legs} args={[model.leg, undefined, (count + 2) * 2]} frustumCulled={!trip}>
+      <instancedMesh ref={legs} args={[model.leg, undefined, capacity * 2]} frustumCulled={!trip}>
         <meshLambertMaterial vertexColors />
       </instancedMesh>
       <instancedMesh ref={wakes} args={[model.trail, undefined, swimmers]}>

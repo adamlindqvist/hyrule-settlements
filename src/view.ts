@@ -1,3 +1,4 @@
+import { deckHeight, deckRadius, zoraCatalog } from './build/zoraPlots.ts'
 import {
   bridgeSections,
   footprint,
@@ -61,6 +62,13 @@ export function viewPose(view: View, focusY: number, world: World, surface?: Lan
     base = Math.max(base, surface.top(x, z) + 0.9)
     for (const dx of [-0.65, 0.65]) {
       for (const dz of [-0.65, 0.65]) base = Math.max(base, surface.top(x + dx, z + dz) + 0.9)
+    }
+  }
+  if (world.zoraBridge && x > LIMIT) {
+    for (const plot of world.zoraPlots ?? []) {
+      const d = Math.hypot(plot.x - x, plot.z - z)
+      const top = deckHeight + zoraCatalog[plot.kind].height
+      base = Math.max(base, (top + 1) * (1 - smooth(deckRadius, deckRadius + 2.5, d)))
     }
   }
   let y = Math.max(base, focusY + distance * Math.sin(pitch))

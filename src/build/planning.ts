@@ -1,3 +1,4 @@
+import type { ZoraPlot } from './zoraPlots.ts'
 import type { Forestry } from '../life/forestry.ts'
 import { CatmullRomCurve3, Vector3 } from 'three'
 import { bank, channel, clamp, height, landscape, LIMIT, riverBank, terrainRevision, waterPoint, waterSize, WORLD_SEED, zora, type Feature } from '../world/field.ts'
@@ -45,6 +46,7 @@ export type World = {
   removed: number[]
   clearedCamps?: string[]
   zoraBridge?: boolean
+  zoraPlots?: ZoraPlot[]
   damage?: Record<string, number>
   repairs?: Record<string, { remaining: number; loss: number }>
   forestry?: Forestry

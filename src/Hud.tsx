@@ -181,6 +181,8 @@ function WoodStock() {
 
 function ZoraNotice() {
   const restored = useGame(s => !!s.world.zoraBridge)
+  const broken = useGame(s => !!s.world.zoraBridgeBroken)
+  const danger = useGame(s => !!s.raidStatus?.bridgeHits)
   const mode = useGame(s => s.action.mode)
   const inZora = useGame(s => s.inZora)
   const previous = useRef(restored)
@@ -196,6 +198,14 @@ function ZoraNotice() {
   if (mode === 'road' && !restored)
     return <div id="zora-marker" className="zora-target">Zora Domain</div>
   if (mode !== 'explore') return null
+  if (restored && (broken || danger)) {
+    return (
+      <button className="zora-success jewel" onClick={visitZoraBridge}>
+        <GameIcon name="shield" />
+        {broken ? 'Zora-bron är trasig!' : 'Zora-bron anfalls!'}
+      </button>
+    )
+  }
   if (!restored)
     return <button id="zora-marker" className="zora-quest jewel" aria-label="Bron till Zora Domain"
       onClick={() => useGame.getState().showHelp('zora')}>!</button>

@@ -10,7 +10,7 @@ Alla fyra byggnader är gratis i båda spellägena. Bostäder ger fler invånare
 
 ## 3. Försvara alliansen
 
-Varje helig källa ger tre Zora-krigare med spjut. I fredstid patrullerar de staden. När Ganondorf anfaller lyser källan upp och krigarna samlas. De springer över bron och följer vägen till byn. Efter striden återvänder de hem.
+Varje helig källa ger tre Zora-krigare med spjut. I fredstid patrullerar de staden. När Ganondorf anfaller lyser källan upp och krigarna samlas. De springer på led över bron och följer vägen till byn. En längre väg tar längre tid. Efter striden återvänder de hem.
 
 Utan en sammanhängande väg till byn stannar krigarna i Zora Domain. Efter striden återhämtar de sig hemma inför nästa anfall.
 
@@ -32,12 +32,16 @@ Flera smedjor eller överlappande brunnar ger samma styrka som en. Raserade bygg
 
 ## 5. Ge vägen liv med karavaner
 
-När en väg från den återuppbyggda bron når entrén till ett marknadstorg börjar två Zora-handlare gå mellan staden och byn. Den ena skjuter en vagn med fisk och den andra har kristaller. Vid torget vänder de och lastar trä inför hemresan. Handeln är helt visuell i båda spellägena. Den kräver inga produktionsbyggnader och ändrar aldrig trälagret.
+När en väg från den återuppbyggda bron når entrén till ett marknadstorg börjar två Zora-handlare gå mellan staden och byn. Den ena skjuter en vagn med fisk och den andra har kristaller. Vid torget stannar vagnarna och lastas med trä. Handlarna går runt till handtagen i andra änden inför hemresan. Handeln är helt visuell i båda spellägena. Den kräver inga produktionsbyggnader och ändrar aldrig trälagret.
 
 [Vid torget](zora-caravan.png) · [På väg hem med timmer](zora-timber.png)
 
-## Nästa etapper
+## 6. Försvara bron
 
-### 6. Försvara bron
+När Ganondorf själv deltar i ett anfall kallar han ner en magisk kula över bron var sjätte sekund under striden. Stenarna lyser rött där bron har skadats. Tryck på varningen för att se bron. Om Ganondorf besegras innan den tredje träffen klarar sig bron.
 
-Låt Ganondorfs styrkor skada bron. En förstörd bro stoppar karavaner och förstärkningar tills den reparerats. Staden och byggnaderna finns kvar.
+Vid tredje träffen rasar mittpartiet. Besökare, handelskaravaner och nya förstärkningar kan inte ta sig över. Krigare som redan är i byn fortsätter försvara den. Det går fortfarande att bygga i Zora Domain och magin i byn finns kvar.
+
+När anfallet är över byggs bron upp automatiskt, även efter ett nederlag. Reparationen är gratis i båda spellägena. Trafiken kommer sedan igång av sig själv.
+
+[Bron under anfallet](zora-siege.png) · [Karavanen på den lagade bron](zora-repaired.png)

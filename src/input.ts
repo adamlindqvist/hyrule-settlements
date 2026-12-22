@@ -33,8 +33,9 @@ export function visitZora(aspect = 1) {
 }
 export function visitZoraBridge() {
   const turn = -Math.PI / 6 - target.heading
+  const x = useGame.getState().world.zoraBridge ? zora.x - 32 : LIMIT - 2
   Object.assign(target, {
-    x: LIMIT - 2, z: zora.z, distance: 36, pitch: Math.PI / 3, fov: 55,
+    x, z: zora.z, distance: 36, pitch: Math.PI / 3, fov: 55,
     heading: target.heading + Math.atan2(Math.sin(turn), Math.cos(turn)),
   })
   useGame.getState().select(null)
@@ -265,7 +266,7 @@ function interact(
   }
   if (hit?.object.name === 'zora-bridge') {
     state.select(null)
-    state.showHelp('zora')
+    if (!state.world.zoraBridgeBroken) state.showHelp('zora')
     return
   }
   state.select(hit?.object.userData.item ?? hit?.object.userData.features?.[hit.instanceId!] ?? null)

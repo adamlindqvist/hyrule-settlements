@@ -13,11 +13,11 @@ export function caravanModels() {
     wagon.box(0, 0.74, s * 0.74, 1.12, 0.38, 0.1, blue)
     wagon.box(s * 0.57, 0.95, 0, 0.14, 0.08, 1.62, gold)
     wagon.box(0, 0.95, s * 0.74, 1.12, 0.08, 0.12, gold)
-    wagon.box(s * 0.29, 0.83, -0.96, 0.09, 0.1, 0.53, oak)
+    wagon.box(0, 0.84, s * 1.18, 0.79, 0.095, 0.095, gold)
+    for (const x of [-0.29, 0.29]) wagon.box(x, 0.83, s * 0.96, 0.09, 0.1, 0.53, oak)
     for (const z of [-0.59, 0.59])
       wagon.box(s * 0.63, 0.75, z, 0.08, 0.25, 0.25, mint, Math.PI / 4, Math.PI / 2)
   }
-  wagon.box(0, 0.84, -1.18, 0.79, 0.095, 0.095, gold)
   for (let i = 0; i < 16; i++) {
     const a = tau * i / 16
     wheel.box(-0.38 * Math.sin(a), 0.38 * Math.cos(a), 0, 0.16, 0.105, 0.14, '#64351e', a)

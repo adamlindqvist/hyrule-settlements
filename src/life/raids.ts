@@ -11,7 +11,8 @@ import {
   type World,
 } from '../build/planning.ts'
 import { planWave, raiderTypes, villageSize, type RaiderType } from './waves.ts'
-import { bank, channel, height, LIMIT, lookout, smooth, stairs, stairHeight } from '../world/field.ts'
+import { bank, channel, height, LIMIT, lookout, smooth, stairs, stairHeight, zora } from '../world/field.ts'
+import { crossingHeight } from '../world/zoraModel.ts'
 import { sample, type Routine } from './routines.ts'
 
 export const retreatDuration = 15
@@ -46,7 +47,7 @@ export type Raider = Fighter & {
 export const orbDuration = 0.6
 type Effect = Spot & { age: number } & (
   | { kind: 'hit' | 'smoke' | 'bolt' | 'magic' | 'heal' | 'shield'; from?: Spot }
-  | { kind: 'orb'; from: Spot; target: Fighter | string }
+  | { kind: 'orb'; from: Spot; target: Fighter | string | null }
 )
 const facing = (a: Point, b: Point) => Math.atan2(b.x - a.x, b.z - a.z)
 const ground = (p: Point) => height(p.x, p.z) + 0.035
@@ -115,6 +116,7 @@ function nearest(list: Fighter[], p: Point, range: number) {
 }
 
 export type RaidStatus = {
+  bridgeHits: number
   phase: Raids['phase']
   seconds: number
   duration: number
@@ -161,7 +163,7 @@ export class Raids {
     const duration = { quiet: this.peaceDuration, warning: warningDuration, battle: battleDuration, repair: this.recoveryDuration }[phase]
     return {
       repairing: phase === 'repair' && !this.persistent && this.damage.size > 0,
-      phase, duration, seconds: Math.max(0, Math.ceil(remaining)),
+      phase, duration, seconds: Math.max(0, Math.ceil(remaining)), bridgeHits: this.bridgeHits,
       alive: this.trolls.filter(t => t.hp > 0).length,
       boss: !!this.boss, victory, bonus: bossDefeated,
     }
@@ -170,6 +172,9 @@ export class Raids {
   phase: 'quiet' | 'warning' | 'battle' | 'repair' = 'quiet'
   remaining: number
   trolls: Raider[] = []
+  bridgeFell = false
+  private bridgeHits = 0
+  private bridgeCountdown = 6
   readonly zora = new ZoraGuard(p => fighter('zora', p, 0))
   private healingIn = 0
   private shields = new Map<string, number>()
@@ -419,6 +424,8 @@ export class Raids {
     }
     if (party.length === types.length && party.length) {
       this.trolls = party
+      this.bridgeHits = 0
+      this.bridgeCountdown = 6
       this.phase = 'warning'
       this.remaining = warningDuration
       party.forEach((t, i) => {
@@ -475,6 +482,7 @@ export class Raids {
   }
 
   tick(w: World, people: Routine[], time: number, dt: number, resources = false) {
+    this.bridgeFell = false
     this.hits.clear()
     const switched = this.persistent !== resources
     let ruinsChanged = false
@@ -515,6 +523,7 @@ export class Raids {
           this.ruins.delete(id)
         }
       if (!this.size) {
+        this.bridgeHits = 0
         this.shields.clear()
         if (!resources) {
           this.damage.clear()
@@ -637,7 +646,7 @@ export class Raids {
     }
     const engaged = new Set<Fighter>()
     for (const f of this.zora.warriors) {
-      if (f.state !== 'defend' || !f.hp) continue
+      if (f.state !== 'defend' || !f.hp || f.walking) continue
       knights.push(f)
       active.set(f.id, f)
       f.swing = Math.max(0, f.swing - dt)
@@ -652,11 +661,16 @@ export class Raids {
       if (distance(f, enemy) <= 2.1) this.hit(f, enemy, forge)
       else {
         if (f.retry <= 0) {
-          f.path = route(field, f, enemy, false, 1.8)
-          f.retry = f.path.length ? 0.65 : 2
+          const allies = this.zora.warriors.filter(g => g !== f && g.hp && distance(f, g) < 5)
+          f.path = route(field, f, enemy, false, 1.8, false,
+            p => allies.some(g => distance(g, p) < 1.33))
+          f.retry = f.path.length ? 0.65 : 1
         }
         let budget = dt * 4.5
-        while (budget > 0 && f.path.length) budget -= stepAlongPath(field, f, budget)
+        while (budget > 0 && f.path.length) {
+          if (this.zora.blocked(f, f.path[0], budget)) break
+          budget -= stepAlongPath(field, f, budget)
+        }
       }
     }
     this.defenders = active
@@ -671,9 +685,27 @@ export class Raids {
       }
     }
     let collapsed = false
+    // Ganondorf calls down a separate spell on the crossing every six
+    // seconds. A null target is the span, independent of village plot IDs.
+    const caster = this.boss
+    if (caster?.hp && w.zoraBridge && !w.zoraBridgeBroken && this.bridgeHits < 3) {
+      this.bridgeCountdown -= dt
+      if (this.bridgeCountdown <= 0) {
+        this.bridgeCountdown = 6
+        const point = { x: zora.x - 31, y: crossingHeight(31), z: zora.z }
+        this.effects.push({ ...point, age: 0, kind: 'orb', target: null, from: { ...point, y: 20 } })
+      }
+    }
     for (const e of this.effects) {
       if (e.kind !== 'orb') continue
       const victim = e.target
+      if (victim === null) {
+        if (e.age < orbDuration || !caster?.hp || !w.zoraBridge || w.zoraBridgeBroken) continue
+        this.bridgeHits++
+        this.bridgeFell = this.bridgeHits === 3
+        this.effects.push({ x: e.x, y: e.y, z: e.z, age: 0, kind: this.bridgeFell ? 'smoke' : 'hit' })
+        continue
+      }
       if (typeof victim !== 'string') {
         e.x = victim.x
         e.y = victim.y
@@ -747,6 +779,7 @@ export class Raids {
       if (boss) this.runHome(this.battlefield ?? w, boss)
       this.effects = this.effects.filter((e) => e.kind !== 'orb')
       this.phase = 'repair'
+      this.bridgeHits = 0
       this.shields.clear()
       this.healingIn = 0
       this.trolls = this.trolls.filter((t) => t.hp > 0 && t !== boss)

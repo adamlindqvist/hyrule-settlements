@@ -50,6 +50,7 @@ function validWorld(w: World) {
   return (
     Number.isInteger(w.seed) &&
     (w.zoraBridge === undefined || typeof w.zoraBridge === 'boolean') &&
+    (w.zoraBridgeBroken === undefined || (w.zoraBridge && typeof w.zoraBridgeBroken === 'boolean')) &&
     (w.water === undefined || (Array.isArray(w.water) && w.water.length <= waterSize ** 2 &&
       w.water.every(i => Number.isInteger(i) && i >= 0 && i < waterSize ** 2))) &&
     (w.floodedTrees === undefined || (Array.isArray(w.floodedTrees) && w.floodedTrees.every(Number.isInteger))) &&

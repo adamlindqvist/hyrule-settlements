@@ -183,6 +183,7 @@ type State = {
   remove: () => void
   repair: (id?: string) => void
   recordDamage: (hits: Map<string, number>) => void
+  syncBridge: (raid: Pick<import('./life/raids').Raids, 'phase' | 'bridgeFell'>) => void
   setBoats: (count: number) => void
   enchant: () => void
   setRoadWidth: (width: RoadWidth) => void
@@ -238,6 +239,13 @@ export const useGame = create<State>((set, get) => {
   }
   function commit(patch: Partial<World>) {
     commitSteps([() => patch])
+  }
+  function setBridgeBroken(broken: boolean) {
+    const { world, history } = get()
+    if (!world.zoraBridge || !!world.zoraBridgeBroken === broken) return
+    // Undoing a building edit must not reverse a siege or a repair.
+    const apply = (w: World) => w.zoraBridge ? { ...w, zoraBridgeBroken: broken } : w
+    set({ world: apply(world), history: history.map(apply) })
   }
   function placeBuilding(b: Structure, moving: boolean) {
     const { world, gameMode } = get()
@@ -589,6 +597,10 @@ export const useGame = create<State>((set, get) => {
       if (!cost || cost > forestry.wood) return
       commit({ repairs, forestry: { ...forestry, wood: forestry.wood - cost } })
       set({ selection })
+    },
+    syncBridge: ({ phase, bridgeFell }) => {
+      if (phase === 'repair' || phase === 'quiet') setBridgeBroken(false)
+      else if (bridgeFell) setBridgeBroken(true)
     },
     recordDamage: hits => {
       const { world, history, action, gameMode } = get()

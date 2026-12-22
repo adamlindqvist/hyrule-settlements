@@ -342,7 +342,8 @@ export function VillageLife({ raids }: { raids: Raids }) {
   const ruins = useMemo(() => resources && world.damage
     ? Object.entries(world.damage).filter(([, loss]) => loss === 1).map(([id]) => id).join(',')
     : '', [resources, world.damage])
-  const caravan = useMemo(() => caravanRoute(world, resources), [world.zoraBridge, world.buildings, world.roads, resources, ruins])
+  const caravan = useMemo(() => caravanRoute(world, resources),
+    [world.zoraBridge, world.zoraBridgeBroken, world.buildings, world.roads, resources, ruins])
   const people = useMemo(() => population(world, resources), [village, resources, ruins])
   const jobs = world.forestry?.jobs ?? []
   const gates = useMemo(
@@ -365,6 +366,7 @@ export function VillageLife({ raids }: { raids: Raids }) {
     raids.sizeRoll = raidRoll
     raids.wins = wins
     raids.tick(world, people, clock.elapsedTime, Math.min(dt, 0.15), resources)
+    if (raids.bridgeFell || world.zoraBridgeBroken) useGame.getState().syncBridge(raids)
     const magicWeapons = raids.magicWeapons
     if (raids.hits.size) useGame.getState().recordDamage(raids.hits)
     if (raids.wins !== wins) useGame.setState({ raidWins: raids.wins })

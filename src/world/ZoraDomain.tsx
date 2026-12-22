@@ -12,7 +12,10 @@ import type { zoraLake } from './zoraLake'
 export type Domain = ReturnType<typeof zoraModel> & ReturnType<typeof zoraLake>
 
 export function ZoraDomain({ model }: { model: Domain }) {
-  const restored = useGame(s => !!s.world.zoraBridge)
+  const unlocked = useGame(s => !!s.world.zoraBridge)
+  const broken = useGame(s => !!s.world.zoraBridgeBroken)
+  const hits = useGame(s => s.raidStatus?.bridgeHits ?? 0)
+  const restored = unlocked && !broken
   const elapsed = useRef(restored ? 6 : 0)
   const wave = useRef({ value: restored ? 90 : -1 })
   const blocks = useRef<Group>(null!)
@@ -38,7 +41,7 @@ export function ZoraDomain({ model }: { model: Domain }) {
       if (!ready && elapsed.current > 2.8) setReady(true)
     }
     const game = useGame.getState()
-    const nearby = restored && ready && Math.hypot(target.x - zora.x, target.z - zora.z) < zora.radius
+    const nearby = unlocked && Math.hypot(target.x - zora.x, target.z - zora.z) < zora.radius
     if (nearby !== game.inZora) {
       if (!nearby && (game.action.mode === 'zora' || (game.action.mode === 'explore' && game.action.zora))) game.cancel()
       useGame.setState({ inZora: nearby, ...(nearby && { paletteOpen: false }) })
@@ -49,14 +52,15 @@ export function ZoraDomain({ model }: { model: Domain }) {
   return (
     <group position={[zora.x, 0, zora.z]} rotation-y={-Math.PI / 2}>
       <ZoraLife connected={restored && ready} />
-      {restored && ready && <ZoraPlatforms />}
+      {unlocked && <ZoraPlatforms />}
       {restored ? (
         <group ref={blocks}>
           {Array.from({ length: stones }, (_, i) => {
             const z = gapEnd - (i + 0.5) * stoneLength
             return (
               <mesh key={i} position={[0, crossingHeight(z), z]} geometry={model.block} receiveShadow>
-                <meshLambertMaterial vertexColors side={DoubleSide} />
+                <meshLambertMaterial vertexColors side={DoubleSide}
+                  emissive={Math.abs(z - 31) < hits * stoneLength ? '#ae2915' : 'black'} />
               </mesh>
             )
           })}

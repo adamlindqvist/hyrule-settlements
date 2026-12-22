@@ -20,7 +20,8 @@ function passable(w: World, p: Point) {
 
 // Short, bounded searches on the same terrain and footprint checks as village walks.
 // Raiders stop at the first occupied plot. Only villagers can pass through gates.
-export function route(w: World, start: Point, goal: Point, raid: boolean, range = 1.15, ford = false) {
+export function route(w: World, start: Point, goal: Point, raid: boolean, range = 1.15, ford = false,
+  occupied?: (p: Point) => boolean) {
   const clear = (p: Point) => passable(w, p) || (ford && bank(p.x, p.z) <= 0.5)
   type Node = Point & { previous?: Node; score: number }
   const open: Node[] = [{ x: start.x, z: start.z, score: 0 }]
@@ -45,7 +46,7 @@ export function route(w: World, start: Point, goal: Point, raid: boolean, range 
       if (seen.has(key)) continue
       seen.add(key)
       const p = { x, z }
-      if (!clear(p) || !clear({ x: x - dx / 2, z: z - dz / 2 })) continue
+      if (occupied?.(p) || !clear(p) || !clear({ x: x - dx / 2, z: z - dz / 2 })) continue
       open.push({ x, z, previous: node, score: distance(p, goal) })
     }
   }

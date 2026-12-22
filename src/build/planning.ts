@@ -47,6 +47,8 @@ export type World = {
   removed: number[]
   clearedCamps?: string[]
   zoraBridge?: boolean
+  // The permanent city unlock survives a raid on the crossing.
+  zoraBridgeBroken?: boolean
   zoraPlots?: ZoraPlot[]
   damage?: Record<string, number>
   repairs?: Record<string, { remaining: number; loss: number }>

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { emptyWorld, entrance, zoraLanding } from '../src/build/planning.ts'
+import { distance, emptyWorld, entrance, zoraLanding } from '../src/build/planning.ts'
 import { readPlots } from '../src/build/zoraPlots.ts'
 import { Raids } from '../src/life/raids.ts'
 import { zora } from '../src/world/field.ts'
@@ -42,20 +42,20 @@ test('warriors rally, cross on the bridge deck, save an undefended cottage and r
   const { world, raids, advance } = village()
   const { warriors } = raids.zora
   raids.startNow(world)
-  advance(2.5)
+  advance(1.5)
   assert.ok(warriors.every(f => f.state === 'rally'))
-  advance(2)
+  advance(3.5)
   for (const f of warriors) {
     assert.equal(f.state, 'march')
     assert.ok(f.x > 100 && f.x < 120)
     assert.ok(Math.abs(f.y - crossingHeight(zora.x - f.x) - 0.06) < 1e-5)
   }
-  advance(6)
+  advance(11)
   assert.ok(warriors.every(f => raids.defenders.has(f.id)))
   advance(10)
   assert.ok(raids.victory)
   assert.ok(warriors.every(f => f.state === 'return'))
-  advance(16)
+  advance(24)
   assert.ok(warriors.every(f => f.state === 'patrol' && f.hp === 1))
 })
 
@@ -80,4 +80,43 @@ test('Zora can damage Ganondorf and take damage from his army', () => {
   advance(38)
   assert.ok(boss.hp < 1)
   assert.ok(raids.zora.warriors.some(f => f.hp < 1))
+})
+
+test('two squads merge, fight and return at a bounded speed without overlapping', () => {
+  const { world, raids, advance } = village()
+  world.zoraPlots = readPlots(['spring', null, null, null, null, 'spring'])
+  raids.startNow(world)
+  advance(0.05)
+  const { warriors } = raids.zora
+  assert.equal(warriors.length, 6)
+  const crossed = new Set()
+  for (let frame = 0; frame < 1200; frame++) {
+    const before = warriors.map(({ x, z }) => ({ x, z }))
+    advance(0.05)
+    for (const [i, f] of warriors.entries()) {
+      if (!f.hp) continue
+      assert.ok(distance(before[i], f) <= 4.61 * 0.05)
+      if (f.state === 'march' && f.x < 110) crossed.add(f.id)
+      for (const other of warriors.slice(i + 1)) {
+        if (other.hp) assert.ok(distance(f, other) >= 1.24, f.state + ' at frame ' + frame)
+      }
+    }
+  }
+  assert.equal(crossed.size, 6)
+  assert.ok(warriors.every(f => f.state === 'patrol'))
+})
+
+test('a longer road increases travel time instead of running speed', () => {
+  for (const x of [84, -3]) {
+    const { world, raids, advance } = village()
+    const house = { ...world.buildings[0], x }
+    world.buildings = [house]
+    world.roads = [{ ...world.roads[0], points: [entrance(house, 0.64), zoraLanding()] }]
+    raids.startNow(world)
+    advance(7)
+    const guard = raids.zora.warriors[0]
+    const start = guard.x
+    advance(1)
+    assert.ok(Math.abs(start - guard.x - 4.6) < 0.01)
+  }
 })

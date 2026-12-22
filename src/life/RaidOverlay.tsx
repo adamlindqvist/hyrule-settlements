@@ -43,7 +43,8 @@ export function RaidOverlay({ raids }: { raids: Raids }) {
     const previous = useGame.getState().raidStatus
     const status = raids.status
     if (!previous || previous.seconds !== status.seconds || previous.phase !== phase ||
-      previous.alive !== status.alive || previous.repairing !== status.repairing || previous.duration !== status.duration) {
+      previous.alive !== status.alive || previous.repairing !== status.repairing || previous.duration !== status.duration ||
+      previous.bridgeHits !== status.bridgeHits) {
       useGame.setState({ raidStatus: status })
     }
     const escaping = raids.bossDefeated && !!raids.returningBoss

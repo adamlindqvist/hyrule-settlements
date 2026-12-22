@@ -1,21 +1,20 @@
-import { distance, type World } from '../build/planning.ts'
+import { distance, type Point, type World } from '../build/planning.ts'
 import { radial, type ZoraPlot } from '../build/zoraPlots.ts'
-import { zora } from '../world/field.ts'
+import { deckAt, route } from './walking.ts'
+import { height, LIMIT, zora } from '../world/field.ts'
 import { ringHeight, ringRadius } from '../world/zoraModel.ts'
 import { crossingStops } from './zoraTrip.ts'
 import type { Fighter } from './raids.ts'
 
 type Spot = { x: number; y: number; z: number }
 export const guardsPerSpring = 3
+const runSpeed = 4.6, returnSpeed = 3.6, columnGap = 2.25
 type Guard = Fighter & {
   id: string
   state: 'patrol' | 'rally' | 'march' | 'defend' | 'return'
   angle: number
-  direction: number
-  delay: number
-  speed: number
+  progress: number
   next: number
-  end: number
   trail: Spot[]
   road: Spot[]
 }
@@ -47,7 +46,6 @@ function goHome(f: Guard) {
   f.swing = 0
   f.cooldown = 0
   f.retry = 0
-  f.speed = Math.max(5, f.trail.reduce((d, p, i) => d + distance(p, f.trail[i + 1] ?? f), 0) / 12)
 }
 
 export class ZoraGuard {
@@ -62,6 +60,18 @@ export class ZoraGuard {
     this.create = create
   }
 
+  // Keep the landing clear when several warriors recover together.
+  private freeAngle(start: number, except?: Guard) {
+    const slots = Math.floor(2 * Math.PI * ringRadius / columnGap)
+    for (let i = 0; i < slots; i++) {
+      const angle = start + i * 2 * Math.PI / slots
+      const p = ring(angle)
+      if (!this.warriors.some(f => f !== except && distance(f, p) < 1.65))
+        return Math.atan2(Math.sin(angle), Math.cos(angle))
+    }
+    return start
+  }
+
   private recruit(plots?: ZoraPlot[]) {
     const old = new Map(this.warriors.map(f => [f.id, f]))
     this.plots = plots
@@ -71,12 +81,48 @@ export class ZoraGuard {
       const { x, z } = radial(spring)
       for (let i = 0; i < guardsPerSpring; i++) {
         const id = 'zora:' + spring.id + ':' + i
-        const angle = Math.atan2(x, z) + (i - 1) * 0.095
-        this.warriors.push(old.get(id) ?? {
-          ...this.create(ring(angle)), id, angle, y: ringHeight, direction: x < 0 ? 1 : -1,
-          state: 'patrol', delay: 0, speed: 0, next: 0, end: 0, trail: [], road: [],
+        const existing = old.get(id)
+        if (existing) {
+          this.warriors.push(existing)
+          continue
+        }
+        const angle = this.freeAngle(Math.atan2(x, z) + (i - 1) * 0.095)
+        this.warriors.push({
+          ...this.create(ring(angle)), id, angle, y: ringHeight, progress: 0,
+          state: 'patrol', next: 0, trail: [], road: [],
         })
       }
+    }
+  }
+
+  // Check the proposed step, not just the current position. Always let a
+  // warrior move away from a neighbour, even if they started too close.
+  blocked(f: Fighter, to: Point, step: number, gap = 1.25) {
+    const d = distance(f, to)
+    if (!d) return false
+    const scale = Math.min(1, step / d)
+    const x = f.x + (to.x - f.x) * scale, z = f.z + (to.z - f.z) * scale
+    return this.warriors.some(other => {
+      if (other === f || !other.hp) return false
+      const next = (other.x - x) ** 2 + (other.z - z) ** 2
+      return next < gap * gap && next < (other.x - f.x) ** 2 + (other.z - f.z) ** 2
+    })
+  }
+
+  // Pursuits can cross one another. If two warriors meet head-on, find a
+  // clear path to an earlier point of the trail rather than pushing through.
+  private rejoin(w: World, f: Guard) {
+    if (f.x > LIMIT) return
+    const allies = this.warriors.filter(g => g !== f && g.hp && distance(f, g) < 6)
+    let i = f.trail.length - 1
+    while (i > 3 && distance(f, f.trail[i]) < 5) i--
+    if (i <= 2 || distance(f, f.trail[i]) < 0.7) return
+    const path = route(w, f, f.trail[i], false, 0.7, false,
+      p => allies.some(g => distance(g, p) < 1.35))
+    if (!path.length) return
+    f.trail.length = i + 1
+    for (const p of path.reverse()) {
+      f.trail.push({ ...p, y: (deckAt(w, p) ?? height(p.x, p.z)) + 0.04 })
     }
   }
 
@@ -90,14 +136,17 @@ export class ZoraGuard {
       // The visitor route is local to the rotated palace. Combat uses world coordinates.
       this.crossing = crossingStops(w)?.map(p => ({ x: zora.x - p.z, y: p.y, z: zora.z + p.x }))
     }
-    const road = alarm ? this.crossing : undefined
-    for (const [i, f] of this.warriors.entries()) {
+    const road = alarm && !w.zoraBridgeBroken ? this.crossing : undefined
+    for (const f of this.warriors) {
       f.walking = false
-      if (!f.hp) {
-        if (alarm) continue
-        // Fallen warriors recover at home between raids.
+      // Troops already in the village finish the battle. Regroup at home
+      // afterwards without retracing a path across the missing span.
+      if (alarm && (!f.hp || (w.zoraBridgeBroken && f.state === 'defend'))) continue
+      if (!f.hp || (w.zoraBridgeBroken && f.state !== 'patrol')) {
         f.hp = 1
         f.state = 'patrol'
+        f.angle = this.freeAngle(f.angle, f)
+        Object.assign(f, ring(f.angle))
         f.path = []
         f.trail = []
         f.road = []
@@ -105,10 +154,11 @@ export class ZoraGuard {
       }
       if (f.state === 'patrol') {
         if (!road) {
-          f.angle += f.direction * dt * 1.8 / ringRadius
-          if (Math.abs(f.angle) > Math.PI) f.angle -= Math.sign(f.angle) * 2 * Math.PI
+          const angle = f.angle + dt * 1.8 / ringRadius
+          if (this.blocked(f, ring(angle), dt * 1.8, 1.65)) continue
+          f.angle = angle > Math.PI ? angle - 2 * Math.PI : angle
           Object.assign(f, ring(f.angle))
-          f.heading = f.angle + (f.direction < 0 ? Math.PI : 0)
+          f.heading = f.angle
           f.walking = true
           f.stride += dt * 1.8
           continue
@@ -116,59 +166,24 @@ export class ZoraGuard {
         f.state = 'rally'
         f.road = road
         f.next = 1
-        // Leave room between ranks at the village entrance.
-        f.end = road.length
-        let spacing = 0
-        while (f.end > 4 && spacing < i * 1.45) {
-          spacing += distance(road[f.end - 1], road[f.end - 2])
-          f.end--
-        }
-        f.delay = 3 + i * 0.28
-        f.speed = Math.abs(f.angle) / 2.65
+        f.progress = -Math.abs(f.angle) * ringRadius
       }
-      if (!road && f.state !== 'return') {
-        goHome(f)
-        f.delay = i * 0.24
-      }
-      if (f.state === 'rally') {
-        // Form up across the landing and leave in a staggered column.
-        // Advance the queue around the ring so later squads never cut across the water.
-        const rank = Math.min(i, Math.max(0, (f.delay - 0.28) / 0.28))
-        const target = (1 - rank) * 0.06 * f.direction
-        const delta = target - f.angle
-        const turn = Math.sign(delta) * Math.min(Math.abs(delta), Math.max(0.25, f.speed) * dt)
-        f.angle += turn
-        Object.assign(f, ring(f.angle))
-        f.walking = Math.abs(turn) > 0.0001
-        f.heading = f.walking ? f.angle + (turn < 0 ? Math.PI : 0) : -Math.PI / 2
-        f.stride += Math.abs(turn) * ringRadius
-        f.delay -= dt
-        if (f.delay > 0) continue
-        f.state = 'march'
-        remember(f)
-        const length = f.road.reduce((d, p, j) => d + distance(p, f.road[j - 1] ?? f), 0)
-        f.speed = Math.max(5, length / 6.2)
-      }
-      if (f.state === 'march') {
-        let budget = f.speed * dt
-        while (budget > 0 && f.next < f.end) {
-          const point = f.road[f.next]
-          budget -= move(f, point, budget)
-          if (distance(f, point) < 1e-6) {
-            remember(f)
-            f.next++
-          }
-        }
-        if (f.next === f.end) f.state = 'defend'
-      } else if (f.state === 'defend') {
-        // Retrace the pursuit as well as the road, even after an early victory.
+      if (!road && f.state !== 'return') goHome(f)
+      if (f.state === 'defend') {
         if (distance(f, f.trail.at(-1)!) >= 0.45) remember(f)
       } else if (f.state === 'return') {
-        f.delay -= dt
-        if (f.delay > 0) continue
-        let budget = f.speed * dt
+        let budget = returnSpeed * dt
         while (budget > 0 && f.trail.length) {
           const p = f.trail.at(-1)!
+          if (this.blocked(f, p, budget)) {
+            f.retry += dt
+            if (f.retry > 0.6) {
+              this.rejoin(w, f)
+              f.retry = 0
+            }
+            break
+          }
+          f.retry = 0
           budget -= move(f, p, budget)
           if (distance(f, p) < 1e-6) f.trail.pop()
         }
@@ -178,6 +193,47 @@ export class ZoraGuard {
           f.road = []
         }
       }
+    }
+    if (!road) return
+
+    // Signed distance from the entrance lets the two sides of the ring
+    // merge into one column. The closest warrior gets the right of way.
+    const column = this.warriors.filter(f => f.state === 'rally' || f.state === 'march')
+    column.sort((a, b) => b.progress - a.progress)
+    let limit = Infinity
+    for (const f of column) {
+      let budget = Math.min(runSpeed * dt, Math.max(0, limit - f.progress))
+      if (f.state === 'rally') {
+        const step = Math.min(budget, -f.progress)
+        f.progress += step
+        budget -= step
+        const side = Math.sign(f.angle)
+        f.angle = -side * f.progress / ringRadius
+        Object.assign(f, ring(f.angle))
+        f.heading = f.angle + (side > 0 ? Math.PI : 0)
+        f.stride += step
+        f.walking = step > 0
+        if (f.progress >= 0) {
+          f.state = 'march'
+          remember(f)
+        }
+      }
+      while (budget > 0 && f.state === 'march') {
+        const point = f.road[f.next]
+        if (this.blocked(f, point, budget)) {
+          // Join the fight from the back of the line if the entrance is busy.
+          if (f.next >= 3 && distance(f, f.road.at(-1)!) < 8) f.state = 'defend'
+          break
+        }
+        const step = move(f, point, budget)
+        budget -= step
+        f.progress += step
+        if (distance(f, point) < 1e-6) {
+          remember(f)
+          if (++f.next === f.road.length) f.state = 'defend'
+        }
+      }
+      limit = f.progress - columnGap
     }
   }
 }

@@ -19,7 +19,8 @@ function Squad({ raids, capacity }: { raids: Raids; capacity: number }) {
   const bodies = useRef<InstancedMesh>(null!), arms = useRef<InstancedMesh>(null!)
   const legs = useRef<InstancedMesh>(null!), spears = useRef<InstancedMesh>(null!)
   const root = useMemo(() => new Object3D(), []), part = useMemo(() => new Object3D(), [])
-  useFrame(({ clock }) => {
+  const headings = useMemo(() => new WeakMap<object, number>(), [])
+  useFrame(({ clock }, dt) => {
     let count = 0
     for (const f of raids.zora.warriors) {
       if (!f.hp || count >= capacity) continue
@@ -28,7 +29,12 @@ function Squad({ raids, capacity }: { raids: Raids; capacity: number }) {
       const ready = f.state === 'defend'
       const bob = f.walking ? 0.055 * Math.abs(beat) : 0.018 * Math.sin(clock.elapsedTime * 3 + count)
       root.position.set(f.x, f.y + 0.73 + bob, f.z)
-      root.rotation.set(0.045 + 0.16 * jab, f.heading, 0, 'YXZ')
+      // Round off sharp road corners without changing the combat direction.
+      const previous = headings.get(f) ?? f.heading
+      const delta = f.heading - previous
+      const heading = previous + Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - Math.exp(-14 * dt))
+      headings.set(f, heading)
+      root.rotation.set(0.045 + 0.16 * jab, heading, 0, 'YXZ')
       root.scale.setScalar(1.17)
       root.updateMatrix()
       bodies.current.setMatrixAt(count, root.matrix)

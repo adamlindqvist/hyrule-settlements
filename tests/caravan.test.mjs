@@ -56,3 +56,30 @@ test('cart, wheels and cargo have finite geometry', () => {
     mesh.dispose()
   }
 })
+
+test('merchants change handles on foot while both wagons stay parked at each stop', () => {
+  const { half, pose } = caravanRoute(world)
+  for (const start of [half, 2 * half]) for (const i of [0, 1]) {
+    const arrival = pose(start, i)
+    let previous = arrival.merchant
+    let beside = false
+    for (let frame = 1; frame <= 100; frame++) {
+      const p = pose(start + frame / 20, i)
+      for (const key of ['x', 'y', 'z', 'heading', 'pitch', 'stride'])
+        assert.ok(Math.abs(p[key] - arrival[key]) < 1e-6)
+      const m = p.merchant
+      assert.ok(Math.hypot(m.x - previous.x, m.z - previous.z) < 0.11)
+      if (Math.abs(m.z) < 0.5) {
+        assert.ok(Math.abs(m.x) > 1.2 && m.grip === 0)
+        beside = true
+      }
+      previous = m
+    }
+    assert.ok(beside)
+    assert.equal(previous.grip, 1)
+    assert.equal(previous.z, -arrival.merchant.z)
+    const first = pose(start + 5.1, i)
+    assert.ok(Math.abs(first.stride - arrival.stride) < 0.05)
+    assert.equal(Math.sign(first.stride - arrival.stride), start === half ? -1 : 1)
+  }
+})

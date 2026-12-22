@@ -116,6 +116,8 @@ Build a **Kristalltorn** in the lake, then select a village building and tap **M
 
 Connect the bridge by road to the entrance of a **Marknadstorg**. Two Zora merchants push carts of fish and crystals to the market and return with logs. These trips are purely visual in both modes and never change village stock.
 
+In raids led by Ganondorf, defeat him before his third spell hits the bridge. A collapse stops visitors, caravans and new reinforcements. The city stays open. The bridge rebuilds automatically for free after the battle in both modes.
+
 The village wood counter returns when you leave Zora Domain. Loading an older game keeps the buildings, village wood and undo history. The next save omits old fish and crystal inventories and production timers.
 
 [View the warriors crossing the bridge](docs/zora-guard.png) · [View the lake in resource mode](docs/zora-work.png) · [View the broken bridge](docs/zora-crossing.png) · [View Zora Domain](docs/zora-domain.png) · [View the building menu](docs/zora-build.png) · [Development plan in Swedish](docs/zora-plan.md)

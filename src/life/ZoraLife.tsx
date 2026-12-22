@@ -6,7 +6,8 @@ import { commute, zoraTrip } from './zoraTrip'
 import { sample } from './routines'
 import { residents } from './zoraFigures'
 import { tau } from '../world/geometry'
-import { ringHeight, ringRadius } from '../world/zoraModel'
+import { landingZ, ringHeight, ringRadius } from '../world/zoraModel'
+import { smooth } from '../world/field'
 
 const walkers = 12, swimmers = 5
 
@@ -58,7 +59,9 @@ export function ZoraLife({ connected }: { connected: boolean }) {
         : Math.sin(i * 3.2 + t * (swimming ? 4.4 : 6.4))
       const y = swimming ? -0.24 + 0.074 * beat : ringHeight + 0.615 + 0.04 * Math.abs(beat)
       const pose = worker ?? visitor
-      if (pose) root.position.set(pose.x, pose.y + 0.615 + 0.04 * Math.abs(beat), pose.z)
+      // Leave the middle of the bridge clear for wagons and their pushers.
+      const lane = visitor ? 1.12 * (1 - smooth(landingZ - 3, landingZ, visitor.z)) : 0
+      if (pose) root.position.set(pose.x + lane, pose.y + 0.615 + 0.04 * Math.abs(beat), pose.z)
       else root.position.set(Math.sin(a) * r, y, Math.cos(a) * r)
       const lean = working ? 0.2 + 0.1 * beat : swimming ? 0.93 + 0.06 * beat : 0.05
       root.rotation.set(lean, pose?.heading ?? a + dir * Math.PI / 2, 0, 'YXZ')

@@ -30,11 +30,13 @@ Flera smedjor eller överlappande brunnar ger samma styrka som en. Raserade bygg
 
 [Se de fem uppgraderingarna i byn](zora-magic.png)
 
+## 5. Ge vägen liv med karavaner
+
+När en väg från den återuppbyggda bron når entrén till ett marknadstorg börjar två Zora-handlare gå mellan staden och byn. Den ena skjuter en vagn med fisk och den andra har kristaller. Vid torget vänder de och lastar trä inför hemresan. Handeln är helt visuell i båda spellägena. Den kräver inga produktionsbyggnader och ändrar aldrig trälagret.
+
+[Vid torget](zora-caravan.png) · [På väg hem med timmer](zora-timber.png)
+
 ## Nästa etapper
-
-### 5. Ge vägen liv med karavaner
-
-Låt vagnar med fisk och kristaller följa vägen till byns torg och återvända med trä. Lasten är en visuell detalj. Karavanerna påverkar varken trälagret eller spelets regler.
 
 ### 6. Försvara bron
 

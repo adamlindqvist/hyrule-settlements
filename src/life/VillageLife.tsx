@@ -1,3 +1,5 @@
+import { Caravan } from './Caravan'
+import { caravanRoute } from './caravanRoute'
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import {
@@ -340,6 +342,7 @@ export function VillageLife({ raids }: { raids: Raids }) {
   const ruins = useMemo(() => resources && world.damage
     ? Object.entries(world.damage).filter(([, loss]) => loss === 1).map(([id]) => id).join(',')
     : '', [resources, world.damage])
+  const caravan = useMemo(() => caravanRoute(world, resources), [world.zoraBridge, world.buildings, world.roads, resources, ruins])
   const people = useMemo(() => population(world, resources), [village, resources, ruins])
   const jobs = world.forestry?.jobs ?? []
   const gates = useMemo(
@@ -401,6 +404,7 @@ export function VillageLife({ raids }: { raids: Raids }) {
   }, -1) // Sample once before the gate animations read this frame's positions.
   return (
     <>
+      {caravan && <Caravan route={caravan} visitors={visitors} />}
       {gates.map((item) => (
         <GateDoors raids={raids} key={item.id} item={item} visitors={visitors} geometry={leaf} />
       ))}

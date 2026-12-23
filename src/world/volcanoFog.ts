@@ -27,7 +27,11 @@ export function volcanoFog(shader: Shader) {
   shader.vertexShader = 'varying vec2 mountainXY;\n' + shader.vertexShader.replace(
     '#include <fog_vertex>',
     `#include <fog_vertex>
-    mountainXY = (modelMatrix * vec4(transformed, 1.)).xy;`,
+    vec4 mountainPoint = vec4(transformed, 1.);
+    #ifdef USE_INSTANCING
+      mountainPoint = instanceMatrix * mountainPoint;
+    #endif
+    mountainXY = (modelMatrix * mountainPoint).xy;`,
   )
   shader.fragmentShader = 'varying vec2 mountainXY;\n' + shader.fragmentShader.replace(
     '#include <fog_fragment>',

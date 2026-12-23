@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { DoubleSide } from 'three'
 import type { landscapeArt } from './landscapeGeometry'
+import { VolcanoSmoke } from './VolcanoSmoke'
 import { foothillFog, lavaFog, volcanoFog } from './volcanoFog'
 
 export function Landmarks({ stone, glow, volcano }: ReturnType<typeof landscapeArt>) {
@@ -36,6 +37,7 @@ export function Landmarks({ stone, glow, volcano }: ReturnType<typeof landscapeA
           onBeforeCompile={volcanoFog}
         />
       </mesh>
+      <VolcanoSmoke />
       <mesh geometry={glow}>
         <meshBasicMaterial vertexColors side={DoubleSide} onBeforeCompile={lavaFog} />
       </mesh>

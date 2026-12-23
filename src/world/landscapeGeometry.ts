@@ -279,19 +279,5 @@ export function landscapeArt() {
     }
     last = layer
   }
-  for (let j = 0; j < 20; j++) {
-    const w = 1.0 + rand() * 2.8 + j * 0.07
-    volcano.blob(
-      vx + j * 1.04 + rand() * 3,
-      42 + j * 0.72 + rand() * 3,
-      vz,
-      w * 1.28,
-      w * 0.81,
-      w,
-      6,
-      j < 6 ? '#71526e' : '#575275',
-      rand,
-    )
-  }
   return { stone: b.geometry(), glow: light.geometry(), volcano: volcano.geometry() }
 }

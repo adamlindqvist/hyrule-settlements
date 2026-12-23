@@ -1,6 +1,6 @@
 import { deckHeight, isZoraKind, lakeStart, type ZoraKind } from './build/zoraPlots.ts'
 import { PerspectiveCamera, Raycaster, Scene, Vector2, Vector3 } from 'three'
-import { clamp, LIMIT, height, fortress, lookout, eastLimit, zora } from './world/field.ts'
+import { clamp, LIMIT, height, fortress, lookout, eastLimit, zora, goron, northLimit } from './world/field.ts'
 import { useGame } from './store.ts'
 
 import { footprint, type Model, type Point, type Road, type World } from './build/planning.ts'
@@ -20,6 +20,17 @@ export function visitFortress(aspect = 1) {
     heading: target.heading + Math.atan2(Math.sin(turn), Math.cos(turn)),
   })
   useGame.getState().select(null)
+}
+export function visitGoron(aspect = 1) {
+  const turn = 0.065 - target.heading
+  Object.assign(target, {
+    x: goron.x + 2, z: goron.z + (aspect < 0.9 ? 6 : 1.9), distance: clamp(48 / aspect, 41, limits.distance[1]),
+    pitch: aspect < 0.9 ? 0.55 : 0.36, fov: clamp(50 / aspect, 48, 64),
+    heading: target.heading + Math.atan2(Math.sin(turn), Math.cos(turn)),
+  })
+  const game = useGame.getState()
+  game.cancel()
+  game.setPaletteOpen(false)
 }
 export function visitZora(aspect = 1) {
   const turn = -Math.PI / 2 - target.heading
@@ -47,7 +58,7 @@ export function pan(side: number, forward: number) {
   const c = Math.cos(target.heading),
     s = Math.sin(target.heading)
   target.x = clamp(target.x + side * c - forward * s, fortress.x, eastLimit)
-  target.z = clamp(target.z - side * s - forward * c, -LIMIT, LIMIT)
+  target.z = clamp(target.z - side * s - forward * c, northLimit(target.x), LIMIT)
 }
 export function orbit(horizontal: number, vertical: number) {
   target.heading += horizontal
@@ -409,7 +420,7 @@ export function bindInput(
     project(previous, x0, y0)
     project(direction, x, y)
     target.x = clamp(fromX + previous.x - direction.x, fortress.x, eastLimit)
-    target.z = clamp(fromZ + previous.z - direction.z, -LIMIT, LIMIT)
+    target.z = clamp(fromZ + previous.z - direction.z, northLimit(target.x), LIMIT)
   }
   function move(e: PointerEvent) {
     const p = pointers.get(e.pointerId)

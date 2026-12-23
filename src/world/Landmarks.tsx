@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { DoubleSide } from 'three'
 import type { landscapeArt } from './landscapeGeometry'
+import { foothillFog, lavaFog, volcanoFog } from './volcanoFog'
 
 export function Landmarks({ stone, glow, volcano }: ReturnType<typeof landscapeArt>) {
   useEffect(
@@ -19,6 +20,7 @@ export function Landmarks({ stone, glow, volcano }: ReturnType<typeof landscapeA
           flatShading
           side={DoubleSide}
           onBeforeCompile={(shader) => {
+            foothillFog(shader, 268)
             shader.fragmentShader = shader.fragmentShader.replace(
               '#include <fog_fragment>',
               'gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, smoothstep(0., 268., vFogDepth));',
@@ -31,16 +33,11 @@ export function Landmarks({ stone, glow, volcano }: ReturnType<typeof landscapeA
           vertexColors
           flatShading
           side={DoubleSide}
-          onBeforeCompile={(shader) => {
-            shader.fragmentShader = shader.fragmentShader.replace(
-              '#include <fog_fragment>',
-              'gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, .68*smoothstep(0., 228., vFogDepth));',
-            )
-          }}
+          onBeforeCompile={volcanoFog}
         />
       </mesh>
       <mesh geometry={glow}>
-        <meshBasicMaterial vertexColors fog={false} side={DoubleSide} />
+        <meshBasicMaterial vertexColors side={DoubleSide} onBeforeCompile={lavaFog} />
       </mesh>
     </>
   )

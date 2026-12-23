@@ -7,6 +7,7 @@ import { Suspense, useEffect, useMemo, useLayoutEffect, useRef } from 'react'
 import { useFrame, useLoader } from '@react-three/fiber'
 import axeUrl from '../build/axe.svg'
 import { treeMarker } from '../view'
+import { foothillFog } from './volcanoFog'
 import {
   BufferAttribute,
   Color,
@@ -81,6 +82,7 @@ function model(kind: Feature['kind'], variant: number, distant: boolean) {
 
 const wind = { value: 0 }
 function breeze(shader: Parameters<MeshLambertMaterial['onBeforeCompile']>[0]) {
+  foothillFog(shader)
   shader.uniforms.wind = wind
   shader.vertexShader =
     'uniform float wind;\n' +
@@ -117,7 +119,7 @@ function grove(features: Feature[], surface: LandscapeSurface, flooded: Set<numb
       far = key.includes('far')
     const geometry = model(kind, Number(key.slice(-1)), far)
     const material = new MeshLambertMaterial({ vertexColors: true, flatShading: true })
-    if (kind !== 'Boulder') material.onBeforeCompile = breeze
+    material.onBeforeCompile = kind === 'Boulder' ? (shader) => foothillFog(shader) : breeze
     const mesh = new InstancedMesh(geometry, material, list.length)
     mesh.castShadow = !far
     mesh.receiveShadow = !far

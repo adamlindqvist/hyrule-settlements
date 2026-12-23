@@ -1,0 +1,134 @@
+import { useFrame } from '@react-three/fiber'
+import { useEffect, useMemo, useRef } from 'react'
+import { Color, DoubleSide, Object3D, Vector3, type InstancedMesh, type Group } from 'three'
+import { goron, lerp } from '../world/field'
+import { hammerTempo } from '../world/goronLayout'
+import { tau } from '../world/geometry'
+import { goronFigures } from './goronFigures'
+import { gorons } from './goronRoutines'
+
+type Part = keyof ReturnType<typeof goronFigures>
+const count = gorons.length
+const capacity = {
+  body: count,
+  sash: count,
+  arm: 2 * count,
+  leg: 2 * count,
+  beard: 1,
+  hammer: 1,
+  ore: 2,
+  shadow: count,
+}
+
+export function GoronLife() {
+  const model = useMemo(goronFigures, [])
+  const parts = useRef({} as Record<Part, InstancedMesh>)
+  const group = useRef<Group>(null!)
+  const root = useMemo(() => new Object3D(), []),
+    limb = useMemo(() => new Object3D(), [])
+  const up = useMemo(() => new Vector3(0, 1, 0), [])
+  const strike = useMemo(() => new Vector3(), [])
+  const kit = useMemo(() => new Object3D(), [])
+  useEffect(() => {
+    gorons.forEach(({ color }, i) => parts.current.sash.setColorAt(i, new Color(color)))
+    return () => {
+      for (const g of Object.values(model)) g.dispose()
+    }
+  }, [model])
+  useFrame(({ clock, camera }) => {
+    const near = Math.hypot(camera.position.x - goron.x, camera.position.z - goron.z) < 111
+    group.current.visible = near
+    if (!near) return
+    const t = clock.elapsedTime,
+      meshes = parts.current
+    let cargo = 0
+    for (const [i, resident] of gorons.entries()) {
+      const { x, y, z, heading, action, tuck, visible, grade, progress, travel, pace } = resident.pose(t)
+      const size = resident.size * visible
+      const phase = t * 1.54 + i * 1.83
+      const stride = pace * Math.sin((travel * 4.52) / resident.size)
+      const sitting = action === 'sit',
+        working = action === 'smith',
+        carrying = action === 'carry'
+      const chatting = action === 'talk' || sitting
+      const sway = chatting ? 0.065 * Math.sin(phase) : 0.076 * stride
+      const bounce = Math.abs(stride) * 0.052 + Math.sin(phase) * 0.016
+      const spin = action === 'roll' ? 4 * tau * progress : 0
+      const lift = lerp(sitting ? 0.646 : 0.96 + bounce, 0.77, tuck)
+      root.position.set(x, y + size * lift, z)
+      root.rotation.set(spin + (working ? 0.1 + 0.12 * Math.cos(hammerTempo * t) : 0), heading, sway, 'YXZ')
+      root.scale.set(size, size * (1 - 0.31 * tuck), size)
+      root.updateMatrix()
+      meshes.body.setMatrixAt(i, root.matrix)
+      meshes.sash.setMatrixAt(i, root.matrix)
+      if (resident.elder) meshes.beard.setMatrixAt(0, root.matrix)
+      if (carrying) {
+        kit.position.set(0, 0.02, 0.859)
+        kit.updateMatrix()
+        meshes.ore.setMatrixAt(cargo++, kit.matrix.premultiply(root.matrix))
+      }
+      for (let j = 0; j < 2; j++) {
+        const s = j * 2 - 1
+        limb.position.set(s * 0.25, -0.43, sitting ? 0.318 : 0)
+        limb.rotation.set(lerp(sitting ? -1.32 : s * stride * 0.49, -1.7, tuck), 0, s * 0.07)
+        limb.updateMatrix()
+        meshes.leg.setMatrixAt(2 * i + j, limb.matrix.premultiply(root.matrix))
+        const gesture = chatting && j === i % 2 ? -0.9 - 0.61 * Math.sin(phase * 1.4) : -0.12
+        const swing =
+          working && j === 0
+            ? -1.59 + 0.84 * Math.cos(t * hammerTempo)
+            : carrying
+              ? -1.19
+              : pace
+                ? -s * stride * 0.52
+                : gesture
+        limb.position.set(s * (0.596 - tuck * 0.12), 0.34, 0.03)
+        limb.rotation.set(lerp(swing, -1.2, tuck), 0, s * (carrying ? -0.192 : 0.15), 'ZXY')
+        limb.updateMatrix()
+        limb.matrix.premultiply(root.matrix)
+        meshes.arm.setMatrixAt(2 * i + j, limb.matrix)
+        if (working && j === 0) {
+          // Anchor the handle in the fist and aim the head at the hot billet.
+          const lift = (1 - Math.cos(t * hammerTempo)) / 2
+          kit.position.set(0, -0.67, 0.05).applyMatrix4(limb.matrix)
+          strike.set(x - 0.42 * lift, y + 1.27 + 1.6 * lift, z + 1.13 - 0.85 * lift).sub(kit.position)
+          kit.scale.y = strike.length() / 0.66
+          kit.quaternion.setFromUnitVectors(up, strike.normalize())
+          kit.updateMatrix()
+          meshes.hammer.setMatrixAt(0, kit.matrix)
+          kit.rotation.set(0, 0, 0)
+          kit.scale.setScalar(1)
+        }
+      }
+
+      limb.position.set(x, y + 0.052, z)
+      limb.rotation.set(-grade, heading, 0, 'YXZ')
+      limb.scale.set(size, 1, size * 0.84)
+      limb.updateMatrix()
+      meshes.shadow.setMatrixAt(i, limb.matrix)
+      limb.scale.setScalar(1)
+    }
+    meshes.ore.count = cargo
+    for (const mesh of Object.values(meshes)) mesh.instanceMatrix.needsUpdate = true
+  })
+  return (
+    <group ref={group}>
+      {(Object.keys(model) as Part[]).map((name) => (
+        <instancedMesh
+          key={name}
+          ref={(mesh) => {
+            if (mesh) parts.current[name] = mesh
+          }}
+          args={[model[name], undefined, capacity[name]]}
+          frustumCulled={false}
+        >
+          {name === 'shadow' ? (
+            <meshBasicMaterial vertexColors transparent opacity={0.29} depthWrite={false} />
+          ) : (
+            <meshLambertMaterial vertexColors side={DoubleSide} />
+          )}
+        </instancedMesh>
+      ))}
+    </group>
+  )
+}

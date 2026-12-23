@@ -128,6 +128,14 @@ The village wood counter returns when you leave Zora Domain. Loading an older ga
 
 [View the warriors crossing the bridge](docs/zora-guard.png) · [View the lake in resource mode](docs/zora-work.png) · [View the broken bridge](docs/zora-crossing.png) · [View Zora Domain](docs/zora-domain.png) · [View the building menu](docs/zora-build.png) · [Development plan in Swedish](docs/zora-plan.md)
 
+## Goron
+
+Follow the mountain pass northeast of the meadow or choose **Spelkontroller → Visa Goron**. Three curved terraces wrap around the square on the volcano’s southern slope. Two Gorons sit by the fire in the middle of the square while children race around the red stone seat. Watch the miners carry ore down to the forge or follow a Goron across the lava bridge. One resident curls up and rolls down the ramps.
+
+Goron is open from the start in both modes. Its 15 residents follow their own routines without changing the village inventory or building area. Press **R** or use the circular arrow to return to the meadow.
+
+[View Goron on the volcano](docs/goron.png)
+
 ## Ganondorf and the Gerudo desert
 
 Open **Spelkontroller → Visa Ganondorfs borg** to visit the western cliff. Zoom out to see the dunes and sandstone mesas behind the fortress. Ganondorf stands between two guards at the gate and signals when he sends a patrol to raid the village. The camera can travel beyond the western edge of the building area. Use the circular arrow or **R** to return to the meadow.

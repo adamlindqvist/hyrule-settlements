@@ -2,7 +2,7 @@ import { readPlots } from './build/zoraPlots.ts'
 import { repairSeconds } from './life/repairs.ts'
 import type { GameMode } from './life/forestry.ts'
 import { catalog, features, spells, type Structure, MAX_BOATS, roadWidths, type Point, type World } from './build/planning.ts'
-import { LIMIT, fortress, eastLimit, waterSize } from './world/field.ts'
+import { LIMIT, fortress, eastLimit, northLimit, waterSize } from './world/field.ts'
 import { restoreZora } from './world/zoraRoad.ts'
 import { clearBuiltCamps } from './world/camps.ts'
 
@@ -117,7 +117,7 @@ export function readSave(): Save | undefined {
       const valid =
         c &&
         Number.isFinite(c.x) && c.x >= fortress.x && c.x <= eastLimit &&
-        Number.isFinite(c.z) && Math.abs(c.z) <= LIMIT &&
+        Number.isFinite(c.z) && c.z >= northLimit(c.x) && c.z <= LIMIT &&
         Number.isFinite(c.heading) &&
         (['pitch', 'distance', 'fov'] as const).every(
           (k) => Number.isFinite(c[k]) && c[k] >= limits[k][0] && c[k] <= limits[k][1],

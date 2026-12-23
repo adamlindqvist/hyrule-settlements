@@ -6,6 +6,7 @@ import { useGame } from '../store'
 import type { Raids } from '../life/raids'
 import { bloodMoonIntensity } from './bloodMoon'
 import { Batch } from './geometry'
+import { foothillFog } from './volcanoFog'
 
 // Draw directly on both surfaces so the dashes follow the banks without
 // floating, flickering or intercepting a tap. Keep them legible at low zoom.
@@ -22,6 +23,7 @@ function FieldMaterial() {
   })
   return (
     <meshLambertMaterial vertexColors onBeforeCompile={(shader) => {
+      foothillFog(shader)
       shader.uniforms.boundary = boundary.current
       shader.uniforms.density = density.current
       shader.vertexShader = 'varying vec2 field;\n' + shader.vertexShader.replace(

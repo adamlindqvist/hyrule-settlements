@@ -1,5 +1,6 @@
 import { Ray, Vector3, type BufferGeometry } from 'three'
-import { bank, fortress, height, LIMIT, riverBank, SEA, zora } from './field.ts'
+import { bank, fortress, goron, height, LIMIT, riverBank, SEA, zora } from './field.ts'
+import type { goronModel } from './goronModel.ts'
 import type { landscapeArt } from './landscapeGeometry.ts'
 
 // Index only the outer scenery. Inside the field the fine mesh already
@@ -50,15 +51,18 @@ export function landscapeSurface(
   landmarks: ReturnType<typeof landscapeArt>,
   desertRock: BufferGeometry,
   domain: { city: BufferGeometry; cliffs: BufferGeometry; falls: BufferGeometry; lights: BufferGeometry },
+  city: ReturnType<typeof goronModel>,
 ) {
   const ground = sampler(terrain), hills = sampler(landmarks.stone)
   // The lava strips fill gaps between the rocky faces of the volcano.
   const cone = sampler(landmarks.volcano), lava = sampler(landmarks.glow)
   const cliffs = sampler(desertRock, true)
+  const northern = Object.values(city).map(g => sampler(g, true))
   const eastern = [domain.cliffs, domain.city, domain.falls, domain.lights].map(g => sampler(g, true))
   function rock(x: number, z: number) {
-    // Both landmarks face the meadow with local +Z pointing towards the village.
+    // The keep and lake face the meadow. Goron uses the world axes.
     let y = Math.max(hills(x, z), cone(x, z), lava(x, z), fortress.y + cliffs(fortress.z - z, x - fortress.x))
+    if (z < -LIMIT) for (const sample of northern) y = Math.max(y, sample(x - goron.x, z - goron.z))
     if (x > LIMIT) for (const sample of eastern) y = Math.max(y, sample(z - zora.z, zora.x - x))
     return y
   }
@@ -76,6 +80,7 @@ export function landscapeSurface(
       if (d < 0.5 && d < riverBank(x, z)) return undefined
       if (Math.max(Math.abs(x), Math.abs(z)) <= LIMIT) return height(x, z)
       if (x > LIMIT && Math.hypot(x - zora.x, z - zora.z) < zora.radius + 3) return undefined
+      if (z < -LIMIT && Math.abs(x - goron.x) < (z < -120 ? 32 : 10)) return undefined
       const y = base(x, z)
       return rock(x, z) > y ? undefined : y
     },

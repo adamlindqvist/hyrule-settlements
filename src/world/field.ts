@@ -4,6 +4,23 @@ export const WORLD_SEED = 12763
 export const LIMIT = 100
 export const SEA = 0
 export const zora = { x: 144, z: 0, radius: 34 }
+export const volcano = { x: 88, z: -173 }
+export const goron = { x: 80, z: -140, plaza: 17, middle: 20.25, upper: 23.5 }
+
+// Extend the camera into the mountain pass only. The meadow still ends at LIMIT.
+export function northLimit(x: number) {
+  return -LIMIT - 59 * (1 - smooth(23, 55, Math.abs(x - goron.x)))
+}
+
+export function goronHeight(radius: number) {
+  if (radius < 13) return lerp(goron.plaza, goron.middle, clamp((radius - 8) / 5, 0, 1))
+  return lerp(goron.middle, goron.upper, clamp((radius - 15) / 5, 0, 1))
+}
+
+export function passHeight(z: number) {
+  // The curved plaza rim extends to about z = 16.3 at the entrance.
+  return lerp(goron.plaza, 1.65, clamp((z - 16.3) / (39 - 16.3), 0, 1))
+}
 export const eastLimit = zora.x + 14
 // Leave room for the rock shelves beyond the north edge of the meadow.
 export const northBluff = { x: -4, z: -LIMIT - 46 }
@@ -41,6 +58,13 @@ export function desert(x: number, z: number) {
 
 export function focusHeight(x: number, z: number) {
   const ground = Math.max(1.7, height(x, z))
+  if (z < -LIMIT) {
+    const blend = smooth(20, 38, Math.abs(x - goron.x))
+    const dz = z - goron.z
+    const radius = Math.hypot(x - goron.x, (dz - 4) / 0.86)
+    const town = lerp(goronHeight(radius), passHeight(dz), smooth(4, 13, dz))
+    return lerp(town, ground, blend)
+  }
   if (x > LIMIT) {
     const r = Math.hypot(x - zora.x, z - zora.z)
     const deck = 6 + 2.5 * (1 - smooth(8, 15, Math.hypot(x - zora.x - 6, z - zora.z)))
@@ -209,7 +233,8 @@ export function cameraFloor(x: number, z: number) {
     ground,
     21 * (1 - smooth(17, 41, Math.hypot(x - northBluff.x, z - northBluff.z))),
     31 * (1 - smooth(4, 33, Math.hypot(x - beacon.x, z - beacon.z))),
-    42 * (1 - smooth(9, 60, Math.hypot(x - 88, z + 173))),
+    42 * (1 - smooth(9, 60, Math.hypot(x - volcano.x, z - volcano.z))) *
+      smooth(24, 35, Math.hypot(x - goron.x, z - goron.z)),
   )
 }
 

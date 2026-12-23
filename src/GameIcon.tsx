@@ -11,6 +11,11 @@ const hammer = <>
   <path fill="#d9eff5" d="M12 9Q22 0 29 8l5 5 3-1 2 4-9 9-4-3 1-3-7-7Z"/>
 </>
 const pictures = {
+  volcano: <>
+    <path fill="#f3d9b2" d="M17 11Q9 5 17 3Q20 0 25 3Q36 0 35 6L23 10Z"/>
+    <path fill="#bc5f42" d="M2 36 11 23 15 11H25L29 23 38 36Z"/>
+    <path fill={gold} d="M15 11H25L30 26 23 20 20 29 18 18 11 23Z"/>
+  </>,
   magic: <>
     <path fill="#734eea" d="M17 3 30 14 26 30 17 38 6 29 4 14Z"/>
     <path fill="#60ecff" stroke="none" d="M17 4 12 15 17 36 6 28 5 14Z"/>

@@ -15,6 +15,8 @@ import { Terrain, Water, Sky } from './world/Terrain'
 import { ZoraDomain } from './world/ZoraDomain'
 import { zoraLake } from './world/zoraLake'
 import { zoraModel } from './world/zoraModel'
+import { GoronCity } from './world/GoronCity'
+import { goronModel } from './world/goronModel'
 import { Fortress } from './world/Fortress'
 import { fortressModel } from './world/fortressModel'
 import { landscapeSurface } from './world/surface'
@@ -130,9 +132,10 @@ export function GameCanvas() {
   const water = useGame(s => s.world.water)
   const terrain = useMemo(ground, [water])
   const landmarks = useMemo(landscapeArt, [])
+  const city = useMemo(goronModel, [])
   const keep = useMemo(fortressModel, [])
   const domain = useMemo(() => ({ ...zoraModel(), ...zoraLake() }), [])
-  const surface = useMemo(() => landscapeSurface(terrain, landmarks, keep.rock, domain), [terrain, landmarks, keep, domain])
+  const surface = useMemo(() => landscapeSurface(terrain, landmarks, keep.rock, domain, city), [terrain, landmarks, keep, domain, city])
   return (
     <Canvas
       flat
@@ -147,6 +150,7 @@ export function GameCanvas() {
       <Sky raids={raids} />
       <Landscape terrain={terrain} surface={surface} />
       <Landmarks {...landmarks} />
+      <GoronCity model={city} />
       <ZoraDomain model={domain} />
       <Fortress raids={raids} model={keep} />
       <Ganondorf raids={raids} />

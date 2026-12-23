@@ -1,6 +1,6 @@
 import { BufferGeometry, Color, Float32BufferAttribute } from 'three'
 import { Batch, outer, tau, type Point } from './geometry.ts'
-import { bank, beacon, northBluff, desert, height, LIMIT, random, riverBank, smooth, waterSize, zora } from './field.ts'
+import { bank, beacon, northBluff, desert, height, LIMIT, random, riverBank, smooth, waterSize, zora, volcano as crater, goron } from './field.ts'
 
 const lime = new Color('#b5d752'),
   lawn = new Color('#91c440'),
@@ -215,41 +215,52 @@ export function landscapeArt() {
     b.column(...outer(tx, 22.8, tz, 2.38, (i * tau) / 8), 0.23, 0.06, 1.37, 5, '#755335')
 
   // Shared jagged rings keep each glowing lava stream on the face of the cone.
-  const vx = 88,
-    vz = -173
+  const { x: vx, z: vz } = crater
   let last: Point[] = []
   const n = 48
   const offsets = Array.from({ length: n }, () => 0.89 + rand() * 0.21)
   const flows = Array.from({ length: n }, (_, i) => (i % 4 === 0 ? 2 + Math.floor(rand() * 6) : 0))
+  // Broaden the shoulders above the inhabited face. Carve the same
+  // horseshoe as the terraces, keeping a continuous slope outside the rim.
   const rings = [
-    [8, 36],
-    [10, 34.4],
-    [13, 30],
-    [17, 26],
-    [22, 22],
-    [29, 18],
-    [36, 14],
-    [46, 10],
-    [66, -2],
+    [11, 42], [13, 40.5], [16, 38], [20, 35], [24, 32], [27, 29.5], [30, 27],
+    [33, 25], [36, 23], [39, 21], [42, 19], [46, 16], [50, 13], [54, 10], [59, 6], [65, -2],
   ]
   for (const [j, [radius, y]] of rings.entries()) {
     const layer = offsets.map((o, i) => {
-      const bend = Math.sin(i * 3.35 + j * 2.7) * 0.043
-      return outer(vx, y + (rand() - 0.5) * (j === 0 ? 1.7 : 2.6), vz, radius * o, (i * tau) / n + bend)
+      const bend = Math.sin(i * 3.35 + j * 2.7) * 0.029
+      const point = outer(vx, y + (rand() - 0.5) * 2, vz, radius * o, (i * tau) / n + bend)
+      const width = 1 + 0.64 * smooth(10, 28, radius) * (1 - smooth(34, 64, radius))
+      point[0] = vx + (point[0] - vx) * width
+      const x = point[0] - goron.x, z = point[2] - goron.z
+      const r = Math.hypot(x, (z - 4) / 0.86)
+      const bowl = 15 + 3.4 * smooth(14, 17, r) + 3.5 * smooth(20, 23, r)
+      const channel = 1 - smooth(5.2, 9, Math.abs(x - 22))
+      const crown = 1 - smooth(11, 15, radius)
+      const bank = bowl + (point[1] - bowl) * Math.max(crown, smooth(26.75, 35, r))
+      const chute = 12 - 11 * smooth(4, 21, z) + 27 * smooth(6, 23, -z)
+      // Set the crater lip back from the hall, especially on the steep
+      // southeast side where a single face could otherwise cross the doorway.
+      const hall = 21.2 + 22 * Math.max(smooth(18.5, 22, -z), smooth(5, 11, Math.abs(x - 1)))
+      point[1] = Math.min(point[1], bank, point[1] + (chute - point[1]) * channel, hall)
+      return point
     })
     for (let i = 0; i < n; i++) {
       const k = (i + 1) % n
       const a = layer[i],
         d = layer[k]
       if (!j) {
-        light.tri(a, d, [vx, 36.1, vz], '#ffb266')
+        light.tri(a, d, [vx, 42.1, vz], '#ffb266')
+        light.quad(a, d, [d[0], d[1] - 0.45, d[2]], [a[0], a[1] - 0.45, a[2]], '#ff8b20')
         continue
       }
       const c = last[k],
         p = last[i]
-      const rock = ['#5b506b', '#3e455d', '#464965', '#3b3e50'][i % 4]
+      const rock = (j < 5 ? ['#5d4352', '#493844', '#574452', '#634552'] :
+        j < 10 ? ['#79474a', '#593f4b', '#74474a', '#67404a'] :
+        ['#93534d', '#7c4845', '#814447', '#71454b'])[(i + Math.floor(j / 3)) % 4]
       const lava = j === 1 ? '#ff9651' : '#ff6953'
-      const flow = flows[i] || (j === 1 && rand() < 0.52 ? 1 : 0)
+      const flow = i < 7 || i > n - 6 ? 0 : flows[i] || (j === 1 && rand() < 0.52 ? 1 : 0)
       if (j <= flow) {
         const width = 1 - j / flow
         const l: Point = [
@@ -269,7 +280,7 @@ export function landscapeArt() {
     const w = 1.0 + rand() * 2.8 + j * 0.07
     volcano.blob(
       vx + j * 1.04 + rand() * 3,
-      37 + j * 0.72 + rand() * 3,
+      42 + j * 0.72 + rand() * 3,
       vz,
       w * 1.28,
       w * 0.81,

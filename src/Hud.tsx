@@ -158,8 +158,8 @@ function WoodStock() {
   const total = useGame(s => s.gameMode === 'resources' && s.world.damage ? repairTotal(s.world) : 0)
   const safe = useGame(s => s.action.mode === 'explore' && s.raidStatus?.phase !== 'battle' && s.raidStatus?.phase !== 'warning')
   const repair = useGame(s => s.repair)
-  const inZora = useGame(s => s.inZora && s.world.zoraBridge)
-  if (inZora || (!resources && !mill && !wood)) return null
+  const visiting = useGame(s => s.inGoron || (s.inZora && s.world.zoraBridge))
+  if (visiting || (!resources && !mill && !wood)) return null
   return (
     <div className="stock jewel">
       <svg viewBox="0 0 42 36" aria-hidden="true">

@@ -1,11 +1,11 @@
 import { Float32BufferAttribute } from 'three'
 import { Batch, type Point, tau } from './geometry.ts'
 import { goron, passHeight, random, lerp } from './field.ts'
-import { ring, levels, climb, homes, anvil, forge, hearth, bridgeZ } from './goronLayout.ts'
+import { arch } from '../build/goronModels.ts'
+import { ring, levels, climb, hearth, bridgeZ } from './goronLayout.ts'
 
 const { plaza, middle, upper } = goron
 const wood = '#66372d',
-  timber = '#a6603c',
   iron = '#453540',
   gold = '#ffb444'
 const stone = ['#b95646', '#cb644c', '#9d4541', '#dc7955', '#ae5147']
@@ -312,7 +312,6 @@ export function goronModel() {
     }
   }
   seam(-3.14, plaza, -6.12, 4)
-  seam(26.9, middle, bridgeZ - 2.2, 4)
   seam(-9.65, plaza, 10.96, 4)
   seam(6.7, plaza, 10.96, 4)
   // Smaller deposits spill around the tunnel mouths and house foundations.
@@ -337,6 +336,8 @@ export function goronModel() {
   // Stone bridge to the lookout, with a clear arch under the deck.
   rock(29, 13, bridgeZ, 5, 7, 6, true)
   b.column(29, 10, bridgeZ, 4.7, 3.4, middle - 10, 9, '#b76051')
+  // Support the rear of the building above the far landing.
+  b.column(29.5, 10, bridgeZ - 4.2, 4.8, 4.38, middle - 10 - 0.025, 10, '#a95850')
   // The end slabs extend over both landings, just above the rock surface.
   const deck = middle + 0.04
   for (let i = 0; i < 12; i++) {
@@ -353,130 +354,25 @@ export function goronModel() {
     }
   }
 
-  function arch(x: number, y: number, z: number, r: number, frame: string, inside: string, lit = false) {
-    const panel = lit ? light : b
-    const point = (i: number, radius: number, depth: number): Point => {
-      const a = (i * Math.PI) / 6
-      return [x + radius * Math.cos(a), y + 1.24 * r + radius * Math.sin(a), z + depth]
-    }
-    panel.box(x, y + 0.62 * r, z, 2 * r, 1.24 * r, 0.08, inside)
-    for (let i = 0; i < 6; i++) {
-      panel.tri([x, y + 1.24 * r, z + 0.04], point(i, r, 0.04), point(i + 1, r, 0.04), inside)
-      const outer = 1.36 * r,
-        d = (i % 2 ? 0.33 : 0.29) * r
-      b.quad(point(i, r, d), point(i, outer, d), point(i + 1, outer, d), point(i + 1, r, d), frame)
-      for (const w of [outer, r])
-        b.quad(point(i, w, -0.32), point(i + 1, w, -0.32), point(i + 1, w, d), point(i, w, d), frame)
-    }
-    for (const s of [-1, 1]) b.box(x + s * 1.18 * r, y + 0.62 * r, z, 0.36 * r, 1.24 * r, r * 0.64, frame)
-  }
-  function awning(x: number, y: number, z: number, w: number, color: string) {
-    for (const s of [-1, 1]) {
-      b.column(x + s * w, y, z + 1.46, 0.105, 0.105, 3.32, 6, wood)
-      b.column(x + s * w, y + 2.98, z + 1.46, 0.13, 0.13, 0.18, 6, gold)
-    }
-    for (let i = 0; i < 5; i++) {
-      const u = x + w * (i * 0.4 - 1),
-        v = u + w * 0.4
-      const cloth = i === 1 || i === 3 ? '#ffda93' : color
-      b.quad([u, y + 3.99, z - 0.18], [v, y + 3.99, z - 0.18], [v, y + 3.3, z + 1.6], [u, y + 3.3, z + 1.6], cloth)
-      b.tri([u, y + 3.3, z + 1.6], [v, y + 3.3, z + 1.6], [(u + v) / 2, y + 2.92, z + 1.65], cloth)
+  // The parked cart and track are part of the bridge, beside the walking lane.
+  const track = bridgeZ - 0.79
+  for (let x = 13.5; x < 28.5; x += 0.58)
+    b.box(x, middle + 0.105, track, 0.23, 0.11, 1.01, '#a6603c')
+  for (const s of [-1, 1]) b.box(21, middle + 0.2, track + s * 0.34, 15, 0.11, 0.12, '#a9988f')
+  for (const end of [13.5, 28.5]) b.box(end, middle + 0.47, track, 0.24, 0.89, 1.35, wood)
+  const cart = 26.4, cargo = random(228)
+  for (const x of [cart - 0.38, cart + 0.38]) {
+    for (const z of [-0.38, 0.38]) {
+      b.blob(x, middle + 0.51, track + z, 0.24, 0.24, 0.12, 8, iron, cargo)
+      b.box(x, middle + 0.51, track + z * 1.28, 0.14, 0.14, 0.07, gold)
     }
   }
-  function house(x: number, y: number, z: number, color: string, shop = false) {
-    // Faceted stone hoods with a recessed, flat face for the doors and windows.
-    const embedded = !shop && y < upper
-    const depth = embedded ? [0, 0.65, 2.09] : [0, 1.7, 4.3]
-    const profile = embedded ? [0.86, 0.88, 0.54] : [0.86, 1, 0.74]
-    const edge = [
-      [-3.85, 0],
-      [-3.61, 2.44],
-      [-2.25, 4.36],
-      [-0.5, 5.17],
-      [1.41, 4.87],
-      [3.1, 3.54],
-      [3.72, 1.3],
-      [3.75, 0],
-    ]
-    for (let i = 1; i < edge.length; i++) {
-      const p = ([u, v]: number[], layer: number): Point => [
-        x + u * [0.8, 1, 0.82][layer],
-        y + v * profile[layer],
-        z - depth[layer],
-      ]
-      const a = edge[i - 1],
-        c = edge[i]
-      b.tri([x, y, z], p(a, 0), p(c, 0), '#bd5d4c')
-      for (let k = 0; k < 2; k++) b.quad(p(a, k), p(c, k), p(c, k + 1), p(a, k + 1), stone[(i + k) % 5])
-      b.tri([x, y, z - depth[2]], p(a, 2), p(c, 2), '#a45247')
-    }
-    arch(x, y, z + 0.06, 1.14, '#774039', '#361f2b')
-    awning(x, y, z, shop ? 2.65 : 1.65, color)
-    if (shop) {
-      light.column(x, y + 0.35, z + 0.25, 0.95, 0.79, 0.22, 8, '#ff6314')
-      for (let i = -1; i <= 1; i++)
-        light.blob(x + i * 0.45, y + 0.7, z + 0.56, 0.43, 0.6 - Math.abs(i) * 0.22, 0.48, 6, '#ffcf24', rand)
-      b.column(x, y, z + 0.46, 1.23, 1.3, 0.48, 9, iron)
-      b.column(x + 1.45, y + 3, z - 1.6, 0.65, 0.52, 3.2, 6, iron)
-      b.column(x + 1.45, y + 6, z - 1.6, 0.65, 0.65, 0.34, 6, '#744a42')
-    } else {
-      for (const s of [-1, 1]) {
-        const u = x + s * 2.15
-        arch(u, y + 1.07, z + 0.05, 0.43, wood, '#ffc24a', true)
-        b.box(u, y + 1.55, z + 0.16, 0.068, 1, 0.12, wood)
-        b.box(u, y + 1.54, z + 0.16, 0.9, 0.085, 0.12, wood)
-      }
-      b.box(x, y + 0.09, z + 0.28, 2.55, 0.18, 0.77, '#f3aa72')
-    }
-  }
-  // Construct each facade in its own tangent plane and turn the entrance
-  // toward the square without bending the arch, the windows or the awning.
-  function dwelling([x, y, z]: Point, angle: number, cloth: string, shop = false) {
-    const start = b.positions.length,
-      lit = light.positions.length
-    house(0, y, 0, cloth, shop)
-    for (const [batch, first] of [
-      [b, start],
-      [light, lit],
-    ] as const) {
-      const pos = batch.positions
-      for (let i = first; i < pos.length; i += 3) {
-        const u = pos[i],
-          v = pos[i + 2]
-        pos[i] = x + Math.cos(angle) * u - Math.sin(angle) * v
-        pos[i + 2] = z + Math.sin(angle) * u + Math.cos(angle) * v
-      }
-    }
-  }
-  for (const { door, angle, cloth } of homes) dwelling(door, angle * 0.8, cloth)
-  dwelling(forge, 0.76, '#e4452c', true)
-  const [ax, , az] = anvil
-  b.column(ax, plaza, az, 0.67, 0.4, 0.78, 7, wood)
-  b.box(ax, plaza + 0.89, az, 1.44, 0.34, 0.72, iron)
-  light.box(ax, plaza + 1.09, az, 0.59, 0.09, 0.25, '#ff9d22')
-  function cart(x: number, y: number, z: number) {
-    for (let i = -3; i <= 3; i++) b.box(x + i * 0.78, y + 0.055, z, 0.31, 0.11, 1.82, wood)
-    for (const s of [-1, 1]) {
-      b.box(x, y + 0.16, z + s * 0.57, 5.6, 0.13, 0.13, iron)
-      for (const t of [-1, 1]) {
-        b.blob(x + s * 0.69, y + 0.5, z + t * 0.67, 0.39, 0.39, 0.19, 7, iron, rand)
-        b.box(x + s * 0.69, y + 0.5, z + t * 0.85, 0.17, 0.17, 0.09, gold)
-      }
-    }
-    b.box(x, y + 1, z, 2.16, 0.81, 1.39, timber)
-    for (const h of [0.74, 1.36]) b.box(x, y + h, z, 2.22, 0.14, 1.44, iron)
-    for (let i = 0; i < 5; i++)
-      rock(x + rand() * 1.45 - 0.72, y + 1.39, z + rand() * 0.8 - 0.4, 0.51, 0.68, 0.52, true)
-  }
-  cart(11.45, plaza, 8.04)
-  cart(-9.9, upper, -14.88)
-  rock(-7.55, upper - 0.66, -19.5, 5.06, 5.92, 2.94, true)
-  arch(-7.4, upper, -16.45, 1.72, wood, '#291f2c')
-  for (const s of [-1, 1]) {
-    b.box(-7.4 + s * 2.08, upper + 1.8, -15.86, 0.4, 3.6, 0.5, timber, s * 0.1)
-    gem(-7.4 + s * 1.52, upper + 2.5, -15.76, 0.26, gold)
-  }
-  b.box(-7.4, upper + 3.84, -15.82, 5.7, 0.45, 0.5, timber)
+  b.box(cart, middle + 0.85, track, 1.42, 0.58, 0.88, '#a6603c')
+  for (const h of [0.64, 1.11]) b.box(cart, middle + h, track, 1.48, 0.1, 0.92, iron)
+  for (let i = 0; i < 7; i++)
+    b.blob(cart + cargo() - 0.5, middle + 1.22, track + cargo() * 0.42 - 0.21,
+      0.26, 0.19 + cargo() * 0.16, 0.25, 6, i % 2 ? '#ff9732' : '#77626b', cargo)
+
   // Monumental carved hall. A tall amber crest echoes the smaller lanterns.
   for (const s of [-1, 1]) {
     rock(1 + s * 3.6, upper + 1, -21.42, 3.5, 5.95, 3.25, true)
@@ -485,8 +381,8 @@ export function goronModel() {
     gem(1 + s * 3.36, upper + 2.37, -18.17, 0.53, gold)
   }
   rock(1, upper + 3.4, -21.47, 4.33, 6.8, 3.3, true)
-  arch(1, upper, -18.03, 2, '#995e4a', '#432632')
-  arch(1, upper, -17.54, 1.48, wood, '#ffb229', true)
+  arch(b, light, 1, upper, -18.03, 2, '#995e4a', '#432632')
+  arch(b, light, 1, upper, -17.54, 1.48, wood, '#ffb229', true)
   b.box(1, upper + 1.63, -17.3, 0.28, 3.35, 0.24, wood)
   b.box(1, upper + 6.72, -18.13, 3.24, 3.24, 1.16, iron, Math.PI / 4)
   gem(1, upper + 6.82, -17.37, 1.28, '#ffb30c')

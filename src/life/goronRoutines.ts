@@ -1,9 +1,10 @@
+import { atBridge, facing, isMine, localPoint, polar, terraceAt, type GoronPlots } from '../build/goronPlots.ts'
 import { goron, smooth } from '../world/field.ts'
 import { type Point, tau } from '../world/geometry.ts'
-import { anvil, arc, bridgeZ, climbRoute, hearth, homes, ring } from '../world/goronLayout.ts'
+import { anvil, arc, bridgeZ, climbRoute, hearth, ring } from '../world/goronLayout.ts'
 
 type Motion = 'walk' | 'run' | 'roll' | 'carry'
-type Pause = 'talk' | 'sit' | 'smith' | 'rest' | 'home'
+type Pause = 'talk' | 'sit' | 'smith' | 'rest' | 'home' | 'bathe' | 'train'
 const speed = { walk: 0.91, carry: 0.71, run: 1.75, roll: 2.86 }
 const { plaza, middle, upper } = goron
 
@@ -85,87 +86,68 @@ function routine(
   return { size, color, elder, duration, pose }
 }
 
-function doorstep(index: number): Point {
-  const {
-    door: [x, y, z],
-    angle,
-  } = homes[index]
-  return [x - 0.8 * Math.sin(angle * 0.8), y, z + 0.8 * Math.cos(angle * 0.8)]
-}
-const home = (i: number) => wait('home', doorstep(i), 7.8, -homes[i].angle * 0.8)
 const red = '#e9322a',
   blue = '#138ecf',
   green = '#22998a',
   purple = '#974c97'
-const mine: Point = [-6.2, upper, -13.85],
-  furnace: Point = [9.64, plaza, 2.54]
-const stairs = climbRoute(true)
 const race = arc(4.79, 0, tau, plaza)
-const balcony = arc(15.15, 0.12, -0.61, middle)
-const stop: Point = [-14.32, middle, 7.88]
-const lookout: Point = [28.65, middle, bridgeZ],
-  cross: Point = [14.45, middle, bridgeZ]
-const upperView = ring(21.54, 0.611, upper)
-const miners = [
-  wait('rest', mine, 5.5, Math.PI),
-  move('carry', [
-    mine,
-    ...arc(21.84, -0.285, 0.4, upper),
-    ...climbRoute(false).reverse(),
-    [4.4, plaza, 0.26],
-    furnace,
-  ]),
-  wait('rest', furnace, 5.8, 2),
-  walk(furnace, [6.68, plaza, 0.06], ...climbRoute(false, 2.1), ...arc(21.84, 0.474, -0.23, upper), mine),
-]
+// Keep the near lane clear of the parked ore cart.
+const lookout: Point = [28.65, middle, bridgeZ + 0.46],
+  cross: Point = [14.45, middle, bridgeZ + 0.46]
+const stairs = climbRoute(true)
 const rolling = climbRoute(false, -2.14)
 const rest: Point = [1.11, plaza, -1.57]
 
-export const gorons = [
-  routine(1.14, red, 0, [wait('sit', [hearth[0] - 2.22, hearth[1], hearth[2] + 0.65], 8, 1.15)], true),
-  routine(0.94, green, 0, [wait('sit', [hearth[0] + 2.22, hearth[1], hearth[2] + 0.65], 8, -1.15)]),
-  routine(1.15, blue, 0, [wait('smith', [anvil[0], plaza, anvil[2] - 1.13], 6)]),
-  routine(1.04, red, 0, [wait('talk', [-8.26, plaza, 6.53], 7, 1.24)]),
-  routine(0.98, purple, 0, [wait('talk', [-6.3, plaza, 7.19], 7, -1.9)]),
-  routine(1.08, blue, 14, miners),
-  routine(1.08, green, 61, miners),
-  routine(0.9, red, 3, [
-    move('roll', [...rolling].reverse().concat([rest])),
-    wait('rest', rest, 5.7),
-    walk(rest, ...rolling),
-    wait('rest', rolling.at(-1)!, 6, 0),
-  ]),
-  ...[0, 1].map((i) =>
-    routine(i ? 0.61 : 0.66, i ? red : blue, i * 10.4, [move('run', race), wait('rest', race[0], 4, 1.57)]),
-  ),
-  routine(0.96, blue, 5, [
-    home(3),
-    walk(doorstep(3), ...balcony, doorstep(2)),
-    home(2),
-    walk(doorstep(2), ...balcony.slice().reverse(), doorstep(3)),
-  ]),
-  routine(1.04, red, 14, [
-    home(0),
-    walk(doorstep(0), ...arc(6.6, -0.7, -1.53, plaza), ...stairs, doorstep(4)),
-    home(4),
-    walk(doorstep(4), ...stairs.slice().reverse(), ...arc(6.6, -1.53, -0.7, plaza), doorstep(0)),
-  ]),
-  routine(0.96, green, 8, [
-    home(5),
-    walk(doorstep(5), upperView),
-    wait('rest', upperView, 6, -1),
-    walk(upperView, doorstep(5)),
-  ]),
-  routine(1.02, purple, 9, [
-    wait('rest', cross, 4),
-    walk(cross, lookout),
-    wait('rest', lookout, 7),
-    walk(lookout, cross),
-  ]),
-  routine(1, red, 10, [
-    home(1),
-    walk(doorstep(1), [-15.72, middle, 3.54], stop),
-    wait('rest', stop, 6),
-    walk(stop, [-15.72, middle, 3.54], doorstep(1)),
-  ]),
-]
+export function goronResidents(plots: GoronPlots) {
+  const residents = [
+    routine(1.14, red, 0, [wait('sit', [hearth[0] - 2.22, hearth[1], hearth[2] + 0.65], 8, 1.15)], true),
+    routine(0.94, green, 0, [wait('sit', [hearth[0] + 2.22, hearth[1], hearth[2] + 0.65], 8, -1.15)]),
+    routine(1.04, red, 0, [wait('talk', [-8.26, plaza, 6.53], 7, 1.24)]),
+    routine(0.98, purple, 0, [wait('talk', [-6.3, plaza, 7.19], 7, -1.9)]),
+    routine(0.9, red, 3, [
+      move('roll', [...rolling].reverse().concat([rest])),
+      wait('rest', rest, 5.7),
+      walk(rest, ...rolling),
+      wait('rest', rolling.at(-1)!, 6, 0),
+    ]),
+    ...[0, 1].map((i) =>
+      routine(i ? 0.61 : 0.66, i ? red : blue, i * 10.4, [move('run', race), wait('rest', race[0], 4, 1.57)]),
+    ),
+    routine(1.02, purple, 9, [
+      wait('rest', cross, 4),
+      walk(cross, lookout),
+      wait('rest', lookout, 7),
+      plots.some(p => atBridge(p) && isMine(p)) ? move('carry', [lookout, cross]) : walk(lookout, cross),
+    ]),
+  ]
+  // The westernmost plaza household walks up the winding stairs.
+  const west = plots.filter(p => p.kind === 'rockHouse' && p.x < 0 && terraceAt(p) === plaza)
+    .sort((a, b) => a.x - b.x)[0]
+  plots.forEach((plot, i) => {
+    const heading = facing(plot), y = terraceAt(plot)
+    const door = localPoint(plot, 0, 0.86)
+    const { angle, radius } = polar(plot)
+    const inner = y === upper ? 20.86 : y === middle ? 13.96 : 6.85
+    const balcony = atBridge(plot) ? localPoint(plot, 1.65, 1.35)
+      : ring(Math.min(radius - 1.5, inner), angle, y)
+    if (plot.kind === 'rockHouse') {
+      const path = plot === west ? [door, ...arc(6.7, angle, -1.53, plaza), ...stairs] : [door, balcony]
+      residents.push(routine(0.94, [red, blue, purple, green][i % 4], i * 4 + 8, [
+        wait('home', door, 7.8, heading), walk(...path),
+        wait('rest', path.at(-1)!, 5, heading), walk(...path.reverse()),
+      ]))
+    } else if (plot.kind === 'hotSpring') {
+      residents.push(routine(0.91, green, i, [wait('bathe', [plot.x, y + 0.08, plot.z], 9, heading)]))
+    } else if (plot.kind === 'guardHall') {
+      residents.push(routine(1.02, red, i, [wait('train', door, 8, heading)]))
+    } else if (plot.kind === 'lavaForge') {
+      residents.push(routine(1.04, blue, i, [wait('smith', localPoint(plot, anvil.x, anvil.z - 1.13), 6, heading)]))
+    } else if (isMine(plot)) {
+      residents.push(routine(1, blue, i * 3, [
+        wait('rest', door, 4, heading), move('carry', [door, balcony]),
+        wait('rest', balcony, 4, heading), walk(balcony, door),
+      ]))
+    }
+  })
+  return residents
+}

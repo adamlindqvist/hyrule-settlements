@@ -1,3 +1,4 @@
+import { goronPlacement, goronProblem, isGoronKind, starterPlots, type GoronKind, type GoronPlot } from './build/goronPlots.ts'
 import { isZoraKind, lakePosition, lakeProblem, type ZoraPlot, type ZoraKind } from './build/zoraPlots.ts'
 import {
   advanceForestry, newForest, reconcileForest, treesOnPlot, withPlans, woodCost, type GameMode,
@@ -6,7 +7,7 @@ import { repairCost, repairSeconds } from './life/repairs.ts'
 import { create } from 'zustand'
 import { restoreZora } from './world/zoraRoad.ts'
 import { clearBuiltCamps } from './world/camps.ts'
-import { setWater, waterDistance } from './world/field.ts'
+import { goron, setWater, waterDistance } from './world/field.ts'
 import { previewWater, type WaterMode, type WaterPreview } from './build/water.ts'
 import {
   align,
@@ -71,7 +72,8 @@ function waterStroke(world: World, action: WaterDrawing, points: Point[]): Water
 }
 
 type Interaction =
-  | { mode: 'explore'; zora?: string }
+  | { mode: 'explore'; zora?: string; goron?: number }
+  | { mode: 'goron'; kind: GoronKind; preview?: GoronPlot; moving?: number; dragging?: boolean; problem: string }
   | { mode: 'zora'; kind: ZoraKind; moving?: string; dragging?: boolean; angle: number
       raw: Point | null; preview: ZoraPlot | null; problem: string; snapped: boolean }
   | WaterDrawing
@@ -152,6 +154,9 @@ type State = {
   prioritize: () => void
   history: World[]
   selection: Item | null
+  inGoron: boolean
+  selectGoron: (site: number | undefined) => void
+  moveGoron: (site: number) => void
   inZora: boolean
   selectPlot: (id: string) => void
   movePlot: (plot: ZoraPlot) => void
@@ -167,7 +172,7 @@ type State = {
   saveFailed: boolean
   select: (item: Item | null) => void
   showHelp: (help: boolean | 'zora') => void
-  choose: (tool: Tool | ZoraKind) => void
+  choose: (tool: Tool | ZoraKind | GoronKind) => void
   startWater: (tool?: WaterMode, radius?: number) => void
   waterDown: (p: Point) => void
   waterMove: (p: Point) => void
@@ -190,7 +195,8 @@ type State = {
   undo: () => void
   resetWorld: () => void
 }
-type DemolitionListener = (items: (Road | Structure)[]) => void
+export type DemolitionItem = Road | Structure | GoronPlot
+type DemolitionListener = (items: DemolitionItem[]) => void
 const demolitionListeners = new Set<DemolitionListener>()
 
 export function onDemolition(emit: DemolitionListener) {
@@ -265,6 +271,13 @@ export const useGame = create<State>((set, get) => {
   }
   function position(p: Point, drag = false) {
     const { world, action, snap } = get()
+    if (action.mode === 'goron') {
+      const { kind, moving } = action
+      const x = p.x - goron.x, z = p.z - goron.z
+      const placement = goronPlacement(world.goronPlots ?? starterPlots, { kind, x, z }, moving)
+      set({ action: { ...action, ...placement } })
+      return
+    }
     if (action.mode === 'zora') {
       const point = snap ? lakePosition(world.zoraPlots, p, action.moving) : p
       const preview = { x: point.x, z: point.z, kind: action.kind, id: action.moving ?? '', rotation: action.angle }
@@ -328,6 +341,20 @@ export const useGame = create<State>((set, get) => {
     },
     history: initial?.history ?? [],
     selection: null,
+    inGoron: false,
+    selectGoron: site => {
+      const { action, world } = get()
+      const plots = world.goronPlots ?? starterPlots
+      if (action.mode === 'explore') {
+        set({ selection: null, paletteOpen: false, action: site !== undefined && plots[site] ? { mode: 'explore', goron: site } : explore })
+      }
+    },
+    moveGoron: moving => {
+      const plots = get().world.goronPlots ?? starterPlots
+      const preview = plots[moving]
+      if (!preview) return
+      set({ selection: null, action: { mode: 'goron', kind: preview.kind, moving, ...goronPlacement(plots, preview, moving) } })
+    },
     inZora: false,
     selectPlot: id => {
       if (get().world.zoraPlots?.some(p => p.id === id))
@@ -361,6 +388,12 @@ export const useGame = create<State>((set, get) => {
     },
     showHelp: (help) => set({ help }),
     choose: (kind) => {
+      if (isGoronKind(kind)) {
+        const plots = get().world.goronPlots ?? starterPlots
+        const placement = goronPlacement(plots, { kind, x: target.x - goron.x, z: target.z - goron.z }, undefined, true)
+        set({ selection: null, paletteOpen: false, action: { mode: 'goron', kind, ...placement } })
+        return
+      }
       if (isZoraKind(kind)) {
         if (get().world.zoraBridge) set({ selection: null, action: { mode: 'zora', kind,
           angle: 0, raw: null, preview: null, problem: '', snapped: false } })
@@ -475,6 +508,15 @@ export const useGame = create<State>((set, get) => {
         commit({ water, removed: [...removed], floodedTrees })
         return
       }
+      if (action.mode === 'goron') {
+        const { preview, moving } = action
+        const plots = world.goronPlots ?? starterPlots
+        if (!preview || action.problem || goronProblem(plots, preview, moving)) return
+        if (moving !== undefined && plots[moving]?.kind !== preview.kind) return
+        if (moving !== undefined && plots[moving].x === preview.x && plots[moving].z === preview.z) return get().cancel()
+        commit({ goronPlots: moving === undefined ? [...plots, preview] : plots.map((b, i) => i === moving ? preview : b) })
+        return
+      }
       if (action.mode === 'zora') {
         const { preview, moving } = action
         const plots = world.zoraPlots ?? []
@@ -560,6 +602,14 @@ export const useGame = create<State>((set, get) => {
     },
     remove: () => {
       const { world, selection: b, action } = get()
+      if (action.mode === 'explore' && action.goron !== undefined) {
+        const plots = world.goronPlots ?? starterPlots
+        const removed = plots[action.goron]
+        if (!removed) return
+        commit({ goronPlots: plots.filter((_, i) => i !== action.goron) })
+        for (const emit of demolitionListeners) emit([removed])
+        return
+      }
       if (action.mode === 'explore' && action.zora) {
         if (world.zoraPlots) commit({ zoraPlots: world.zoraPlots.filter(b => b.id !== action.zora) })
         return
@@ -658,6 +708,7 @@ export const useGame = create<State>((set, get) => {
       set({
         world: emptyWorld(),
         inZora: false,
+        inGoron: false,
         raidWins: 0,
         raidRoll: Math.random(),
         history: [],
@@ -729,8 +780,13 @@ export function tickForestry(dt: number) {
 
 // Only a confirmed new plot emits construction feedback. Loading, moving or
 // undoing demolition can also mount a building mesh, without building anything.
-export function onConstruction(emit: (building: Structure) => void) {
+export function onConstruction(emit: (building: Structure | GoronPlot) => void) {
   return useGame.subscribe(({ world, action }, before) => {
+    const draft = before.action
+    if (draft.mode === 'goron' && draft.moving === undefined && draft.preview &&
+      action.mode === 'explore' && world.goronPlots?.at(-1) === draft.preview &&
+      world.goronPlots.length > (before.world.goronPlots ?? starterPlots).length)
+      return emit(draft.preview)
     if (world.buildings === before.world.buildings) return
     if (before.world.forestry?.plans.length && world.buildings.length > before.world.buildings.length) {
       const plans = before.world.forestry.plans

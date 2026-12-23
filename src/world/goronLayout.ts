@@ -40,5 +40,6 @@ export const homes = [
 export const bridgeZ = -4
 export const hearth: Point = [0, goron.plaza + 0.68, 4]
 export const forge: Point = [11.96, goron.plaza, 2.4]
-export const anvil: Point = [9.42, goron.plaza, 5.72]
+// Measured from the door in the forge's local frame.
+export const anvil = { x: 1.53, z: 2.36 }
 export const hammerTempo = 3.15

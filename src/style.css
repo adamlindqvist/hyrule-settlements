@@ -1399,3 +1399,25 @@ svg.action-cancel { color: #ff9986; stroke-width: 3.5; }
   .bridge-guide p { font-size: 18px; }
   .bridge-actions button { height: 46px; }
 }
+
+/* The six local tools share one tray. Keep the end controls reachable. */
+.goron-tray {
+  width: min(96vw, 630px);
+  font-size: clamp(12px, 2.1vw, 17px);
+}
+.goron-count svg { transform: none; }
+@media (max-width: 600px) {
+  .goron-tray { font-size: clamp(10px, 2.9vw, 14px); }
+  .goron-tray button span {
+    display: block;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    hyphens: manual;
+  }
+  .goron-tray .options button img { height: 46%; }
+  .goron-count { padding: 0 10px; font-size: 15px; }
+  .goron-count svg { display: none; }
+}
+@media (max-width: 368px) {
+  .goron-count { top: calc(max(2.7vh, env(safe-area-inset-top)) + var(--size) + 10px); left: var(--gutter); height: 38px; }
+}

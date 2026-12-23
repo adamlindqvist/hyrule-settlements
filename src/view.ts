@@ -1,3 +1,4 @@
+import { facing, starterPlots, terraceAt } from './build/goronPlots.ts'
 import { deckHeight, deckRadius, zoraCatalog } from './build/zoraPlots.ts'
 import {
   bridgeSections,
@@ -8,7 +9,7 @@ import {
   type Structure,
   type World,
 } from './build/planning.ts'
-import { cameraFloor, height, LIMIT, smooth } from './world/field.ts'
+import { cameraFloor, goron, height, LIMIT, smooth } from './world/field.ts'
 import type { LandscapeSurface } from './world/surface.ts'
 
 export const degree = Math.PI / 180
@@ -62,6 +63,22 @@ export function viewPose(view: View, focusY: number, world: World, surface?: Lan
     base = Math.max(base, surface.top(x, z) + 0.9)
     for (const dx of [-0.65, 0.65]) {
       for (const dz of [-0.65, 0.65]) base = Math.max(base, surface.top(x + dx, z + dz) + 0.9)
+    }
+  }
+  if (z < -LIMIT) {
+    // The dynamic plots sit outside the static terrain sampler. Keep the
+    // camera above their roofs, including the overhang in front of the door.
+    const plots = world.goronPlots ?? starterPlots
+    for (const plot of plots) {
+      const { kind } = plot
+      const yaw = facing(plot)
+      const dx = x - goron.x - plot.x, dz = z - goron.z - plot.z
+      const u = dx * Math.cos(yaw) - dz * Math.sin(yaw)
+      const v = dx * Math.sin(yaw) + dz * Math.cos(yaw)
+      const gap = Math.max(Math.abs(u) - 3.9, v - 1.7, -v - 4.3)
+      if (gap > 2) continue
+      const roof = kind === 'hotSpring' ? 3.5 : kind === 'lavaForge' ? 6.4 : 6
+      base = Math.max(base, (terraceAt(plot) + roof + 1) * (1 - smooth(0, 2, gap)))
     }
   }
   if (world.zoraBridge && x > LIMIT) {

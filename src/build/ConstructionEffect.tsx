@@ -1,9 +1,10 @@
 import { useFrame } from '@react-three/fiber'
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import { Color, InstancedMesh, MeshBasicMaterial, Object3D, Vector3 } from 'three'
-import { onConstruction, onDemolition, useGame } from '../store'
-import { height, random, smooth } from '../world/field'
+import { onConstruction, onDemolition, useGame, type DemolitionItem } from '../store'
+import { goron, height, random, smooth } from '../world/field'
 import { Batch, tau, type Point } from '../world/geometry'
+import { facing, type GoronPlot, isMine, terraceAt } from './goronPlots'
 import { footprint, roadProfile, transform, type Road, type Structure } from './planning'
 
 const puffs = 36
@@ -31,8 +32,15 @@ function gleam() {
   return shape.geometry()
 }
 
-function foundation(building: Structure, demolishing: boolean) {
-  const { width, depth } = footprint(building)
+function foundation(building: Structure | GoronPlot, demolishing: boolean) {
+  const mountain = !('id' in building)
+  const bath = building.kind === 'hotSpring'
+  const rotation = mountain ? facing(building) : building.rotation
+  const level = mountain ? terraceAt(building) : undefined
+  const { width, depth } = mountain
+    ? { width: bath ? 4.8 : 6.4, depth: bath ? 4.8 : isMine(building) ? 3.2 : 4 }
+    : footprint(building)
+  const origin = mountain ? { x: goron.x + building.x, z: goron.z + building.z } : building
   const rand = random(Math.floor(building.x * 431 + building.z * 317))
   const size = Math.min(1.15, Math.sqrt(width * depth) / 4)
   // Distribute pairs of large and small clouds along the rotated foundation.
@@ -42,14 +50,14 @@ function foundation(building: Structure, demolishing: boolean) {
     const u = Math.cos(a),
       v = Math.sin(a)
     const edge = (demolishing ? 0.5 * Math.sqrt(rand()) : 0.5) / Math.max(Math.abs(u), Math.abs(v))
-    const { x, z } = transform(building, building.rotation, u * width * edge, v * depth * edge)
+    const { x, z } = transform(origin, rotation, u * width * edge, v * depth * edge)
     const travel = (0.65 + rand() * 0.84) * size
     return {
       x,
       z,
-      y: height(x, z),
-      dx: Math.cos(a - building.rotation) * travel,
-      dz: Math.sin(a - building.rotation) * travel,
+      y: level ?? height(x, z),
+      dx: Math.cos(a - rotation) * travel,
+      dz: Math.sin(a - rotation) * travel,
       rise: spark ? 1.8 + rand() * 2.8 : 0.48 + rand() * 0.94,
       radius: spark ? 0.12 + rand() * 0.15 : (i % 2 ? 0.37 : 0.61) + rand() * 0.17,
       delay: spark ? 0.1 + (i % 6) * 0.06 : rand() * 0.08,
@@ -57,7 +65,7 @@ function foundation(building: Structure, demolishing: boolean) {
       twist: rand() * tau,
     }
   })
-  return { particles, size }
+  return { particles, size, center: new Vector3(origin.x, level ?? height(origin.x, origin.z), origin.z) }
 }
 
 function roadDust(road: Road) {
@@ -84,18 +92,16 @@ function roadDust(road: Road) {
   })
 }
 
-function construction(building: Structure) {
-  const center = new Vector3(building.x, height(building.x, building.z), building.z)
+function construction(building: Structure | GoronPlot) {
   return {
     building,
-    center,
     ...foundation(building, false),
     age: 0,
     reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
   }
 }
 
-function demolition(items: (Road | Structure)[]) {
+function demolition(items: DemolitionItem[]) {
   const particles = items.flatMap((item) => {
     if (item.kind === 'road') return roadDust(item)
     const { particles, size } = foundation(item, true)
@@ -107,6 +113,7 @@ function demolition(items: (Road | Structure)[]) {
   return {
     building: null,
     world: useGame.getState().world,
+    mountain: items.some(item => !('id' in item)),
     particles: stride === 1
       ? particles
       : Array.from({ length: maxDust }, (_, i) => particles[Math.floor(i * stride)]),
@@ -146,12 +153,13 @@ export function ConstructionEffect() {
     effect.age += Math.min(delta, 0.1)
     const t = effect.age
     const finished = t >= (reduced ? 0.25 : 1.15)
-    if (
-      finished ||
-      (building
+    const removed = !building
+      ? effect.mountain ? world.goronPlots !== effect.world.goronPlots : world !== effect.world
+      : 'id' in building
         ? !world.buildings.includes(building) || (action.mode === 'build' && action.moving === building.id)
-        : world !== effect.world)
-    ) {
+        : !world.goronPlots?.includes(building) ||
+          (action.mode === 'goron' && action.moving !== undefined && world.goronPlots[action.moving] === building)
+    if (finished || removed) {
       dust.current.visible = stars.current.visible = false
       active.current = null
       return

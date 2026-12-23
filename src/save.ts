@@ -1,3 +1,4 @@
+import { readGoronPlots } from './build/goronPlots.ts'
 import { readPlots } from './build/zoraPlots.ts'
 import { repairSeconds } from './life/repairs.ts'
 import type { GameMode } from './life/forestry.ts'
@@ -42,6 +43,11 @@ function validForestry(w: World) {
       j.path.every(p => Number.isFinite(p.x) && Number.isFinite(p.z) && Number.isFinite(p.y)))
 }
 function validWorld(w: World) {
+  if (w.goronPlots !== undefined) {
+    const plots = readGoronPlots(w.goronPlots)
+    if (!plots) return false
+    w.goronPlots = plots
+  }
   if (w.zoraPlots !== undefined) {
     const plots = readPlots(w.zoraPlots)
     if (!w.zoraBridge || !plots) return false

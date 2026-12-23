@@ -1,3 +1,5 @@
+import { goronKinds, isGoronKind, type GoronKind } from './goronPlots'
+import { goronBuilding } from './goronModels'
 import {
   Box3,
   DirectionalLight,
@@ -19,7 +21,7 @@ import { tools, type Tool } from './planning'
 import { Batch } from '../world/geometry'
 import { create } from 'zustand'
 
-type Thumbnails = Partial<Record<Tool | 'water' | ZoraKind, string>>
+type Thumbnails = Partial<Record<Tool | 'water' | ZoraKind | GoronKind, string>>
 export const useThumbnails = create<{ images: Thumbnails }>(() => ({ images: {} }))
 
 function pond() {
@@ -61,8 +63,8 @@ export function renderCatalog(gl: WebGLRenderer, models: Record<Tool, BufferGeom
   try {
     gl.setClearAlpha(0)
 
-    for (const kind of [...tools, 'water', ...zoraKinds] as const) {
-      const geometry = kind === 'water' ? pond() : Object.hasOwn(models, kind)
+    for (const kind of [...tools, 'water', ...zoraKinds, ...goronKinds] as const) {
+      const geometry = kind === 'water' ? pond() : isGoronKind(kind) ? goronBuilding(kind).shell : Object.hasOwn(models, kind)
         ? models[kind as Tool].clone() : zoraBuilding(kind as ZoraKind)
       const mesh = new Mesh(geometry, mat)
       scene.add(mesh)

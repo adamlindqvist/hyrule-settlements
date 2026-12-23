@@ -130,9 +130,11 @@ The village wood counter returns when you leave Zora Domain. Loading an older ga
 
 ## Goron
 
-Follow the mountain pass northeast of the meadow or choose **Spelkontroller → Visa Goron**. Three curved terraces wrap around the square on the volcano’s southern slope. Two Gorons sit by the fire in the middle of the square while children race around the red stone seat. Watch the miners carry ore down to the forge or follow a Goron across the lava bridge. One resident curls up and rolls down the ramps.
+Follow the mountain pass northeast of the meadow or choose **Spelkontroller → Visa Goron**. The town starts with one home, nine residents, a great hall and a fire in the square. A mine cart stands on the track beside the footpath across the lava bridge.
 
-Goron is open from the start in both modes. Its 15 residents follow their own routines without changing the village inventory or building area. Press **R** or use the circular arrow to return to the meadow.
+Drag a home, stone mine, iron mine, lava forge, training hall or hot spring from the toolbar onto a terrace. Golden rings show the available locations where the chosen building fits. Drag close to a ring to snap the preview into place. Release on green to build. A red preview explains why the location is blocked. Entrances face the square automatically. Drag a finished building to move it, or select it and use **Riv** to demolish it. You can also tap a tool, drag the preview and confirm with the check mark.
+
+Residents move with their buildings. Watch them walk home, carry ore, hammer hot metal, practise with a hammer or take a bath. Construction is free in both modes. Changes are saved and can be undone. Mining, smithing and training animate the town without affecting the meadow's inventory or combat. Press **R** or use the circular arrow to return to the meadow.
 
 [View Goron on the volcano](docs/goron.png)
 

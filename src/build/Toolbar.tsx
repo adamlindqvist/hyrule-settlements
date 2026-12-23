@@ -1,3 +1,5 @@
+import { goronCatalog, goronKinds, starterPlots } from './goronPlots'
+import { goronResidents } from '../life/goronRoutines'
 import { zoraCatalog, zoraKinds } from './zoraPlots'
 import { repairCost, repairSeconds } from '../life/repairs'
 import { zoraHint } from '../world/zoraRoad'
@@ -149,6 +151,50 @@ function LakePalette() {
   )
 }
 
+function MountainPalette() {
+  const plots = useGame(s => s.world.goronPlots ?? starterPlots)
+  const draft = useGame(s => s.action.mode === 'goron' ? s.action : undefined)
+  const selected = useGame(s => s.action.mode === 'explore' ? s.action.goron : undefined)
+  const images = useThumbnails(s => s.images)
+  const population = useMemo(() => goronResidents(plots).length, [plots])
+  const { cancel, confirm, remove, moveGoron } = useGame.getState()
+  const kind = selected !== undefined && plots[selected]?.kind
+  return <>
+    <div className="magnet jewel goron-count"><GameIcon name="volcano" />Goron · {population} invånare</div>
+    {selected !== undefined && kind ? (
+      <div className="management jewel goron-management" role="group" aria-label="Hantera bygge i Goron">
+        <span>{goronCatalog[kind].name}</span>
+        <button onClick={() => moveGoron(selected)}><GameIcon name="hand" />Flytta</button>
+        <button className="remove" onClick={remove}><Icon type="remove" />Riv</button>
+        <button aria-label="Avmarkera" onClick={cancel}><Icon type="cancel" /></button>
+      </div>
+    ) : (
+      <section className="palette goron-tray" aria-label="Bygg i Goron" data-open="true" data-editing="true" inert={draft?.dragging}>
+        <div className="tray options">
+          {goronKinds.map(k => <button key={k} aria-label={goronCatalog[k].name} aria-pressed={draft?.kind === k}
+            data-building={k} onClick={e => { if (!e.detail) pickBuilding(k) }}>
+            {images[k] && <img src={images[k]} draggable="false" alt="" />}
+            <span>{goronCatalog[k].label}</span>
+          </button>)}
+        </div>
+      </section>
+    )}
+    {draft && <>
+      <div className={'hint jewel goron-hint' + (draft.problem ? ' bad' : '')} role="status">
+        <GameIcon name="hand" />
+        {draft.problem || (draft.dragging ? 'Släpp för att ' + (draft.moving !== undefined ? 'flytta' : 'bygga')
+          : 'Dra byggnaden eller tryck på ✓')}
+      </div>
+      {!draft.dragging && <div className="edit right">
+        <button className="jewel accept" title="Bekräfta" aria-label="Bekräfta" disabled={!draft.preview || !!draft.problem} onClick={confirm}>
+          <Icon type="check" />
+        </button>
+        <button className="jewel danger" title="Avbryt" aria-label="Avbryt" onClick={cancel}><Icon type="cancel" /></button>
+      </div>}
+    </>}
+  </>
+}
+
 const waterTools = { brush: 'Skapa vatten', erase: 'Återställ mark' } as const
 
 function WaterControls() {
@@ -217,6 +263,8 @@ function RotateSelection() {
 }
 
 export function Toolbar() {
+  const goron = useGame(s => s.action.mode === 'goron' ||
+    (s.action.mode === 'explore' && s.inGoron && !s.selection))
   const zora = useGame(s => s.world.zoraBridge && (s.action.mode === 'zora' ||
     (s.action.mode === 'explore' && s.inZora && !s.selection)))
   const plot = useGame(s => {
@@ -317,7 +365,7 @@ export function Toolbar() {
           <Icon type="undo" />
         </button>
       )}
-      <button
+      {!goron && <button
         className="magnet jewel"
         aria-pressed={snap}
         onClick={toggleSnap}
@@ -325,7 +373,7 @@ export function Toolbar() {
       >
         <Icon type="snap" />
         Fäst {snap ? 'på' : 'av'}
-      </button>
+      </button>}
       {(tool || lake) && (
         <div className={problem && !partial ? 'hint jewel bad' : 'hint jewel'} role="status">
           {partial ? <Icon type="check" /> : placementBlocked ? <Icon type="cancel" /> : <GameIcon name={moving || (mode !== 'build' && !lake) || !ready ? 'hand' : 'build'} />}
@@ -458,7 +506,7 @@ export function Toolbar() {
           <button className="remove" onClick={remove}><Icon type="remove" />Riv</button>
           <button aria-label="Avmarkera" onClick={cancel}><Icon type="cancel" /></button>
         </div>
-      ) : zora ? <LakePalette /> : (
+      ) : goron ? <MountainPalette /> : zora ? <LakePalette /> : (
         <Palette tool={tool} />
       )}
     </>

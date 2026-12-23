@@ -5,22 +5,21 @@ import { goron, lerp } from '../world/field'
 import { hammerTempo } from '../world/goronLayout'
 import { tau } from '../world/geometry'
 import { goronFigures } from './goronFigures'
-import { gorons } from './goronRoutines'
+import { goronResidents } from './goronRoutines'
+import { type GoronPlots, starterPlots } from '../build/goronPlots'
+import { useGame } from '../store'
 
 type Part = keyof ReturnType<typeof goronFigures>
-const count = gorons.length
-const capacity = {
-  body: count,
-  sash: count,
-  arm: 2 * count,
-  leg: 2 * count,
-  beard: 1,
-  hammer: 1,
-  ore: 2,
-  shadow: count,
+export function GoronLife() {
+  const plots = useGame(s => s.world.goronPlots ?? starterPlots)
+  return <Residents key={plots.length} plots={plots} />
 }
 
-export function GoronLife() {
+function Residents({ plots }: { plots: GoronPlots }) {
+  const gorons = useMemo(() => goronResidents(plots), [plots])
+  const count = gorons.length
+  const capacity = { body: count, sash: count, arm: 2 * count, leg: 2 * count,
+    beard: 1, hammer: count, ore: count, shadow: count }
   const model = useMemo(goronFigures, [])
   const parts = useRef({} as Record<Part, InstancedMesh>)
   const group = useRef<Group>(null!)
@@ -31,9 +30,9 @@ export function GoronLife() {
   const kit = useMemo(() => new Object3D(), [])
   useEffect(() => {
     gorons.forEach(({ color }, i) => parts.current.sash.setColorAt(i, new Color(color)))
-    return () => {
-      for (const g of Object.values(model)) g.dispose()
-    }
+  }, [gorons])
+  useEffect(() => () => {
+    for (const g of Object.values(model)) g.dispose()
   }, [model])
   useFrame(({ clock, camera }) => {
     const near = Math.hypot(camera.position.x - goron.x, camera.position.z - goron.z) < 111
@@ -41,13 +40,13 @@ export function GoronLife() {
     if (!near) return
     const t = clock.elapsedTime,
       meshes = parts.current
-    let cargo = 0
+    let cargo = 0, tools = 0
     for (const [i, resident] of gorons.entries()) {
       const { x, y, z, heading, action, tuck, visible, grade, progress, travel, pace } = resident.pose(t)
       const size = resident.size * visible
       const phase = t * 1.54 + i * 1.83
       const stride = pace * Math.sin((travel * 4.52) / resident.size)
-      const sitting = action === 'sit',
+      const sitting = action === 'sit' || action === 'bathe',
         working = action === 'smith',
         carrying = action === 'carry'
       const chatting = action === 'talk' || sitting
@@ -73,7 +72,7 @@ export function GoronLife() {
         limb.rotation.set(lerp(sitting ? -1.32 : s * stride * 0.49, -1.7, tuck), 0, s * 0.07)
         limb.updateMatrix()
         meshes.leg.setMatrixAt(2 * i + j, limb.matrix.premultiply(root.matrix))
-        const gesture = chatting && j === i % 2 ? -0.9 - 0.61 * Math.sin(phase * 1.4) : -0.12
+        const gesture = action === 'train' && j === 0 ? -1.52 + 0.85 * Math.sin(phase * 2) : chatting && j === i % 2 ? -0.9 - 0.61 * Math.sin(phase * 1.4) : -0.12
         const swing =
           working && j === 0
             ? -1.59 + 0.84 * Math.cos(t * hammerTempo)
@@ -91,13 +90,23 @@ export function GoronLife() {
           // Anchor the handle in the fist and aim the head at the hot billet.
           const lift = (1 - Math.cos(t * hammerTempo)) / 2
           kit.position.set(0, -0.67, 0.05).applyMatrix4(limb.matrix)
-          strike.set(x - 0.42 * lift, y + 1.27 + 1.6 * lift, z + 1.13 - 0.85 * lift).sub(kit.position)
+          strike.set(-0.42 * lift, 1.27 + 1.6 * lift, 1.13 - 0.85 * lift).applyAxisAngle(up, heading)
+          strike.x += x
+          strike.y += y
+          strike.z += z
+          strike.sub(kit.position)
           kit.scale.y = strike.length() / 0.66
           kit.quaternion.setFromUnitVectors(up, strike.normalize())
           kit.updateMatrix()
-          meshes.hammer.setMatrixAt(0, kit.matrix)
+          meshes.hammer.setMatrixAt(tools++, kit.matrix)
           kit.rotation.set(0, 0, 0)
           kit.scale.setScalar(1)
+        } else if (action === 'train' && j === 0) {
+          kit.position.set(0, -0.67, 0.05)
+          kit.rotation.x = Math.PI / 2
+          kit.updateMatrix()
+          meshes.hammer.setMatrixAt(tools++, kit.matrix.premultiply(limb.matrix))
+          kit.rotation.x = 0
         }
       }
 
@@ -108,6 +117,7 @@ export function GoronLife() {
       meshes.shadow.setMatrixAt(i, limb.matrix)
       limb.scale.setScalar(1)
     }
+    meshes.hammer.count = tools
     meshes.ore.count = cargo
     for (const mesh of Object.values(meshes)) mesh.instanceMatrix.needsUpdate = true
   })

@@ -1,3 +1,4 @@
+import type { GoronPlots } from './goronPlots.ts'
 import type { ZoraPlot } from './zoraPlots.ts'
 import type { Forestry } from '../life/forestry.ts'
 import { CatmullRomCurve3, Vector3 } from 'three'
@@ -50,6 +51,7 @@ export type World = {
   // The permanent city unlock survives a raid on the crossing.
   zoraBridgeBroken?: boolean
   zoraPlots?: ZoraPlot[]
+  goronPlots?: GoronPlots
   damage?: Record<string, number>
   repairs?: Record<string, { remaining: number; loss: number }>
   forestry?: Forestry

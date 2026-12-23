@@ -195,7 +195,7 @@ type State = {
   undo: () => void
   resetWorld: () => void
 }
-export type DemolitionItem = Road | Structure | GoronPlot
+export type DemolitionItem = Road | Structure | GoronPlot | ZoraPlot
 type DemolitionListener = (items: DemolitionItem[]) => void
 const demolitionListeners = new Set<DemolitionListener>()
 
@@ -611,7 +611,10 @@ export const useGame = create<State>((set, get) => {
         return
       }
       if (action.mode === 'explore' && action.zora) {
-        if (world.zoraPlots) commit({ zoraPlots: world.zoraPlots.filter(b => b.id !== action.zora) })
+        const removed = world.zoraPlots?.find(b => b.id === action.zora)
+        if (!removed) return
+        commit({ zoraPlots: world.zoraPlots!.filter(b => b !== removed) })
+        for (const emit of demolitionListeners) emit([removed])
         return
       }
       if (!b) return
@@ -780,13 +783,18 @@ export function tickForestry(dt: number) {
 
 // Only a confirmed new plot emits construction feedback. Loading, moving or
 // undoing demolition can also mount a building mesh, without building anything.
-export function onConstruction(emit: (building: Structure | GoronPlot) => void) {
+export function onConstruction(emit: (building: Structure | GoronPlot | ZoraPlot) => void) {
   return useGame.subscribe(({ world, action }, before) => {
     const draft = before.action
     if (draft.mode === 'goron' && draft.moving === undefined && draft.preview &&
       action.mode === 'explore' && world.goronPlots?.at(-1) === draft.preview &&
       world.goronPlots.length > (before.world.goronPlots ?? starterPlots).length)
       return emit(draft.preview)
+    if (draft.mode === 'zora' && !draft.moving && draft.preview && action.mode === 'explore' &&
+      (world.zoraPlots?.length ?? 0) > (before.world.zoraPlots?.length ?? 0)) {
+      const built = world.zoraPlots!.at(-1)!
+      if (built.x === draft.preview.x && built.z === draft.preview.z) return emit(built)
+    }
     if (world.buildings === before.world.buildings) return
     if (before.world.forestry?.plans.length && world.buildings.length > before.world.buildings.length) {
       const plans = before.world.forestry.plans

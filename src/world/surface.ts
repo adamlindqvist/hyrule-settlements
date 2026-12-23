@@ -1,5 +1,5 @@
 import { Ray, Vector3, type BufferGeometry } from 'three'
-import { bank, fortress, goron, height, LIMIT, riverBank, SEA, zora } from './field.ts'
+import { bank, basinDistance, fortress, goron, height, LIMIT, riverBank, SEA, zora, zoraBasin } from './field.ts'
 import type { goronModel } from './goronModel.ts'
 import type { landscapeArt } from './landscapeGeometry.ts'
 
@@ -79,7 +79,7 @@ export function landscapeSurface(
       const d = bank(x, z)
       if (d < 0.5 && d < riverBank(x, z)) return undefined
       if (Math.max(Math.abs(x), Math.abs(z)) <= LIMIT) return height(x, z)
-      if (x > LIMIT && Math.hypot(x - zora.x, z - zora.z) < zora.radius + 3) return undefined
+      if (x > LIMIT && basinDistance(x, z) < zoraBasin.radius + 3) return undefined
       if (z < -LIMIT && Math.abs(x - goron.x) < (z < -120 ? 32 : 10)) return undefined
       const y = base(x, z)
       return rock(x, z) > y ? undefined : y

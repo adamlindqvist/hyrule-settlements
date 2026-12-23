@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { DoubleSide, type Group, type Mesh } from 'three'
 import { useGame } from '../store'
-import { smooth, zora } from './field'
+import { basinDistance, smooth, zora, zoraBasin } from './field'
 import { crossingHeight, gapEnd, stones, stoneLength, type zoraModel } from './zoraModel'
 import type { zoraLake } from './zoraLake'
 
@@ -41,7 +41,7 @@ export function ZoraDomain({ model }: { model: Domain }) {
       if (!ready && elapsed.current > 2.8) setReady(true)
     }
     const game = useGame.getState()
-    const nearby = unlocked && Math.hypot(target.x - zora.x, target.z - zora.z) < zora.radius
+    const nearby = unlocked && basinDistance(target.x, target.z) < zoraBasin.radius
     if (nearby !== game.inZora) {
       if (!nearby && (game.action.mode === 'zora' || (game.action.mode === 'explore' && game.action.zora))) game.cancel()
       useGame.setState({ inZora: nearby, ...(nearby && { paletteOpen: false }) })

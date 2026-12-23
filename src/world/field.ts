@@ -3,7 +3,10 @@ import { MathUtils } from 'three'
 export const WORLD_SEED = 12763
 export const LIMIT = 100
 export const SEA = 0
-export const zora = { x: 144, z: 0, radius: 34 }
+export const zora = { x: 144, z: 0 }
+// The palace stands near the western shore. The lake opens out behind it.
+export const zoraBasin = { x: 166, z: 0, radius: 56 }
+export const basinDistance = (x: number, z: number) => Math.hypot(x - zoraBasin.x, z - zoraBasin.z)
 export const volcano = { x: 88, z: -173 }
 export const goron = { x: 80, z: -140, plaza: 17, middle: 20.25, upper: 23.5 }
 
@@ -21,7 +24,7 @@ export function passHeight(z: number) {
   // The curved plaza rim extends to about z = 16.3 at the entrance.
   return lerp(goron.plaza, 1.65, clamp((z - 16.3) / (39 - 16.3), 0, 1))
 }
-export const eastLimit = zora.x + 14
+export const eastLimit = zoraBasin.x + 42
 // Leave room for the rock shelves beyond the north edge of the meadow.
 export const northBluff = { x: -4, z: -LIMIT - 46 }
 export const beacon = { x: -57, z: -LIMIT - 32 }
@@ -66,9 +69,9 @@ export function focusHeight(x: number, z: number) {
     return lerp(town, ground, blend)
   }
   if (x > LIMIT) {
-    const r = Math.hypot(x - zora.x, z - zora.z)
+    const r = basinDistance(x, z)
     const deck = 6 + 2.5 * (1 - smooth(8, 15, Math.hypot(x - zora.x - 6, z - zora.z)))
-    return lerp(deck, ground, smooth(25, zora.radius, r))
+    return lerp(deck, ground, smooth(zoraBasin.radius - 9, zoraBasin.radius, r))
   }
   const ledge = 1 - smooth(10, 20, Math.hypot(x - fortress.x, z - fortress.z))
   return lerp(ground, fortress.y + 0.5, ledge)
@@ -180,8 +183,7 @@ export function height(x: number, z: number, lake = painted(x, z)) {
     (6 + 3.2 * Math.cos(z * 0.105 + x * 0.064) + 2.7 * Math.sin(x * 0.12 - z * 0.11))
   if (x > LIMIT) {
     // Carve only the outer hills. Painted lakes and village plots retain their original heights.
-    const r = Math.hypot(x - zora.x, z - zora.z)
-    h = lerp(-2, h, smooth(zora.radius - 1, zora.radius + 7, r))
+    h = lerp(-2, h, smooth(zoraBasin.radius - 1, zoraBasin.radius + 7, basinDistance(x, z)))
   }
   const sand = desert(x, z)
   if (sand > 0) {

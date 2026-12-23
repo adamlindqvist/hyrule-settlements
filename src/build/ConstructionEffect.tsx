@@ -5,11 +5,21 @@ import { onConstruction, onDemolition, useGame, type DemolitionItem } from '../s
 import { goron, height, random, smooth } from '../world/field'
 import { Batch, tau, type Point } from '../world/geometry'
 import { facing, type GoronPlot, isMine, terraceAt } from './goronPlots'
+import { deckHeight, deckRadius, isZoraKind, type ZoraPlot } from './zoraPlots'
 import { footprint, roadProfile, transform, type Road, type Structure } from './planning'
 
 const puffs = 36
 const glints = 12
 const maxDust = 256
+const palette = (colors: string[]) => colors.map(c => new Color(c))
+const earth = palette(['#ffe2ac', '#fff2d6', '#eac18a', '#fff7df'])
+// Building on the lake throws up foam instead of dust.
+const foam = palette(['#e9ffff', '#8fefff', '#ffffff', '#5fdcf0'])
+
+type Site = Structure | GoronPlot | ZoraPlot
+function onLake(item: DemolitionItem): item is ZoraPlot {
+  return isZoraKind(item.kind)
+}
 
 // A four-pointed gleam, with a bright centre and amber tips.
 function gleam() {
@@ -32,13 +42,15 @@ function gleam() {
   return shape.geometry()
 }
 
-function foundation(building: Structure | GoronPlot, demolishing: boolean) {
+function foundation(building: Site, demolishing: boolean) {
+  const lake = onLake(building)
   const mountain = !('id' in building)
   const bath = building.kind === 'hotSpring'
   const rotation = mountain ? facing(building) : building.rotation
-  const level = mountain ? terraceAt(building) : undefined
+  const level = mountain ? terraceAt(building) : lake ? deckHeight : undefined
   const { width, depth } = mountain
     ? { width: bath ? 4.8 : 6.4, depth: bath ? 4.8 : isMine(building) ? 3.2 : 4 }
+    : lake ? { width: deckRadius * 1.5, depth: deckRadius * 1.5 }
     : footprint(building)
   const origin = mountain ? { x: goron.x + building.x, z: goron.z + building.z } : building
   const rand = random(Math.floor(building.x * 431 + building.z * 317))
@@ -92,8 +104,9 @@ function roadDust(road: Road) {
   })
 }
 
-function construction(building: Structure | GoronPlot) {
+function construction(building: Site) {
   return {
+    colors: onLake(building) ? foam : earth,
     building,
     ...foundation(building, false),
     age: 0,
@@ -112,6 +125,7 @@ function demolition(items: DemolitionItem[]) {
   const stride = Math.max(1, particles.length / maxDust)
   return {
     building: null,
+    colors: items.some(onLake) ? foam : earth,
     world: useGame.getState().world,
     mountain: items.some(item => !('id' in item)),
     particles: stride === 1
@@ -130,14 +144,16 @@ export function ConstructionEffect() {
   const pose = useMemo(() => new Object3D(), [])
   const star = useMemo(gleam, [])
   useLayoutEffect(() => {
-    const colors = ['#ffe2ac', '#fff2d6', '#eac18a', '#fff7df'].map((c) => new Color(c))
-    for (let i = 0; i < maxDust; i++) dust.current.setColorAt(i, colors[i % colors.length])
-    const stop = onConstruction((b) => {
-      active.current = construction(b)
-    })
-    const stopDemolition = onDemolition((items) => {
-      active.current = demolition(items)
-    })
+    function start(effect: NonNullable<typeof active.current>) {
+      const { colors } = effect
+      for (let i = 0; i < maxDust; i++) dust.current.setColorAt(i, colors[i % colors.length])
+      dust.current.instanceColor!.needsUpdate = true
+      active.current = effect
+    }
+    // Create the colour buffer before the first render.
+    for (let i = 0; i < maxDust; i++) dust.current.setColorAt(i, earth[i % earth.length])
+    const stop = onConstruction((b) => start(construction(b)))
+    const stopDemolition = onDemolition((items) => start(demolition(items)))
     return () => {
       stop()
       stopDemolition()
@@ -155,6 +171,8 @@ export function ConstructionEffect() {
     const finished = t >= (reduced ? 0.25 : 1.15)
     const removed = !building
       ? effect.mountain ? world.goronPlots !== effect.world.goronPlots : world !== effect.world
+      : onLake(building)
+        ? !world.zoraPlots?.includes(building) || (action.mode === 'zora' && action.moving === building.id)
       : 'id' in building
         ? !world.buildings.includes(building) || (action.mode === 'build' && action.moving === building.id)
         : !world.goronPlots?.includes(building) ||

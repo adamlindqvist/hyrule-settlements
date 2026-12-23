@@ -1,15 +1,14 @@
 import { Batch, outer, tau, type Point } from '../world/geometry.ts'
-import { ringRadius } from '../world/zoraModel.ts'
 import { deckRadius, type ZoraKind } from './zoraPlots.ts'
 
 const white = '#fff9e6', ice = '#b2e7fa', blue = '#245898', ink = '#143965'
 const sea = '#0895ab', mint = '#47eee2', gold = '#ffbf4c', pink = '#ff8498'
 
-export function platform(radius: number) {
+export function platform(distance: number) {
   const b = new Batch()
   const r = deckRadius
-  // Local +Z points towards the ring. Leave the swimming lanes under the walkways open.
-  const length = Math.max(3, Math.min(12, Math.abs(radius - ringRadius) - 1.1))
+  // Local +Z points towards the nearest walkway. Leave the swimming lanes under the walkways open.
+  const length = Math.max(3, distance - 1.1)
   b.box(0, -0.34, length / 2, 1.88, 0.46, length, blue)
   for (let z = 2.8; z < length; z += 0.46)
     b.box(0, -0.115, z, 1.8, 0.12, 0.46, ice)
@@ -18,6 +17,7 @@ export function platform(radius: number) {
     b.box(s * 0.9, -0.01, center, 0.14, 0.21, length - railStart, gold)
     b.box(s * 0.9, 0.12, center, 0.18, 0.07, length - railStart, white)
   }
+  if (length > 9) b.column(0, -5.9, length / 2 + 1.7, 0.62, 0.42, 5.4, 8, sea)
   b.column(0, -5.9, 0, 1.74, 0.94, 4.12, 10, sea)
   for (let i = 0; i < 8; i++) {
     const a = i * tau / 8

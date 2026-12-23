@@ -2,7 +2,7 @@
 
 ## 1. Bygg på sjön
 
-När bron är återuppbyggd byter byggmenyn innehåll i Zora Domain. Dra ut en byggnad på ledigt vatten så följer plattformen och gångbron med. Samma verktyg som i byn används för att flytta, rotera, riva och ångra. Ledigt utrymme avgör hur mycket staden kan växa.
+När bron är återuppbyggd byter byggmenyn innehåll i Zora Domain. Dra ut en byggnad på ledigt vatten så följer plattformen och gångbron med. Samma verktyg som i byn används för att flytta, rotera, riva och ångra. Bakom palatset ligger en stor halvmåneformad gångbro med fyra torn. Där finns gott om plats under vattenfallen. Totalt ryms omkring 50 plattformar.
 
 ## 2. Bygg fritt i Zora Domain
 

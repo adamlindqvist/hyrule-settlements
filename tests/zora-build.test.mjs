@@ -1,14 +1,14 @@
 import { test, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { emptyWorld, inspect } from '../src/build/planning.ts'
-import { deckHeight, deckRadius, lakeProblem, radial, readPlots, zoraCatalog, zoraKinds } from '../src/build/zoraPlots.ts'
+import { deckHeight, deckRadius, lakeProblem, lakeStart, radial, readPlots, zoraCatalog, zoraKinds } from '../src/build/zoraPlots.ts'
 import { zoraBuilding } from '../src/build/zoraModels.ts'
 import { commute } from '../src/life/zoraTrip.ts'
-import { ringRadius } from '../src/world/zoraModel.ts'
+import { along, nearestWalkway, promenade, promenadeLength, ringRadius, walkwayRoute, walkways } from '../src/world/zoraWalks.ts'
 import { newForest } from '../src/life/forestry.ts'
 import { LIMIT, zora } from '../src/world/field.ts'
 import { home, viewPose } from '../src/view.ts'
-import { flushSave, useGame } from '../src/store.ts'
+import { flushSave, onConstruction, onDemolition, useGame } from '../src/store.ts'
 import { readSave } from '../src/save.ts'
 import { pickBuilding, visitZora, target } from '../src/input.ts'
 import { focusHeight } from '../src/world/field.ts'
@@ -227,5 +227,87 @@ test('residents still visit the lake buildings using the gangways and ring bridg
     const a = Math.atan2(x, z)
     assert.ok(y > 5 && a >= -0.957 && a <= -0.499)
     if (a > -0.955 && a < -0.501) assert.ok(Math.abs(Math.hypot(x, z) - ringRadius) < 1e-6)
+  }
+})
+
+test('construction and demolition effects fire once, but not for moves, rotations or undo', t => {
+  open()
+  const built = [], removed = []
+  t.after(onConstruction(b => built.push(b)))
+  t.after(onDemolition(items => removed.push(...items)))
+  place(point(0.5))
+  const [plot] = game().world.zoraPlots
+  assert.deepEqual(built, [plot])
+  game().movePlot(plot)
+  game().position(point(0.8))
+  game().confirm()
+  game().selectPlot(plot.id)
+  game().turnSelected()
+  const last = game().world.zoraPlots[0]
+  game().remove()
+  assert.deepEqual(removed, [last])
+  game().undo()
+  place(point(0))
+  game().cancel()
+  assert.equal(built.length, 1)
+  assert.equal(removed.length, 1)
+})
+
+test('the crescent makes room for at least 45 platforms that survive a save', () => {
+  open()
+  const plots = []
+  while (plots.length < 80) {
+    const p = lakeStart(plots, zora)
+    if (lakeProblem(plots, p)) break
+    plots.push({ ...p, id: 'p' + plots.length, kind: zoraKinds[plots.length % 4], rotation: 0 })
+  }
+  assert.ok(plots.length >= 45)
+  assert.ok(plots.some(p => p.x > zora.x + 50))
+  assert.deepEqual(readPlots(plots), plots)
+})
+
+test('every site and tightly packed city from the smaller lake stays valid with its original entrance', () => {
+  let seed = 7
+  const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32
+  const sites = []
+  while (sites.length < 1500) {
+    const x = rand() * 62 - 31, z = rand() * 62 - 31, r = Math.hypot(x, z)
+    if (r > 30.46 || (r > ringRadius && z < 12) || Math.abs(r - ringRadius) < 5.2 || (z > 17 && Math.abs(x) < 5.8) ||
+      (r < ringRadius && (z < -2 || Math.hypot(x, z - 10.5) < 12 || Math.hypot(x, z + 7.8) < 12))) continue
+    const p = { x: zora.x - z, z: x }
+    const facing = Math.atan2(x, z) + (r > ringRadius ? Math.PI : 0)
+    assert.equal(lakeProblem([], p), '')
+    assert.ok(Math.cos(radial(p).facing - facing) > 1 - 1e-9)
+    sites.push(p)
+  }
+  for (let city = 0; city < 300; city++) {
+    const plots = []
+    for (let i = 0; i < 60; i++) {
+      const p = sites[Math.floor(rand() * sites.length)]
+      if (plots.some(b => Math.hypot(b.x - p.x, b.z - p.z) < 2 * deckRadius + 0.3)) continue
+      assert.equal(lakeProblem(plots, p), '')
+      plots.push({ ...p, id: String(i) })
+    }
+  }
+})
+
+test('routes and the promenade stay continuous across every junction', () => {
+  const places = walkways.flatMap((length, edge) => [0.1, 0.5, 0.9].map(t => ({ edge, s: t * length })))
+  for (const a of places) for (const b of places) {
+    const { legs, length } = walkwayRoute(a, b)
+    assert.ok(Math.abs(length - walkwayRoute(b, a).length) < 1e-6)
+    let last = along(a.edge, a.s)
+    for (const { edge, from, to } of legs) {
+      const start = along(edge, from)
+      assert.ok(Math.hypot(start.x - last.x, start.z - last.z) < 1e-6)
+      last = along(edge, to)
+    }
+    const end = along(b.edge, b.s)
+    assert.ok(Math.hypot(end.x - last.x, end.z - last.z) < 1e-6)
+  }
+  for (let d = -5; d < promenadeLength + 5; d += 0.5) {
+    const p = promenade(d), q = promenade(d + 0.5)
+    assert.ok(Math.hypot(p.x - q.x, p.z - q.z) < 0.501)
+    assert.ok(nearestWalkway(p.x, p.z).distance < 1e-6)
   }
 })

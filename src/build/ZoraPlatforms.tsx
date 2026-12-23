@@ -84,9 +84,9 @@ function SpringSignal({ reduced }: { reduced: boolean }) {
 function LakeBuilding({ plot, preview, selected, blocked }: {
   plot: ZoraPlot; preview?: boolean; selected?: boolean; blocked?: boolean
 }) {
-  const { x, z, radius, facing } = radial(plot)
+  const { x, z, distance, facing } = radial(plot)
   const reduced = useMemo(() => matchMedia('(prefers-reduced-motion: reduce)').matches, [])
-  const deck = useMemo(() => platform(radius), [radius])
+  const deck = useMemo(() => platform(distance), [distance])
   const building = useMemo(() => zoraBuilding(plot.kind), [plot.kind])
   const fish = useMemo(() => plot.kind === 'fishPool' ? fishModel() : null, [plot.kind])
   useEffect(() => () => deck.dispose(), [deck])

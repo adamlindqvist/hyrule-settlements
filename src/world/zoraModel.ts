@@ -1,9 +1,10 @@
 import { Batch, outer, tau, type Point } from './geometry.ts'
 import { clamp, lerp, LIMIT, random, zora } from './field.ts'
+import { crescentEnd, crescentFork, crescentRadius, lakeZ, ringFork, ringHeight, ringRadius, towerRadius, towers } from './zoraWalks.ts'
 
 const pearl = '#fff9df', ice = '#c9f4f4', stone = '#73b5d4', cobalt = '#235997'
 const gold = '#ffc759', teal = '#069fac', navy = '#193c74', aqua = '#52fff9'
-export const ringRadius = 23, ringHeight = 5.4
+export { ringRadius, ringHeight }
 export const landingZ = zora.x - LIMIT - 0.01
 export const gapStart = 26.5, gapEnd = 35.5, stones = 6
 export const stoneLength = (gapEnd - gapStart) / stones
@@ -119,11 +120,15 @@ export function zoraModel() {
   for (let i = 0; i < 16; i++) {
     const a = i * tau / 16
     bridge((t, s, h) => outer(0, ringHeight + h, 0, ringRadius + s, a + t * tau / 16), 10, 1.45, true)
-    const p = outer(0, ringHeight, 0, ringRadius, a)
-    if (i === 3 || i === 6 || i === 10 || i === 13) {
+    // The crescent branches off through an open landing on either side.
+    const fork = i === 3 ? ringFork : i === 13 ? -ringFork : undefined
+    const p = outer(0, ringHeight, 0, ringRadius, fork ?? a)
+    if (fork !== undefined) {
+      dais(p[0], p[1] + 0.055, p[2], 3.1)
+    } else if (i === 6 || i === 10) {
       // Place the columns astride the path, leaving room for walkers.
       pavilion(p[0], p[1] + 0.015, p[2], 3.2, 3.25, a)
-    } else if (i === 0 || i === 5 || i === 11) {
+    } else if (i === 0 || i === 5 || i === 8 || i === 11) {
       dais(p[0], p[1] + 0.055, p[2], 2.45)
     } else {
       pier(...p, 1.28)
@@ -133,6 +138,52 @@ export function zoraModel() {
         jewel(x, y + 0.77, z, 0.24)
       }
     }
+  }
+
+  // The outer district: a wide crescent behind the palace and an avenue across the water.
+  for (const s of sides) {
+    const bays = 10, bay = (Math.PI - crescentFork) / bays
+    for (let i = 0; i < bays; i++) {
+      const start = crescentFork + i * bay + (i ? 0 : 0.045), end = crescentFork + (i + 1) * bay
+      bridge((t, u, h) => outer(0, ringHeight + h, lakeZ, crescentRadius + u, s * lerp(start, end, t)), 12, 1.45, true)
+      if (!i) continue
+      const a = s * (crescentFork + i * bay)
+      const p = outer(0, ringHeight, lakeZ, crescentRadius, a)
+      if (i === 2 || i === 5 || i === 8) pavilion(p[0], p[1] + 0.015, p[2], 2.6, 3.25, a)
+      else {
+        pier(...p, 1.28)
+        for (const u of sides) {
+          const [x, y, z] = outer(0, ringHeight, lakeZ, crescentRadius + 1.36 * u, a)
+          b.column(x, y, z, 0.38, 0.24, 0.77, 6, cobalt)
+          jewel(x, y + 0.77, z, 0.24)
+        }
+      }
+    }
+  }
+  dais(0, ringHeight + 0.055, crescentEnd, 3.1)
+  const plaza = (crescentEnd - ringRadius) / 2
+  span(0, ringHeight, -ringRadius - 1.6, 0, ringHeight, plaza, 1.45)
+  span(0, ringHeight, plaza, 0, ringHeight, crescentEnd + 1.6, 1.45)
+  pavilion(0, ringHeight + 0.055, plaza, 3.6, 4.2)
+  for (const z of [(plaza - ringRadius) / 2, (plaza + crescentEnd) / 2]) {
+    pier(0, ringHeight, z, 1.28)
+    for (const s of sides) jewel(s * 1.36, ringHeight + 0.14, z, 0.26)
+  }
+  // Slender towers rise above the crescent and frame the palace from the meadow.
+  for (const { x, z } of towers) {
+    const y = ringHeight + 0.1
+    dais(x, y, z, towerRadius)
+    b.column(x, y, z, 2.2, 1.7, 1.1, 12, cobalt)
+    b.column(x, y + 1.1, z, 1.7, 1.15, 8.4, 12, pearl)
+    for (const h of [1.1, 4.2, 7.3]) b.column(x, y + h, z, 1.86 - h * 0.065, 1.8 - h * 0.065, 0.22, 12, gold)
+    for (let i = 0; i < 6; i++) {
+      const [u, , v] = outer(x, 0, z, 1.36, i * tau / 6)
+      glow.column(u, y + 5, v, 0.2, 0.3, 1.3, 6, '#37ecff')
+      glow.column(u, y + 6.3, v, 0.3, 0, 0.6, 6, aqua)
+    }
+    b.column(x, y + 9.5, z, 1.15, 2.2, 0.8, 12, stone)
+    b.column(x, y + 10.3, z, 2.2, 2.2, 0.16, 12, gold)
+    canopy(x, y + 10.4, z, 2.8, 4.6, 6)
   }
 
   // Fork around the lower fountain court, then reunite at the palace stairs.

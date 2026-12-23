@@ -110,9 +110,9 @@ Tap the broken bridge or the **!** above it. Choose **Bygg väg** to focus the c
 
 Confirm the last stretch to lift the stones out of the lake. Two residents cross into the village and follow the connected roads. Removing the road stops visits but leaves the bridge standing. Undoing the original connection also undoes the repair. Older villages with an existing connection open with the bridge restored. The building boundary stays the same.
 
-Once the bridge is complete, choose **Besök staden**. The building tray switches automatically when you enter the lake. Drag a building onto open water and release to build its platform and walkway. You can also tap its thumbnail, drag the preview, rotate it and confirm with **✓**. Green indicates a clear placement and red a blocked one. **Fäst på** aligns nearby platforms with the ring. Switch it off for precise placement.
+Once the bridge is complete, choose **Besök staden**. The building tray switches automatically when you enter the lake. Drag a building onto open water and release to build its platform and walkway. You can also tap its thumbnail, drag the preview, rotate it and confirm with **✓**. Green indicates a clear placement and red a blocked one. **Fäst på** aligns nearby platforms with the bridges. Switch it off for precise placement.
 
-Drag a finished building to move it, or select it to rotate or demolish it. Moves are free. The available water determines how many platforms fit. Older saves keep their existing buildings. Pan back to the village for the regular building menu.
+Drag a finished building to move it, or select it to rotate or demolish it. Moves are free. The lake opens out behind the palace, where a wide crescent bridge and an avenue lead to building sites below the waterfalls. There is room for around 50 platforms. Older saves keep their existing buildings. Pan back to the village for the regular building menu.
 
 All four lake buildings are free in both game modes. **Zora-bostad** adds a resident who walks along the bridges and visits the buildings. Fish jump in **Fiskodling** pools and the gem atop each **Kristalltorn** sparkles. **Helig källa** adds a flower fountain. The platforms stay built if you remove the connecting road.
 

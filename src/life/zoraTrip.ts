@@ -1,7 +1,8 @@
 import { deckHeight, radial, type ZoraPlot } from '../build/zoraPlots.ts'
 import { roadProfile, type World } from '../build/planning.ts'
-import { height, zora } from '../world/field.ts'
+import { height, lerp, zora } from '../world/field.ts'
 import { crossingHeight, landingZ, ringHeight, ringRadius } from '../world/zoraModel.ts'
+import { along, walkwayRoute } from '../world/zoraWalks.ts'
 import { zoraRoute } from '../world/zoraRoad.ts'
 import { routine } from './routines.ts'
 
@@ -31,35 +32,30 @@ export function zoraTrip(world: Pick<World, 'buildings' | 'roads'>) {
 
 // Residents visit the buildings for atmosphere only.
 const speed = 3.2
-function access(plot: ZoraPlot) {
-  const { x, z, radius } = radial(plot)
-  const side = Math.sign(radius - ringRadius)
-  const length = Math.abs(radius - ringRadius) - 3
-  return { angle: Math.atan2(x, z), side, length }
-}
-
-function spot(angle: number, radius: number, y: number, heading: number) {
-  return { x: Math.sin(angle) * radius, z: Math.cos(angle) * radius, y, heading }
-}
-
-// Follow both gangways and the shorter arc of the ring, in palace-local space.
+// Follow both gangways and the shortest way along the bridges, in palace-local space.
 export function commute(home: ZoraPlot, workplace: ZoraPlot) {
-  const a = access(home), b = access(workplace)
-  const delta = b.angle - a.angle
-  const turn = Math.atan2(Math.sin(delta), Math.cos(delta))
-  const arc = Math.abs(turn) * ringRadius
-  const duration = (a.length + arc + b.length) / speed
+  const a = radial(home), b = radial(workplace)
+  const { legs, length } = walkwayRoute(a.walkway, b.walkway)
+  const leave = a.distance - 3, arrive = b.distance - 3
+  const duration = (leave + length + arrive) / speed
+  function gangway({ x, z, walkway, distance, facing }: typeof a, d: number, heading: number) {
+    const t = d / distance
+    return { x: lerp(x, walkway.x, t), z: lerp(z, walkway.z, t), y: deckHeight, heading: facing + heading }
+  }
   function pose(progress: number) {
-    const d = Math.max(0, duration + progress) * speed
-    if (progress >= 0)
-      return spot(b.angle, ringRadius + b.side * b.length, deckHeight, b.angle + (b.side < 0 ? Math.PI : 0))
-    if (d < a.length)
-      return spot(a.angle, ringRadius + a.side * (a.length - d), deckHeight, a.angle + (a.side > 0 ? Math.PI : 0))
-    if (d < a.length + arc) {
-      const angle = a.angle + turn * (d - a.length) / arc
-      return spot(angle, ringRadius, ringHeight, angle + Math.sign(turn) * Math.PI / 2)
+    let d = Math.max(0, duration + progress) * speed
+    if (progress >= 0) return gangway(b, 3, Math.PI)
+    if (d < leave) return gangway(a, 3 + d, 0)
+    d -= leave
+    for (const { edge, from, to } of legs) {
+      const reach = Math.abs(to - from)
+      if (d < reach) {
+        const dir = Math.sign(to - from), { x, z, heading } = along(edge, from + dir * d)
+        return { x, z, y: ringHeight, heading: heading + (dir < 0 ? Math.PI : 0) }
+      }
+      d -= reach
     }
-    return spot(b.angle, ringRadius + b.side * (d - a.length - arc), deckHeight, b.angle + (b.side < 0 ? Math.PI : 0))
+    return gangway(b, b.distance - Math.min(d, arrive), Math.PI)
   }
   return { duration, pose }
 }

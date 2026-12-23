@@ -1,6 +1,6 @@
 import { BufferGeometry, Color, Float32BufferAttribute } from 'three'
 import { Batch, outer, tau, type Point } from './geometry.ts'
-import { bank, beacon, northBluff, desert, height, LIMIT, random, riverBank, smooth, waterSize, zora, volcano as crater, goron } from './field.ts'
+import { bank, basinDistance, beacon, northBluff, desert, height, LIMIT, random, riverBank, smooth, waterSize, zoraBasin, volcano as crater, goron } from './field.ts'
 
 const lime = new Color('#b5d752'),
   lawn = new Color('#91c440'),
@@ -79,7 +79,7 @@ export function ground() {
   const axis: number[] = []
   // Match painted half-unit samples and retain the outer scenery's extent.
   const fine = (LIMIT + 2) * 2
-  const extent = fine + 28
+  const extent = fine + 46
   for (let i = -extent; i <= extent; i++) {
     const u = Math.abs(i)
     axis.push(Math.sign(i) * (u <= fine ? u * 0.5 : fine * 0.5 + (u - fine) * 3.4))
@@ -91,7 +91,7 @@ export function ground() {
       const x = axis[i] + (rand() - 0.5) * jitter,
         z = axis[j] + (rand() - 0.5) * jitter
       const y = height(x, z),
-        d = x > LIMIT ? Math.hypot(x - zora.x, z - zora.z) - zora.radius - 1 : bank(x, z)
+        d = x > LIMIT ? basinDistance(x, z) - zoraBasin.radius - 1 : bank(x, z)
       groundColor(paint, x, z, y, d).multiplyScalar(0.976 + rand() * 0.048)
       pos.push(x, y, z)
       colors.push(paint.r, paint.g, paint.b)
@@ -139,12 +139,15 @@ export function landscapeArt() {
       const r = Math.min(28 + rand() * 36, gap / 1.44),
         h = (j ? 10 : 17) + rand() * (j ? 10 : 20)
       // Push the old ridges behind the lake without changing the seeded skyline elsewhere.
-      const distance = Math.hypot(x - zora.x, z - zora.z)
-      const scale = Math.max(1, (zora.radius + r * 1.44) / distance)
+      // Follow the ray from the meadow so that no ridge can cross the field.
+      const clear = zoraBasin.radius + r * 1.44
+      const middle = zoraBasin.x * Math.sin(a) + zoraBasin.z * Math.cos(a)
+      const chord = clear ** 2 - zoraBasin.x ** 2 - zoraBasin.z ** 2 + middle ** 2
+      const reach = basinDistance(x, z) < clear ? middle + Math.sqrt(chord) : d
       const mesa = x < -106 && Math.abs(z - 10) < 96
       hill(
-        zora.x + (x - zora.x) * scale,
-        zora.z + (z - zora.z) * scale,
+        reach * Math.sin(a),
+        reach * Math.cos(a),
         9,
         [
           [r, -4, ''],

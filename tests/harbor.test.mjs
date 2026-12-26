@@ -72,20 +72,28 @@ test('boats follow a bent painted channel and return without crossing land', () 
   game().waterUp()
   game().confirm()
   const harbor = buildHarbor({ x: -40, z: 7 })
-  const [boat] = fleet(game().world)
-  const spot = boat.steps.find(s => s.activity === 'work').to
-  assert.ok(spot.x < -47 && spot.z < -5)
-  for (let t = 0; t < boat.duration; t += 0.1) {
-    const p = sample(boat, t)
-    assert.ok(bank(p.x, p.z) < -0.7)
+  // The harbour's id seeds how far a boat ranges, from 18 to 23 steps. Fixed
+  // ids, spread out so their seeds differ, cover them all. The shortest range
+  // stops just past the bend.
+  const boats = () => Array.from({ length: 24 }, (_, i) =>
+    fleet({ ...game().world, buildings: [{ ...harbor, id: 'harbor-' + i * 7919 }] })[0])
+  const spots = new Set()
+  for (const boat of boats()) {
+    const spot = boat.steps.find(s => s.activity === 'work').to
+    assert.ok(spot.x < -47 && spot.z < -4)
+    spots.add(Math.round(spot.z))
+    for (let t = 0; t < boat.duration; t += 0.1) {
+      const p = sample(boat, t)
+      assert.ok(bank(p.x, p.z) < -0.7)
+    }
+    assert.equal(distance(boat.steps.at(-1).to, mooring(harbor)), 0)
   }
-  assert.equal(distance(boat.steps.at(-1).to, mooring(harbor)), 0)
+  assert.ok(spots.size >= 6)
   game().startWater('erase', 4)
   game().waterDown({ x: -49, z: 0 })
   game().waterUp()
   game().confirm()
-  const [rerouted] = fleet(game().world)
-  assert.ok(rerouted.steps.every(s => s.to.x > -49))
+  for (const boat of boats()) assert.ok(boat.steps.every(s => s.to.x > -49))
 })
 
 test('a harbour snaps to the bank with its jetty reaching into deep water', () => {

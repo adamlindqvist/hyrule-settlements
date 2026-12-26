@@ -1,9 +1,11 @@
-export type Quality = { scale: number; samples: number; steps: number; contact: boolean; blur: boolean }
+// Scale applies to the drawn scene, output to the larger image that temporal
+// upscaling assembles from it. Lowering both keeps moving edges smooth.
+export type Quality = { scale: number; output: number; samples: number; steps: number; contact: boolean; blur: boolean }
 export const levels: Quality[] = [
-  { scale: 1, samples: 8, steps: 16, contact: true, blur: true },
-  { scale: 0.86, samples: 7, steps: 13, contact: true, blur: true },
-  { scale: 0.72, samples: 6, steps: 10, contact: true, blur: false },
-  { scale: 0.6, samples: 5, steps: 8, contact: false, blur: false },
+  { scale: 1, output: 1, samples: 8, steps: 16, contact: true, blur: true },
+  { scale: 0.9, output: 0.88, samples: 7, steps: 13, contact: true, blur: true },
+  { scale: 0.8, output: 0.76, samples: 6, steps: 10, contact: true, blur: false },
+  { scale: 0.68, output: 0.64, samples: 5, steps: 8, contact: false, blur: false },
 ]
 // A frame this late has missed a 60 Hz refresh.
 const late = 1.35 / 60

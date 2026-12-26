@@ -18,7 +18,7 @@ Everything is drawn through one HDR pipeline in `src/render`:
 
 - **Materials.** `SurfaceMaterial` extends the standard PBR material. It picks stone, wood, plaster, roof tiles, metal, foliage, rock, cloth, turf or soil from the vertex colours, or from an explicit `kind`, and samples normal, roughness and albedo detail from one generated texture array. No image files are downloaded.
 - **Light.** The sky function in `shared.ts` is baked to an HDR environment for image-based lighting and evaluated again for reflections. It is rebaked as the blood moon rises and sets. The 4096 px shadow map is cached for each district.
-- **Post.** Ambient occlusion and sun contact shadows, screen-space reflections on water and polished floors, temporal anti-aliasing, camera and object motion blur, bloom, sharpening and an ACES tone curve. Reduced motion turns motion blur off.
+- **Post.** Ambient occlusion and sun contact shadows, screen-space reflections on water and polished floors, temporal anti-aliasing that also upscales from a lower internal resolution, camera and object motion blur, bloom, sharpening and an ACES tone curve. Reduced motion turns motion blur off.
 - **Performance.** `quality.ts` lowers the internal resolution and sample counts when more than 8% of frames miss a 60 Hz refresh, and undoes a step that doesn't help. Ground, grass and trees are split into tiles so those out of view are skipped. Each district has a fixed shadow map, because redrawing one costs more than a frame on a tablet.
 
 To test a device, add `?fps` to the address. A small panel shows the frame rate, frame times, quality level (4 of 4 is full quality) and internal resolution. It also works in the production build.

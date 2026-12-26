@@ -240,42 +240,58 @@ export const temporalFragment = head + velocityGLSL + `
       + vec4(encode(texture(history, vec2(b.x, e.y)).rgb), 1.) * w12.x * w3.y;
     return max(s.rgb / s.a, 0.);
   }
+  // The history is larger than the scene. Each jittered frame lands between the
+  // samples of the last, so detail accumulates at the full output size.
   void main() {
-    ivec2 at = ivec2(gl_FragCoord.xy), limit = textureSize(scene, 0) - 1;
-    vec3 now = vec3(0.), mean = vec3(0.), square = vec3(0.);
-    float nearest = 1.;
+    ivec2 limit = textureSize(scene, 0) - 1;
+    vec2 size = vec2(limit + 1), output_ = vec2(textureSize(history, 0)), ratio = output_ / size;
+    vec2 p = uv * size;
+    ivec2 at = ivec2(p);
+    vec3 now = vec3(0.), wide = vec3(0.), mean = vec3(0.), square = vec3(0.);
+    float nearest = 1., total = 0., spreadTotal = 0., closest = 0.;
     ivec2 front = at;
-    float total = 0.;
     for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
       ivec2 q = clamp(at + ivec2(x, y), ivec2(0), limit);
       vec3 s = encode(texelFetch(scene, q, 0).rgb);
-      // Reconstruct at the pixel centre from the jittered samples.
-      vec2 o = vec2(x, y) - jitter;
-      float w = exp(-2.3 * dot(o, o));
-      now += s * w;
-      total += w;
+      // Distance from this output pixel to the jittered sample.
+      vec2 o = vec2(at + ivec2(x, y)) + .5 - jitter - p;
+      float soft = exp(-1.15 * dot(o, o));
+      float sharp = exp(-2.3 * dot(o * ratio, o * ratio));
+      now += s * sharp;
+      total += sharp;
+      closest = max(closest, sharp);
+      wide += s * soft;
+      spreadTotal += soft;
       vec3 c = toYCoCg(s);
       mean += c;
       square += c * c;
-      float d = texelFetch(depthMap, q, 0).r;
-      if (d < nearest) { nearest = d; front = q; }
+      // The four direct neighbours are enough to find the edge in front.
+      if (x * y == 0) {
+        float d = texelFetch(depthMap, q, 0).r;
+        if (d < nearest) { nearest = d; front = q; }
+      }
     }
     now /= total;
+    wide /= spreadTotal;
     mean /= 9.;
     vec3 spread = sqrt(max(square / 9. - mean * mean, 0.));
-    vec2 motion = motionAt((vec2(front) + .5) / vec2(limit + 1), nearest);
+    vec2 motion = motionAt((vec2(front) + .5) / size, nearest);
     vec2 before = uv - motion;
     if (reset > .5 || before.x < 0. || before.y < 0. || before.x > 1. || before.y > 1.) {
-      result = vec4(decode(now), 1.);
+      result = vec4(decode(wide), 1.);
       return;
     }
     vec3 past = toYCoCg(sampleHistory(before));
-    float speed = length(motion * vec2(limit));
-    vec3 extent = spread * mix(1.5, .9, clamp(speed * .25, 0., 1.)) + .0005;
+    float moving = clamp(length(motion * output_) * .25, 0., 1.);
+    vec3 extent = spread * mix(1.5 + .6 * (ratio.x - 1.), .9, moving) + .0005;
     vec3 offset = past - mean, unit = abs(offset / extent);
     float over = max(unit.x, max(unit.y, unit.z));
     if (over > 1.) past = mean + offset / over;
-    result = vec4(decode(mix(toRGB(past), now, mix(.075, .16, clamp(speed * .2, 0., 1.)))), 1.);
+    // Trust a frame less where none of its samples fell close to this pixel.
+    float weight = mix(.085 * mix(1., closest, .85), .16, moving);
+    // Without usable history, a smooth sample beats a sharp but blocky one.
+    float fresh = max(moving, clamp((over - 1.) * .5, 0., 1.));
+    result = vec4(decode(mix(toRGB(past), mix(now, wide, fresh), weight)), 1.);
   }
 `
 
@@ -342,7 +358,7 @@ export const finishFragment = head + velocityGLSL + noiseGLSL + `
       vec3 n = texture(scene, uv + vec2(0., texel.y)).rgb, s = texture(scene, uv - vec2(0., texel.y)).rgb;
       vec3 e = texture(scene, uv + vec2(texel.x, 0.)).rgb, w = texture(scene, uv - vec2(texel.x, 0.)).rgb;
       vec3 lo = min(color, min(min(n, s), min(e, w))), hi = max(color, max(max(n, s), max(e, w)));
-      color = clamp(color + (color * 4. - n - s - e - w) * .10, lo * .92, hi * 1.06);
+      color = clamp(color + (color * 4. - n - s - e - w) * .14, lo * .92, hi * 1.06);
     }
     color += texture(bloom, uv).rgb * .11;
     vec2 q = uv - .5;

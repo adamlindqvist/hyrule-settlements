@@ -9,6 +9,7 @@ export const sunDirection = sunOffset.clone().normalize()
 export const shared = {
   surfaces: { value: surfaceMaps },
   seconds: { value: 0 },
+  detailBias: { value: 0 },
   blood: { value: 0 },
   moon: { value: new Vector3(0, 1, 0) },
 }

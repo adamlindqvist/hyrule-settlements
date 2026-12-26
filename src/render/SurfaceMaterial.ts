@@ -87,7 +87,7 @@ const vertexBody = `
 const fragmentHeader = `
   ${noiseLayer}
   uniform sampler2DArray surfaces;
-  uniform float seconds, blood, polish;
+  uniform float seconds, blood, polish, detailBias;
   flat varying float vKind;
   varying vec2 vSurface;
   varying vec3 vAlong;
@@ -115,7 +115,7 @@ export class SurfaceMaterial extends MeshStandardMaterial {
   }
   private compile = (shader: WebGLProgramParametersWithUniforms) => {
     Object.assign(shader.uniforms, this.surface, {
-      surfaces: shared.surfaces, seconds: shared.seconds, blood: shared.blood,
+      surfaces: shared.surfaces, seconds: shared.seconds, blood: shared.blood, detailBias: shared.detailBias,
     })
     this.extra?.(shader)
     shader.vertexShader = vertexHeader + shader.vertexShader
@@ -137,8 +137,8 @@ export class SurfaceMaterial extends MeshStandardMaterial {
       .replace('#include <color_fragment>', `#include <color_fragment>
         int surfaceIndex = int(vKind + .5);
         bool isWater = surfaceIndex == ${kinds.indexOf('water')};
-        vec4 detail = texture(surfaces, vec3(vSurface, vKind));
-        if (vSoil > 0.) detail = mix(detail, texture(surfaces, vec3(vSurface, ${layer('soil')})), vSoil);
+        vec4 detail = texture(surfaces, vec3(vSurface, vKind), detailBias);
+        if (vSoil > 0.) detail = mix(detail, texture(surfaces, vec3(vSurface, ${layer('soil')}), detailBias), vSoil);
         #ifdef PAINTED
           float tone = detail.a * 2.;
           // A second, larger scale hides the repeat.

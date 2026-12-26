@@ -9,8 +9,8 @@ import { Governor, levels } from './quality'
 import { shared, sunDirection } from './shared'
 
 const bloomLevels = 4
-// Beyond this the temporal filter hides the difference, but a tablet feels it.
-const pixelBudget = 2e6
+// Temporal upscaling recovers the detail beyond this from earlier frames.
+const pixelBudget = 1.35e6
 // Objects visit this otherwise unused layer while they are being prepared.
 const warmUpLayer = 31
 const halton = (i: number, base: number) => {
@@ -18,7 +18,7 @@ const halton = (i: number, base: number) => {
   for (; i; i = Math.floor(i / base)) r += (f /= base) * (i % base)
   return r
 }
-const jitters = Array.from({ length: 8 }, (_, i) => [halton(i + 1, 2) - 0.5, halton(i + 1, 3) - 0.5])
+const jitters = Array.from({ length: 16 }, (_, i) => [halton(i + 1, 2) - 0.5, halton(i + 1, 3) - 0.5])
 
 function pass(fragmentShader: string, uniforms: Record<string, IUniform>) {
   return new RawShaderMaterial({
@@ -51,6 +51,7 @@ export class Pipeline {
   private ready = false
   private pending: { objects: Object3D[]; total: number; since: number } | null = null
   private drawn = new Vector2()
+  private output = new Vector2()
   private clearColor = new Color()
 
   private projection = new Matrix4()
@@ -107,7 +108,7 @@ export class Pipeline {
     this.motion.material.uniforms.size = this.uniforms.half
   }
 
-  // The internal resolution, before the final pass scales it to the canvas.
+  // The internal resolution, before temporal upscaling to the canvas.
   get width() {
     return this.size.x
   }
@@ -116,14 +117,19 @@ export class Pipeline {
   }
 
   private resize(gl: WebGLRenderer) {
-    const { scale, samples, steps, contact } = levels[this.governor.level]
+    const { scale, output, samples, steps, contact } = levels[this.governor.level]
     gl.getDrawingBufferSize(this.drawn)
     const fit = scale * Math.min(1, Math.sqrt(pixelBudget / (this.drawn.x * this.drawn.y)))
     const w = Math.max(16, Math.round(this.drawn.x * fit)), h = Math.max(16, Math.round(this.drawn.y * fit))
-    if (this.size.x === w && this.size.y === h) return
+    const outW = Math.max(w, Math.round(this.drawn.x * output)), outH = Math.max(h, Math.round(this.drawn.y * output))
+    if (this.size.x === w && this.size.y === h && this.output.x === outW && this.output.y === outH) return
+    this.output.set(outW, outH)
+    // Textures may keep the detail that the output will resolve.
+    shared.detailBias.value = Math.log2(w / outW) - 0.35
     this.size.set(w, h)
     this.uniforms.half.value.set(Math.ceil(w / 2), Math.ceil(h / 2))
-    for (const t of [this.scene, this.composite, ...this.history]) t.setSize(w, h)
+    for (const t of [this.scene, this.composite]) t.setSize(w, h)
+    for (const t of this.history) t.setSize(outW, outH)
     for (const t of [this.velocity, ...this.occlusion]) t.setSize(Math.ceil(w / 2), Math.ceil(h / 2))
     this.bloom.forEach((t, i) => t.setSize(Math.max(2, w >> (i + 2)), Math.max(2, h >> (i + 2))))
     // Uniforms rather than defines: recompiling here would cause a visible hitch.

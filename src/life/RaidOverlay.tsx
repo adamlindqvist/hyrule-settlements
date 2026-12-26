@@ -8,18 +8,23 @@ import { repairSeconds } from './repairs'
 import { raiderTypes } from './waves'
 import { orbDuration, type Raids } from './raids'
 
-function updateRaidControl(raids: Raids) {
-  useGame.setState({
-    startRaid: raids.phase === 'quiet' ? () => raids.startNow(useGame.getState().world) : null,
-  })
+// Offer a raid or an eruption only while it can start.
+function updateControls(raids: Raids) {
+  const { startRaid, startEruption, eruption } = useGame.getState()
+  const { stage } = raids.eruption
+  if (eruption !== stage) useGame.setState({ eruption: stage })
+  const { canRaid } = raids
+  if (!!startRaid !== canRaid)
+    useGame.setState({ startRaid: canRaid ? () => raids.startNow(useGame.getState().world) : null })
+  if (!!startEruption !== raids.canErupt)
+    useGame.setState({ startEruption: raids.canErupt ? () => raids.erupt(useGame.getState().world) : null })
 }
 
 export function RaidOverlay({ raids }: { raids: Raids }) {
   const layer = useRef<HTMLCanvasElement | null>(null)
   const panel = useRef<HTMLElement | null>(null)
-  const last = useRef(raids.phase)
   useEffect(() => {
-    updateRaidControl(raids)
+    updateControls(raids)
     const canvas = document.createElement('canvas')
     canvas.style.cssText =
       'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1'
@@ -27,7 +32,7 @@ export function RaidOverlay({ raids }: { raids: Raids }) {
     document.body.append(canvas)
     layer.current = canvas
     return () => {
-      useGame.setState({ startRaid: null, raidStatus: null })
+      useGame.setState({ startRaid: null, raidStatus: null, startEruption: null, eruption: null })
       canvas.remove()
     }
   }, [raids])
@@ -36,10 +41,7 @@ export function RaidOverlay({ raids }: { raids: Raids }) {
     const layerCanvas = layer.current
     if (!layerCanvas) return
     const { phase, damage, remaining, effects } = raids
-    if (phase !== last.current) {
-      updateRaidControl(raids)
-      last.current = phase
-    }
+    updateControls(raids)
     const previous = useGame.getState().raidStatus
     const status = raids.status
     if (!previous || previous.seconds !== status.seconds || previous.phase !== phase ||
@@ -114,8 +116,8 @@ export function RaidOverlay({ raids }: { raids: Raids }) {
         bar(p, 1 - job.remaining / repairSeconds(job.loss), '#89e98b', 48)
         continue
       }
-      bar(p, 1 - loss, phase === 'repair' && !resources ? '#89e98b' : '#ffc452', 48)
-      if (p.behind || phase === 'repair') continue
+      bar(p, 1 - loss, raids.healing ? '#89e98b' : '#ffc452', 48)
+      if (p.behind || raids.healing || phase === 'repair') continue
       for (let i = 0; i < 5; i++) {
         const t = (clock.elapsedTime * 0.6 + i / 5) % 1
         c.fillStyle = 'rgba(77,57,51,' + (1 - t) * 0.7 + ')'

@@ -1220,6 +1220,8 @@ svg.action-cancel { color: #ff9986; stroke-width: 3.5; }
 
 .repair-all {
   pointer-events: auto;
+  white-space: nowrap;
+  width: max-content;
   position: absolute;
   left: -2px;
   top: calc(100% + 9px);
@@ -1299,7 +1301,7 @@ svg.action-cancel { color: #ff9986; stroke-width: 3.5; }
   padding: 4px 12px;
   white-space: nowrap;
 }
-.zora-success.jewel {
+.zora-success.jewel, .volcano-notice.jewel {
   position: absolute;
   bottom: calc(var(--bottom) + var(--tray-h) + 22px);
   left: 50%;
@@ -1311,16 +1313,22 @@ svg.action-cancel { color: #ff9986; stroke-width: 3.5; }
   max-width: 90vw;
   font-size: 18px;
 }
-.zora-success small {
+.zora-success small, .volcano-notice small {
   color: #ffdd76;
   white-space: nowrap;
   text-decoration: underline;
 }
 @media (max-width: 980px), (orientation: portrait) {
-  .zora-success.jewel {
+  .zora-success.jewel, .volcano-notice.jewel {
     bottom: calc(var(--bottom) + var(--tray-h) + var(--size) + 24px);
   }
 }
+.volcano-notice.jewel { align-items: center; white-space: nowrap; }
+.volcano-notice .raid-portrait { flex: none; margin-left: -8px; }
+.volcano-notice .game-icon { width: 34px; }
+.volcano-start.jewel { background: linear-gradient(#c54b32, #8b241a); font-size: 21px; }
+/* Make room when the road to Zora Domain opens during an eruption. */
+.zora-success + .volcano-notice { margin-bottom: calc(var(--size) + 10px); }
 
 .sheet:has(.bridge-guide) {
   padding: 18px;

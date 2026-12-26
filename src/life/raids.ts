@@ -1,4 +1,6 @@
 import { ZoraGuard } from './zoraGuard.ts'
+import { bombedLoss, Eruption, eruptionMargin, planBombs, planTownBombs, type Bomb } from './eruption.ts'
+import { starterPlots } from '../build/goronPlots.ts'
 import { fullRepairSeconds, repairSeconds } from './repairs.ts'
 import { deckAt, route } from './walking.ts'
 import {
@@ -176,6 +178,7 @@ export class Raids {
   private bridgeHits = 0
   private bridgeCountdown = 6
   readonly zora = new ZoraGuard(p => fighter('zora', p, 0))
+  readonly eruption = new Eruption()
   private healingIn = 0
   private shields = new Map<string, number>()
   private forges: string[] = []
@@ -300,8 +303,53 @@ export class Raids {
     return this.peaceDuration
   }
 
+  // In free mode, let any bombed ruins rise again before the next raid.
+  get canRaid() {
+    return this.phase === 'quiet' && !this.eruption.active && (this.persistent || !this.ruins.size)
+  }
+
+  get canErupt() {
+    return this.phase === 'quiet' && !this.eruption.active && (!this.size || this.remaining >= eruptionMargin)
+  }
+
+  erupt(w: World) {
+    if (!this.canErupt) return false
+    this.eruption.begin([
+      ...planBombs(w, id => this.ruins.has(id), this.rand),
+      ...planTownBombs(w.goronPlots ?? starterPlots, this.rand),
+    ])
+    return true
+  }
+
+  private strike(w: World, { building, direct, ...spot }: Bomb) {
+    // The plot can be cleared or moved while the bomb is in the air.
+    const b = w.buildings.find(b => b.id === building)
+    if (!b || this.ruins.has(b.id) || !contains(b, spot)) return
+    const loss = bombedLoss(this.damage.get(b.id) ?? 0, direct)
+    if (this.persistent) this.hits.set(b.id, loss)
+    this.damage.set(b.id, loss)
+    if (loss === 1) this.ruins.set(b.id, 0)
+  }
+
+  // Free mode mends itself after a battle, and once the last bomb has landed.
+  get healing() {
+    return !this.persistent && (this.phase === 'repair' || (this.phase === 'quiet' && !this.eruption.raining))
+  }
+
+  private heal(dt: number) {
+    // Every building regains health at the same rate, independently.
+    for (const [id, loss] of this.damage) {
+      const left = loss - dt / fullRepairSeconds
+      if (left > 1e-8) this.damage.set(id, left)
+      else {
+        this.damage.delete(id)
+        this.ruins.delete(id)
+      }
+    }
+  }
+
   startNow(w: World) {
-    if (this.phase !== 'quiet' || !villageSize(w)) return false
+    if (!this.canRaid || !villageSize(w)) return false
     this.prepare(w)
     return this.trolls.length > 0
   }
@@ -482,6 +530,16 @@ export class Raids {
   }
 
   tick(w: World, people: Routine[], time: number, dt: number, resources = false) {
+    this.tickRaid(w, people, time, dt, resources)
+    // Wait for the middle of the peace. An empty meadow has no clock running.
+    if (this.size && this.eruption.due && this.remaining <= this.peaceDuration / 2) this.erupt(w)
+    for (const bomb of this.eruption.tick(dt)) this.strike(w, bomb)
+    if (this.phase !== 'quiet') return
+    for (const [id, age] of this.ruins) this.ruins.set(id, age + dt)
+    if (this.healing) this.heal(dt)
+  }
+
+  private tickRaid(w: World, people: Routine[], time: number, dt: number, resources: boolean) {
     this.bridgeFell = false
     this.hits.clear()
     const switched = this.persistent !== resources
@@ -564,17 +622,7 @@ export class Raids {
         else stepAlongPath(this.battlefield ?? w, t, dt * (3.8 + raiderTypes[t.kind].speed))
       }
       this.trolls = this.trolls.filter((t) => t.path.length)
-      // Every building regains health at the same rate, independently.
-      if (!resources) {
-        for (const [id, loss] of this.damage) {
-          const left = loss - dt / fullRepairSeconds
-          if (left > 1e-8) this.damage.set(id, left)
-          else {
-            this.damage.delete(id)
-            this.ruins.delete(id)
-          }
-        }
-      }
+      if (this.healing) this.heal(dt)
       if (this.remaining <= 1e-8) {
         this.trolls = []
         if (!resources) {
@@ -585,6 +633,7 @@ export class Raids {
         this.victory = false
         this.phase = 'quiet'
         this.remaining = this.peaceInterval(this.bossDefeated)
+        this.eruption.rest++
         this.returningBoss = undefined
         this.bossDefeated = false
       }

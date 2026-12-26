@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Color, DirectionalLight, Fog } from 'three'
+import { gloom, townScale } from '../life/eruption'
 import type { Raids } from '../life/raids'
 import { target } from '../save'
 import { useGame } from '../store'
@@ -10,6 +11,7 @@ import { shared, sunOffset } from './shared'
 
 const daylight = new Color('#ffe9c4'), moonlight = new Color('#ffb08c')
 const blueHaze = new Color('#82c4f8'), redHaze = new Color('#c4574d')
+const ashlight = new Color('#ffa873'), ashHaze = new Color('#9c6463')
 const resolution = 4096
 // Redrawing the shadow map takes longer than a whole frame on a tablet, so each
 // district has a fixed one. Panning within a district never redraws it.
@@ -49,10 +51,13 @@ export function Lighting({ raids }: { raids: Raids }) {
       const rise = raids.phase === 'warning' ? t : 1
       shared.moon.value.set(-Math.sin(bearing.current), -0.07 + 0.211 * rise, -Math.cos(bearing.current)).normalize()
     }
-    fog.current.color.lerpColors(blueHaze, redHaze, t)
-    sun.current.color.lerpColors(daylight, moonlight, t)
-    sun.current.intensity = 5.4 - 1.7 * t
-    scene.environmentIntensity = 0.95 + 0.33 * t
+    // An eruption never overlaps a raid, so the two moods simply add up.
+    const ash = gloom(raids.eruption.age)
+    shared.eruption.value = ash
+    fog.current.color.lerpColors(blueHaze, redHaze, t).lerp(ashHaze, 0.8 * ash)
+    sun.current.color.lerpColors(daylight, moonlight, t).lerp(ashlight, 0.7 * ash)
+    sun.current.intensity = 5.4 - 1.7 * t - 2.1 * ash
+    scene.environmentIntensity = 0.95 + 0.33 * t - 0.25 * ash
 
     const { shadow } = sun.current
     const next = districtAt(target.x, target.z, district.current)
@@ -77,6 +82,11 @@ export function Lighting({ raids }: { raids: Raids }) {
         break
       }
     }
+    const { eruption } = raids
+    animating ||= eruption.bombs.some(({ plot }) => {
+      const scale = plot ? townScale(eruption.bombs, plot, eruption.age) : 1
+      return scale > 0 && scale < 1
+    })
     if (animating ? ticks.current++ % animationInterval === 0 : wasAnimating.current) shadow.needsUpdate = true
     wasAnimating.current = animating
   })

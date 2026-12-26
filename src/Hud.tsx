@@ -4,7 +4,7 @@ import { CameraPanel } from './CameraPanel'
 import { Toolbar } from './build/Toolbar'
 import { itemName } from './build/planning'
 import { useEffect, useRef, useState } from 'react'
-import { orbit, reset, target, visitFortress, visitGoron, visitZora, visitZoraBridge, zoom } from './input'
+import { followSpell, orbit, reset, target, visitFortress, visitGoron, visitVolcano, visitZora, visitZoraBridge, zoom } from './input'
 import { useGame } from './store'
 import { RaidPanel } from './RaidPanel'
 import { GameIcon } from './GameIcon'
@@ -221,6 +221,29 @@ function ZoraNotice() {
   return null
 }
 
+function VolcanoNotice() {
+  const stage = useGame(s => s.eruption)
+  const start = useGame(s => s.startEruption)
+  const visiting = useGame(s => s.inGoron || s.inFortress)
+  const idle = useGame(s => s.action.mode === 'explore' && !s.selection && s.action.goron === undefined && !s.action.zora)
+  if (!idle) return null
+  if (stage && stage !== 'fade') return (
+    <button className="volcano-notice jewel" onClick={() => (stage === 'cast' ? followSpell : visitVolcano)(window.innerWidth / window.innerHeight)}>
+      <span className="raid-portrait"><img src={import.meta.env.BASE_URL + 'ganondorf.png'} alt="" /></span>
+      {stage === 'erupt' ? 'Vulkanen har utbrott!' : 'Ganondorf väcker vulkanen!'}
+      <small>Titta</small>
+    </button>
+  )
+  if (stage || !visiting) return null
+  return (
+    <button className="volcano-notice volcano-start jewel" disabled={!start} onClick={() => {
+      if (start?.()) followSpell(window.innerWidth / window.innerHeight)
+    }}>
+      <GameIcon name="volcano" />Väck vulkanen!
+    </button>
+  )
+}
+
 function Controls() {
   const quest = useGame(s => s.help === 'zora')
   const show = useGame((s) => s.showHelp)
@@ -335,6 +358,7 @@ export function Hud() {
         </button>
       </div>
       <ZoraNotice />
+      <VolcanoNotice />
       <WoodStock />
       <RaidPanel />
       <Toolbar />

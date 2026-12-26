@@ -7,6 +7,7 @@ import { useGame } from './store.ts'
 import { footprint, type Model, type Point, type Road, type World } from './build/planning.ts'
 import { home, target } from './save.ts'
 import { limits } from './view.ts'
+import { ride } from './spellRide.ts'
 export { home, target }
 export function reset() {
   // Always take the shorter arc back to north.
@@ -32,6 +33,20 @@ export function visitGoron(aspect = 1) {
   const game = useGame.getState()
   game.cancel()
   game.setPaletteOpen(false)
+}
+// Look up at the whole mountain from the meadow, with room for the fountain.
+export function visitVolcano(aspect = 1) {
+  const turn = -0.62 - target.heading
+  Object.assign(target, {
+    x: 52, z: -62, distance: 88, pitch: 0.15, fov: clamp(58 / aspect, 55, 72),
+    heading: target.heading + Math.atan2(Math.sin(turn), Math.cos(turn)),
+  })
+  useGame.getState().select(null)
+}
+// Fly along with the spell, and end up in the same view of the mountain.
+export function followSpell(aspect = 1) {
+  visitVolcano(aspect)
+  ride.active = !matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 export function visitZora(aspect = 1) {
   const turn = -Math.PI / 2 - target.heading

@@ -2,9 +2,11 @@ import { SurfaceMaterial } from '../render/SurfaceMaterial'
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { CanvasTexture, DoubleSide, type MeshBasicMaterial, } from 'three'
-import { fortress } from './field'
+import { fortress, lookout } from './field'
 import { fortressModel } from './fortressModel'
 import type { Raids } from '../life/raids'
+import { target } from '../save'
+import { useGame } from '../store'
 
 // Keep the mist low in the pass and frame the lookout with higher wisps.
 const mist = [
@@ -39,6 +41,8 @@ export function Fortress({ raids, model }: { raids: Raids; model: ReturnType<typ
     [model, haze],
   )
   useFrame(({ clock }) => {
+    const inFortress = Math.hypot(target.x - lookout.x, target.z - lookout.z) < 24
+    if (inFortress !== useGame.getState().inFortress) useGame.setState({ inFortress })
     const alarm = raids.phase === 'warning' && raids.boss
     walls.current.emissiveIntensity = alarm ? 0.24 + 0.16 * Math.sin(clock.elapsedTime * 5) : 0
     windows.current.color.set(alarm ? '#ff1717' : '#ffffff').multiplyScalar(2.4)

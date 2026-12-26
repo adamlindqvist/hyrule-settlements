@@ -8,6 +8,9 @@ import { useGame } from '../store'
 import { goron, northLimit } from '../world/field'
 import { volcanoFog } from '../world/volcanoFog'
 import { goronBuilding } from './goronModels'
+import { townScale, type Eruption } from '../life/eruption'
+import { random } from '../world/field'
+import { Batch } from '../world/geometry'
 import { facing, goronSpots, starterPlots, terraceAt, type GoronPlot } from './goronPlots'
 
 function Steam() {
@@ -27,24 +30,51 @@ function Steam() {
   </group>
 }
 
-function Building({ plot, index, preview, blocked, selected }: {
-  plot: GoronPlot; index: number; preview?: boolean; blocked?: boolean; selected?: boolean
+function rubble() {
+  const b = new Batch(), rand = random(4401)
+  for (let i = 0; i < 13; i++) {
+    const r = 0.45 + 0.55 * rand()
+    b.blob(5 * (rand() - 0.5), r * 0.45, -1.3 + 3 * (rand() - 0.5), r, r * 0.8, r, 6,
+      ['#8c4a3e', '#5a3a40', '#a95d47', '#433039'][i % 4], rand)
+  }
+  return b.geometry()
+}
+
+function Building({ plot, index, eruption, preview, blocked, selected }: {
+  eruption: Eruption; plot: GoronPlot; index: number; preview?: boolean; blocked?: boolean; selected?: boolean
 }) {
   const { kind, x, z } = plot
   const y = terraceAt(plot)
   const embedded = y < goron.upper
   const { shell, glow } = useMemo(() => goronBuilding(kind, index, embedded), [kind, index, embedded])
   useEffect(() => () => { shell.dispose(); glow?.dispose() }, [shell, glow])
+  const ruin = useMemo(rubble, [])
+  useEffect(() => () => ruin.dispose(), [ruin])
+  const house = useRef<Group>(null!), stones = useRef<Group>(null!)
+  useFrame(() => {
+    const scale = preview ? 1 : townScale(eruption.bombs, plot, eruption.age)
+    house.current.scale.y = Math.max(0.001, scale)
+    house.current.visible = scale > 0.02
+    stones.current.visible = scale < 1
+    stones.current.scale.setScalar(Math.max(0.001, 1 - scale))
+  })
   const data = preview ? { goronPreview: true } : { goronSite: index }
   const tint = preview ? blocked ? '#a31b0c' : '#0b6d38' : '#000000'
   return <group position={[x, y, z]} rotation-y={facing(plot)}>
-    <mesh geometry={shell} name={preview ? 'placement' : undefined} userData={data} receiveShadow castShadow={!preview}>
-      <surfaceMaterial kind="natural" vertexColors side={DoubleSide} onBeforeCompile={volcanoFog} emissive={tint} />
-    </mesh>
-    {glow && <mesh geometry={glow} name={preview ? 'placement' : undefined} userData={data}>
-      <meshBasicMaterial vertexColors color={fierce.window} side={DoubleSide} onBeforeCompile={volcanoFog} />
-    </mesh>}
-    {kind === 'hotSpring' && <Steam />}
+    <group ref={stones} visible={false}>
+      <mesh geometry={ruin} receiveShadow castShadow raycast={() => null}>
+        <surfaceMaterial kind="natural" vertexColors side={DoubleSide} onBeforeCompile={volcanoFog} />
+      </mesh>
+    </group>
+    <group ref={house}>
+      <mesh geometry={shell} name={preview ? 'placement' : undefined} userData={data} receiveShadow castShadow={!preview}>
+        <surfaceMaterial kind="natural" vertexColors side={DoubleSide} onBeforeCompile={volcanoFog} emissive={tint} />
+      </mesh>
+      {glow && <mesh geometry={glow} name={preview ? 'placement' : undefined} userData={data}>
+        <meshBasicMaterial vertexColors color={fierce.window} side={DoubleSide} onBeforeCompile={volcanoFog} />
+      </mesh>}
+      {kind === 'hotSpring' && <Steam />}
+    </group>
     {(selected || preview) && <mesh position-y={0.1} rotation-x={-Math.PI / 2} scale={[1, 0.74, 1]}>
       <ringGeometry args={[3.16, 3.38, 32]} />
       <meshBasicMaterial color={blocked ? '#ff4339' : preview ? '#56ff96' : '#ffdc54'} side={DoubleSide} />
@@ -75,7 +105,7 @@ function Spot({ plot }: { plot: GoronPlot }) {
   </group>
 }
 
-export function GoronBuildings() {
+export function GoronBuildings({ eruption }: { eruption: Eruption }) {
   const camera = useThree(s => s.camera)
   const plots = useGame(s => s.world.goronPlots ?? starterPlots)
   const draft = useGame(s => s.action.mode === 'goron' ? s.action : undefined)
@@ -97,9 +127,9 @@ export function GoronBuildings() {
   }, [camera, focus])
   return <>
     {plots.map((plot, i) => draft?.moving === i ? null :
-      <Building key={i} plot={plot} index={i} selected={selected === i} />)}
+      <Building key={i} eruption={eruption} plot={plot} index={i} selected={selected === i} />)}
     {spots.map(p => p.x === draft?.preview?.x && p.z === draft.preview.z ? null :
       <Spot key={p.x} plot={p} />)}
-    {draft?.preview && <Building plot={draft.preview} index={draft.moving ?? plots.length} preview blocked={!!draft.problem} />}
+    {draft?.preview && <Building eruption={eruption} plot={draft.preview} index={draft.moving ?? plots.length} preview blocked={!!draft.problem} />}
   </>
 }

@@ -159,6 +159,14 @@ Open **Spelkontroller → Visa Ganondorfs borg** to visit the western cliff. Zoo
 
 From 12 buildings, Ganondorf leads his escort down the fortress stairs during the warning. They hurry through the pass, then slow down for battle. His fortress pulses red during the ten-second warning and his portrait appears in the banner. He fires dark energy orbs at defenders and buildings from a distance. Defeat him and he runs back through the pass and up the fortress stairs, the remaining trolls retreat and the next automatic raid is delayed by five extra minutes (10–15 minutes of peace after repairs). A timeout gives the usual 5–10 minutes.
 
+## Volcanic eruptions
+
+In every other spell of peace, roughly halfway through, Ganondorf raises his arms at the fortress and hurls dark energy at the volcano. Smoke thickens, the ground trembles and lava bursts from the crater for about 20 seconds. The first spell of peace in a new village is calm. An eruption never overlaps a raid. Tap the notice to turn the camera to the mountain. While Ganondorf casts the spell, the camera rides along with it instead.
+
+Visit Ganondorf's fortress or Goron and press **Väck vulkanen!** to start one yourself. The camera follows the spell to the crater. Touch the screen, scroll or press a key to skip the ride. Reduced motion leaves it out. The button is disabled during raids and in the last minute before one. **Anfall nu!** is disabled during an eruption.
+
+From 12 buildings, three lava bombs strike the village. Red rings show where they will land. One hit in three is a direct one, with a larger bomb, and destroys the building. The others take 25% of its health. In free mode the buildings mend themselves once the last bomb has landed. In resource mode the damage stays until repaired. The other bombs land harmlessly in the woods, as they all do in smaller villages. Five more bombs fall on Goron and level up to two buildings there. The Gorons curl up like boulders, cinders rain over the terraces, and the town rebuilds itself for free before the eruption is over. Reduced motion turns the trembling off.
+
 ## Troll raids
 
 Once the village has a building, trolls approach after a random five to ten minutes of play. Roads and wall segments do not count toward village size. The banner counts down ten seconds and shows the number of trolls. Each group has a direction arrow and a gold marker above its leader.
@@ -214,6 +222,7 @@ The game mode, wood, forestry jobs, blueprints, confirmed changes, the last 24 e
 - `src/build/planning.ts` defines the catalog, rotated footprints, terrain tests, snapping and road sampling.
 - `src/build/roadSurface.ts` draws a shared dirt surface with shading along its outer edges. `src/build/roads.ts` keeps separate meshes for previews, picking, highlights and timber bridges. The saved waypoints determine the same bridge height for walkers and the mesh.
 - `src/build/models.ts` creates the geometry used by both `Settlement.tsx` and `thumbnails.ts`. The latter renders the toolbar illustrations once in the game's WebGL context.
+- `src/life/eruption.ts` holds the timeline, bomb targets and damage of an eruption. `src/world/EruptionEffects.tsx` draws it from the age alone.
 - `src/life/forestry.ts` handles wood prices, site clearing, harvesting, regeneration and delivery. `src/life/walking.ts` finds paths for workers and raids.
 - `src/life/fleet.ts` plans each fishing boat's voyage along the river. `FishingBoats.tsx` animates them.
 - `src/life/routines.ts` plans walks and work stops from the confirmed plots and road curves. `VillageLife.tsx` animates the doors and instanced figure parts from `figures.ts`.

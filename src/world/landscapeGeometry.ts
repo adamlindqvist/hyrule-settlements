@@ -220,6 +220,7 @@ export function landscapeArt() {
   // Shared jagged rings keep each glowing lava stream on the face of the cone.
   const { x: vx, z: vz } = crater
   let last: Point[] = []
+  const layers: Point[][] = []
   const n = 48
   const offsets = Array.from({ length: n }, () => 0.89 + rand() * 0.21)
   const flows = Array.from({ length: n }, (_, i) => (i % 4 === 0 ? 2 + Math.floor(rand() * 6) : 0))
@@ -278,6 +279,68 @@ export function landscapeArt() {
       } else volcano.quad(a, d, c, p, rock)
     }
     last = layer
+    layers.push(layer)
   }
-  return { stone: b.geometry(), glow: light.geometry(), volcano: volcano.geometry() }
+  return { stone: b.geometry(), glow: light.geometry(), volcano: volcano.geometry(), flood: flood(layers) }
+}
+
+// Streams that only run during an eruption. Row counts the rings below the
+// crater, and column the ribs around it. The town keeps to columns 43 to 6.
+const streams = [
+  { column: 45.4, rows: 2.3, width: 1.1, bend: 0.2 },
+  { column: 43.2, rows: 4.2, width: 1.5, bend: 0.4 },
+  { column: 41, rows: 6, width: 1.9, bend: 0.5 },
+  { column: 38.5, rows: 12.5, width: 2.5, bend: 0.8 },
+  { column: 35.6, rows: 9, width: 1.9, bend: 0.6 },
+  { column: 32, rows: 13, width: 2.3, bend: 0.8 },
+  { column: 25, rows: 11, width: 2.2, bend: 0.8 },
+  { column: 17, rows: 12, width: 2.3, bend: 0.8 },
+  { column: 12.6, rows: 13, width: 2.4, bend: 0.7 },
+  { column: 9.3, rows: 8, width: 1.8, bend: 0.5 },
+  { column: 1.6, rows: 2.1, width: 1.1, bend: 0.2 },
+]
+function flood(layers: Point[][]) {
+  const mix = (a: Point, b: Point, c: Point, s: number, t: number): Point =>
+    [0, 1, 2].map(i => a[i] + (b[i] - a[i]) * s + (c[i] - a[i]) * t) as Point
+  // The same two triangles as the rock, so the lava never sinks into a facet.
+  function face(row: number, column: number): Point {
+    const j = Math.min(layers.length - 2, Math.floor(row)), i = Math.floor(column), n = layers[0].length
+    const upper = layers[j], lower = layers[j + 1], k = (i + 1) % n
+    const s = column - i, t = row - j
+    const [p, c, a, d] = [upper[i % n], upper[k], lower[i % n], lower[k]]
+    const add = (o: Point, u: Point, v: Point): Point => [o[0] + u[0] - v[0], o[1] + u[1] - v[1], o[2] + u[2] - v[2]]
+    return t >= s ? mix(p, add(p, d, a), a, s, t) : mix(p, c, add(p, d, c), s, t)
+  }
+  const position: number[] = [], stream: number[] = [], index: number[] = []
+  const steps = 6, lanes = 6
+  for (const { column, rows, width, bend } of streams) {
+    let run = 0
+    let before: Point | undefined
+    const count = Math.ceil(rows * steps)
+    for (let j = 0; j <= count; j++) {
+      const row = rows * j / count
+      const middle = column + bend * (Math.sin(row * 1.15 + column) - Math.sin(column))
+      const center = face(row, middle)
+      if (before) run += Math.hypot(center[0] - before[0], center[1] - before[1], center[2] - before[2])
+      before = center
+      const radius = Math.hypot(center[0] - crater.x, center[2] - crater.z)
+      const half = width * (0.8 + 0.2 * Math.sin(row * 2.1 + column * 3)) * (1 - 0.65 * smooth(0.6, 1, j / count)) / (radius * tau / 48)
+      for (let lane = 0; lane <= lanes; lane++) {
+        const across = lane / lanes * 2 - 1
+        const [x, y, z] = face(row, middle + across * half)
+        // Raise the middle, and tuck both banks into the rock.
+        const lift = 0.42 * (1 - across ** 4) - 0.06
+        const out = lift * 0.6 / Math.max(1, Math.hypot(x - crater.x, z - crater.z))
+        position.push(x + (x - crater.x) * out, y + lift, z + (z - crater.z) * out)
+        stream.push(across, run)
+        const i = position.length / 3 - 1
+        if (j && lane) index.push(i - lanes - 2, i - 1, i - lanes - 1, i - 1, i, i - lanes - 1)
+      }
+    }
+  }
+  const geometry = new BufferGeometry()
+  geometry.setAttribute('position', new Float32BufferAttribute(position, 3))
+  geometry.setAttribute('stream', new Float32BufferAttribute(stream, 2))
+  geometry.setIndex(index)
+  return geometry
 }

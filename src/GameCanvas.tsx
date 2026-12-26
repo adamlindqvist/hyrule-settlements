@@ -84,12 +84,12 @@ export function GameCanvas({ prepared }: { prepared: PreparedWorld }) {
       dpr={[1, 1.75]}
       camera={{ fov: 55, near: 0.25, far: 640 }}
     >
-      <CameraController surface={surface} />
+      <CameraController surface={surface} eruption={raids.eruption} />
       <Lighting raids={raids} />
       <Sky />
       <Landscape terrain={terrain} surface={surface} />
-      <Landmarks {...landmarks} />
-      <GoronCity model={city} />
+      <Landmarks {...landmarks} eruption={raids.eruption} />
+      <GoronCity model={city} eruption={raids.eruption} />
       <ZoraDomain model={domain} />
       <Fortress raids={raids} model={keep} />
       <Ganondorf raids={raids} />

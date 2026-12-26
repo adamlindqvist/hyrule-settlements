@@ -11,6 +11,7 @@ export const shared = {
   seconds: { value: 0 },
   detailBias: { value: 0 },
   blood: { value: 0 },
+  eruption: { value: 0 },
   moon: { value: new Vector3(0, 1, 0) },
 }
 

@@ -3,9 +3,12 @@ import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { DoubleSide, type Group, type Mesh, } from 'three'
 import { lookout, smooth } from '../world/field'
+import { crater, gesture } from './eruption'
 import { warningDuration, type Raids } from './raids'
 import { raiderTypes } from './waves'
 import { ganondorfModel } from './ganondorfModel'
+
+const towardsCrater = Math.atan2(crater.x - lookout.x, crater.z - lookout.z)
 
 export function Ganondorf({ raids }: { raids: Raids }) {
   const model = useMemo(ganondorfModel, [])
@@ -31,7 +34,9 @@ export function Ganondorf({ raids }: { raids: Raids }) {
     const p = actor ?? lookout
     const figure = root.current
     figure.position.set(p.x, p.y, p.z)
-    figure.rotation.y = actor?.heading ?? Math.PI / 2
+    // He turns to the volcano and raises both arms to wake it.
+    const spell = actor ? 0 : gesture(raids.eruption.age)
+    figure.rotation.y = actor?.heading ?? Math.PI / 2 + (towardsCrater - Math.PI / 2) * spell
     const breath = Math.sin(t * 2.4)
     const stride = runner ? 1.55 * Math.sin(runner.stride * 2.1) : boss?.walking ? Math.sin(boss.stride * 4.1) : 0
     const cast = boss ? Math.sin((Math.PI * boss.swing) / 0.32) : 0
@@ -39,9 +44,10 @@ export function Ganondorf({ raids }: { raids: Raids }) {
       !boss && raids.phase === 'warning' ? smooth(0, 0.6, Math.min(warningDuration - raids.remaining, raids.remaining)) : 0
     chest.current.position.y = 0.69 + 0.009 * breath + 0.032 * Math.abs(stride)
     chest.current.rotation.x = (runner ? 0.27 : 0.056) + 0.015 * breath + 0.095 * cast
-    head.current.rotation.y = actor ? 0 : Math.sin(t * 0.77) * 0.28
-    left.current.rotation.x = -0.15 + 0.04 * breath + stride * 0.4 - cast
-    right.current.rotation.x = -0.15 + 0.04 * breath - stride * 0.4 - cast * 1.68 - signal * 2
+    head.current.rotation.y = actor ? 0 : Math.sin(t * 0.77) * 0.28 * (1 - spell)
+    head.current.rotation.x = -0.3 * spell
+    left.current.rotation.x = -0.15 + 0.04 * breath + stride * 0.4 - cast - spell * 2.7
+    right.current.rotation.x = -0.15 + 0.04 * breath - stride * 0.4 - cast * 1.68 - signal * 2 - spell * 2.7
     legs.current.children[0].rotation.x = -stride * 0.5
     legs.current.children[1].rotation.x = stride * 0.5
   })

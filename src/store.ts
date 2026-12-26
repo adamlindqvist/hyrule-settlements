@@ -155,6 +155,7 @@ type State = {
   history: World[]
   selection: Item | null
   inGoron: boolean
+  inFortress: boolean
   selectGoron: (site: number | undefined) => void
   moveGoron: (site: number) => void
   inZora: boolean
@@ -169,6 +170,9 @@ type State = {
   raidRoll: number
   raidStatus: import('./life/raids').RaidStatus | null
   startRaid: (() => boolean) | null
+  volcanoRest: number
+  eruption: import('./life/eruption').Stage | null
+  startEruption: (() => boolean) | null
   saveFailed: boolean
   select: (item: Item | null) => void
   showHelp: (help: boolean | 'zora') => void
@@ -342,6 +346,7 @@ export const useGame = create<State>((set, get) => {
     history: initial?.history ?? [],
     selection: null,
     inGoron: false,
+    inFortress: false,
     selectGoron: site => {
       const { action, world } = get()
       const plots = world.goronPlots ?? starterPlots
@@ -374,6 +379,9 @@ export const useGame = create<State>((set, get) => {
     raidRoll: initial?.raidRoll ?? Math.random(),
     raidStatus: null,
     startRaid: null,
+    volcanoRest: initial?.volcanoRest ?? 1,
+    eruption: null,
+    startEruption: null,
     saveFailed: false,
     select: (selection) => {
       // A mature canopy can completely obscure a small blueprint.
@@ -714,6 +722,7 @@ export const useGame = create<State>((set, get) => {
         inGoron: false,
         raidWins: 0,
         raidRoll: Math.random(),
+        volcanoRest: 1,
         history: [],
         selection: null,
         action: explore,
@@ -813,8 +822,8 @@ export function onConstruction(emit: (building: Structure | GoronPlot | ZoraPlot
 let timer: ReturnType<typeof setTimeout> | undefined
 export function flushSave() {
   clearTimeout(timer)
-  const { world, history, snap, gameMode, raidWins, raidRoll } = useGame.getState()
-  const save: Save = { version: 2, world: snapshot(world), history, camera: target, snap, gameMode, raidWins, raidRoll }
+  const { world, history, snap, gameMode, raidWins, raidRoll, volcanoRest } = useGame.getState()
+  const save: Save = { version: 2, world: snapshot(world), history, camera: target, snap, gameMode, raidWins, raidRoll, volcanoRest }
   try {
     // When storage is nearly full, preserve the current village first.
     // The full undo stack stays available in memory for the current session.
@@ -843,7 +852,7 @@ export function scheduleSave() {
 }
 export function connectStorage() {
   const unsub = useGame.subscribe((next, prev) => {
-    if (next.raidWins !== prev.raidWins || next.world !== prev.world || next.snap !== prev.snap || next.gameMode !== prev.gameMode) scheduleSave()
+    if (next.raidWins !== prev.raidWins || next.volcanoRest !== prev.volcanoRest || next.world !== prev.world || next.snap !== prev.snap || next.gameMode !== prev.gameMode) scheduleSave()
   })
   const visibility = () => {
     if (document.hidden) flushSave()

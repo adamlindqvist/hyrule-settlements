@@ -13,7 +13,7 @@ const header = `
   precision highp sampler2DArray;
   varying vec3 dir;
   uniform sampler2DArray surfaces;
-  uniform float blood, seconds;
+  uniform float blood, seconds, eruption;
   uniform vec3 moon;
   ${noiseLayer}
   ${sunGLSL}
@@ -39,7 +39,15 @@ const skyFragment = `
       }
     }
     vec4 cloud = skyClouds(ray, blood, seconds, 1.);
-    gl_FragColor = vec4(mix(c, cloud.rgb, cloud.a), 1.);
+    c = mix(c, cloud.rgb, cloud.a);
+    if (eruption > 0.) {
+      // Ash dims the whole sky. The crater lights it from below.
+      float near = max(dot(ray, normalize(vec3(88., 50., -173.) - cameraPosition)), 0.);
+      float light = dot(c, vec3(.2126, .7152, .0722));
+      c = mix(c, light * vec3(.44, .23, .20) + vec3(.07, .02, .02), .9 * eruption);
+      c += eruption * (vec3(.62, .11, .005) * pow(near, 6.) + vec3(.8, .22, .02) * pow(near, 50.));
+    }
+    gl_FragColor = vec4(c, 1.);
   }`
 
 // The high dynamic range environment that lights every material. The sun disc

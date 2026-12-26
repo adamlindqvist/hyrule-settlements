@@ -363,7 +363,8 @@ export function VillageLife({ raids }: { raids: Raids }) {
   useFrame(({ clock, camera }, dt) => {
     tickRepairs(Math.min(dt, 0.25))
     tickForestry(Math.min(dt, 0.25))
-    const { raidWins: wins, raidRoll } = useGame.getState()
+    const { raidWins: wins, raidRoll, volcanoRest } = useGame.getState()
+    raids.eruption.rest = volcanoRest
     raids.sizeRoll = raidRoll
     raids.wins = wins
     raids.tick(world, people, clock.elapsedTime, Math.min(dt, 0.15), resources)
@@ -371,6 +372,7 @@ export function VillageLife({ raids }: { raids: Raids }) {
     const magicWeapons = raids.magicWeapons
     if (raids.hits.size) useGame.getState().recordDamage(raids.hits)
     if (raids.wins !== wins) useGame.setState({ raidWins: raids.wins })
+    if (raids.eruption.rest !== volcanoRest) useGame.setState({ volcanoRest: raids.eruption.rest })
     for (const mesh of cast.meshes) mesh.count = 0
     visitors.length = 0
     if (gates.length) {

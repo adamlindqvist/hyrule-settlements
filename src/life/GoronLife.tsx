@@ -9,14 +9,15 @@ import { goronFigures } from './goronFigures'
 import { goronResidents } from './goronRoutines'
 import { type GoronPlots, starterPlots } from '../build/goronPlots'
 import { useGame } from '../store'
+import { cover, quake, type Eruption } from './eruption'
 
 type Part = keyof ReturnType<typeof goronFigures>
-export function GoronLife() {
+export function GoronLife({ eruption }: { eruption: Eruption }) {
   const plots = useGame(s => s.world.goronPlots ?? starterPlots)
-  return <Residents key={plots.length} plots={plots} />
+  return <Residents key={plots.length} plots={plots} eruption={eruption} />
 }
 
-function Residents({ plots }: { plots: GoronPlots }) {
+function Residents({ plots, eruption }: { plots: GoronPlots; eruption: Eruption }) {
   const gorons = useMemo(() => goronResidents(plots), [plots])
   const count = gorons.length
   const capacity = { body: count, sash: count, arm: 2 * count, leg: 2 * count,
@@ -35,7 +36,11 @@ function Residents({ plots }: { plots: GoronPlots }) {
   useEffect(() => () => {
     for (const g of Object.values(model)) g.dispose()
   }, [model])
-  useFrame(({ clock, camera }) => {
+  const paused = useRef(0)
+  useFrame(({ clock, camera }, dt) => {
+    // Their day stops while they hide, and carries on from the same spot.
+    const hide = cover(eruption.age), shake = 0.035 * hide * quake(eruption.age)
+    paused.current += dt * hide
     const near = Math.hypot(camera.position.x - goron.x, camera.position.z - goron.z) < 111
     group.current.visible = near
     if (!near) return
@@ -43,7 +48,11 @@ function Residents({ plots }: { plots: GoronPlots }) {
       meshes = parts.current
     let cargo = 0, tools = 0
     for (const [i, resident] of gorons.entries()) {
-      const { x, y, z, heading, action, tuck, visible, grade, progress, travel, pace } = resident.pose(t)
+      const pose = resident.pose(t - paused.current)
+      const { y, z, heading, visible, grade, progress, travel } = pose
+      const x = pose.x + shake * Math.sin(t * 47 + i * 2)
+      const action = hide > 0.4 && pose.action !== 'roll' ? 'rest' : pose.action
+      const tuck = Math.max(pose.tuck, hide), pace = pose.pace * (1 - hide)
       const size = resident.size * visible
       const phase = t * 1.54 + i * 1.83
       const stride = pace * Math.sin((travel * 4.52) / resident.size)
@@ -56,7 +65,7 @@ function Residents({ plots }: { plots: GoronPlots }) {
       const spin = action === 'roll' ? 4 * tau * progress : 0
       const lift = lerp(sitting ? 0.646 : 0.96 + bounce, 0.77, tuck)
       root.position.set(x, y + size * lift, z)
-      root.rotation.set(spin + (working ? 0.1 + 0.12 * Math.cos(hammerTempo * t) : 0), heading, sway, 'YXZ')
+      root.rotation.set(spin + 0.75 * (tuck > pose.tuck ? hide : 0) + (working ? 0.1 + 0.12 * Math.cos(hammerTempo * t) : 0), heading, sway, 'YXZ')
       root.scale.set(size, size * (1 - 0.31 * tuck), size)
       root.updateMatrix()
       meshes.body.setMatrixAt(i, root.matrix)

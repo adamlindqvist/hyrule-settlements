@@ -10,7 +10,7 @@ import { clearBuiltCamps } from './world/camps.ts'
 import { home, legacyView, limits } from './view.ts'
 export { home }
 export const SAVE_KEY = 'hyrule-settlements'
-export type Save = { version: 2; raidWins?: number; raidRoll?: number; world: World; history: World[]; camera: typeof home; snap: boolean; gameMode?: GameMode }
+export type Save = { version: 2; raidWins?: number; raidRoll?: number; volcanoRest?: number; world: World; history: World[]; camera: typeof home; snap: boolean; gameMode?: GameMode }
 
 function validPoint(p: Point) {
   return Number.isFinite(p.x) && Number.isFinite(p.z) && Math.max(Math.abs(p.x), Math.abs(p.z)) <= LIMIT
@@ -133,6 +133,7 @@ export function readSave(): Save | undefined {
         version: 2,
         raidRoll: typeof s.raidRoll === 'number' && s.raidRoll >= 0 && s.raidRoll < 1 ? s.raidRoll : undefined,
         raidWins: Number.isSafeInteger(s.raidWins) && s.raidWins! >= 0 ? s.raidWins : 0,
+        volcanoRest: Number.isSafeInteger(s.volcanoRest) && s.volcanoRest! >= 0 ? s.volcanoRest : 1,
         world: restoreZora(clearBuiltCamps(s.world)),
         history: s.history.map(clearBuiltCamps),
         camera: valid ? c : { ...home },

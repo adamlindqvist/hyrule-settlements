@@ -14,6 +14,8 @@ import { DoubleSide, Object3D, type InstancedMesh, type Mesh, type PointLight } 
 import { anvil, hammerTempo, hearth } from './goronLayout'
 import { tau } from './geometry'
 import { lavaFog, volcanoFog } from './volcanoFog'
+import { magmaGLSL } from './lava'
+import { heat, type Eruption } from '../life/eruption'
 
 function PlazaFire() {
   const fire = useMemo(fireModel, [])
@@ -39,11 +41,13 @@ function PlazaFire() {
 
 // Spark bursts share the hammer's clock. A second, slower stream of embers
 // rises above the furnace, the lava channel and the plaza fire.
-function Embers({ forge = false }: { forge?: boolean }) {
+function Embers({ forge = false, eruption }: { forge?: boolean; eruption: Eruption }) {
   const mesh = useRef<InstancedMesh>(null!)
   const mote = useMemo(() => new Object3D(), [])
   useFrame(({ clock, camera }) => {
-    mesh.current.visible = Math.hypot(camera.position.x - goron.x, camera.position.z - goron.z) < 100
+    mesh.current.visible = Math.hypot(camera.position.x - goron.x, camera.position.z - goron.z) < 100 &&
+      // Nobody hammers during an eruption.
+      !(forge && eruption.active && eruption.age > 6)
     if (!mesh.current.visible) return
     const t = clock.elapsedTime
     for (let slot = 0; slot < mesh.current.count; slot++) {
@@ -89,11 +93,13 @@ function Embers({ forge = false }: { forge?: boolean }) {
   )
 }
 
-export function GoronCity({ model }: { model: ReturnType<typeof goronModel> }) {
+export function GoronCity({ model, eruption }: { model: ReturnType<typeof goronModel>; eruption: Eruption }) {
   const plots = useGame(s => s.world.goronPlots ?? starterPlots)
   const time = useRef({ value: 0 })
-  useFrame(({ clock }) => {
-    time.current.value = clock.elapsedTime
+  const surge = useRef({ value: 0 })
+  useFrame((_, dt) => {
+    surge.current.value = heat(eruption.age)
+    time.current.value += Math.min(dt, 0.1) * (1 + 1.4 * surge.current.value)
     const game = useGame.getState()
     const nearby = Math.hypot(target.x - goron.x, target.z - goron.z) < 33
     if (nearby !== game.inGoron) {
@@ -109,12 +115,12 @@ export function GoronCity({ model }: { model: ReturnType<typeof goronModel> }) {
   )
   return (
     <group position={[goron.x, 0, goron.z]}>
-      <GoronBuildings />
-      <GoronLife />
+      <GoronBuildings eruption={eruption} />
+      <GoronLife eruption={eruption} />
       <PlazaFire />
-      <Embers />
+      <Embers eruption={eruption} />
       {plots.map((p, i) => p.kind === 'lavaForge' &&
-        <group key={i} position={[p.x, terraceAt(p), p.z]} rotation-y={facing(p)}><Embers forge /></group>)}
+        <group key={i} position={[p.x, terraceAt(p), p.z]} rotation-y={facing(p)}><Embers forge eruption={eruption} /></group>)}
       <mesh geometry={model.city} castShadow receiveShadow>
         <surfaceMaterial kind="natural" vertexColors side={DoubleSide} onBeforeCompile={volcanoFog} />
       </mesh>
@@ -128,6 +134,7 @@ export function GoronCity({ model }: { model: ReturnType<typeof goronModel> }) {
           onBeforeCompile={(shader) => {
             lavaFog(shader)
             shader.uniforms.flowTime = time.current
+            shader.uniforms.heat = surge.current
             shader.vertexShader =
               'attribute float across; varying vec2 stream;\n' +
               shader.vertexShader.replace(
@@ -135,19 +142,12 @@ export function GoronCity({ model }: { model: ReturnType<typeof goronModel> }) {
                 '#include <begin_vertex>\nstream = vec2(across,position.z-position.y);',
               )
             shader.fragmentShader =
-              'varying vec2 stream; uniform float flowTime;\n' +
+              'varying vec2 stream; uniform float flowTime, heat;\n' + magmaGLSL +
               shader.fragmentShader.replace(
                 '#include <color_fragment>',
                 `
             #include <color_fragment>
-            float u = stream.x;
-            float v = stream.y*.87-flowTime*1.65;
-            float vein = u + .20*sin(v*.65) + .09*sin(v*1.33+u*5.);
-            float width = .20 + .095*cos(v*1.31);
-            float hot = 1.-smoothstep(width-.035,width,abs(vein));
-            float streak = 1.-smoothstep(.03,.07,abs(vein-.53-.1*cos(v*1.8)));
-            vec3 magma = mix(vec3(1.,.22,.004),vec3(.82,.043,.005),smoothstep(.46,1.,abs(u)));
-            diffuseColor.rgb = mix(magma * 1.5,vec3(4.2,1.9,.12),max(hot,.65*streak));
+            diffuseColor.rgb = magma(stream, flowTime) * (1. + .55 * heat);
           `,
               )
           }}

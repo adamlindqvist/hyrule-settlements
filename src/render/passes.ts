@@ -39,6 +39,8 @@ export const occlusionFragment = head + depthGLSL + noiseGLSL + `
   uniform vec3 sunView;
   uniform vec2 size;
   uniform float pixelScale;
+  uniform int samples;
+  uniform bool contact;
   vec3 faceNormal(vec3 p, vec2 at) {
     vec2 e = 1. / size;
     vec3 l = p - viewAt(at - vec2(e.x, 0.)), r = viewAt(at + vec2(e.x, 0.)) - p;
@@ -56,8 +58,9 @@ export const occlusionFragment = head + depthGLSL + noiseGLSL + `
     float radius = clamp(distance * .045, .85, 3.2);
     float reach = min(radius * pixelScale / distance, .16);
     float hidden = 0.;
-    for (int i = 0; i < SAMPLES; i++) {
-      float t = (float(i) + noise) / float(SAMPLES);
+    for (int i = 0; i < 8; i++) {
+      if (i >= samples) break;
+      float t = (float(i) + noise) / float(samples);
       float a = float(i) * 2.3999632 + noise * 6.2831853;
       vec2 offset = vec2(cos(a), sin(a) * size.x / size.y) * reach * (t * t * .92 + .03);
       vec3 q = viewAt(uv + offset) - p;
@@ -65,12 +68,11 @@ export const occlusionFragment = head + depthGLSL + noiseGLSL + `
       float rise = max(dot(q, n) - .012 * distance * .3 - .015, 0.) / sqrt(l2 + .0001);
       hidden += rise * max(0., 1. - l2 / (radius * radius));
     }
-    float visibility = clamp(1. - 2.5 * hidden / float(SAMPLES), 0., 1.);
+    float visibility = clamp(1. - 2.5 * hidden / float(samples), 0., 1.);
 
     float shadow = 1.;
-    #ifdef CONTACT
     float facing = dot(n, sunView);
-    if (facing > .02 && distance < 90.) {
+    if (contact && facing > .02 && distance < 90.) {
       float span = clamp(distance * .035, .45, 1.6);
       vec3 start = p + n * (.012 + distance * .0016);
       for (int i = 0; i < 10; i++) {
@@ -84,7 +86,6 @@ export const occlusionFragment = head + depthGLSL + noiseGLSL + `
       }
       shadow = mix(1., shadow, smoothstep(.02, .22, facing) * (1. - smoothstep(60., 90., distance)));
     }
-    #endif
     result = vec4(visibility, shadow, distance, 1.);
   }
 `
@@ -112,6 +113,7 @@ export const compositeFragment = head + noiseLayer + depthGLSL + noiseGLSL + `
   uniform mat4 projection, cameraWorld;
   uniform float seconds, blood;
   uniform vec3 fogColor;
+  uniform int steps;
   ${sunGLSL}
   ${skyGLSL}
   ${waterGLSL}
@@ -133,8 +135,9 @@ export const compositeFragment = head + noiseLayer + depthGLSL + noiseGLSL + `
   vec4 trace(vec3 origin, vec3 ray, float noise) {
     float reach = clamp(-origin.z * 1.6, 12., 90.);
     float last = 0.;
-    for (int i = 1; i <= STEPS; i++) {
-      float t = (float(i) - noise * .7) / float(STEPS);
+    for (int i = 1; i <= 16; i++) {
+      if (i > steps) break;
+      float t = (float(i) - noise * .7) / float(steps);
       t *= t * reach;
       vec3 q = origin + ray * t;
       vec4 c = projection * vec4(q, 1.);

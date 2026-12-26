@@ -10,7 +10,7 @@ import axeUrl from '../build/axe.svg'
 import { treeMarker } from '../view'
 import { foothillFog } from './volcanoFog'
 import {
-  BufferAttribute,
+  type BufferGeometry,
   Color,
   DoubleSide,
   FrontSide,
@@ -24,6 +24,7 @@ import {
 } from 'three'
 import { height, bank, riverBank, desert, LIMIT, random, smooth, type Feature } from './field'
 import { Batch, tau } from './geometry'
+import { splitIntoTiles } from './tiles'
 import { Turf } from './Turf'
 import type { LandscapeSurface } from './surface'
 
@@ -146,26 +147,39 @@ function grove(features: Feature[], surface: LandscapeSurface, flooded: Set<numb
     groups.get(key)!.push(f)
   }
   const standIn = new Object3D()
-  return Array.from(groups, ([key, list]) => {
+  return Array.from(groups).flatMap(([key, list]) => {
     const kind = list[0].kind,
       far = key.includes('far')
     const geometry = model(kind, Number(key.slice(-1)), far)
     const material = new SurfaceMaterial({ kind: kind === 'Boulder' ? 'rock' : 'auto', side: kind === 'Boulder' || far ? FrontSide : DoubleSide, vertexColors: true, flatShading: true })
     material.onBeforeCompile = kind === 'Boulder' ? (shader) => foothillFog(shader) : breeze
-    const mesh = new InstancedMesh(geometry, material, list.length)
-    mesh.castShadow = mesh.receiveShadow = true
     const rand = random(663)
-    list.forEach(({ id, x, z, scale }, i) => {
+    // Batch by area so whole stands behind the camera are skipped.
+    const span = far ? 300 : 68
+    const stands = new Map<string, { feature: Feature; matrix: Matrix4; tint: number }[]>()
+    for (const feature of list) {
+      const { id, x, z, scale } = feature
       standIn.position.set(x, roots.get(id)! - 0.06, z)
       standIn.scale.set(scale, scale * (0.86 + 0.25 * rand()), scale)
       standIn.rotation.y = rand() * tau
       standIn.updateMatrix()
-      mesh.setMatrixAt(i, standIn.matrix)
-      mesh.setColorAt(i, new Color().setScalar(0.85 + rand() * 0.23))
+      const area = Math.floor((x + (far ? 0 : LIMIT + 2)) / span) + ',' + Math.floor((z + (far ? 0 : LIMIT + 2)) / span)
+      if (!stands.has(area)) stands.set(area, [])
+      stands.get(area)!.push({ feature, matrix: standIn.matrix.clone(), tint: 0.85 + rand() * 0.23 })
+    }
+    return Array.from(stands.values(), (stand) => {
+      const mesh = new InstancedMesh(geometry, material, stand.length)
+      mesh.castShadow = mesh.receiveShadow = true
+      stand.forEach(({ matrix, tint }, i) => {
+        mesh.setMatrixAt(i, matrix)
+        mesh.setColorAt(i, new Color().setScalar(tint))
+      })
+      // Measure while every tree stands. Hidden ones are parked far below.
+      mesh.computeBoundingSphere()
+      mesh.userData.base = mesh.instanceMatrix.array.slice()
+      mesh.userData.features = stand.map(({ feature }) => feature)
+      return mesh
     })
-    mesh.userData.base = mesh.instanceMatrix.array.slice()
-    mesh.userData.features = list
-    return mesh
   })
 }
 
@@ -239,19 +253,15 @@ function coveredGround(world: World, lake?: (x: number, z: number) => number) {
   }
   return (x: number, z: number) => (!!lake && lake(x, z) < 1.5) || occupied.has(key(x, z))
 }
-function grassMask(grass: ReturnType<typeof meadow>, covered: ReturnType<typeof coveredGround>) {
-  const pos = grass.getAttribute('position')
-  if (!grass.index) grass.setIndex(new BufferAttribute(new Uint32Array(pos.count), 1))
-  const index = grass.index!
+function grassMask(tile: BufferGeometry, all: ArrayLike<number>, covered: ReturnType<typeof coveredGround>) {
+  const pos = tile.getAttribute('position'), index = tile.index!
   let count = 0
-  for (let i = 0; i < pos.count; i += 3) {
-    if (covered(pos.getX(i), pos.getZ(i))) continue
-    index.setX(count++, i)
-    index.setX(count++, i + 1)
-    index.setX(count++, i + 2)
+  for (let i = 0; i < all.length; i += 3) {
+    if (covered(pos.getX(all[i]), pos.getZ(all[i]))) continue
+    for (let j = 0; j < 3; j++) index.setX(count++, all[i + j])
   }
   index.needsUpdate = true
-  grass.setDrawRange(0, count)
+  tile.setDrawRange(0, count)
 }
 
 function TreeMarker({ tree }: { tree: Feature }) {
@@ -283,7 +293,7 @@ export function Vegetation({ surface, lake }: { surface: LandscapeSurface; lake?
   }))
   const flooded = useMemo(() => new Set(world.floodedTrees), [world.floodedTrees])
   const trees = useMemo(() => grove(features(world.seed), surface, flooded), [world.seed, surface, flooded])
-  const grass = useMemo(meadow, [world.water])
+  const grass = useMemo(() => splitIntoTiles(meadow(), 55).map(tile => ({ tile, all: tile.index!.array.slice() })), [world.water])
   useLayoutEffect(() => {
     const removed = new Set([...world.removed, ...clearing])
     if (lake) for (const id of flooded) removed.delete(id)
@@ -296,8 +306,16 @@ export function Vegetation({ surface, lake }: { surface: LandscapeSurface; lake?
       tree.instanceMatrix.needsUpdate = true
     }
   }, [trees, world.removed, clearing, world.forestry, lake, flooded])
+  const blades = useMemo(() => {
+    const material = new SurfaceMaterial({ kind: 'foliage', side: DoubleSide, vertexColors: true })
+    material.onBeforeCompile = breeze
+    return material
+  }, [])
+  useEffect(() => () => blades.dispose(), [blades])
   const covered = useMemo(() => coveredGround(world, lake), [world.buildings, world.roads, world.clearedCamps, world.seed, lake])
-  useLayoutEffect(() => grassMask(grass, covered), [grass, covered])
+  useLayoutEffect(() => {
+    for (const { tile, all } of grass) grassMask(tile, all, covered)
+  }, [grass, covered])
   const instances = useMemo(() => {
     const index = new Map<number, { mesh: InstancedMesh; i: number; f: Feature }>()
     for (const mesh of trees)
@@ -324,7 +342,7 @@ export function Vegetation({ surface, lake }: { surface: LandscapeSurface; lake?
     for (const id of plan.trees) if (!world.removed.includes(id)) marked.add(id)
   useEffect(
     () => () => {
-      grass.dispose()
+      for (const { tile } of grass) tile.dispose()
       for (const tree of trees) {
         tree.geometry.dispose()
         tree.material.dispose()
@@ -368,9 +386,9 @@ export function Vegetation({ surface, lake }: { surface: LandscapeSurface; lake?
         <primitive key={mesh.uuid} object={mesh} />
       ))}
       <Turf occupied={covered} water={world.water} />
-      <mesh geometry={grass} receiveShadow>
-        <surfaceMaterial kind="foliage" side={DoubleSide} vertexColors onBeforeCompile={breeze} />
-      </mesh>
+      {grass.map(({ tile }, i) => (
+        <mesh key={i} geometry={tile} material={blades} receiveShadow />
+      ))}
     </>
   )
 }

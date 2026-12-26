@@ -1,19 +1,32 @@
 import { useLayoutEffect, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import { Color, DirectionalLight, Fog, Vector3 } from 'three'
+import { Color, DirectionalLight, Fog } from 'three'
 import type { Raids } from '../life/raids'
 import { target } from '../save'
 import { useGame } from '../store'
 import { bloodMoonIntensity } from '../world/bloodMoon'
-import { focusHeight } from '../world/field'
+import { focusHeight, goron, LIMIT, zora } from '../world/field'
 import { shared, sunOffset } from './shared'
 
 const daylight = new Color('#ffe9c4'), moonlight = new Color('#ffb08c')
 const blueHaze = new Color('#82c4f8'), redHaze = new Color('#c4574d')
-const extent = 118
 const resolution = 4096
-// Recentre the cached shadow map only after the focus has moved this far.
-const slack = 26
+// Redrawing the shadow map takes longer than a whole frame on a tablet, so each
+// district has a fixed one. Panning within a district never redraws it.
+const districts = {
+  meadow: { x: 0, z: 0, extent: 142 },
+  zora: { x: zora.x + 12, z: zora.z, extent: 96 },
+  goron: { x: goron.x, z: goron.z, extent: 92 },
+}
+// Keep the current district until the focus is clearly past the border.
+const slack = 5
+function districtAt(x: number, z: number, current: keyof typeof districts | null) {
+  if (x > LIMIT + (current === 'zora' ? -slack : slack)) return 'zora'
+  if (z < -LIMIT - (current === 'goron' ? -slack : slack)) return 'goron'
+  return 'meadow'
+}
+// Redraw every few frames while a building collapses or rises.
+const animationInterval = 6
 const direction = sunOffset.clone().normalize()
 
 export function Lighting({ raids }: { raids: Raids }) {
@@ -21,7 +34,8 @@ export function Lighting({ raids }: { raids: Raids }) {
   const sun = useRef<DirectionalLight>(null!)
   const fog = useRef<Fog>(null!)
   const wasAnimating = useRef(false)
-  const center = useRef(new Vector3(Infinity, 0, 0))
+  const district = useRef<keyof typeof districts | null>(null)
+  const ticks = useRef(0)
   const bearing = useRef(0)
 
   useFrame(({ camera, size, clock }) => {
@@ -41,11 +55,17 @@ export function Lighting({ raids }: { raids: Raids }) {
     scene.environmentIntensity = 0.95 + 0.33 * t
 
     const { shadow } = sun.current
-    if (Math.hypot(target.x - center.current.x, target.z - center.current.z) > slack) {
-      center.current.set(target.x, focusHeight(target.x, target.z), target.z)
-      sun.current.target.position.copy(center.current)
-      sun.current.position.copy(center.current).addScaledVector(direction, 190)
+    const next = districtAt(target.x, target.z, district.current)
+    if (next !== district.current) {
+      district.current = next
+      const { x, z, extent } = districts[next]
+      sun.current.target.position.set(x, focusHeight(x, z), z)
+      sun.current.position.copy(sun.current.target.position).addScaledVector(direction, 190)
       sun.current.target.updateMatrixWorld()
+      const frustum = shadow.camera
+      frustum.left = frustum.bottom = -extent
+      frustum.right = frustum.top = extent
+      frustum.updateProjectionMatrix()
       shadow.needsUpdate = true
     }
     // The shadow map is cached. Refresh through the final frame of a collapse or rebuild.
@@ -57,25 +77,26 @@ export function Lighting({ raids }: { raids: Raids }) {
         break
       }
     }
-    if (animating || wasAnimating.current) shadow.needsUpdate = true
+    if (animating ? ticks.current++ % animationInterval === 0 : wasAnimating.current) shadow.needsUpdate = true
     wasAnimating.current = animating
   })
   const world = useGame(s => s.world)
   const draft = useGame(s => s.action.mode === 'water' ? s.action.preview : null)
   const moving = useGame(s => (s.action.mode === 'build' ? s.action.moving : null))
+  // Only what casts a shadow matters here. Delivered wood and raid progress
+  // also replace the world, several times a minute.
+  const { buildings, roads, removed, water, floodedTrees, clearedCamps, zoraPlots, zoraBridge, zoraBridgeBroken, goronPlots } = world
+  const saplings = world.forestry?.planted.length
   useLayoutEffect(() => {
     sun.current.shadow.needsUpdate = true
-  }, [world, moving, draft])
+  }, [buildings, roads, removed, water, floodedTrees, clearedCamps, zoraPlots, zoraBridge, zoraBridgeBroken, goronPlots,
+    saplings, moving, draft])
   return (
     <>
       <directionalLight
         ref={sun}
         castShadow
         shadow-mapSize={[resolution, resolution]}
-        shadow-camera-left={-extent}
-        shadow-camera-right={extent}
-        shadow-camera-top={extent}
-        shadow-camera-bottom={-extent}
         shadow-camera-near={1}
         shadow-camera-far={360}
         shadow-bias={-0.0003}

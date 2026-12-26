@@ -1,14 +1,16 @@
 import {
   BufferGeometry, Color, DepthTexture, Float32BufferAttribute, Fog, GLSL3, HalfFloatType, LinearFilter, Matrix4, Mesh,
   NearestFilter, NoBlending, AdditiveBlending, OrthographicCamera, RawShaderMaterial, RGBAFormat, RGFormat, Scene,
-  Texture, UnsignedIntType, Vector2, Vector3, WebGLRenderTarget, type IUniform, type PerspectiveCamera, type WebGLRenderer,
+  Texture, UnsignedIntType, Vector2, Vector3, WebGLRenderTarget, type IUniform, type Object3D, type PerspectiveCamera, type WebGLRenderer,
 } from 'three'
 import { MotionVectors } from './motion'
 import * as shaders from './passes'
 import { Governor, levels } from './quality'
 import { shared, sunDirection } from './shared'
 
-const bloomLevels = 5
+const bloomLevels = 4
+// Beyond this the temporal filter hides the difference, but a tablet feels it.
+const pixelBudget = 2e6
 const halton = (i: number, base: number) => {
   let f = 1, r = 0
   for (; i; i = Math.floor(i / base)) r += (f /= base) * (i % base)
@@ -16,9 +18,9 @@ const halton = (i: number, base: number) => {
 }
 const jitters = Array.from({ length: 8 }, (_, i) => [halton(i + 1, 2) - 0.5, halton(i + 1, 3) - 0.5])
 
-function pass(fragmentShader: string, uniforms: Record<string, IUniform>, defines = {}) {
+function pass(fragmentShader: string, uniforms: Record<string, IUniform>) {
   return new RawShaderMaterial({
-    glslVersion: GLSL3, fragmentShader, uniforms, defines,
+    glslVersion: GLSL3, fragmentShader, uniforms,
     vertexShader: 'in vec3 position;\n' + shaders.fullscreenVertex,
     depthTest: false, depthWrite: false, blending: NoBlending,
   })
@@ -65,16 +67,18 @@ export class Pipeline {
   private uniforms = {
     sunView: { value: new Vector3() }, half: { value: new Vector2() }, pixelScale: { value: 1 },
     source: { value: null as Texture | null }, first: { value: 0 }, history: { value: null as Texture | null },
+    samples: { value: 8 }, contact: { value: true }, steps: { value: 16 },
     reset: { value: 1 }, shutter: { value: 0 }, exposure: { value: 1.06 }, fogColor: { value: new Color() },
   }
   private ao = pass(shaders.occlusionFragment, {
     ...this.common, sunView: this.uniforms.sunView, size: this.uniforms.half, pixelScale: this.uniforms.pixelScale,
-  }, { SAMPLES: 10, CONTACT: '' })
+    samples: this.uniforms.samples, contact: this.uniforms.contact,
+  })
   private denoise = pass(shaders.denoiseFragment, { source: this.uniforms.source })
   private combine = pass(shaders.compositeFragment, {
     ...this.common, scene: { value: this.scene.texture }, occlusion: { value: this.occlusion[1].texture },
-    fogColor: this.uniforms.fogColor,
-  }, { STEPS: 22 })
+    fogColor: this.uniforms.fogColor, steps: this.uniforms.steps,
+  })
   private temporal = pass(shaders.temporalFragment, {
     ...this.common, scene: { value: this.composite.texture }, history: this.uniforms.history,
     jitter: { value: this.jitter }, reset: this.uniforms.reset,
@@ -110,17 +114,32 @@ export class Pipeline {
   private resize(gl: WebGLRenderer) {
     const { scale, samples, steps, contact } = levels[this.governor.level]
     gl.getDrawingBufferSize(this.drawn)
-    const w = Math.max(16, Math.round(this.drawn.x * scale)), h = Math.max(16, Math.round(this.drawn.y * scale))
+    const fit = scale * Math.min(1, Math.sqrt(pixelBudget / (this.drawn.x * this.drawn.y)))
+    const w = Math.max(16, Math.round(this.drawn.x * fit)), h = Math.max(16, Math.round(this.drawn.y * fit))
     if (this.size.x === w && this.size.y === h) return
     this.size.set(w, h)
     this.uniforms.half.value.set(Math.ceil(w / 2), Math.ceil(h / 2))
     for (const t of [this.scene, this.composite, ...this.history]) t.setSize(w, h)
     for (const t of [this.velocity, ...this.occlusion]) t.setSize(Math.ceil(w / 2), Math.ceil(h / 2))
-    this.bloom.forEach((t, i) => t.setSize(Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1))))
-    this.ao.defines = { SAMPLES: samples, ...(contact && { CONTACT: '' }) }
-    this.combine.defines = { STEPS: steps }
-    this.ao.needsUpdate = this.combine.needsUpdate = true
+    this.bloom.forEach((t, i) => t.setSize(Math.max(2, w >> (i + 2)), Math.max(2, h >> (i + 2))))
+    // Uniforms rather than defines: recompiling here would cause a visible hitch.
+    this.uniforms.samples.value = samples
+    this.uniforms.contact.value = contact
+    this.uniforms.steps.value = steps
     this.stale = true
+  }
+
+  // Draw everything once behind the loading screen, in view or not. Otherwise
+  // shaders compile and buffers upload the first time each area appears.
+  private warmUp(gl: WebGLRenderer, world: Scene, camera: PerspectiveCamera) {
+    const culled: Object3D[] = []
+    world.traverseVisible((object) => {
+      if (!object.frustumCulled) return
+      object.frustumCulled = false
+      culled.push(object)
+    })
+    gl.render(world, camera)
+    for (const object of culled) object.frustumCulled = true
   }
 
   private draw(gl: WebGLRenderer, material: RawShaderMaterial, to: WebGLRenderTarget | null) {
@@ -152,7 +171,8 @@ export class Pipeline {
     try {
       gl.setRenderTarget(this.scene)
       gl.clear()
-      gl.render(world, camera)
+      if (frame) gl.render(world, camera)
+      else this.warmUp(gl, world, camera)
 
       common.projection.value.copy(camera.projectionMatrix)
       common.inverseProjection.value.copy(camera.projectionMatrixInverse)

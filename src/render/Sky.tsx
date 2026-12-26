@@ -87,7 +87,7 @@ export function Sky() {
     const { value } = shared.blood
     const last = baked.current
     if (last && (last.blood === value || (Math.abs(last.blood - value) < 0.1 && value % 1 !== 0))) return
-    const target = generator.fromScene(environment.scene, 0, 0.1, 30)
+    const target = generator.fromScene(environment.scene, 0, 0.1, 30, { size: 128 })
     scene.environment = target.texture
     last?.target.dispose()
     baked.current = { target, blood: value }

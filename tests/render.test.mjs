@@ -2,7 +2,9 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Governor, levels } from '../src/render/quality.ts'
 import { kinds, surfaceMaps } from '../src/render/surfaceMaps.ts'
+import { Vector3 } from 'three'
 import { Batch } from '../src/world/geometry.ts'
+import { splitIntoTiles } from '../src/world/tiles.ts'
 
 const run = (governor, seconds, frame) => {
   for (let t = 0; t < seconds; t += frame(governor.level)) governor.tick(frame(governor.level))
@@ -18,6 +20,20 @@ test('slow frames lower quality only until the budget is met', () => {
   const governor = new Governor()
   run(governor, 40, level => [0.034, 0.026, 0.0165, 0.012][level])
   assert.equal(governor.level, 2)
+})
+
+test('occasional dropped frames that still average above 50 fps lower quality', () => {
+  const governor = new Governor()
+  let i = 0
+  run(governor, 20, level => level === 0 && i++ % 7 === 0 ? 2 / 60 : 1 / 60)
+  assert.equal(governor.level, 1)
+})
+
+test('a rare hitch does not cost quality', () => {
+  const governor = new Governor()
+  let i = 0
+  run(governor, 30, () => i++ % 40 === 0 ? 0.06 : 1 / 60)
+  assert.equal(governor.level, 0)
 })
 
 test('a fixed 30 fps cap restores full quality instead of degrading it for nothing', () => {
@@ -58,4 +74,17 @@ test('timber grain follows the long side of a beam', () => {
   }
   assert.deepEqual(grain(4, 0.2, 0.2), Array(6).fill(1))
   assert.deepEqual(grain(0.2, 4, 0.2), Array(6).fill(0))
+})
+
+test('tiles together hold every triangle once and stay inside their bounds', () => {
+  const b = new Batch()
+  for (let i = 0; i < 60; i++) b.box(i * 7 - 200, i % 5, (i * 37) % 300 - 150, 3, 2, 3, '#805331')
+  const whole = b.geometry()
+  const tiles = splitIntoTiles(whole, 64)
+  assert.ok(tiles.length > 5)
+  const seen = tiles.flatMap(t => [...t.index.array])
+  assert.deepEqual(seen.sort((a, b) => a - b), Array.from({ length: whole.getAttribute('position').count }, (_, i) => i))
+  const p = new Vector3()
+  for (const tile of tiles) for (const i of tile.index.array)
+    assert.ok(tile.boundingSphere.containsPoint(p.fromBufferAttribute(whole.getAttribute('position'), i)))
 })

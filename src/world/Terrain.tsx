@@ -1,14 +1,15 @@
-import '../render/SurfaceMaterial'
+import { SurfaceMaterial } from '../render/SurfaceMaterial'
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { BufferGeometry, Color, Float32BufferAttribute } from 'three'
 import { bank, riverBank, random, smooth, LIMIT, SEA } from './field'
+import { splitIntoTiles } from './tiles'
 import { useGame } from '../store'
 import { foothillFog } from './volcanoFog'
 
 // Draw directly on both surfaces so the dashes follow the banks without
 // floating, flickering or intercepting a tap. Keep them legible at low zoom.
-function FieldMaterial({ kind }: { kind: 'ground' | 'water' }) {
+function useFieldMaterial(kind: 'ground' | 'water') {
   const building = useGame((s) => s.paletteOpen || s.action.mode !== 'explore')
   const boundary = useRef({ value: 0 })
   const density = useRef({ value: 1 })
@@ -19,8 +20,9 @@ function FieldMaterial({ kind }: { kind: 'ground' | 'water' }) {
     opacity.value += (target - opacity.value) * Math.min(1, dt * 12)
     if (Math.abs(target - opacity.value) < 0.001) opacity.value = target
   })
-  return (
-    <surfaceMaterial kind={kind} vertexColors onBeforeCompile={(shader) => {
+  const material = useMemo(() => {
+    const material = new SurfaceMaterial({ kind, vertexColors: true })
+    material.onBeforeCompile = (shader) => {
       foothillFog(shader)
       shader.uniforms.boundary = boundary.current
       shader.uniforms.density = density.current
@@ -54,21 +56,28 @@ function FieldMaterial({ kind }: { kind: 'ground' | 'water' }) {
           gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(surface, paint, ink), boundary);
         }`,
       )
-    }} />
-  )
+    }
+    return material
+  }, [kind])
+  useEffect(() => () => material.dispose(), [material])
+  return material
 }
 
 export function Terrain({ geometry }: { geometry: BufferGeometry }) {
-  useEffect(() => () => geometry.dispose(), [geometry])
-  return (
-    <mesh name="terrain" geometry={geometry} receiveShadow>
-      <FieldMaterial kind="ground" />
-    </mesh>
-  )
+  const material = useFieldMaterial('ground')
+  const tiles = useMemo(() => splitIntoTiles(geometry, 64), [geometry])
+  useEffect(() => () => {
+    geometry.dispose()
+    for (const tile of tiles) tile.dispose()
+  }, [geometry, tiles])
+  return tiles.map((tile, i) => (
+    <mesh key={i} name="terrain" geometry={tile} material={material} receiveShadow />
+  ))
 }
 
 export function Water({ lake }: { lake?: (x: number, z: number) => number }) {
   const water = useGame((s) => s.world.water)
+  const material = useFieldMaterial('water')
   const half = (LIMIT + 4) * 2
   const riverBed = useMemo(() => {
     const width = 2 * half + 1
@@ -128,9 +137,7 @@ export function Water({ lake }: { lake?: (x: number, z: number) => number }) {
   useEffect(() => () => river.dispose(), [river])
   return (
     <group position-y={SEA}>
-      <mesh geometry={river} receiveShadow>
-        <FieldMaterial kind="water" />
-      </mesh>
+      <mesh geometry={river} material={material} receiveShadow />
     </group>
   )
 }

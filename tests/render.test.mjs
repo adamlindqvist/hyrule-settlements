@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Governor, levels } from '../src/render/quality.ts'
-import { kinds, surfaceMaps } from '../src/render/surfaceMaps.ts'
+import { buildSurfaceData, kinds, size as width } from '../src/render/surfaceData.ts'
 import { Vector3 } from 'three'
 import { Batch } from '../src/world/geometry.ts'
 import { splitIntoTiles } from '../src/world/tiles.ts'
@@ -55,8 +55,8 @@ test('stalls from loading or a hidden tab are ignored', () => {
 })
 
 test('surface detail keeps the painted palette on average', () => {
-  const { data, width, height } = surfaceMaps().image
-  const size = width * height
+  const data = buildSurfaceData()
+  const size = width * width
   kinds.forEach((kind, layer) => {
     if (kind === 'noise') return
     let sum = 0

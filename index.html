@@ -31,11 +31,34 @@
         font: 600 clamp(34px, 5.4vw, 52px) / 1 'EB Garamond', Georgia, serif;
         transition: opacity 0.6s ease-out;
         /* Never trap the player if the scene fails to start. */
-        animation: splash-expire 0s 20s forwards;
+        animation: splash-expire 0s 45s forwards;
       }
       #splash svg {
         width: clamp(150px, 24vw, 230px);
         animation: splash-breathe 2.4s ease-in-out infinite alternate;
+      }
+      #splash-bar {
+        width: clamp(190px, 28vw, 270px);
+        height: 8px;
+        margin-top: 14px;
+        border-radius: 4px;
+        overflow: hidden;
+        background: rgb(0 0 0 / 0.32);
+        box-shadow: 0 0 0 1px rgb(255 241 188 / 0.28);
+      }
+      #splash-fill {
+        height: 100%;
+        background: linear-gradient(#ffe9a0, #e9b64a);
+        transform: scaleX(0);
+        transform-origin: left;
+        will-change: transform;
+        /* Creep forward while the game downloads. splash.ts takes over. */
+        animation: splash-download 8s cubic-bezier(0.1, 0.7, 0.3, 1) forwards;
+      }
+      @keyframes splash-download {
+        to {
+          transform: scaleX(0.1);
+        }
       }
       #splash.done {
         opacity: 0;
@@ -71,6 +94,9 @@
         <path d="m62 33 4 4-2 6 8 9-7-2 1 7-4 8-4-8 1-7-7 2 8-9-2-6z" />
       </svg>
       <span aria-hidden="true">Hyrule city</span>
+      <div id="splash-bar" role="progressbar" aria-label="Laddar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div id="splash-fill"></div>
+      </div>
     </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo } from 'react'
+import { useLayoutEffect, useMemo, useRef } from 'react'
 import { PCFShadowMap } from 'three'
 import { Settlement } from './build/Settlement'
 import { ZoraWarriors } from './life/ZoraWarriors'
@@ -14,15 +14,12 @@ import { Sky } from './render/Sky'
 import { CameraController } from './CameraController'
 import { Terrain, Water } from './world/Terrain'
 import { ZoraDomain } from './world/ZoraDomain'
-import { zoraLake } from './world/zoraLake'
-import { zoraModel } from './world/zoraModel'
 import { GoronCity } from './world/GoronCity'
-import { goronModel } from './world/goronModel'
 import { Fortress } from './world/Fortress'
-import { fortressModel } from './world/fortressModel'
+import type { PreparedWorld } from './world/prepare'
 import { landscapeSurface } from './world/surface'
 import { Ganondorf } from './life/Ganondorf'
-import { editGround, ground, landscapeArt } from './world/landscapeGeometry'
+import { editGround, ground } from './world/landscapeGeometry'
 import { Landmarks } from './world/Landmarks'
 import { Vegetation } from './world/Vegetation'
 import { height, waterDistance, waterPoint } from './world/field'
@@ -70,15 +67,15 @@ function Landscape({ terrain, surface }: {
   )
 }
 
-export function GameCanvas() {
+export function GameCanvas({ prepared }: { prepared: PreparedWorld }) {
   const raids = useMemo(() => new Raids(), [])
   const water = useGame(s => s.world.water)
-  const terrain = useMemo(ground, [water])
-  const landmarks = useMemo(landscapeArt, [])
-  const city = useMemo(goronModel, [])
-  const keep = useMemo(fortressModel, [])
-  const domain = useMemo(() => ({ ...zoraModel(), ...zoraLake() }), [])
-  const surface = useMemo(() => landscapeSurface(terrain, landmarks, keep.rock, domain, city), [terrain, landmarks, keep, domain, city])
+  const { landmarks, city, keep, domain } = prepared
+  // The loading screen built the ground for the saved lakes. Painting new ones replaces it.
+  const saved = useRef(water)
+  const terrain = useMemo(() => water === saved.current ? prepared.terrain : ground(), [water, prepared])
+  const surface = useMemo(() => terrain === prepared.terrain
+    ? prepared.surface : landscapeSurface(terrain, landmarks, keep.rock, domain, city), [terrain, prepared, landmarks, keep, domain, city])
   return (
     <Canvas
       flat

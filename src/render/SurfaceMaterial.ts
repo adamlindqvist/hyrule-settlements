@@ -2,7 +2,7 @@ import './atmosphere'
 import { extend, type ThreeElement } from '@react-three/fiber'
 import { MeshStandardMaterial, type MeshStandardMaterialParameters, type WebGLProgramParametersWithUniforms } from 'three'
 import { cloudShadowGLSL, layer, noiseLayer, shared, sunGLSL, waterGLSL } from './shared'
-import { kinds, type SurfaceKind } from './surfaceMaps'
+import { kinds, type SurfaceKind } from './surfaceData'
 
 type Patch = (shader: WebGLProgramParametersWithUniforms) => void
 type Parameters = MeshStandardMaterialParameters & { kind?: SurfaceKind | Guess; polish?: number; onBeforeCompile?: Patch }

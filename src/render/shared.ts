@@ -1,12 +1,13 @@
 import { Vector3 } from 'three'
-import { kinds, surfaceMaps } from './surfaceMaps'
+import { kinds } from './surfaceData'
+import { surfaceMaps } from './surfaceMaps'
 
 export const sunOffset = new Vector3(76, 92, 40)
 export const sunDirection = sunOffset.clone().normalize()
 
 // One set of uniforms drives the sky, the materials and the post chain.
 export const shared = {
-  surfaces: { value: surfaceMaps() },
+  surfaces: { value: surfaceMaps },
   seconds: { value: 0 },
   blood: { value: 0 },
   moon: { value: new Vector3(0, 1, 0) },

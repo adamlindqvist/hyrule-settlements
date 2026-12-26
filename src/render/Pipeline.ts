@@ -1,5 +1,5 @@
 import {
-  BufferGeometry, Color, DepthTexture, Float32BufferAttribute, Fog, GLSL3, HalfFloatType, LinearFilter, Matrix4, Mesh,
+  BufferGeometry, Color, DepthTexture, DirectionalLight, Float32BufferAttribute, Fog, GLSL3, HalfFloatType, Light, LinearFilter, Matrix4, Mesh,
   NearestFilter, NoBlending, AdditiveBlending, OrthographicCamera, RawShaderMaterial, RGBAFormat, RGFormat, Scene,
   Texture, UnsignedIntType, Vector2, Vector3, WebGLRenderTarget, type IUniform, type Object3D, type PerspectiveCamera, type WebGLRenderer,
 } from 'three'
@@ -11,6 +11,8 @@ import { shared, sunDirection } from './shared'
 const bloomLevels = 4
 // Beyond this the temporal filter hides the difference, but a tablet feels it.
 const pixelBudget = 2e6
+// Objects visit this otherwise unused layer while they are being prepared.
+const warmUpLayer = 31
 const halton = (i: number, base: number) => {
   let f = 1, r = 0
   for (; i; i = Math.floor(i / base)) r += (f /= base) * (i % base)
@@ -46,6 +48,8 @@ export class Pipeline {
   private jitter = new Vector2()
   private frame = 0
   private stale = true
+  private ready = false
+  private pending: { objects: Object3D[]; total: number; since: number } | null = null
   private drawn = new Vector2()
   private clearColor = new Color()
 
@@ -129,17 +133,75 @@ export class Pipeline {
     this.stale = true
   }
 
-  // Draw everything once behind the loading screen, in view or not. Otherwise
-  // shaders compile and buffers upload the first time each area appears.
-  private warmUp(gl: WebGLRenderer, world: Scene, camera: PerspectiveCamera) {
-    const culled: Object3D[] = []
+  // Compile every shader and draw every object once behind the loading screen,
+  // in view or not. Otherwise that happens the first time each area appears.
+  // Call once per frame until it returns 1. Lower values are the share done.
+  prepare(gl: WebGLRenderer, world: Scene, camera: PerspectiveCamera) {
+    if (this.ready) return 1
+    this.resize(gl)
+    if (!this.pending) {
+      // Browsers that support it compile these in parallel, off this thread.
+      gl.setRenderTarget(this.scene)
+      gl.compile(world, camera)
+      for (const material of [this.ao, this.denoise, this.combine, this.temporal, this.down, this.up, this.finish]) {
+        gl.setRenderTarget(material === this.finish ? null : this.composite)
+        this.triangle.material = material
+        gl.compile(this.stage, this.flat)
+      }
+      gl.setRenderTarget(null)
+      const pending: Object3D[] = []
+      world.traverseVisible((object) => {
+        if ('material' in object) pending.push(object)
+      })
+      this.pending = { objects: pending, total: Math.max(1, pending.length), since: performance.now() }
+      return 0
+    }
+    const { objects, total, since } = this.pending
+    const programs = gl.info.programs as unknown as { isReady(): boolean }[]
+    const compiled = programs.filter(p => p.isReady()).length
+    // Drawing waits for unfinished shaders anyway, so never hold out for long.
+    if (compiled < programs.length && performance.now() - since < 20000) return 0.7 * compiled / programs.length
+
+    const lights: Light[] = [], stale: DirectionalLight[] = []
     world.traverseVisible((object) => {
-      if (!object.frustumCulled) return
-      object.frustumCulled = false
-      culled.push(object)
+      if (!(object instanceof Light)) return
+      lights.push(object)
+      object.layers.enable(warmUpLayer)
+      // The shadow map needs the whole scene, so leave it for the first real frame.
+      if (object instanceof DirectionalLight && object.shadow.needsUpdate) {
+        object.shadow.needsUpdate = false
+        stale.push(object)
+      }
     })
-    gl.render(world, camera)
-    for (const object of culled) object.frustumCulled = true
+    const { mask } = camera.layers, { autoClear } = gl
+    camera.layers.set(warmUpLayer)
+    gl.autoClear = false
+    gl.setRenderTarget(this.scene)
+    const deadline = performance.now() + 24
+    try {
+      do {
+        const batch = objects.splice(-10).map(object => ({ object, mask: object.layers.mask, culled: object.frustumCulled }))
+        for (const { object } of batch) {
+          object.layers.set(warmUpLayer)
+          object.frustumCulled = false
+        }
+        gl.render(world, camera)
+        for (const { object, mask, culled } of batch) {
+          object.layers.mask = mask
+          object.frustumCulled = culled
+        }
+        // Wait for the graphics process, so the bar reflects finished work.
+        gl.getContext().getError()
+      } while (objects.length && performance.now() < deadline)
+    } finally {
+      camera.layers.mask = mask
+      gl.autoClear = autoClear
+      gl.setRenderTarget(null)
+      for (const light of lights) light.layers.disable(warmUpLayer)
+      for (const light of stale) light.shadow.needsUpdate = true
+    }
+    this.ready = !objects.length
+    return this.ready ? 1 : 0.7 + 0.3 * (1 - objects.length / total)
   }
 
   private draw(gl: WebGLRenderer, material: RawShaderMaterial, to: WebGLRenderTarget | null) {
@@ -171,8 +233,7 @@ export class Pipeline {
     try {
       gl.setRenderTarget(this.scene)
       gl.clear()
-      if (frame) gl.render(world, camera)
-      else this.warmUp(gl, world, camera)
+      gl.render(world, camera)
 
       common.projection.value.copy(camera.projectionMatrix)
       common.inverseProjection.value.copy(camera.projectionMatrixInverse)

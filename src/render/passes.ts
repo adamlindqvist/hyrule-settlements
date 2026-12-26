@@ -339,9 +339,9 @@ export const finishFragment = head + velocityGLSL + noiseGLSL + `
       vec3 n = texture(scene, uv + vec2(0., texel.y)).rgb, s = texture(scene, uv - vec2(0., texel.y)).rgb;
       vec3 e = texture(scene, uv + vec2(texel.x, 0.)).rgb, w = texture(scene, uv - vec2(texel.x, 0.)).rgb;
       vec3 lo = min(color, min(min(n, s), min(e, w))), hi = max(color, max(max(n, s), max(e, w)));
-      color = clamp(color + (color * 4. - n - s - e - w) * .17, lo * .92, hi * 1.06);
+      color = clamp(color + (color * 4. - n - s - e - w) * .10, lo * .92, hi * 1.06);
     }
-    color += texture(bloom, uv).rgb * .20;
+    color += texture(bloom, uv).rgb * .11;
     vec2 q = uv - .5;
     color *= exposure * (1. - .42 * dot(q, q));
     color = filmic(color);

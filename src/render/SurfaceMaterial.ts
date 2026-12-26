@@ -149,7 +149,7 @@ export class SurfaceMaterial extends MeshStandardMaterial {
             vec3 lawn = mix(vec3(.80, .92, .82), vec3(1.14, 1.06, .94), smoothstep(.3, .7, broad.g));
             diffuseColor.rgb *= mix(lawn, vec3(1.), vSoil);
           }
-          if (!isWater) diffuseColor.rgb *= mix(1., tone, surfaceIndex == ${kinds.indexOf('rock')} ? .55 : .8) * (.90 + .2 * broad.r);
+          if (!isWater) diffuseColor.rgb *= mix(1., tone, surfaceIndex == ${kinds.indexOf('rock')} ? .34 : .46) * (.94 + .12 * broad.r);
         #endif
       `)
       .replace('#include <roughnessmap_fragment>', `
@@ -160,7 +160,8 @@ export class SurfaceMaterial extends MeshStandardMaterial {
       .replace('#include <normal_fragment_maps>', `
         vec3 faceNormal = normal;
         float reliefScale = ${list(relief)}[surfaceIndex];
-        vec2 bump = (detail.rg * 2. - 1.) * reliefScale;
+        // Keep relief gentle so the painted, storybook shapes stay in charge.
+        vec2 bump = (detail.rg * 2. - 1.) * reliefScale * .6;
         vec3 tangent = normalize(vAlong - normal * dot(vAlong, normal));
         vec3 bitangent = cross(normal, tangent) * faceDirection;
         normal = normalize(normal + tangent * bump.x + bitangent * bump.y);

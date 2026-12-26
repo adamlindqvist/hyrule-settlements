@@ -204,9 +204,9 @@ export class Pipeline {
       }
 
       uniforms.source.value = next.texture
-      // A half-open shutter at 60 fps, independent of the display rate.
+      // A quarter-open shutter at 60 fps, independent of the display rate.
       uniforms.shutter.value = this.still.matches || !levels[this.governor.level].blur
-        ? 0 : 0.5 * Math.min(1, 1 / 60 / Math.max(delta, 0.001))
+        ? 0 : 0.25 * Math.min(1, 1 / 60 / Math.max(delta, 0.001))
       this.draw(gl, this.finish, null)
     } finally {
       gl.autoClear = autoClear

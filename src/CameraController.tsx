@@ -18,13 +18,12 @@ export function CameraController({ surface }: { surface: LandscapeSurface }) {
   const current = useRef({ ...target })
   const keys = useRef(new Set<string>())
   const markerPoint = useRef(new Vector3())
-  const slowFrames = useRef(0)
   const elevation = useRef(focusHeight(target.x, target.z))
   const projection = useRef({ width: 0, height: 0, offset: 0 })
   useEffect(connectStorage, [])
   useEffect(() => bindInput(canvas, camera, scene, keys.current), [camera, scene, canvas])
 
-  useFrame(({ performance }, delta) => {
+  useFrame((_, delta) => {
     const dt = Math.min(0.06, delta)
     const axis = (positive: string, negative: string) =>
       Number(keys.current.has(positive)) - Number(keys.current.has(negative))
@@ -41,8 +40,6 @@ export function CameraController({ surface }: { surface: LandscapeSurface }) {
       } else v[k] = target[k]
     }
     if (moving) scheduleSave()
-    slowFrames.current = delta > 0.022 ? slowFrames.current + 1 : 0
-    if (moving && (slowFrames.current > 2 || performance.current < 1)) performance.regress()
     const { x, z, heading, fov } = v
     elevation.current = lerp(elevation.current, focusHeight(x, z), 1 - Math.exp(-dt * 6))
     const pose = viewPose(v, elevation.current, useGame.getState().world, surface)

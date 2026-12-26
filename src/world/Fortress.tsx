@@ -1,6 +1,7 @@
+import { SurfaceMaterial } from '../render/SurfaceMaterial'
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
-import { CanvasTexture, DoubleSide, type MeshBasicMaterial, type MeshLambertMaterial } from 'three'
+import { CanvasTexture, DoubleSide, type MeshBasicMaterial, } from 'three'
 import { fortress } from './field'
 import { fortressModel } from './fortressModel'
 import type { Raids } from '../life/raids'
@@ -28,7 +29,7 @@ function mistTexture() {
 
 export function Fortress({ raids, model }: { raids: Raids; model: ReturnType<typeof fortressModel> }) {
   const haze = useMemo(mistTexture, [])
-  const walls = useRef<MeshLambertMaterial>(null!)
+  const walls = useRef<SurfaceMaterial>(null!)
   const windows = useRef<MeshBasicMaterial>(null!)
   useEffect(
     () => () => {
@@ -40,7 +41,7 @@ export function Fortress({ raids, model }: { raids: Raids; model: ReturnType<typ
   useFrame(({ clock }) => {
     const alarm = raids.phase === 'warning' && raids.boss
     walls.current.emissiveIntensity = alarm ? 0.24 + 0.16 * Math.sin(clock.elapsedTime * 5) : 0
-    windows.current.color.set(alarm ? '#ff1717' : '#ffffff')
+    windows.current.color.set(alarm ? '#ff1717' : '#ffffff').multiplyScalar(2.4)
   })
   return (
     <group position={[fortress.x, fortress.y, fortress.z]} rotation-y={Math.PI / 2}>
@@ -49,11 +50,11 @@ export function Fortress({ raids, model }: { raids: Raids; model: ReturnType<typ
           <spriteMaterial map={haze} color="#9375bc" transparent opacity={0.55} depthWrite={false} />
         </sprite>
       ))}
-      <mesh geometry={model.rock} receiveShadow>
-        <meshLambertMaterial vertexColors side={DoubleSide} />
+      <mesh geometry={model.rock} castShadow receiveShadow>
+        <surfaceMaterial kind="rock" vertexColors side={DoubleSide} />
       </mesh>
       <mesh geometry={model.walls} castShadow receiveShadow>
-        <meshLambertMaterial
+        <surfaceMaterial
           ref={walls}
           vertexColors
           side={DoubleSide}

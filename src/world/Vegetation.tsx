@@ -1,3 +1,4 @@
+import { SurfaceMaterial } from '../render/SurfaceMaterial'
 import { fallTime, growthTime, loggerTrip } from '../life/forestry'
 import { forestTime, useGame } from '../store'
 import { camps, campRadius } from './camps'
@@ -12,9 +13,9 @@ import {
   BufferAttribute,
   Color,
   DoubleSide,
+  FrontSide,
   Matrix4,
   InstancedMesh,
-  MeshLambertMaterial,
   Object3D,
   type Sprite,
   SRGBColorSpace,
@@ -23,7 +24,34 @@ import {
 } from 'three'
 import { height, bank, riverBank, desert, LIMIT, random, smooth, type Feature } from './field'
 import { Batch, tau } from './geometry'
+import { Turf } from './Turf'
 import type { LandscapeSurface } from './surface'
+
+// Loose leaves growing out of the crown's own faces break up its outline.
+function fringe(b: Batch, from: number, count: number, rand: () => number, size: number) {
+  const p = b.positions, faces = (p.length - from) / 9
+  const a = new Vector3(), u = new Vector3(), v = new Vector3(), out = new Vector3(), side = new Vector3()
+  const color = new Color()
+  for (let i = 0; i < count; i++) {
+    const at = from + Math.floor(rand() * faces) * 9
+    a.fromArray(p, at)
+    u.fromArray(p, at + 3).sub(a)
+    v.fromArray(p, at + 6).sub(a)
+    out.crossVectors(u, v).normalize()
+    let s = rand(), t = rand()
+    if (s + t > 1) [s, t] = [1 - s, 1 - t]
+    a.addScaledVector(u, s).addScaledVector(v, t)
+    side.set(rand() - 0.5, rand() - 0.5, rand() - 0.5).cross(out).normalize()
+    // Lean each leaf over so it rests against the canopy.
+    const length = size * (0.7 + rand() * 0.6)
+    const tip = u.crossVectors(side, out).multiplyScalar(rand() < 0.5 ? 1 : -1).addScaledVector(out, 0.35 + rand() * 0.75).normalize()
+    tip.multiplyScalar(length).add(a)
+    side.multiplyScalar(length * 0.27)
+    a.addScaledVector(out, -0.02)
+    color.fromArray(b.colors, at).multiplyScalar(0.82 + rand() * 0.42)
+    b.tri([a.x - side.x, a.y - side.y, a.z - side.z], [a.x + side.x, a.y + side.y, a.z + side.z], [tip.x, tip.y, tip.z], color)
+  }
+}
 
 function model(kind: Feature['kind'], variant: number, distant: boolean) {
   const b = new Batch(),
@@ -42,6 +70,7 @@ function model(kind: Feature['kind'], variant: number, distant: boolean) {
       ['#6ea82a', '#9acc28', '#ccde36'],
       ['#318446', '#5fa538', '#85be37'],
     ][variant]
+    const crown = b.positions.length
     if (distant) b.blob(0, 3.35, 0, 2.2, 2.04, 2.1, 6, colors[1], rand)
     else {
       for (let j = 0; j < 5; j++) {
@@ -60,9 +89,11 @@ function model(kind: Feature['kind'], variant: number, distant: boolean) {
       }
       b.blob(0.08, 4.07, 0, 1.73, 1.42, 1.71, 7, colors[1], rand)
       b.blob(-0.58, 4.52, 0.16, 1.09, 1.05, 1.19, 6, colors[2], rand)
+      fringe(b, crown, 260, random(311 + variant), 0.4)
     }
   } else if (kind === 'Pine') {
     b.column(0, -0.36, 0, 0.27, 0.12, 2.35, 6, '#724630')
+    const needles = b.positions.length
     for (let i = 0; i < 3; i++)
       b.column(
         0,
@@ -74,6 +105,7 @@ function model(kind: Feature['kind'], variant: number, distant: boolean) {
         8,
         ['#226946', '#30834a', '#4c9a48'][i],
       )
+    if (!distant) fringe(b, needles, 170, random(521 + variant), 0.34)
   } else {
     b.blob(0, 0.1, 0, 1.24, 0.84 + rand() * 0.4, 0.92, 6, '#aba998', rand)
   }
@@ -81,7 +113,7 @@ function model(kind: Feature['kind'], variant: number, distant: boolean) {
 }
 
 const wind = { value: 0 }
-function breeze(shader: Parameters<MeshLambertMaterial['onBeforeCompile']>[0]) {
+function breeze(shader: Parameters<SurfaceMaterial['onBeforeCompile']>[0]) {
   foothillFog(shader)
   shader.uniforms.wind = wind
   shader.vertexShader =
@@ -118,11 +150,10 @@ function grove(features: Feature[], surface: LandscapeSurface, flooded: Set<numb
     const kind = list[0].kind,
       far = key.includes('far')
     const geometry = model(kind, Number(key.slice(-1)), far)
-    const material = new MeshLambertMaterial({ vertexColors: true, flatShading: true })
+    const material = new SurfaceMaterial({ kind: kind === 'Boulder' ? 'rock' : 'auto', side: kind === 'Boulder' || far ? FrontSide : DoubleSide, vertexColors: true, flatShading: true })
     material.onBeforeCompile = kind === 'Boulder' ? (shader) => foothillFog(shader) : breeze
     const mesh = new InstancedMesh(geometry, material, list.length)
-    mesh.castShadow = !far
-    mesh.receiveShadow = !far
+    mesh.castShadow = mesh.receiveShadow = true
     const rand = random(663)
     list.forEach(({ id, x, z, scale }, i) => {
       standIn.position.set(x, roots.get(id)! - 0.06, z)
@@ -181,10 +212,7 @@ function meadow() {
 
 // Mask decorative grass under confirmed plots and paths without regenerating
 // the seeded meadow or changing its terrain.
-function grassMask(grass: ReturnType<typeof meadow>, world: World, lake?: (x: number, z: number) => number) {
-  const pos = grass.getAttribute('position')
-  if (!grass.index) grass.setIndex(new BufferAttribute(new Uint32Array(pos.count), 1))
-  const index = grass.index!
+function coveredGround(world: World, lake?: (x: number, z: number) => number) {
   const occupied = new Set<number>()
   const key = (x: number, z: number) => Math.round(x * 6) * 2048 + Math.round(z * 6)
   for (const c of camps(world)) {
@@ -209,10 +237,15 @@ function grassMask(grass: ReturnType<typeof meadow>, world: World, lake?: (x: nu
         if (contains(b, p, 0.11)) occupied.add(key(p.x, p.z))
       }
   }
+  return (x: number, z: number) => (!!lake && lake(x, z) < 1.5) || occupied.has(key(x, z))
+}
+function grassMask(grass: ReturnType<typeof meadow>, covered: ReturnType<typeof coveredGround>) {
+  const pos = grass.getAttribute('position')
+  if (!grass.index) grass.setIndex(new BufferAttribute(new Uint32Array(pos.count), 1))
+  const index = grass.index!
   let count = 0
   for (let i = 0; i < pos.count; i += 3) {
-    if (lake && lake(pos.getX(i), pos.getZ(i)) < 1.5) continue
-    if (occupied.has(key(pos.getX(i), pos.getZ(i)))) continue
+    if (covered(pos.getX(i), pos.getZ(i))) continue
     index.setX(count++, i)
     index.setX(count++, i + 1)
     index.setX(count++, i + 2)
@@ -263,7 +296,8 @@ export function Vegetation({ surface, lake }: { surface: LandscapeSurface; lake?
       tree.instanceMatrix.needsUpdate = true
     }
   }, [trees, world.removed, clearing, world.forestry, lake, flooded])
-  useLayoutEffect(() => grassMask(grass, world, lake), [grass, world.buildings, world.roads, world.clearedCamps, world.seed, lake])
+  const covered = useMemo(() => coveredGround(world, lake), [world.buildings, world.roads, world.clearedCamps, world.seed, lake])
+  useLayoutEffect(() => grassMask(grass, covered), [grass, covered])
   const instances = useMemo(() => {
     const index = new Map<number, { mesh: InstancedMesh; i: number; f: Feature }>()
     for (const mesh of trees)
@@ -333,8 +367,9 @@ export function Vegetation({ surface, lake }: { surface: LandscapeSurface; lake?
       {trees.map((mesh) => (
         <primitive key={mesh.uuid} object={mesh} />
       ))}
+      <Turf occupied={covered} water={world.water} />
       <mesh geometry={grass} receiveShadow>
-        <meshLambertMaterial side={DoubleSide} vertexColors onBeforeCompile={breeze} />
+        <surfaceMaterial kind="foliage" side={DoubleSide} vertexColors onBeforeCompile={breeze} />
       </mesh>
     </>
   )

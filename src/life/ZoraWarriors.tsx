@@ -1,3 +1,4 @@
+import '../render/SurfaceMaterial'
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { DoubleSide, Object3D, type InstancedMesh } from 'three'
@@ -63,16 +64,16 @@ function Squad({ raids, capacity }: { raids: Raids; capacity: number }) {
   })
   return <>
     <instancedMesh ref={bodies} args={[model.body, undefined, capacity]} frustumCulled={false}>
-      <meshLambertMaterial vertexColors side={DoubleSide} />
+      <surfaceMaterial kind="cloth" vertexColors side={DoubleSide} />
     </instancedMesh>
     <instancedMesh ref={legs} args={[model.leg, undefined, capacity * 2]} frustumCulled={false}>
-      <meshLambertMaterial vertexColors />
+      <surfaceMaterial kind="cloth" vertexColors />
     </instancedMesh>
     <instancedMesh ref={arms} args={[model.arm, undefined, capacity * 2]} frustumCulled={false}>
-      <meshLambertMaterial vertexColors />
+      <surfaceMaterial kind="cloth" vertexColors />
     </instancedMesh>
     <instancedMesh ref={spears} args={[model.spear, undefined, capacity]} frustumCulled={false}>
-      <meshLambertMaterial vertexColors side={DoubleSide} />
+      <surfaceMaterial kind="cloth" vertexColors side={DoubleSide} />
     </instancedMesh>
   </>
 }

@@ -1,3 +1,5 @@
+import { glow } from '../render/glow'
+import '../render/SurfaceMaterial'
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { DoubleSide, Object3D, type InstancedMesh, type Mesh } from 'three'
@@ -30,7 +32,7 @@ function Fire({ offset }: { offset: number }) {
   return (
     <group position-z={fireOffset}>
       <mesh ref={flames} geometry={fire} position-y={0.158}>
-        <meshBasicMaterial vertexColors />
+        <meshBasicMaterial vertexColors color={glow.fire} />
       </mesh>
       <instancedMesh ref={smoke} args={[undefined, undefined, 15]} frustumCulled={false}>
         <dodecahedronGeometry args={[1]} />
@@ -46,7 +48,7 @@ export function Campsite({ site, lit }: { site: Camp; lit: boolean }) {
   return (
     <group position={[site.x, height(site.x, site.z), site.z]}>
       <mesh geometry={geometry} castShadow receiveShadow>
-        <meshLambertMaterial vertexColors side={DoubleSide} />
+        <surfaceMaterial kind="craft" vertexColors side={DoubleSide} />
       </mesh>
       {lit && <Fire offset={site.id === 'east' ? 3.8 : 0} />}
     </group>

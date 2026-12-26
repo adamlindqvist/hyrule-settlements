@@ -1,3 +1,4 @@
+import { SurfaceMaterial } from '../render/SurfaceMaterial'
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
 import {
@@ -6,7 +7,6 @@ import {
   InstancedMesh,
   Matrix4,
   MeshBasicMaterial,
-  MeshLambertMaterial,
   Object3D,
 } from 'three'
 import { useGame } from '../store'
@@ -21,7 +21,7 @@ import { sample } from './routines'
 const SEAT = { y: 0.33, z: -0.55 }
 
 function createFleetMeshes(capacity: number) {
-  const paint = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide })
+  const paint = new SurfaceMaterial({ kind: 'craft', vertexColors: true, side: DoubleSide })
   const boat = boatGeometry()
   const hull = new InstancedMesh(boat.hull, paint, capacity)
   const tackle = new InstancedMesh(boat.tackle, paint, capacity)

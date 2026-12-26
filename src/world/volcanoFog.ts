@@ -46,7 +46,7 @@ export function volcanoFog(shader: Shader) {
       #else
         float haze = mix(valleyFog, mix(.68, .84, distant) * summitFog, slope);
       #endif
-      gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, haze);
+      gl_FragColor.rgb = mix(gl_FragColor.rgb, aerialColor(), haze);
     #endif`,
   )
 }

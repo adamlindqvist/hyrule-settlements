@@ -1,3 +1,4 @@
+import { SurfaceMaterial } from '../render/SurfaceMaterial'
 import { Caravan } from './Caravan'
 import { caravanRoute } from './caravanRoute'
 import { useFrame } from '@react-three/fiber'
@@ -10,7 +11,6 @@ import {
   InstancedMesh,
   Matrix4,
   MeshBasicMaterial,
-  MeshLambertMaterial,
   Object3D,
 } from 'three'
 import { loggerTrip } from './forestry'
@@ -70,7 +70,7 @@ const sides = [-1, 1]
 // One batch per distinct part, shared across every settlement. Poses are
 // composed in local space so a tool follows its hand through the entire swing.
 function createCast(capacity: number) {
-  const paint = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide })
+  const paint = new SurfaceMaterial({ kind: 'cloth', vertexColors: true, side: DoubleSide })
   const shade = new MeshBasicMaterial({
     transparent: true,
     opacity: 0.29,
@@ -321,7 +321,8 @@ function GateDoors({
             userData={{ item }}
             receiveShadow
           >
-            <meshLambertMaterial
+            <surfaceMaterial
+              kind="cloth"
               vertexColors
               side={DoubleSide}
               emissive={selected ? '#744700' : 'black'}

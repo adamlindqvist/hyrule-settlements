@@ -1,6 +1,7 @@
+import { SurfaceMaterial } from '../render/SurfaceMaterial'
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
-import { DoubleSide, MeshLambertMaterial, type Group, type Mesh } from 'three'
+import { DoubleSide, type Group, type Mesh } from 'three'
 import { caravanModels } from './caravanModels'
 import type { caravanRoute } from './caravanRoute'
 import type { advanceGate } from './gates'
@@ -10,7 +11,7 @@ type Visitors = Parameters<typeof advanceGate>[3]
 
 export function Caravan({ route, visitors }: { route: Route; visitors: Visitors }) {
   const model = useMemo(caravanModels, [])
-  const paint = useMemo(() => new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), [])
+  const paint = useMemo(() => new SurfaceMaterial({ kind: 'craft', vertexColors: true, side: DoubleSide }), [])
   useEffect(() => () => {
     for (const geo of Object.values(model)) geo.dispose()
     paint.dispose()

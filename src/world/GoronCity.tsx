@@ -1,3 +1,5 @@
+import { glow as fierce } from '../render/glow'
+import '../render/SurfaceMaterial'
 import { GoronBuildings } from '../build/GoronBuildings'
 import { facing, starterPlots, terraceAt } from '../build/goronPlots'
 import { useGame } from '../store'
@@ -28,7 +30,7 @@ function PlazaFire() {
   return (
     <group position={hearth}>
       <mesh ref={flames} geometry={fire} position-y={0.17} scale={[1.65, 3.2, 1.65]}>
-        <meshBasicMaterial vertexColors onBeforeCompile={volcanoFog} />
+        <meshBasicMaterial vertexColors color={fierce.fire} onBeforeCompile={volcanoFog} />
       </mesh>
       <pointLight ref={glow} position-y={1.15} color="#ff8529" distance={4.6} intensity={8} />
     </group>
@@ -82,7 +84,7 @@ function Embers({ forge = false }: { forge?: boolean }) {
   return (
     <instancedMesh ref={mesh} args={[undefined, undefined, forge ? 30 : 42]} frustumCulled={false}>
       <octahedronGeometry />
-      <meshBasicMaterial color="#ffe16b" />
+      <meshBasicMaterial color={[4, 2.4, 0.5]} />
     </instancedMesh>
   )
 }
@@ -114,10 +116,10 @@ export function GoronCity({ model }: { model: ReturnType<typeof goronModel> }) {
       {plots.map((p, i) => p.kind === 'lavaForge' &&
         <group key={i} position={[p.x, terraceAt(p), p.z]} rotation-y={facing(p)}><Embers forge /></group>)}
       <mesh geometry={model.city} castShadow receiveShadow>
-        <meshLambertMaterial vertexColors side={DoubleSide} onBeforeCompile={volcanoFog} />
+        <surfaceMaterial kind="natural" vertexColors side={DoubleSide} onBeforeCompile={volcanoFog} />
       </mesh>
       <mesh geometry={model.lights}>
-        <meshBasicMaterial vertexColors side={DoubleSide} onBeforeCompile={volcanoFog} />
+        <meshBasicMaterial vertexColors color={fierce.window} side={DoubleSide} onBeforeCompile={volcanoFog} />
       </mesh>
       <mesh geometry={model.lava}>
         <meshBasicMaterial
@@ -145,7 +147,7 @@ export function GoronCity({ model }: { model: ReturnType<typeof goronModel> }) {
             float hot = 1.-smoothstep(width-.035,width,abs(vein));
             float streak = 1.-smoothstep(.03,.07,abs(vein-.53-.1*cos(v*1.8)));
             vec3 magma = mix(vec3(1.,.22,.004),vec3(.82,.043,.005),smoothstep(.46,1.,abs(u)));
-            diffuseColor.rgb = mix(magma,vec3(1.,.69,.019),max(hot,.65*streak));
+            diffuseColor.rgb = mix(magma * 1.5,vec3(4.2,1.9,.12),max(hot,.65*streak));
           `,
               )
           }}

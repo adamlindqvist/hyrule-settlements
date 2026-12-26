@@ -1,3 +1,4 @@
+import '../render/SurfaceMaterial'
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { DoubleSide, type Group, type BufferGeometry } from 'three'
@@ -99,7 +100,7 @@ function LakeBuilding({ plot, preview, selected, blocked }: {
   return (
     <group position={[x, deckHeight, z]} rotation-y={facing}>
       <mesh geometry={deck} userData={data} receiveShadow castShadow={!preview}>
-        <meshLambertMaterial vertexColors side={DoubleSide} emissive={tint} />
+        <surfaceMaterial polish={0.55} vertexColors side={DoubleSide} emissive={tint} />
       </mesh>
       {(selected || preview) && (
         <mesh position-y={0.17} rotation-x={-Math.PI / 2}>
@@ -110,7 +111,7 @@ function LakeBuilding({ plot, preview, selected, blocked }: {
       <group rotation-y={plot.rotation}>
         <mesh name={preview ? 'placement' : undefined} geometry={building} userData={data}
           receiveShadow castShadow={!preview}>
-          <meshLambertMaterial vertexColors side={DoubleSide} emissive={calling ? '#089fff' : tint} />
+          <surfaceMaterial polish={0.55} vertexColors side={DoubleSide} emissive={calling ? '#089fff' : tint} />
         </mesh>
         {calling && <SpringSignal reduced={reduced} />}
         {fish && <Fish geometry={fish} reduced={reduced} />}

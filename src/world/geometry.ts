@@ -1,4 +1,4 @@
-import { BufferGeometry, Color, Float32BufferAttribute } from 'three'
+import { BufferAttribute, BufferGeometry, Color, Float32BufferAttribute } from 'three'
 
 export type Point = [number, number, number]
 type Paint = string | Color
@@ -118,10 +118,27 @@ export class Batch {
       this.tri([x, y + h, z], rings[2][i], rings[2][k], color)
     }
   }
+  // Flag faces whose long side is level, so timber grain can follow the board.
+  private grain() {
+    const p = this.positions
+    const flags = new Uint8Array(p.length / 3)
+    for (let i = 0; i < p.length; i += 9) {
+      // The longest edge is a quad's diagonal. Its second longest is the length.
+      const edges = [[0, 3], [3, 6], [6, 0]].map(([a, b]) => {
+        const x = p[i + b] - p[i + a], y = p[i + b + 1] - p[i + a + 1], z = p[i + b + 2] - p[i + a + 2]
+        return { length: x * x + y * y + z * z, rise: y * y, x }
+      }).sort((a, b) => b.length - a.length)
+      const { length, rise, x } = edges[1]
+      const flat = Math.max(...edges.map(e => e.rise)) < length * 0.0004
+      if (flat ? x * x > length / 2 : rise < length / 2) flags.fill(1, i / 3, i / 3 + 3)
+    }
+    return flags
+  }
   geometry() {
     const geo = new BufferGeometry()
     geo.setAttribute('position', new Float32BufferAttribute(this.positions, 3))
     geo.setAttribute('color', new Float32BufferAttribute(this.colors, 3))
+    geo.setAttribute('grain', new BufferAttribute(this.grain(), 1))
     geo.computeVertexNormals()
     return geo
   }

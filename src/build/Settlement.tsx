@@ -1,3 +1,4 @@
+import '../render/SurfaceMaterial'
 import { Enchantment } from './Enchantment'
 import { Line } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
@@ -85,7 +86,7 @@ function Plot({ item, raids, rubble, children }: DamageProps & { item: Structure
         castShadow
         receiveShadow
       >
-        <meshLambertMaterial vertexColors />
+        <surfaceMaterial vertexColors />
       </mesh>
     </>
   )
@@ -113,7 +114,7 @@ const Building = memo(function Building({
       castShadow
       receiveShadow
     >
-      <meshLambertMaterial vertexColors side={DoubleSide} emissive={selected ? '#744700' : 'black'} />
+      <surfaceMaterial vertexColors side={DoubleSide} emissive={selected ? '#744700' : 'black'} />
     </mesh>
   )
 })
@@ -148,7 +149,7 @@ const Jetty = memo(function Jetty({
         castShadow
         receiveShadow
       >
-        <meshLambertMaterial vertexColors side={DoubleSide} emissive={emissive} />
+        <surfaceMaterial vertexColors side={DoubleSide} emissive={emissive} />
       </mesh>
       <mesh
         geometry={parts.stair}
@@ -159,7 +160,7 @@ const Jetty = memo(function Jetty({
         castShadow
         receiveShadow
       >
-        <meshLambertMaterial vertexColors side={DoubleSide} emissive={emissive} />
+        <surfaceMaterial vertexColors side={DoubleSide} emissive={emissive} />
       </mesh>
     </>
   )
@@ -220,7 +221,7 @@ function BuildingPreview({ geometry, jetty }: { geometry: BufferGeometry; jetty?
   return (
     <group ref={group} visible={false}>
       <mesh name="placement" geometry={geometry} renderOrder={2}>
-        <meshLambertMaterial
+        <surfaceMaterial
           transparent
           opacity={0.54}
           side={DoubleSide}
@@ -231,7 +232,7 @@ function BuildingPreview({ geometry, jetty }: { geometry: BufferGeometry; jetty?
       </mesh>
       {jetty && (
         <mesh ref={pier} geometry={jetty} position-z={-1.7} renderOrder={2}>
-          <meshLambertMaterial
+          <surfaceMaterial
             transparent
             opacity={0.54}
             side={DoubleSide}
@@ -273,7 +274,7 @@ function RoadSurface({ roads, exclude }: { roads: Road[]; exclude?: string | num
   useEffect(() => () => geometry.dispose(), [geometry])
   return (
     <mesh geometry={geometry} receiveShadow>
-      <meshLambertMaterial vertexColors />
+      <surfaceMaterial kind="soil" vertexColors />
     </mesh>
   )
 }
@@ -322,7 +323,7 @@ const RoadStrip = memo(function RoadStrip({
       {!item && <StrokeGuide points={points} width={width} invalid={!!problem} />}
       {item ? (
         <>
-          <meshLambertMaterial
+          <surfaceMaterial
             attach="material-0"
             visible={selected}
             vertexColors
@@ -332,7 +333,7 @@ const RoadStrip = memo(function RoadStrip({
             polygonOffsetFactor={-1}
             polygonOffsetUnits={-2}
           />
-          <meshLambertMaterial
+          <surfaceMaterial
             attach="material-1"
             vertexColors
             side={DoubleSide}
@@ -340,7 +341,7 @@ const RoadStrip = memo(function RoadStrip({
           />
         </>
       ) : (
-        <meshLambertMaterial
+        <surfaceMaterial
           polygonOffset
           polygonOffsetFactor={-1}
           polygonOffsetUnits={-2}
@@ -389,14 +390,14 @@ function Wall({
       receiveShadow
     >
       {preview ? (
-        <meshLambertMaterial
+        <surfaceMaterial
           transparent
           opacity={0.75}
           side={DoubleSide}
           color={invalid ? '#ff5140' : '#a7f060'}
         />
       ) : (
-        <meshLambertMaterial vertexColors side={DoubleSide} emissive={selected ? '#744700' : 'black'} />
+        <surfaceMaterial vertexColors side={DoubleSide} emissive={selected ? '#744700' : 'black'} />
       )}
     </mesh>
   )

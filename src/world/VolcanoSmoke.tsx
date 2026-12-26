@@ -1,3 +1,4 @@
+import '../render/SurfaceMaterial'
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { Color, Object3D, type InstancedMesh } from 'three'
@@ -52,7 +53,7 @@ export function VolcanoSmoke() {
   })
   return (
     <instancedMesh ref={mesh} args={[geometry, undefined, count]} frustumCulled={false}>
-      <meshLambertMaterial vertexColors flatShading onBeforeCompile={volcanoFog} />
+      <surfaceMaterial kind="plaster" vertexColors flatShading onBeforeCompile={volcanoFog} />
     </instancedMesh>
   )
 }

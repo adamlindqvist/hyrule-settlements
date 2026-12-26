@@ -1,3 +1,5 @@
+import { glow as fierce } from '../render/glow'
+import '../render/SurfaceMaterial'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { DoubleSide, Vector3, type Group } from 'three'
@@ -37,10 +39,10 @@ function Building({ plot, index, preview, blocked, selected }: {
   const tint = preview ? blocked ? '#a31b0c' : '#0b6d38' : '#000000'
   return <group position={[x, y, z]} rotation-y={facing(plot)}>
     <mesh geometry={shell} name={preview ? 'placement' : undefined} userData={data} receiveShadow castShadow={!preview}>
-      <meshLambertMaterial vertexColors side={DoubleSide} onBeforeCompile={volcanoFog} emissive={tint} />
+      <surfaceMaterial kind="natural" vertexColors side={DoubleSide} onBeforeCompile={volcanoFog} emissive={tint} />
     </mesh>
     {glow && <mesh geometry={glow} name={preview ? 'placement' : undefined} userData={data}>
-      <meshBasicMaterial vertexColors side={DoubleSide} onBeforeCompile={volcanoFog} />
+      <meshBasicMaterial vertexColors color={fierce.window} side={DoubleSide} onBeforeCompile={volcanoFog} />
     </mesh>}
     {kind === 'hotSpring' && <Steam />}
     {(selected || preview) && <mesh position-y={0.1} rotation-x={-Math.PI / 2} scale={[1, 0.74, 1]}>

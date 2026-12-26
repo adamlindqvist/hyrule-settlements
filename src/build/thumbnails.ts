@@ -1,3 +1,4 @@
+import { SurfaceMaterial } from '../render/SurfaceMaterial'
 import { goronKinds, isGoronKind, type GoronKind } from './goronPlots'
 import { goronBuilding } from './goronModels'
 import {
@@ -6,7 +7,6 @@ import {
   DoubleSide,
   HemisphereLight,
   Mesh,
-  MeshLambertMaterial,
   OrthographicCamera,
   Scene,
   SRGBColorSpace,
@@ -52,7 +52,7 @@ export function renderCatalog(gl: WebGLRenderer, models: Record<Tool, BufferGeom
   const buffer = new WebGLRenderTarget(size, size, { samples: 0 })
   buffer.texture.colorSpace = SRGBColorSpace
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 80)
-  const mat = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide })
+  const mat = new SurfaceMaterial({ vertexColors: true, side: DoubleSide })
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = size
   const ctx = canvas.getContext('2d')!

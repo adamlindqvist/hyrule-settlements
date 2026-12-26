@@ -1,3 +1,4 @@
+import { SurfaceMaterial } from '../render/SurfaceMaterial'
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
 import {
@@ -8,7 +9,6 @@ import {
   InstancedMesh,
   Matrix4,
   MeshBasicMaterial,
-  MeshLambertMaterial,
   Object3D,
   Sphere,
 } from 'three'
@@ -41,7 +41,7 @@ const guards = [-1, 1].map((s): Troll => {
 })
 
 function createTrolls(capacity: number) {
-  const paint = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide })
+  const paint = new SurfaceMaterial({ kind: 'cloth', vertexColors: true, side: DoubleSide })
   const shade = new MeshBasicMaterial({
     color: '#371e15',
     transparent: true,
@@ -52,7 +52,7 @@ function createTrolls(capacity: number) {
   function batch(
     geometry: BufferGeometry,
     count = capacity,
-    material: MeshLambertMaterial | MeshBasicMaterial = paint,
+    material: SurfaceMaterial | MeshBasicMaterial = paint,
   ) {
     const mesh = new InstancedMesh(geometry, material, count)
     mesh.frustumCulled = false

@@ -12,6 +12,19 @@ Use Node.js 24 and npm. Run `npm ci`, then `npm run dev`. For an iPad on the sam
 
 Run `npm test` to check gestures, placement rules, editing, roads and persistence. Run `npm run build` for type checking and the static production build in `dist/`. Use `npm run preview` to serve the build locally.
 
+## Rendering
+
+Everything is drawn through one HDR pipeline in `src/render`:
+
+- **Materials.** `SurfaceMaterial` extends the standard PBR material. It picks stone, wood, plaster, roof tiles, metal, foliage, rock, cloth, turf or soil from the vertex colours, or from an explicit `kind`, and samples normal, roughness and albedo detail from one generated texture array. No image files are downloaded.
+- **Light.** The sky function in `shared.ts` is baked to an HDR environment for image-based lighting and evaluated again for reflections. It is rebaked as the blood moon rises and sets. The cached 4096 px shadow map follows the camera.
+- **Post.** Ambient occlusion and sun contact shadows, screen-space reflections on water and polished floors, temporal anti-aliasing, camera and object motion blur, bloom, sharpening and an ACES tone curve. Reduced motion turns motion blur off.
+- **Performance.** `quality.ts` lowers the internal resolution and sample counts if frames stay slower than 50 fps, and undoes a step that doesn't help.
+
+To test a device, add `?fps` to the address. A small panel shows the frame rate, frame times, quality level (4 of 4 is full quality) and internal resolution. It also works in the production build.
+
+Use `<surfaceMaterial>` for new lit models. Multiply unlit materials by a value from `glow.ts` to make them bloom.
+
 ## Offline play
 
 Open the production game over HTTPS or on localhost and let it finish downloading once. You can then reopen the same URL offline while the browser retains the site data. To test locally, run `npm run build` and `npm run preview`. The development server skips service worker registration.

@@ -1,3 +1,4 @@
+import '../render/SurfaceMaterial'
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { Color, DoubleSide, Object3D, Vector3, type InstancedMesh, type Group } from 'three'
@@ -135,7 +136,7 @@ function Residents({ plots }: { plots: GoronPlots }) {
           {name === 'shadow' ? (
             <meshBasicMaterial vertexColors transparent opacity={0.29} depthWrite={false} />
           ) : (
-            <meshLambertMaterial vertexColors side={DoubleSide} />
+            <surfaceMaterial kind="cloth" vertexColors side={DoubleSide} />
           )}
         </instancedMesh>
       ))}

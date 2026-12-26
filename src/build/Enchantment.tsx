@@ -1,3 +1,4 @@
+import '../render/SurfaceMaterial'
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { DoubleSide, type Mesh } from 'three'
@@ -79,7 +80,7 @@ export function Enchantment({ item, floor, raids }: { item: Structure; floor: nu
   return (
     <group position={[item.x, floor, item.z]} rotation-y={item.rotation}>
       <mesh userData={{ item }} geometry={geometry}>
-        <meshLambertMaterial vertexColors side={DoubleSide} emissive="#25203d" />
+        <surfaceMaterial vertexColors side={DoubleSide} emissive="#25203d" />
       </mesh>
       {item.kind === 'castle' && <Barrier raids={raids} id={item.id} />}
     </group>

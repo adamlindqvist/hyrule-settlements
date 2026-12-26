@@ -1,6 +1,7 @@
+import { SurfaceMaterial } from '../render/SurfaceMaterial'
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
-import { DoubleSide, type Group, type Mesh, MeshLambertMaterial } from 'three'
+import { DoubleSide, type Group, type Mesh, } from 'three'
 import { lookout, smooth } from '../world/field'
 import { warningDuration, type Raids } from './raids'
 import { raiderTypes } from './waves'
@@ -8,7 +9,7 @@ import { ganondorfModel } from './ganondorfModel'
 
 export function Ganondorf({ raids }: { raids: Raids }) {
   const model = useMemo(ganondorfModel, [])
-  const paint = useMemo(() => new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), [])
+  const paint = useMemo(() => new SurfaceMaterial({ kind: 'cloth', vertexColors: true, side: DoubleSide }), [])
   const root = useRef<Group>(null!)
   const legs = useRef<Group>(null!)
   const chest = useRef<Group>(null!)

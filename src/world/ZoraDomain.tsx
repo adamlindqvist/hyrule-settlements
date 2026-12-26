@@ -1,3 +1,5 @@
+import { glow } from '../render/glow'
+import '../render/SurfaceMaterial'
 import { ZoraPlatforms } from '../build/ZoraPlatforms'
 import { target } from '../save'
 import { ZoraLife } from '../life/ZoraLife'
@@ -59,7 +61,7 @@ export function ZoraDomain({ model }: { model: Domain }) {
             const z = gapEnd - (i + 0.5) * stoneLength
             return (
               <mesh key={i} position={[0, crossingHeight(z), z]} geometry={model.block} receiveShadow>
-                <meshLambertMaterial vertexColors side={DoubleSide}
+                <surfaceMaterial polish={0.55} vertexColors side={DoubleSide}
                   emissive={Math.abs(z - 31) < hits * stoneLength ? '#ae2915' : 'black'} />
               </mesh>
             )
@@ -68,7 +70,7 @@ export function ZoraDomain({ model }: { model: Domain }) {
       ) : (
         <>
           <mesh geometry={model.ruins} receiveShadow>
-            <meshLambertMaterial vertexColors side={DoubleSide} />
+            <surfaceMaterial polish={0.55} vertexColors side={DoubleSide} />
           </mesh>
           <mesh name="zora-bridge" position={[0, 2.7, 34]}>
             <boxGeometry args={[4.7, 5.6, 19.9]} />
@@ -76,17 +78,17 @@ export function ZoraDomain({ model }: { model: Domain }) {
           </mesh>
         </>
       )}
-      <mesh geometry={model.cliffs}>
-        <meshLambertMaterial vertexColors side={DoubleSide} />
+      <mesh geometry={model.cliffs} castShadow receiveShadow>
+        <surfaceMaterial kind="natural" vertexColors side={DoubleSide} />
       </mesh>
       <mesh geometry={model.water} receiveShadow>
-        <meshLambertMaterial vertexColors />
+        <surfaceMaterial kind="water" vertexColors />
       </mesh>
       <mesh ref={ripples} geometry={model.ripples}>
-        <meshBasicMaterial vertexColors />
+        <meshBasicMaterial vertexColors transparent opacity={0.4} depthWrite={false} />
       </mesh>
       <mesh geometry={model.falls}>
-        <meshBasicMaterial vertexColors side={DoubleSide} onBeforeCompile={shader => {
+        <meshBasicMaterial vertexColors color={glow.cascade} side={DoubleSide} onBeforeCompile={shader => {
           shader.uniforms.seconds = time.current
           shader.vertexShader = 'varying vec3 cascade;\n' + shader.vertexShader.replace(
             '#include <begin_vertex>', '#include <begin_vertex>\ncascade = position;',
@@ -103,10 +105,10 @@ export function ZoraDomain({ model }: { model: Domain }) {
         }} />
       </mesh>
       <mesh geometry={model.city} castShadow receiveShadow>
-        <meshLambertMaterial vertexColors side={DoubleSide} />
+        <surfaceMaterial polish={0.55} vertexColors side={DoubleSide} />
       </mesh>
       <mesh geometry={model.lights}>
-        <meshBasicMaterial vertexColors side={DoubleSide} onBeforeCompile={shader => {
+        <meshBasicMaterial vertexColors color={glow.crystal} side={DoubleSide} onBeforeCompile={shader => {
           shader.uniforms.wave = wave.current
           shader.vertexShader = 'varying float fromGate;\n' + shader.vertexShader.replace(
             '#include <begin_vertex>', '#include <begin_vertex>\nfromGate = distance(position.xz, vec2(0., 44.));',

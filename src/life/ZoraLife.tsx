@@ -1,3 +1,4 @@
+import '../render/SurfaceMaterial'
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { DoubleSide, Object3D, type InstancedMesh } from 'three'
@@ -109,13 +110,13 @@ export function ZoraLife({ connected }: { connected: boolean }) {
   return (
     <>
       <instancedMesh ref={body} args={[model.body, undefined, capacity]} frustumCulled={!trip}>
-        <meshLambertMaterial vertexColors side={DoubleSide} />
+        <surfaceMaterial kind="cloth" vertexColors side={DoubleSide} />
       </instancedMesh>
       <instancedMesh ref={arms} args={[model.arm, undefined, capacity * 2]} frustumCulled={!trip}>
-        <meshLambertMaterial vertexColors />
+        <surfaceMaterial kind="cloth" vertexColors />
       </instancedMesh>
       <instancedMesh ref={legs} args={[model.leg, undefined, capacity * 2]} frustumCulled={!trip}>
-        <meshLambertMaterial vertexColors />
+        <surfaceMaterial kind="cloth" vertexColors />
       </instancedMesh>
       <instancedMesh ref={wakes} args={[model.trail, undefined, swimmers + divers]}>
         <meshBasicMaterial vertexColors side={DoubleSide} />

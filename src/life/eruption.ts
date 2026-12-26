@@ -31,7 +31,7 @@ export function spellProgress(age: number) {
   const t = (age - 1.1) / (spellArrival - 1.1)
   return t > 0 ? t ** 1.5 : t
 }
-const hands = { x: lookout.x, y: lookout.y + 4.9, z: lookout.z }
+const hands = { x: lookout.x, y: lookout.y + 6.75, z: lookout.z }
 const summit = { x: -44, y: 98, z: -108 }
 export function spellPoint(k: number) {
   const a = (1 - k) ** 2, b = 2 * k * (1 - k), c = k * k

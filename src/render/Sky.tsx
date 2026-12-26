@@ -13,7 +13,7 @@ const header = `
   precision highp sampler2DArray;
   varying vec3 dir;
   uniform sampler2DArray surfaces;
-  uniform float blood, seconds, eruption;
+  uniform float blood, seconds, eruption, storm;
   uniform vec3 moon;
   ${noiseLayer}
   ${sunGLSL}
@@ -40,6 +40,12 @@ const skyFragment = `
     }
     vec4 cloud = skyClouds(ray, blood, seconds, 1.);
     c = mix(c, cloud.rgb, cloud.a);
+    if (storm > 0.) {
+      // A violet dusk around Ganondorf's castle.
+      float light = dot(c, vec3(.2126, .7152, .0722));
+      vec3 dusk = min(light, .9) * vec3(.17, .10, .27) + mix(vec3(.30, .10, .27), vec3(.018, .008, .05), smoothstep(0., .42, ray.y));
+      c = mix(c, dusk, .93 * storm);
+    }
     if (eruption > 0.) {
       // Ash dims the whole sky. The crater lights it from below.
       float near = max(dot(ray, normalize(vec3(88., 50., -173.) - cameraPosition)), 0.);

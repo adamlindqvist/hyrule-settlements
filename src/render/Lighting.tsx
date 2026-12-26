@@ -6,12 +6,14 @@ import type { Raids } from '../life/raids'
 import { target } from '../save'
 import { useGame } from '../store'
 import { bloodMoonIntensity } from '../world/bloodMoon'
-import { focusHeight, goron, LIMIT, zora } from '../world/field'
+import { focusHeight, fortress, goron, LIMIT, lookout, zora } from '../world/field'
+import { stormShade } from '../world/storm'
 import { shared, sunOffset } from './shared'
 
 const daylight = new Color('#ffe9c4'), moonlight = new Color('#ffb08c')
 const blueHaze = new Color('#82c4f8'), redHaze = new Color('#c4574d')
 const ashlight = new Color('#ffa873'), ashHaze = new Color('#9c6463')
+const stormlight = new Color('#c9b4ff'), stormHaze = new Color('#5b4287')
 const resolution = 4096
 // Redrawing the shadow map takes longer than a whole frame on a tablet, so each
 // district has a fixed one. Panning within a district never redraws it.
@@ -19,12 +21,14 @@ const districts = {
   meadow: { x: 0, z: 0, extent: 142 },
   zora: { x: zora.x + 12, z: zora.z, extent: 96 },
   goron: { x: goron.x, z: goron.z, extent: 92 },
+  fortress: { x: fortress.x + 16, z: fortress.z, extent: 84 },
 }
 // Keep the current district until the focus is clearly past the border.
 const slack = 5
 function districtAt(x: number, z: number, current: keyof typeof districts | null) {
   if (x > LIMIT + (current === 'zora' ? -slack : slack)) return 'zora'
   if (z < -LIMIT - (current === 'goron' ? -slack : slack)) return 'goron'
+  if (x < -LIMIT - (current === 'fortress' ? -slack : slack)) return 'fortress'
   return 'meadow'
 }
 // Redraw every few frames while a building collapses or rises.
@@ -39,8 +43,9 @@ export function Lighting({ raids }: { raids: Raids }) {
   const district = useRef<keyof typeof districts | null>(null)
   const ticks = useRef(0)
   const bearing = useRef(0)
+  const storm = useRef(0)
 
-  useFrame(({ camera, size, clock }) => {
+  useFrame(({ camera, size, clock }, delta) => {
     const t = bloodMoonIntensity(raids)
     // Choose a spot in view at the warning, then anchor it to the world as the camera turns.
     if (!shared.blood.value && t)
@@ -54,10 +59,17 @@ export function Lighting({ raids }: { raids: Raids }) {
     // An eruption never overlaps a raid, so the two moods simply add up.
     const ash = gloom(raids.eruption.age)
     shared.eruption.value = ash
-    fog.current.color.lerpColors(blueHaze, redHaze, t).lerp(ashHaze, 0.8 * ash)
-    sun.current.color.lerpColors(daylight, moonlight, t).lerp(ashlight, 0.7 * ash)
-    sun.current.intensity = 5.4 - 1.7 * t - 2.1 * ash
-    scene.environmentIntensity = 0.95 + 0.33 * t - 0.25 * ash
+    // Dusk falls only for those who visit the castle. The blood moon and the ash
+    // already darken the sky, so the storm yields to them.
+    const near = stormShade(Math.hypot(target.x - lookout.x, target.z - lookout.z))
+    storm.current += (near - storm.current) * (1 - Math.exp(-2.2 * Math.min(delta, 0.1)))
+    if (Math.abs(near - storm.current) < 0.002) storm.current = near
+    const dusk = storm.current * (1 - Math.max(t, ash))
+    shared.storm.value = dusk
+    fog.current.color.lerpColors(blueHaze, redHaze, t).lerp(ashHaze, 0.8 * ash).lerp(stormHaze, 0.85 * dusk)
+    sun.current.color.lerpColors(daylight, moonlight, t).lerp(ashlight, 0.7 * ash).lerp(stormlight, 0.75 * dusk)
+    sun.current.intensity = 5.4 - 1.7 * t - 2.1 * ash - 2.2 * dusk
+    scene.environmentIntensity = 0.95 + 0.33 * t - 0.25 * ash - 0.2 * dusk
 
     const { shadow } = sun.current
     const next = districtAt(target.x, target.z, district.current)

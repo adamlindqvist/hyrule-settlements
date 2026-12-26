@@ -504,7 +504,7 @@ export class Raids {
     if (t.cooldown > 0) return
     t.swing = 0.32
     t.cooldown = 2.3
-    const from = { x: t.x, y: t.y + 1.35, z: t.z }
+    const from = { x: t.x, y: t.y + 1.9, z: t.z }
     this.effects.push({ x: p.x, y: p.y, z: p.z, age: 0, kind: 'orb', from, target })
   }
 

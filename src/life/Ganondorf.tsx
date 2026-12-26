@@ -1,17 +1,70 @@
 import { SurfaceMaterial } from '../render/SurfaceMaterial'
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
-import { DoubleSide, type Group, type Mesh, } from 'three'
+import { AdditiveBlending, CylinderGeometry, DoubleSide, ShaderMaterial, type Group, type Mesh } from 'three'
+import { shared } from '../render/shared'
+import { bossMove, moveDuration, taps } from './castleFun'
 import { lookout, smooth } from '../world/field'
 import { crater, gesture } from './eruption'
 import { warningDuration, type Raids } from './raids'
 import { raiderTypes } from './waves'
-import { ganondorfModel } from './ganondorfModel'
+import { capeLength, ganondorfModel } from './ganondorfModel'
 
 const towardsCrater = Math.atan2(crater.x - lookout.x, crater.z - lookout.z)
 
+// Cloth that lags behind his steps. The shoulders stay fixed.
+function capeMaterial(flow: { value: number }) {
+  return new SurfaceMaterial({
+    kind: 'cloth', vertexColors: true, side: DoubleSide,
+    onBeforeCompile: (shader) => {
+      shader.uniforms.flow = flow
+      shader.uniforms.seconds = shared.seconds
+      shader.vertexShader = 'uniform float flow, seconds;\n' + shader.vertexShader.replace('#include <project_vertex>', `
+        float hang = clamp(-transformed.y / ${capeLength.toFixed(2)}, 0., 1.);
+        float wave = sin(seconds * 2.1 - hang * 4. + transformed.x * 3.) + .5 * sin(seconds * 3.7 - hang * 6.);
+        transformed.z -= hang * (.05 + .62 * flow + (.035 + .06 * flow) * wave);
+        transformed.y += hang * hang * .34 * flow;
+        #include <project_vertex>`)
+    },
+  })
+}
+
+// Violet wisps rise around him. They are drawn behind and in front alike.
+function auraMaterial() {
+  return new ShaderMaterial({
+    transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending,
+    uniforms: { seconds: shared.seconds },
+    vertexShader: `
+      varying vec2 at;
+      varying float facing;
+      void main() {
+        at = uv;
+        vec4 p = modelViewMatrix * vec4(position, 1.);
+        facing = abs(dot(normalize(p.xyz), normalize(normalMatrix * normal)));
+        gl_Position = projectionMatrix * p;
+      }`,
+    fragmentShader: `
+      varying vec2 at;
+      varying float facing;
+      uniform float seconds;
+      void main() {
+        float a = at.x * 6.28319;
+        float tongue = .5 + .5 * sin(a * 5. + seconds * 1.3 + 2. * sin(at.y * 5. - seconds * 2.6));
+        tongue *= .6 + .4 * sin(a * 3. - seconds * .9);
+        float power = tongue * pow(1. - at.y, 1.6) * smoothstep(0., .08, at.y) * smoothstep(0., .6, facing);
+        gl_FragColor = vec4(vec3(.7, .14, 1.5), power * .3);
+      }`,
+  })
+}
+
 export function Ganondorf({ raids }: { raids: Raids }) {
   const model = useMemo(ganondorfModel, [])
+  const { flow, cloak, aura, wisps } = useMemo(() => {
+    const flow = { value: 0 }
+    return { flow, cloak: capeMaterial(flow), aura: auraMaterial(), wisps: new CylinderGeometry(0.5, 0.72, 1.7, 24, 1, true) }
+  }, [])
+  const wave = useRef<Mesh>(null!)
+  const poke = useRef({ count: taps.boss, move: 0, at: -Infinity })
   const paint = useMemo(() => new SurfaceMaterial({ kind: 'cloth', vertexColors: true, side: DoubleSide }), [])
   const root = useRef<Group>(null!)
   const legs = useRef<Group>(null!)
@@ -22,11 +75,11 @@ export function Ganondorf({ raids }: { raids: Raids }) {
   useEffect(
     () => () => {
       for (const part of Object.values(model)) part.dispose()
-      paint.dispose()
+      for (const part of [paint, cloak, aura, wisps]) part.dispose()
     },
-    [model, paint],
+    [model, paint, cloak, aura, wisps],
   )
-  useFrame(({ clock }) => {
+  useFrame(({ clock }, dt) => {
     const t = clock.elapsedTime
     const boss = raids.boss
     const runner = raids.returningBoss
@@ -36,25 +89,49 @@ export function Ganondorf({ raids }: { raids: Raids }) {
     figure.position.set(p.x, p.y, p.z)
     // He turns to the volcano and raises both arms to wake it.
     const spell = actor ? 0 : gesture(raids.eruption.age)
-    figure.rotation.y = actor?.heading ?? Math.PI / 2 + (towardsCrater - Math.PI / 2) * spell
+    // At home he answers a tap, one move at a time.
+    const idle = !actor && !spell && raids.phase === 'quiet'
+    if (poke.current.count !== taps.boss) {
+      poke.current.count = taps.boss
+      if (idle && t - poke.current.at > moveDuration) {
+        poke.current.move++
+        poke.current.at = t
+      }
+    }
+    const age = t - poke.current.at
+    const move = bossMove(idle ? poke.current.move : 0, age)
+    // Two heavy steps, each sending a ring across the floor.
+    const step = (age * 1.25) % 1
+    const lift = move.stamp * Math.sin(Math.PI * Math.min(1, step * 1.5)), foot = Math.floor(age * 1.25) % 2
+    const laugh = move.laugh * Math.abs(Math.sin(t * 9))
+    figure.rotation.y = (actor?.heading ?? Math.PI / 2 + (towardsCrater - Math.PI / 2) * spell) + move.turn
+    const ring = move.stamp && step > 0.66 ? (step - 0.66) / 0.34 : 0
+    wave.current.scale.setScalar(0.4 + 1.5 * ring)
+    ;(wave.current.material as unknown as { opacity: number }).opacity = 0.8 * move.stamp * Math.sin(Math.PI * ring)
     const breath = Math.sin(t * 2.4)
     const stride = runner ? 1.55 * Math.sin(runner.stride * 2.1) : boss?.walking ? Math.sin(boss.stride * 4.1) : 0
     const cast = boss ? Math.sin((Math.PI * boss.swing) / 0.32) : 0
     const signal =
       !boss && raids.phase === 'warning' ? smooth(0, 0.6, Math.min(warningDuration - raids.remaining, raids.remaining)) : 0
-    chest.current.position.y = 0.69 + 0.009 * breath + 0.032 * Math.abs(stride)
-    chest.current.rotation.x = (runner ? 0.27 : 0.056) + 0.015 * breath + 0.095 * cast
+    const speed = runner ? 0.85 : boss?.walking ? 0.42 : 0
+    const billow = Math.max(speed, 0.75 * move.swirl, 0.4 * spell, 0.35 * cast)
+    flow.value += (billow - flow.value) * (1 - Math.exp(-5 * Math.min(dt, 0.1)))
+    chest.current.position.y = 0.69 + 0.009 * breath + 0.032 * Math.abs(stride) + 0.035 * laugh
+    chest.current.rotation.x = (runner ? 0.27 : 0.056) + 0.015 * breath + 0.095 * cast - 0.16 * move.laugh
     head.current.rotation.y = actor ? 0 : Math.sin(t * 0.77) * 0.28 * (1 - spell)
-    head.current.rotation.x = -0.3 * spell
-    left.current.rotation.x = -0.15 + 0.04 * breath + stride * 0.4 - cast - spell * 2.7
-    right.current.rotation.x = -0.15 + 0.04 * breath - stride * 0.4 - cast * 1.68 - signal * 2 - spell * 2.7
-    legs.current.children[0].rotation.x = -stride * 0.5
-    legs.current.children[1].rotation.x = stride * 0.5
+    head.current.rotation.x = -0.3 * spell - 0.34 * move.laugh + 0.06 * laugh
+    left.current.rotation.x = -0.15 + 0.04 * breath + stride * 0.4 - cast - spell * 2.7 - 0.5 * move.swirl
+    right.current.rotation.x = -0.15 + 0.04 * breath - stride * 0.4 - cast * 1.68 - signal * 2 - spell * 2.7 - 1.1 * move.swirl
+    left.current.rotation.z = -0.16 - 0.75 * move.swirl - 0.42 * move.laugh
+    right.current.rotation.z = 0.16 + 0.75 * move.swirl + 0.3 * move.laugh
+    legs.current.children[0].rotation.x = -stride * 0.5 - (foot ? 0 : 0.95 * lift)
+    legs.current.children[1].rotation.x = stride * 0.5 - (foot ? 0.95 * lift : 0)
   })
   return (
     <group ref={root} scale={raiderTypes.ganondorf.scale}>
       <group ref={chest} position-y={0.69}>
         <mesh geometry={model.torso} material={paint} receiveShadow />
+        <mesh geometry={model.cape} material={cloak} position={[0, 0.6, -0.27]} receiveShadow />
         <mesh ref={head} geometry={model.head} material={paint} position={[0, 0.765, 0.074]} receiveShadow />
         {[-1, 1].map((s) => (
           <mesh
@@ -65,7 +142,14 @@ export function Ganondorf({ raids }: { raids: Raids }) {
             position={[s * 0.398, 0.471, 0]}
             rotation-z={s * 0.16}
             receiveShadow
-          />
+          >
+            {s > 0 && <group position={[0, -0.56, 0.1]} rotation-x={0.42}>
+              <mesh geometry={model.hilt} material={paint} />
+              <mesh geometry={model.blade}>
+                <meshBasicMaterial color={[2, 1.5, 2.6]} vertexColors side={DoubleSide} fog={false} />
+              </mesh>
+            </group>}
+          </mesh>
         ))}
       </group>
       <group ref={legs}>
@@ -80,6 +164,11 @@ export function Ganondorf({ raids }: { raids: Raids }) {
           />
         ))}
       </group>
+      <mesh geometry={wisps} material={aura} position-y={0.86} raycast={() => null} />
+      <mesh ref={wave} position-y={0.03} rotation-x={-Math.PI / 2} raycast={() => null}>
+        <ringGeometry args={[0.82, 1, 40]} />
+        <meshBasicMaterial color={[1.3, 0.4, 2.4]} transparent opacity={0} depthWrite={false} />
+      </mesh>
       <mesh position-y={0.014} rotation-x={-Math.PI / 2}>
         <circleGeometry args={[0.47, 16]} />
         <meshBasicMaterial color="#24151c" transparent opacity={0.33} depthWrite={false} />

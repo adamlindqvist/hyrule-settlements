@@ -4,7 +4,7 @@ export const raiderTypes = {
   regular: { speed: 1.7, health: 1, scale: 1, variant: 3 },
   runner: { speed: 2.55, health: 0.65, scale: 0.79, variant: 4 },
   brute: { speed: 1.32, health: 1.8, scale: 1.27, variant: 2 },
-  ganondorf: { speed: 1.53, health: 5, scale: 1.96, variant: null },
+  ganondorf: { speed: 1.53, health: 5, scale: 2.7, variant: null },
   chief: { speed: 1.55, health: 2.6, scale: 1.46, variant: 5 },
 }
 export type RaiderType = keyof typeof raiderTypes

@@ -17,11 +17,11 @@ export function ridePose(age: number) {
   // Stand beside the terrace while he gathers the energy, then take off.
   const chase = smooth(1, 2.7, age)
   const eye = {
-    x: lerp(lookout.x + 14 - 0.8 * age, behind.x - 3, chase),
-    y: lerp(lookout.y + 3, behind.y + 6, chase),
-    z: lerp(lookout.z + 5, behind.z + 5, chase),
+    x: lerp(lookout.x + 19 - 0.8 * age, behind.x - 3, chase),
+    y: lerp(lookout.y + 4, behind.y + 6, chase),
+    z: lerp(lookout.z + 7, behind.z + 5, chase),
   }
   const near = 1 - smooth(1.1, 1.8, age)
   const settle = smooth(4.2, 5, age)
-  return { eye, look: { x: orb.x, y: lerp(orb.y - 1.6 * near, crater.y + 4, settle), z: orb.z } }
+  return { eye, look: { x: orb.x, y: lerp(orb.y - 2.2 * near, crater.y + 4, settle), z: orb.z } }
 }

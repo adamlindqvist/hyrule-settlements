@@ -1,6 +1,6 @@
 import { BufferGeometry, Color, Float32BufferAttribute } from 'three'
 import { Batch, outer, tau, type Point } from './geometry.ts'
-import { bank, basinDistance, beacon, northBluff, desert, height, LIMIT, random, riverBank, smooth, waterSize, zoraBasin, volcano as crater, goron } from './field.ts'
+import { bank, basinDistance, beacon, fortress, northBluff, desert, height, LIMIT, random, riverBank, smooth, waterSize, zoraBasin, volcano as crater, goron } from './field.ts'
 
 const lime = new Color('#b5d752'),
   lawn = new Color('#91c440'),
@@ -136,15 +136,22 @@ export function landscapeArt() {
         z = d * Math.cos(a)
       // Even the roughest part of a ridge must clear the corners of the field.
       const gap = Math.hypot(Math.max(0, Math.abs(x) - LIMIT), Math.max(0, Math.abs(z) - LIMIT))
-      const r = Math.min(28 + rand() * 36, gap / 1.44),
-        h = (j ? 10 : 17) + rand() * (j ? 10 : 20)
+      let r = Math.min(28 + rand() * 36, gap / 1.44)
+      const h = (j ? 10 : 17) + rand() * (j ? 10 : 20)
       // Push the old ridges behind the lake without changing the seeded skyline elsewhere.
       // Follow the ray from the meadow so that no ridge can cross the field.
       const clear = zoraBasin.radius + r * 1.44
       const middle = zoraBasin.x * Math.sin(a) + zoraBasin.z * Math.cos(a)
       const chord = clear ** 2 - zoraBasin.x ** 2 - zoraBasin.z ** 2 + middle ** 2
-      const reach = basinDistance(x, z) < clear ? middle + Math.sqrt(chord) : d
+      let reach = basinDistance(x, z) < clear ? middle + Math.sqrt(chord) : d
       const mesa = x < -106 && Math.abs(z - 10) < 96
+      // Leave open desert around the floating island as well.
+      if (Math.hypot(x - fortress.x, z - fortress.z) < r * 1.44 + 30) {
+        const wide = 1.44 * (r = Math.min(r, 27)) + 30
+        const along = fortress.x * Math.sin(a) + fortress.z * Math.cos(a)
+        const half = wide ** 2 - fortress.x ** 2 - fortress.z ** 2 + along ** 2
+        if (half > 0) reach = Math.max(reach, along + Math.sqrt(half))
+      }
       hill(
         reach * Math.sin(a),
         reach * Math.cos(a),

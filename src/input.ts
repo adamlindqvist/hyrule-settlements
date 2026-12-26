@@ -8,6 +8,7 @@ import { footprint, type Model, type Point, type Road, type World } from './buil
 import { home, target } from './save.ts'
 import { limits } from './view.ts'
 import { ride } from './spellRide.ts'
+import { taps, type CastleToy } from './life/castleFun.ts'
 export { home, target }
 export function reset() {
   // Always take the shorter arc back to north.
@@ -17,8 +18,8 @@ export function reset() {
 export function visitFortress(aspect = 1) {
   const turn = Math.PI / 2 - target.heading
   Object.assign(target, {
-    x: lookout.x, z: lookout.z, distance: clamp(15 / aspect, 34, limits.distance[1]),
-    pitch: Math.PI / 12, fov: 51,
+    x: lookout.x, z: lookout.z, distance: clamp(84 / aspect, 78, limits.distance[1]),
+    pitch: Math.PI / 30, fov: clamp(66 / aspect, 64, 76),
     heading: target.heading + Math.atan2(Math.sin(turn), Math.cos(turn)),
   })
   useGame.getState().select(null)
@@ -210,7 +211,7 @@ function aim(
 function worldHit(scene: Scene, selected?: Road) {
   const roots: Scene['children'] = []
   scene.traverseVisible((m) => {
-    if (m.userData.features || m.userData.item || m.userData.zoraSite !== undefined || m.userData.goronSite !== undefined || m.userData.goronPreview ||
+    if (m.userData.features || m.userData.item || m.userData.zoraSite !== undefined || m.userData.goronSite !== undefined || m.userData.goronPreview || m.userData.castle ||
       m.name === 'terrain' || m.name === 'zora-bridge') roots.push(m)
   })
   const hits = ray.intersectObjects(roots, false)
@@ -305,6 +306,14 @@ function interact(
   const hit = worldHit(scene, state.selection?.kind === 'road' ? state.selection : undefined)
   if (state.inGoron) {
     state.selectGoron(hit?.object.userData.goronSite)
+    return
+  }
+  const toy = hit?.object.userData.castle as CastleToy | undefined
+  if (toy) {
+    // From the village, a tap on the skyline goes there first.
+    state.select(null)
+    if (state.inFortress) taps[toy]++
+    else visitFortress(canvas.clientWidth / canvas.clientHeight)
     return
   }
   const site = hit?.object.userData.zoraSite

@@ -1,4 +1,4 @@
-import { Batch } from '../world/geometry.ts'
+import { Batch, type Point } from '../world/geometry.ts'
 
 const iron = '#26333e'
 const edge = '#526371'
@@ -67,6 +67,16 @@ function torso() {
     b.box(s * 0.126, 0.093, 0.251, 0.159, 0.04, 0.04, gold, s * 0.14, s * 0.49)
     b.box(s * 0.135, 0.326, -0.26, 0.092, 0.526, 0.067, leather, -s * 0.65)
   }
+  // Swept spikes on the shoulders and a high collar give him a wider silhouette.
+  for (const s of [-1, 1]) {
+    b.column(s * 0.37, 0.53, -0.02, 0.235, 0.17, 0.13, 8, iron, s * 0.03)
+    b.column(s * 0.395, 0.655, -0.02, 0.18, 0.13, 0.035, 8, gold)
+    for (const [x, z, h] of [[0.34, 0.1, 0.24], [0.46, -0.02, 0.36], [0.35, -0.15, 0.28]])
+      b.column(s * x, 0.6, z, 0.075, 0, h, 5, edge, s * h * 0.62, z * 0.5 - 0.04)
+    b.column(s * 0.2, 0.55, -0.2, 0.1, 0, 0.44, 4, '#7d1a35', s * 0.1, -0.1)
+    b.box(s * 0.27, 0.565, 0.17, 0.12, 0.12, 0.05, gold, Math.PI / 4, s * 0.5)
+  }
+  b.column(0, 0.55, -0.25, 0.12, 0, 0.4, 4, '#7d1a35', 0, -0.09)
   jewel(b, 0.461, 0.354, 0.143)
   jewel(b, 0.091, 0.287, 0.108)
   return b.geometry()
@@ -100,6 +110,49 @@ function leg() {
   return b.geometry()
 }
 
+// The cape hangs from the shoulders and ends in torn points. The vertex shader
+// in Ganondorf.tsx makes it billow, so it needs a few rows to bend along.
+export const capeLength = 1.2
+function cape() {
+  const b = new Batch()
+  const columns = 8, rows = 7
+  const point = (i: number, j: number): Point => {
+    const u = (i / columns) * 2 - 1, v = j / rows
+    const wide = 0.33 + 0.3 * v
+    const hem = j === rows ? (i % 2 ? 0.09 : -0.05) : 0
+    return [u * wide, -v * capeLength - hem, -0.1 * (1 - u * u) - 0.13 * v + 0.022 * Math.cos(i * 2.4) * v]
+  }
+  for (let j = 0; j < rows; j++) for (let i = 0; i < columns; i++) {
+    const outerEdge = i === 0 || i === columns - 1
+    const color = outerEdge ? '#c9853c' : j === rows - 1 ? '#4f1029' : i % 2 ? '#8d1733' : '#7a132d'
+    b.quad(point(i, j), point(i + 1, j), point(i + 1, j + 1), point(i, j + 1), color)
+  }
+  return b.geometry()
+}
+
+// Held in the right hand, with the point ahead of him just above the ground.
+function hilt() {
+  const b = new Batch()
+  b.box(0, 0, 0, 0.07, 0.07, 0.34, leather)
+  b.box(0, 0, 0.19, 0.4, 0.09, 0.08, gold)
+  for (const s of [-1, 1]) b.box(s * 0.21, 0, 0.23, 0.08, 0.1, 0.15, iron, 0, s * 0.4)
+  b.box(0, 0, -0.2, 0.12, 0.12, 0.12, gold, Math.PI / 4)
+  return b.geometry()
+}
+function blade() {
+  const b = new Batch()
+  const rim = '#a040ff', core = '#efd2ff'
+  const wide = 0.105, thick = 0.03, long = 1.02, from = 0.22
+  for (const s of [-1, 1]) {
+    // Two bevels on each side, bright along the ridge.
+    for (const t of [-1, 1]) {
+      b.quad([0, t * thick, from], [s * wide, 0, from], [s * wide * 0.86, 0, from + long], [0, t * thick, from + long], s < 0 ? core : rim)
+      b.tri([0, t * thick, from + long], [s * wide * 0.86, 0, from + long], [0, 0, from + long + 0.24], s < 0 ? core : rim)
+    }
+  }
+  return b.geometry()
+}
+
 export function ganondorfModel() {
-  return { head: head(), torso: torso(), arm: arm(), leg: leg() }
+  return { head: head(), torso: torso(), arm: arm(), leg: leg(), cape: cape(), hilt: hilt(), blade: blade() }
 }

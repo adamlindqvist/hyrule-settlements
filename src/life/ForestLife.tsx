@@ -1,6 +1,6 @@
 import { SurfaceMaterial } from '../render/SurfaceMaterial'
 import { useFrame } from '@react-three/fiber'
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import {
   type BufferGeometry,
   CircleGeometry,
@@ -17,6 +17,8 @@ import { height, lookout, smooth } from '../world/field'
 import { Campsite } from './Campsite'
 import { battlePose, type Raider, type Raids } from './raids'
 import { raiderTypes, maxRaidSize } from './waves'
+import { sleeperPost } from './castleGuard'
+import { guardDuration, guardMood, taps } from './castleFun'
 import { sample, routine } from './routines'
 import { forestLife, type Troll } from './trolls'
 import { trollBody, trollEyes, trollHead, trollLimb } from './trollModels'
@@ -33,12 +35,18 @@ const raiders = variants.map((variant): Troll => {
 })
 
 const guards = [-1, 1].map((s): Troll => {
-  const post = { ...lookout, x: lookout.x - 0.58, z: lookout.z + s * 3.13 }
+  const post = { ...lookout, x: lookout.x - 0.58, z: lookout.z + s * 3.9 }
   const patrol = routine('fortress', 'troll', [post], 1, s > 0 ? 0.4 : 0, 1.28)
   patrol.wait(6, 'watch', Math.PI / 2 - s * 0.21)
   patrol.wait(4, 'rest', Math.PI / 2)
   return { ...patrol.finish(), variant: 2 }
 })
+// A third guard sleeps against the gate tower until somebody pokes him.
+const dozer = ((): Troll => {
+  const nap = routine('fortress', 'troll', [sleeperPost], 1, 0, 1.34)
+  nap.wait(60, 'nap', Math.PI / 2 + 0.28)
+  return { ...nap.finish(), variant: 1 }
+})()
 
 function createTrolls(capacity: number) {
   const paint = new SurfaceMaterial({ kind: 'cloth', vertexColors: true, side: DoubleSide })
@@ -81,7 +89,7 @@ function createTrolls(capacity: number) {
     pose.updateMatrix()
     return pose.matrix.premultiply(parent)
   }
-  function draw(person: Troll, time: number, i: number, fighter?: Raider) {
+  function draw(person: Troll, time: number, i: number, fighter?: Raider, mood?: ReturnType<typeof guardMood>) {
     const normal = sample(person, time)
     const p = fighter ? battlePose(normal, fighter) : normal
     const y = fighter || person.owner === 'fortress' ? p.y : height(p.x, p.z) + 0.035
@@ -99,11 +107,12 @@ function createTrolls(capacity: number) {
     )
     const wave = walking ? gait * Math.sin(p.stride * 6.4 + i * 0.83) : 0
     const ease = smooth(0, 0.65, Math.min(p.elapsed, p.remaining))
-    const nap = p.activity === 'nap' ? ease : 0
+    // The poked guard blends between sitting asleep and standing to attention.
+    const nap = mood ? 1 - mood.awake : p.activity === 'nap' ? ease : 0
     const eat = p.activity === 'eat' ? ease : 0
     const warm = p.activity === 'warm' ? ease : 0
     // Keep seated through a change of activity at the same spot.
-    const sit = seated(p.activity)
+    const sit = mood ? 1 - mood.awake : seated(p.activity)
       ? smooth(
           0,
           0.65,
@@ -118,7 +127,7 @@ function createTrolls(capacity: number) {
     const breath = Math.sin(t * 3.2)
     const bob = Math.abs(wave) * 0.047 + 0.012 * breath
     // Follow the ground even on long, sloping legs of a patrol.
-    pose.position.set(p.x, y, p.z)
+    pose.position.set(p.x, y + 0.85 * (mood?.hop ?? 0), p.z)
     pose.rotation.set(0, p.heading, 0)
     pose.scale.setScalar(fighter ? raiderTypes[fighter.kind].scale : person.scale)
     pose.updateMatrix()
@@ -141,14 +150,15 @@ function createTrolls(capacity: number) {
       )
       const reach = 0.46 + s * wave * 0.51 + sit * 0.57 + warm * (0.55 + 0.1 * breath)
       const strike = fighter ? Math.sin((Math.PI * fighter.swing) / 0.32) : 0
-      const lift = s === 1 ? eat * 0.45 + bite * 0.66 + strike : 0
+      const salute = s === 1 ? mood?.salute ?? 0 : 0
+      const lift = s === 1 ? eat * 0.45 + bite * 0.66 + strike + 1.75 * salute : 0
       const arm = local(
         upper,
         s * 0.303,
         0.405,
         0,
         -reach - lift,
-        -s * (0.11 * warm + 0.27 * eat),
+        -s * (0.11 * warm + 0.27 * eat + 0.5 * salute),
         s * 0.16,
       )
       arms.setMatrixAt(arms.count++, arm)
@@ -178,13 +188,21 @@ function createTrolls(capacity: number) {
 export function ForestLife({ raids }: { raids: Raids }) {
   const world = useGame((s) => s.world)
   const { people, sites, occupied } = useMemo(() => forestLife(world), [world.buildings, world.roads, world.removed, world.seed])
-  const cast = useMemo(() => createTrolls(people.length + guards.length + maxRaidSize), [people.length])
+  const cast = useMemo(() => createTrolls(people.length + guards.length + 1 + maxRaidSize), [people.length])
   useEffect(() => () => cast.dispose(), [cast])
+  const poke = useRef({ count: taps.guard, at: -Infinity })
   useFrame(({ clock, camera }) => {
     cast.setView(camera.projectionMatrix, camera.matrixWorldInverse)
     for (const mesh of cast.meshes) mesh.count = 0
     people.forEach((person, i) => cast.draw(person, clock.elapsedTime, i))
     guards.forEach((guard, i) => cast.draw(guard, clock.elapsedTime, i))
+    const time = clock.elapsedTime
+    if (poke.current.count !== taps.guard) {
+      // Let him finish his salute before he can be startled again.
+      const count = taps.guard
+      poke.current = { count, at: time - poke.current.at > guardDuration ? time : poke.current.at }
+    }
+    cast.draw(dozer, time, 2, undefined, guardMood(time - poke.current.at))
     raids.trolls.forEach((f, i) => {
       const variant = raiderTypes[f.kind].variant
       if (f.hp && !f.gateDelay && variant !== null) cast.draw(raiders[variant], clock.elapsedTime, i, f)

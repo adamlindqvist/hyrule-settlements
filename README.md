@@ -153,11 +153,13 @@ Residents move with their buildings. Watch them walk home, carry ore, hammer hot
 
 ## Ganondorf and the Gerudo desert
 
-Open **Spelkontroller → Visa Ganondorfs borg** to visit the western cliff. Zoom out to see the dunes and sandstone mesas behind the fortress. Ganondorf stands between two guards at the gate and signals when he sends a patrol to raid the village. The camera can travel beyond the western edge of the building area. Use the circular arrow or **R** to return to the meadow.
+Open **Spelkontroller → Visa Ganondorfs borg** to visit the castle, or tap it on the western skyline. It floats above the crater it was torn from, under a slow whirl of violet storm clouds. The sky darkens only while you visit. Ganondorf stands between two guards at the gate and signals when he sends a patrol to raid the village. The camera can travel beyond the western edge of the building area. Use the circular arrow or **R** to return to the meadow.
 
-[View Ganondorf with his guards](docs/ganondorf.png) · [See the fortress and desert](docs/gerudo.png)
+[View Ganondorf with his guards](docs/ganondorf.png) · [See the floating castle and desert](docs/gerudo.png)
 
-From 12 buildings, Ganondorf leads his escort down the fortress stairs during the warning. They hurry through the pass, then slow down for battle. His fortress pulses red during the ten-second warning and his portrait appears in the banner. He fires dark energy orbs at defenders and buildings from a distance. Defeat him and he runs back through the pass and up the fortress stairs, the remaining trolls retreat and the next automatic raid is delayed by five extra minutes (10–15 minutes of peace after repairs). A timeout gives the usual 5–10 minutes.
+Tap the sleeping guard, the towers or Ganondorf himself to see how they react. Lightning always swells and fades softly, at least three seconds apart, and is left out with reduced motion.
+
+From 12 buildings, a magic bridge lights up stone by stone during the warning, and Ganondorf leads his escort down to the desert. The bridge goes out when everyone is home. They hurry through the pass, then slow down for battle. His castle pulses red during the ten-second warning and his portrait appears in the banner. He fires dark energy orbs at defenders and buildings from a distance. Defeat him and he runs back through the pass and up the bridge, the remaining trolls retreat and the next automatic raid is delayed by five extra minutes (10–15 minutes of peace after repairs). A timeout gives the usual 5–10 minutes.
 
 ## Volcanic eruptions
 

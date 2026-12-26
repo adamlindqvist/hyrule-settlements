@@ -28,11 +28,13 @@ export const eastLimit = zoraBasin.x + 42
 // Leave room for the rock shelves beyond the north edge of the meadow.
 export const northBluff = { x: -4, z: -LIMIT - 46 }
 export const beacon = { x: -57, z: -LIMIT - 32 }
-// The lookout is outside the buildable meadow. The pass leads up to the terrace.
-export const fortress = { x: -140, z: 10, y: 11, terrace: 9 }
+// Ganondorf's castle floats beyond the buildable meadow, above the crater it was
+// torn from. `y` is the height of the terrace and `radius` the edge of the island.
+export const fortress = { x: -158, z: 10, y: 27, terrace: 16, radius: 19 }
 export const lookout = { x: fortress.x + fortress.terrace, z: fortress.z, y: fortress.y + 0.045 }
 
-export const stairs = { foot: fortress.x + 28, top: fortress.x + 11.5, count: 36 }
+// The magic bridge comes down from the terrace to the desert pass during raids.
+export const stairs = { foot: fortress.x + 52, top: fortress.x + 18.6, count: 46 }
 
 export function stairHeight(x: number) {
   const progress = clamp((stairs.foot - x) / (stairs.foot - stairs.top), 0, 1)
@@ -43,16 +45,16 @@ export function stairHeight(x: number) {
 // towards screen right and towards the village when looking west.
 export const fortressPeaks = [
   // side, forward, base radius, summit elevation
-  [-23, 19, 10, 12],
-  [-16, 21, 10, 17.5],
-  [-11, 16, 7, 14],
-  [-7.5, 18, 5, 9.5],
-  [-13, 26, 6, 10],
-  [9, 15, 6, 12.5],
-  [14, 19, 9, 15.5],
-  [20, 17, 9, 18.5],
-  [23, 24, 8, 11],
-  [11, 23, 6, 8],
+  [-23, 37, 10, 12],
+  [-16, 39, 10, 17.5],
+  [-11, 34, 7, 14],
+  [-7.5, 36, 5, 9.5],
+  [-13, 44, 6, 10],
+  [9, 33, 6, 12.5],
+  [14, 37, 9, 15.5],
+  [20, 35, 9, 18.5],
+  [23, 42, 8, 11],
+  [11, 41, 6, 8],
 ] as const
 
 export function desert(x: number, z: number) {
@@ -73,7 +75,7 @@ export function focusHeight(x: number, z: number) {
     const deck = 6 + 2.5 * (1 - smooth(8, 15, Math.hypot(x - zora.x - 6, z - zora.z)))
     return lerp(deck, ground, smooth(zoraBasin.radius - 9, zoraBasin.radius, r))
   }
-  const ledge = 1 - smooth(10, 20, Math.hypot(x - fortress.x, z - fortress.z))
+  const ledge = 1 - smooth(20, 46, Math.hypot(x - fortress.x, z - fortress.z))
   return lerp(ground, fortress.y + 0.5, ledge)
 }
 export const { lerp, clamp } = MathUtils
@@ -191,6 +193,9 @@ export function height(x: number, z: number, lake = painted(x, z)) {
     // Keep the taller dunes behind the cliff and clear of the terrace.
     const dunes = smooth(-5, 28, fortress.x - x)
     h = lerp(h, 1.9 + dunes * (3 + crest ** 2 * 8), sand)
+    // The crater under the island, with a low rim thrown up around it.
+    const r = Math.hypot(x - fortress.x, z - fortress.z)
+    h = lerp(0.9, h, smooth(8, 25, r)) + 2.6 * Math.exp(-(((r - 27) / 4.5) ** 2))
   }
   // Keep the decorative rock shelves above the surrounding hills.
   const bluff = smooth(21, 38, Math.hypot(x - northBluff.x, z - northBluff.z))
@@ -212,22 +217,19 @@ export function cameraFloor(x: number, z: number) {
     ground = Math.max(ground, 28 * (1 - smooth(2, 10, palace)))
   }
   if (x < -74) {
-    if (Math.abs(z - fortress.z) < 2.4 && x <= stairs.foot) ground = Math.max(ground, stairHeight(x) + 0.9)
     const dx = x - fortress.x
     const dz = Math.abs(z - fortress.z)
+    if (x <= stairs.foot) ground = Math.max(ground, (stairHeight(x) + 0.9) * (1 - smooth(2.6, 11, dz)))
     for (const [side, forward, radius, summit] of fortressPeaks) {
       const d = Math.hypot(dx - forward, z - fortress.z + side)
       ground = Math.max(ground, (summit + 1.4) * (1 - smooth(radius * 0.32, radius * 1.3, d)))
     }
-    // Let the lens approach the lower terrace without clipping the spires behind it.
+    // Ease up over the island, then over the towers around the keep.
     ground = Math.max(
       ground,
-      (fortress.y + 1) * (1 - smooth(12, 21, Math.hypot(dx, dz))),
-      40 * (1 - smooth(4, 10, Math.hypot(dx + 3.4, dz))),
-      32 * (1 - smooth(2.5, 7, Math.hypot(dx + 4.7, dz - 6.2))),
-      27 * (1 - smooth(2, 6, Math.hypot(dx - 3.4, dz - 4))),
-      26 * (1 - smooth(2, 6, Math.hypot(dx - 2.9, dz - 8.3))),
-      22 * (1 - smooth(4.9, 8, Math.max(Math.abs(dx), dz))),
+      (fortress.y + 1) * (1 - smooth(fortress.radius + 2, fortress.radius + 20, Math.hypot(dx, dz))),
+      (fortress.y + 37) * (1 - smooth(14, 21, Math.hypot(dx + 5, dz))),
+      (fortress.y + 48) * (1 - smooth(5, 15, Math.hypot(dx + 5, dz))),
     )
   }
   if (z > beacon.z + 33) return ground

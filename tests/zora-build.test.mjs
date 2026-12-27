@@ -19,7 +19,6 @@ let saved
 globalThis.window = { localStorage: { getItem: () => saved, setItem: (_, value) => saved = value } }
 beforeEach(() => {
   game().resetWorld()
-  game().setGameMode('free')
   saved = undefined
 })
 
@@ -110,8 +109,7 @@ test('tapping previews open water, allows rotation, moving, demolition and undo'
   assert.deepEqual(game().world.zoraPlots, [plot])
 })
 
-test('all four lake buildings are free in resource mode, even with no sawmill or wood', () => {
-  game().setGameMode('resources')
+test('all four lake buildings are available without a sawmill', () => {
   open()
   const positions = [-0.88, -0.33, 0.33, 0.88]
   zoraKinds.forEach((kind, i) => place(point(positions[i]), kind))
@@ -121,27 +119,25 @@ test('all four lake buildings are free in resource mode, even with no sawmill or
   assert.equal(game().history.length, 4)
 })
 
-test('building, moving, removing and undoing Zora plots leave village timber intact', () => {
-  game().setGameMode('resources')
-  useGame.setState({ world: { ...emptyWorld(), zoraBridge: true, forestry: { ...newForest(), wood: 30 } } })
+test('building, moving, removing and undoing Zora plots leave sawmill logs intact', () => {
+  useGame.setState({ world: { ...emptyWorld(), zoraBridge: true, forestry: { ...newForest(), logs: 6 } } })
   place(point(0.33), 'spring')
   const plot = game().world.zoraPlots[0]
-  assert.equal(game().world.forestry.wood, 30)
+  assert.equal(game().world.forestry.logs, 6)
   game().movePlot(plot)
   game().position(point(-0.88))
   game().confirm()
   assert.ok(game().world.zoraPlots[0].z < 0)
-  assert.equal(game().world.forestry.wood, 30)
+  assert.equal(game().world.forestry.logs, 6)
   game().selectPlot(plot.id)
   game().remove()
-  assert.equal(game().world.forestry.wood, 30)
+  assert.equal(game().world.forestry.logs, 6)
   game().undo()
-  assert.equal(game().world.forestry.wood, 30)
+  assert.equal(game().world.forestry.logs, 6)
 })
 
-test('retired production data is dropped without losing buildings, village wood or undo history', () => {
-  game().setGameMode('resources')
-  useGame.setState({ world: { ...emptyWorld(), zoraBridge: true, forestry: { ...newForest(), wood: 12 } } })
+test('retired production data is dropped without losing buildings, sawmill logs or undo history', () => {
+  useGame.setState({ world: { ...emptyWorld(), zoraBridge: true, forestry: { ...newForest(), logs: 2 } } })
   place(point(-0.5), 'fishPool')
   place(point(0.5), 'crystalSpire')
   flushSave()
@@ -151,9 +147,8 @@ test('retired production data is dropped without losing buildings, village wood 
   saved = JSON.stringify(old)
   const next = readSave()
   assert.deepEqual(next.world.zoraPlots, old.world.zoraPlots)
-  assert.equal(next.world.forestry.wood, 12)
+  assert.equal(next.world.forestry.logs, 2)
   assert.equal(next.history.length, 2)
-  assert.equal(next.gameMode, 'resources')
   for (const world of [next.world, ...next.history]) assert.equal('zoraStock' in world, false)
   useGame.setState({ world: next.world, history: next.history })
   game().undo()

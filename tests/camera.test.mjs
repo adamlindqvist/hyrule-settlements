@@ -579,6 +579,26 @@ for (const tool of ['wall', 'road']) {
   })
 }
 
+test('aiming casts only on a tap, never on a drag, pinch or interrupted touch', t => {
+  const casts = []
+  useGame.setState({ aimPower: 'lightning', castPower: (...args) => casts.push(args) })
+  t.after(() => useGame.setState({ aimPower: null, castPower: null }))
+  pointer('down', 1, 200, 300)
+  pointer('move', 1, 400, 300)
+  pointer('up', 1, 400, 300)
+  assert.notEqual(target.x, home.x)
+  pair()
+  pointer('move', 2, 900, 400)
+  pointer('up', 1, 390, 400)
+  pointer('up', 2, 900, 400)
+  pointer('down', 1, 200, 300)
+  pointer('cancel', 1, 200, 300)
+  assert.deepEqual(casts, [])
+  pointer('down', 1, 200, 300, 0, 'touch')
+  pointer('up', 1, 201, 301, 0, 'touch')
+  assert.deepEqual(casts, [['lightning', 201, 301]])
+})
+
 test('cleanup detaches wheel handlers', () => {
   release()
   canvas.dispatchEvent(Object.assign(new Event('wheel'), { deltaY: 127 }))

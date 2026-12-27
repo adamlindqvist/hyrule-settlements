@@ -1,0 +1,109 @@
+.raid-menu {
+  --gap: clamp(6px, 1.4vw, 14px);
+  width: min(95vw, 1040px);
+  max-width: none;
+  max-height: 94dvh;
+  box-sizing: border-box;
+  padding: clamp(14px, 2.6vw, 28px);
+  text-align: center;
+  background: radial-gradient(ellipse at top, #275951, #102e2a 76%);
+  font-size: clamp(17px, 2.6vw, 24px);
+}
+.raid-menu::backdrop { background: #051d22a8; }
+.raid-menu h2, .raid-menu h3 { font-weight: inherit; margin: 0 0 .4em; line-height: 1.15; }
+.raid-menu h2 { font-size: clamp(26px, 4vw, 40px); }
+.raid-menu h3 { font-size: 1.18em; margin-top: .6em; }
+.raid-close {
+  position: absolute;
+  right: 10px;
+  top: 8px;
+  width: 48px;
+  height: 48px;
+  font: 36px/1 system-ui;
+}
+.raid-picks, .raid-sizes { display: grid; gap: var(--gap); grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.raid-sizes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.raid-picks button, .raid-sizes button {
+  position: relative;
+  padding: 5px 0 9px;
+  border-radius: 17px;
+  border: 2px solid #88ac94;
+  background: radial-gradient(ellipse at 50% 34%, var(--light, #427963), #112924 90%);
+  text-shadow: 0 2px 3px #001c17;
+  box-shadow: inset 0 -4px #041e2444, 0 4px 5px #031b1b66;
+}
+.raid-picks button { font-size: clamp(14px, 1.95vw, 22px); }
+.raid-picks [data-kind=stone] { --light: #518ba5; }
+.raid-picks [data-kind=mushroom] { --light: #bd5064; }
+.raid-picks [data-kind=runner] { --light: #387699; }
+.raid-picks [data-kind=brute] { --light: #ad5140; }
+.raid-picks [data-kind=chief] { --light: #86509e; }
+.raid-picks [data-kind=ganondorf] { --light: #ac7039; }
+.raid-menu img { pointer-events: none; object-fit: contain; }
+.raid-picks img { width: 98%; height: min(16vw, 21dvh, 145px); filter: drop-shadow(0 5px 3px #06182080); }
+.raid-picks [data-kind=ganondorf] img { width: 85%; border-radius: 50%; }
+.raid-menu [aria-pressed=true] {
+  border-color: #ffe189;
+  box-shadow: inset 0 0 0 2px #efae39, 0 0 14px #ffa72e66;
+  color: #ffe189;
+}
+.raid-menu [aria-pressed=true]::after {
+  content: '✓';
+  display: grid;
+  place-items: center;
+  position: absolute;
+  top: -6px;
+  right: -5px;
+  width: 1.45em;
+  aspect-ratio: 1;
+  background: #ffda70;
+  border-radius: 50%;
+  color: #12392e;
+  font: bold clamp(16px, 2vw, 22px)/1 system-ui;
+  text-shadow: none;
+  box-shadow: 0 2px 4px #082a28aa;
+}
+.raid-pack {
+  width: 90%;
+  height: min(13vw, 16dvh, 108px);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: center;
+}
+.raid-pack[data-empty=true] { filter: brightness(0) invert(1); opacity: .48; }
+.raid-pack img { width: 31%; height: 49%; border-radius: 45%; }
+.raid-pack[data-size=small][data-crowded=true] img, .raid-pack[data-size=medium] img { width: 24%; }
+.raid-pack[data-size=large] img { width: 16%; height: 33%; }
+.raid-launch {
+  display: flex;
+  gap: .45em;
+  justify-content: center;
+  margin: clamp(12px, 2.6dvh, 24px) auto 0;
+  border-radius: 50px;
+  border: 2px solid #ffdc84;
+  background: linear-gradient(#d25634, #94251c);
+  box-shadow: inset 0 -5px #6a181c88, 0 5px 8px #081c1d77;
+  width: min(310px, 90%);
+  min-height: clamp(54px, 9.5dvh, 78px);
+  font-size: 1.4em;
+}
+.raid-launch:disabled { filter: grayscale(1); opacity: .55; }
+@media (max-width: 790px) and (min-height: 521px) {
+  .raid-menu { width: 96vw; }
+  .raid-picks { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  .raid-picks button { grid-column: span 2; font-size: clamp(12px, 3.6vw, 19px); }
+  .raid-picks button:nth-child(5) { grid-column: 2 / span 2; }
+  .raid-picks img { height: min(20vw, 13dvh); }
+  .raid-pack { height: min(17vw, 13dvh); }
+  .raid-sizes button { font-size: clamp(13px, 4.1vw, 18px); }
+}
+@media (max-height: 520px) {
+  .raid-menu { padding: 8px 16px; max-height: 98dvh; font-size: 16px; }
+  .raid-menu h2, .raid-menu h3 { font-size: 20px; margin: 4px 0; }
+  .raid-close { top: 0; height: 36px; }
+  .raid-picks img { height: 19dvh; }
+  .raid-picks button { font-size: min(2vw, 16px); }
+  .raid-sizes button, .raid-picks button { padding: 0 0 4px; }
+  .raid-launch { margin-top: 9px; min-height: 46px; }
+}

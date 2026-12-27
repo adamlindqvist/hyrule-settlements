@@ -34,6 +34,8 @@ export function legacyView(c: Omit<View, 'fov'>): View {
 export const roof = {
   wall: 3.1,
   tower: 9.1,
+  iceTower: 8.2,
+  catapult: 4.5,
   gate: 5.2,
   cottage: 5,
   manor: 6.5,

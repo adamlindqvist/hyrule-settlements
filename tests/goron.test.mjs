@@ -275,26 +275,22 @@ test('magnetic placement preserves the preview, rejects obstacles and supports m
   } finally { game.resetWorld() }
 })
 
-test('all six tools snap on different levels in both modes and leave the parked cart alone', () => {
+test('all six tools snap on different levels and leave the parked cart alone', () => {
   const game = useGame.getState()
   try {
     assert.equal(goronKinds.length, 6)
     assert.ok(!goronKinds.includes('mineRail'))
-    for (const mode of ['resources', 'free']) {
-      game.resetWorld()
-      game.setGameMode(mode)
-      for (const [i, kind] of goronKinds.entries()) {
-        const { x, z } = full[i + 1]
-        assert.equal(goronProblem([], { ...full[3], kind }), '')
-        game.choose(kind)
-        game.position({ x: goron.x + x, z: goron.z + z })
-        game.confirm()
-        assert.equal(useGame.getState().world.goronPlots[i + 1].kind, kind)
-      }
-      assert.deepEqual(useGame.getState().world.buildings, [])
-      assert.equal(useGame.getState().world.forestry?.wood ?? 0, 0)
+    game.resetWorld()
+    for (const [i, kind] of goronKinds.entries()) {
+      const { x, z } = full[i + 1]
+      assert.equal(goronProblem([], { ...full[3], kind }), '')
+      game.choose(kind)
+      game.position({ x: goron.x + x, z: goron.z + z })
+      game.confirm()
+      assert.equal(useGame.getState().world.goronPlots[i + 1].kind, kind)
     }
-  } finally { game.setGameMode('free'); game.resetWorld() }
+    assert.deepEqual(useGame.getState().world.buildings, [])
+  } finally { game.resetWorld() }
 })
 
 test('dragging a home between levels keeps the original grip and cancelling preserves the original', t => {

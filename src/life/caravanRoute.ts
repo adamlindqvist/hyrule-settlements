@@ -7,10 +7,10 @@ type Stop = { x: number; y: number; z: number; at: number }
 
 // Only the market is a destination. Other village doorsteps along the way
 // should not end this trip, even if they are the closest ones to the bridge.
-export function caravanRoute(world: World, resources = false) {
+export function caravanRoute(world: World) {
   if (!world.zoraBridge || world.zoraBridgeBroken) return
   const buildings = world.buildings.filter(b =>
-    b.kind === 'market' && !(resources && world.damage?.[b.id] === 1))
+    b.kind === 'market')
   if (!buildings.length) return
   const stops = crossingStops({ roads: world.roads, buildings })
   if (!stops) return

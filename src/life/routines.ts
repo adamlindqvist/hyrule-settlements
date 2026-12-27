@@ -287,7 +287,7 @@ function escort(king: Routine, post: Spot, stair: Spot, side: number, heading: n
 }
 
 function atBuilding(w: World, b: Structure, people: Routine[]) {
-  if (b.kind === 'wall' || b.kind === 'gate' || b.kind === 'sawmill') return
+  if (b.kind === 'wall' || b.kind === 'gate' || b.kind === 'catapult' || b.kind === 'iceTower' || b.kind === 'sawmill') return
   const rand = random(seed(b.id))
   const floor = footing(b).top - 0.1
   const local = (x: number, z: number, y: number) => ({
@@ -546,8 +546,7 @@ function atBuilding(w: World, b: Structure, people: Routine[]) {
   }
 }
 
-export function population(w: World, resources = false) {
-  if (resources && w.damage) w = { ...w, buildings: w.buildings.filter(b => w.damage?.[b.id] !== 1) }
+export function population(w: World) {
   const people: Routine[] = []
   for (const b of w.buildings) atBuilding(w, b, people)
   return people

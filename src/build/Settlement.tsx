@@ -1,4 +1,6 @@
 import '../render/SurfaceMaterial'
+import { Catapult, FlyingStones } from './Catapult'
+import { catapultParts } from './catapultModel'
 import { Enchantment } from './Enchantment'
 import { Line } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
@@ -7,15 +9,15 @@ import { BufferGeometry, EdgesGeometry, DoubleSide, Group, InstancedMesh, Mesh, 
 import { useGame } from '../store'
 import { roadMesh } from './roads'
 import { roadSurface } from './roadSurface'
-import { yieldPerTree } from '../life/forestry'
 import { harborGeometry, modelGeometry, sawmillGeometry, wallGeometry } from './models'
 import {
   catalog,
+  isTower,
   DECK,
   wallBetween,
   sameWallStroke,
   splitWall,
-  footing,
+  plotHeight,
   footprint,
   hasBridge,
   roadProfile,
@@ -92,9 +94,6 @@ function Plot({ item, raids, rubble, children }: DamageProps & { item: Structure
   )
 }
 
-function plotHeight(b: Structure) {
-  return Math.max(0, footing(b).top) - 0.1
-}
 const Building = memo(function Building({
   item,
   geometry,
@@ -165,37 +164,6 @@ const Jetty = memo(function Jetty({
     </>
   )
 })
-
-function Blueprint({ item, geometry, selected }: {
-  item: Structure; geometry: BufferGeometry; selected: boolean
-}) {
-  const { width, depth } = footprint(item)
-  const y = useMemo(() => plotHeight(item), [item])
-  const color = selected ? '#ffdd71' : '#9feaff'
-  return (
-    <group position={[item.x, y, item.z]} rotation-y={item.rotation}>
-      <mesh userData={{ item }} geometry={geometry}>
-        <meshBasicMaterial color={color} transparent opacity={0.29} depthWrite={false} />
-      </mesh>
-      <mesh position-y={0.21} rotation-x={-Math.PI / 2} userData={{ item }}>
-        <planeGeometry args={[width, depth]} />
-        <meshBasicMaterial color={color} transparent opacity={0.38} depthWrite={false} />
-      </mesh>
-      {[-1, 1].map(side => (
-        <group key={side}>
-          <mesh position={[side * width / 2, 0.25, 0]}>
-            <boxGeometry args={[0.085, 0.09, depth]} />
-            <meshBasicMaterial color={color} />
-          </mesh>
-          <mesh position={[0, 0.25, side * depth / 2]}>
-            <boxGeometry args={[width, 0.09, 0.085]} />
-            <meshBasicMaterial color={color} />
-          </mesh>
-        </group>
-      ))}
-    </group>
-  )
-}
 
 function BuildingPreview({ geometry, jetty }: { geometry: BufferGeometry; jetty?: BufferGeometry }) {
   const group = useRef<Group>(null!)
@@ -420,7 +388,7 @@ function Walls({
   const insert = useGame((s) =>
     s.action.mode === 'build' &&
     !s.action.problem &&
-    (s.action.kind === 'tower' || s.action.kind === 'gate')
+    (isTower(s.action.kind) || s.action.kind === 'gate')
       ? s.action.preview
       : null,
   )
@@ -507,6 +475,8 @@ function Chimneys({ buildings, moving, raids }: { raids: Raids; buildings: Struc
   )
 }
 export function Settlement({ raids }: { raids: Raids }) {
+  const parts = useMemo(catapultParts, [])
+  useEffect(() => () => Object.values(parts).forEach(part => part.dispose()), [parts])
   const rubble = useMemo(rubbleGeometry, [])
   useEffect(() => () => rubble.dispose(), [rubble])
   const gl = useThree((s) => s.gl)
@@ -528,8 +498,7 @@ export function Settlement({ raids }: { raids: Raids }) {
     [],
   )
   const harbor = useMemo(harborGeometry, [])
-  // The rack illustrates the shared stock. It never limits deliveries.
-  const logs = Math.min(6, Math.floor((world.forestry?.wood ?? 0) / yieldPerTree))
+  const logs = world.forestry?.logs ?? 0
   const sawmill = useMemo(() => sawmillGeometry(logs), [logs])
   useEffect(() => () => sawmill.dispose(), [sawmill])
   useLayoutEffect(() => {
@@ -563,27 +532,26 @@ export function Settlement({ raids }: { raids: Raids }) {
         selected={selected}
       />
       <WallPreview />
-      {world.forestry?.plans.map(({ building }) => (
-        <Blueprint key={building.id} item={building} geometry={models[building.kind]} selected={selected === building.id} />
-      ))}
       {world.buildings.map(
         (b) =>
           b.kind !== 'wall' &&
           b.id !== moving && (
             <Plot key={b.id} item={b} raids={raids} rubble={rubble}>
-              <Building
-                geometry={
-                  b.kind === 'cottage' || b.kind === 'manor' || b.kind === 'zeldaHouse'
-                    ? houses[b.kind]
-                    : b.kind === 'sawmill'
-                      ? sawmill
-                      : b.kind === 'harbor'
-                        ? harbor.base
-                        : models[b.kind]
-                }
-                item={b}
-                selected={selected === b.id}
-              />
+              {b.kind === 'catapult' ?
+                <Catapult item={b} raids={raids} parts={parts} selected={selected === b.id} /> :
+                <Building
+                  geometry={
+                    b.kind === 'cottage' || b.kind === 'manor' || b.kind === 'zeldaHouse'
+                      ? houses[b.kind]
+                      : b.kind === 'sawmill'
+                        ? sawmill
+                        : b.kind === 'harbor'
+                          ? harbor.base
+                          : models[b.kind]
+                  }
+                  item={b}
+                  selected={selected === b.id}
+                />}
               {b.kind === 'harbor' && <Jetty item={b} parts={harbor} selected={selected === b.id} />}
             </Plot>
           ),
@@ -595,6 +563,7 @@ export function Settlement({ raids }: { raids: Raids }) {
           jetty={kind === 'harbor' ? harbor.jetty : undefined}
         />
       )}
+      <FlyingStones raids={raids} geometry={parts.stone} />
       <Boats />
       <Chimneys raids={raids} buildings={world.buildings} moving={moving} />
       <ConstructionEffect />

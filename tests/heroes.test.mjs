@@ -87,7 +87,6 @@ test('Rhomam emerges from the rotated castle, greets the village and returns by 
   assert.equal(safe.activity, 'inside')
   assert.ok(distance(safe, first) < 0.001)
   assert.equal(shelter.pose(king, outside + 11, false).activity, 'walk')
-  assert.deepEqual(population({ ...world, damage: { [b.id]: 1 } }, true), [])
 })
 
 test('two knights guard the rotated gate, escort Rhomam and return to their own posts', () => {

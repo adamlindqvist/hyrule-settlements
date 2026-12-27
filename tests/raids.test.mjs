@@ -1,4 +1,5 @@
 import { planWave, villageSize, raiderTypes } from '../src/life/waves.ts'
+import { giantContact, giantPose, contactTime, recoveryEnd, giantPortrait, giantParts } from '../src/life/stoneGiant.ts'
 import { trollHead, trollBody } from '../src/life/trollModels.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -162,7 +163,7 @@ test('a large Ganondorf raid with a chief has two approaches and keeps its roste
   assert.equal(roster.length, 18)
   assert.equal(roster.filter((k) => k === 'chief').length, 1)
   assert.equal(roster[0], 'ganondorf')
-  assert.deepEqual(new Set(roster), new Set(Object.keys(raiderTypes)))
+  assert.deepEqual(new Set(roster), new Set(['regular', 'runner', 'brute', 'chief', 'ganondorf']))
   const first = raids.trolls.filter((t) => t.group === 0)
   const second = raids.trolls.filter((t) => t.group === 1)
   assert.equal(first.length, 9)
@@ -184,7 +185,7 @@ test('runner, brute and chief have different pace and endurance', () => {
     runner.health < regular.health && regular.health < brute.health && brute.health < chief.health,
   )
   for (const type of Object.values(raiderTypes)) {
-    if (type.variant === null) continue // Ganondorf has his own articulated model.
+    if (type.variant === null) continue // These bosses use dedicated models.
     for (const geo of [trollHead(type.variant), trollBody(type.variant)]) {
       assert.ok(geo.getAttribute('position').array.every(Number.isFinite))
       assert.ok(geo.getAttribute('color').array.every(Number.isFinite))
@@ -321,4 +322,179 @@ test('free repairs finish independently for mixed damage after the same raid', (
   advance(15)
   assert.equal(raids.damage.size, 0)
   assert.equal(raids.phase, 'quiet')
+})
+
+test('manual raids use exactly the illustrated party even at high wins in a tiny village', () => {
+  for (const [size, count] of [['small', 3], ['medium', 8], ['large', 18]]) {
+    const { world, raids, advance } = simulation('cottage')
+    raids.wins = 50
+    advance(0.1)
+    assert.ok(raids.startNow(world, { kinds: ['runner', 'brute'], size }))
+    assert.equal(raids.status.alive, count)
+    assert.deepEqual(raids.trolls.map(t => t.kind), Array.from({ length: count }, (_, i) => i % 2 ? 'brute' : 'runner'))
+    assert.equal(raids.startNow(world, { kinds: ['chief'], size }), false)
+  }
+})
+
+test('custom raids support a lone boss, a mixed party and every individual troll', () => {
+  for (const [kinds, size, count] of [
+    [['stone'], 'small', 1],
+    [['mushroom'], 'small', 1],
+    [['stone', 'mushroom'], 'small', 2],
+    [['stone', 'mushroom', 'regular'], 'large', 18],
+    [Object.keys(raiderTypes), 'small', 7],
+    [['ganondorf'], 'small', 1],
+    [['ganondorf'], 'medium', 8],
+    [['regular', 'runner', 'chief', 'brute', 'ganondorf'], 'small', 5],
+    [['brute', 'ganondorf'], 'large', 18],
+    ...['chief', 'regular', 'runner', 'brute'].map(kind => [[kind], 'large', 18]),
+  ]) {
+    const { world, raids, advance } = simulation('cottage')
+    advance(0.1)
+    assert.equal(raids.startNow(world, { kinds: [], size }), false)
+    assert.ok(raids.startNow(world, { kinds, size }))
+    assert.equal(raids.status.alive, count)
+    const party = raids.trolls.map(t => t.kind)
+    for (const boss of ['stone', 'mushroom', 'ganondorf'])
+      assert.equal(party.filter(k => k === boss).length, Number(kinds.includes(boss)))
+    for (const k of kinds) assert.ok(party.includes(k))
+    assert.ok(party.every(k => kinds.includes(k) || (k === 'regular' && kinds.length === 1 && kinds[0] === 'ganondorf')))
+  }
+})
+
+test('stone giant has a broad silhouette and a complete set of rock meshes', () => {
+  const portrait = giantPortrait()
+  const { trunk, arm, leg } = giantParts()
+  const vertices = geo => geo.getAttribute('position').count
+  assert.equal(vertices(portrait), vertices(trunk) + 2 * vertices(arm) + 2 * vertices(leg))
+  for (const attr of Object.values(portrait.attributes)) assert.ok(attr.array.every(Number.isFinite))
+  portrait.computeBoundingBox()
+  const { min, max } = portrait.boundingBox
+  assert.ok(max.x - min.x > 1.5 * (max.y - min.y))
+  assert.ok(Math.abs(min.y) < .06)
+  for (const geo of [portrait, trunk, arm, leg]) geo.dispose()
+})
+
+test('giant winds up overhead, lands at ground level and returns to rest', () => {
+  for (const hand of [-1, 1]) {
+    const raised = giantPose(0, { age: .65, hand })
+    assert.ok(raised.arm(hand).pitch < -2.8)
+    assert.ok(Math.abs(raised.arm(-hand).pitch) < .5)
+    const impact = giantContact(hand)
+    assert.ok(impact.z > 1 && Math.abs(impact.x) < .2)
+    assert.ok(Math.abs(impact.y - .33) < .05)
+    assert.ok(giantPose(0, { age: contactTime, hand }).yaw * hand < -1)
+    const rest = giantPose(0, { age: recoveryEnd, hand }).arm(hand)
+    assert.equal(Math.abs(rest.pitch), 0)
+    assert.equal(rest.roll, giantPose(0).arm(hand).roll)
+  }
+})
+
+test('stone giant takes a long swing between triple hits and ice stops the next hit', () => {
+  const { world, raids, advance } = simulation('cottage')
+  advance(.1)
+  assert.ok(raids.startNow(world, { kinds: ['stone'], size: 'small' }))
+  const giant = raids.trolls[0]
+  Object.assign(giant, { x: -3, z: -2.25, path: [{ x: -3, z: -5 }], cooldown: 0 })
+  raids.remaining = .01
+  advance(.9)
+  assert.equal(raids.damage.size, 0)
+  assert.equal(giant.strike.hand, 1)
+  assert.equal(giant.z, -2.25)
+  assert.ok(!raids.effects.some(e => e.kind === 'impact'))
+  advance(.1)
+  assert.equal(raids.damage.get('0'), .3)
+  assert.equal(raids.effects.filter(e => e.kind === 'impact').length, 1)
+  advance(2)
+  assert.equal(giant.strike.hand, -1)
+  giant.frozen = 1
+  advance(1)
+  assert.equal(raids.damage.get('0'), .3)
+  advance(.5)
+  assert.equal(raids.damage.get('0'), .6)
+})
+
+test('mushroom heals nearby living allies only, pauses in ice and waits between pulses', () => {
+  const { world, raids, advance } = simulation('cottage')
+  advance(.1)
+  assert.ok(raids.startNow(world, { kinds: ['mushroom'], size: 'medium' }))
+  const [cap, near, far, dead] = raids.trolls
+  for (const t of raids.trolls) Object.assign(t, { x: 0, z: 8, path: [] })
+  cap.hp = near.hp = far.hp = .5
+  far.x = 16
+  dead.hp = 0
+  cap.frozen = .5
+  raids.remaining = .01
+  advance(.25)
+  assert.equal(near.hp, .5)
+  advance(1)
+  assert.equal(near.hp, .85)
+  assert.equal(cap.hp, .5)
+  assert.equal(far.hp, .5)
+  assert.equal(dead.hp, 0)
+  advance(5.5)
+  assert.equal(near.hp, 1)
+})
+
+test('lightning targets one raider and fireballs land once without hurting the village', () => {
+  const { world, raids, advance } = simulation('cottage')
+  advance(0.1)
+  raids.startNow(world, { kinds: ['brute'], size: 'medium' })
+  const [a, b, c, far] = raids.trolls
+  assert.equal(raids.cast('lightning', a), false)
+  raids.remaining = .01
+  advance(.05)
+  assert.ok(raids.cast('lightning', a))
+  assert.equal(a.hp, 0)
+  assert.equal(b.hp, 1)
+  assert.equal(raids.cast('lightning', b), false)
+  assert.ok(raids.cast('fireball', b))
+  Object.assign(c, { x: b.x, z: b.z })
+  Object.assign(far, { x: b.x + 12, z: b.z })
+  advance(.4)
+  assert.equal(b.hp, 1)
+  advance(.1)
+  assert.ok(b.hp > 0 && b.hp < 1)
+  assert.equal(c.hp, b.hp)
+  assert.equal(far.hp, 1)
+  assert.equal(raids.damage.size, 0)
+  const hp = b.hp
+  advance(1.5)
+  assert.equal(b.hp, hp)
+  assert.equal(raids.cast('fireball', b), false)
+  assert.ok(raids.cast('lightning', b))
+  advance(2)
+  assert.ok(raids.cast('fireball', far))
+})
+
+test('magic can win a boss raid and never works during retreat', () => {
+  const { world, raids, advance } = simulation('cottage')
+  advance(.1)
+  raids.startNow(world, { kinds: ['ganondorf'], size: 'small' })
+  const boss = raids.boss
+  advance(10.1)
+  assert.ok(raids.cast('lightning', boss))
+  assert.ok(raids.cast('fireball', boss))
+  advance(2)
+  assert.ok(raids.cast('lightning', boss))
+  advance(.1)
+  assert.equal(raids.phase, 'repair')
+  assert.equal(raids.wins, 1)
+  assert.equal(raids.status.bonus, true)
+  assert.equal(raids.cast('fireball', boss), false)
+})
+
+test('a finger can miss a runner by 60 pixels but never target dead or hidden monsters', async () => {
+  const { PerspectiveCamera } = await import('three')
+  const { pickMonster } = await import('../src/life/powers.ts')
+  const camera = new PerspectiveCamera(60, 1, .1, 100)
+  const runner = { kind: 'runner', x: 0, y: 0, z: -16, hp: 1 }
+  const pick = (x, y) => pickMonster([runner], camera, 600, 600, x, y)
+  assert.equal(pick(360, 270), runner)
+  assert.equal(pick(400, 270), undefined)
+  runner.hp = 0
+  assert.equal(pick(300, 270), undefined)
+  runner.hp = 1
+  runner.z = 16
+  assert.equal(pick(300, 270), undefined)
 })

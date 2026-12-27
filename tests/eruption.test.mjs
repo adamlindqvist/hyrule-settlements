@@ -20,15 +20,14 @@ const village = (count) => ({
   })),
 })
 
-function simulation(count, resources = false) {
+function simulation(count) {
   const world = village(count)
   const raids = new Raids(random(42))
   let time = 0
   const advance = (seconds, inspect = () => {}) => {
     for (let i = 0; i < seconds * 20; i++) {
       time += 0.05
-      raids.tick(world, [], time, 0.05, resources)
-      if (raids.hits.size) world.damage = { ...world.damage, ...Object.fromEntries(raids.hits) }
+      raids.tick(world, [], time, 0.05)
       inspect(raids)
     }
   }
@@ -88,26 +87,23 @@ test('ordinary hits wear a building down, and a direct one levels it', () => {
   assert.ok(direct / hits > 0.25 && direct / hits < 0.42, String(direct / hits))
 })
 
-for (const resources of [false, true]) {
-  test(`a direct hit collapses a building in ${resources ? 'resource' : 'free'} mode`, () => {
-    const { world, raids, advance } = simulation(12, resources)
-    raids.erupt(world)
-    const bombs = raids.eruption.bombs.filter(b => b.building)
-    bombs.forEach((b, i) => { b.direct = !i })
-    const { building, lands } = bombs[0]
-    advance(lands + 1)
-    assert.equal(raids.damage.get(building), 1)
-    assert.equal(raids.buildingScale(building), 0)
-    advance(eruptionDuration - lands)
-    assert.equal(raids.startNow(world), resources)
-    if (resources) return assert.equal(world.damage[building], 1)
-    advance(16)
-    assert.equal(raids.buildingScale(building), 1)
-    assert.equal(raids.damage.size, 0)
-    assert.equal(raids.phase, 'quiet')
-    assert.ok(raids.startNow(world))
-  })
-}
+test('a direct hit collapses a building until it heals', () => {
+  const { world, raids, advance } = simulation(12)
+  raids.erupt(world)
+  const bombs = raids.eruption.bombs.filter(b => b.building)
+  bombs.forEach((b, i) => { b.direct = !i })
+  const { building, lands } = bombs[0]
+  advance(lands + 1)
+  assert.equal(raids.damage.get(building), 1)
+  assert.equal(raids.buildingScale(building), 0)
+  advance(eruptionDuration - lands)
+  assert.equal(raids.startNow(world), false)
+  advance(16)
+  assert.equal(raids.buildingScale(building), 1)
+  assert.equal(raids.damage.size, 0)
+  assert.equal(raids.phase, 'quiet')
+  assert.ok(raids.startNow(world))
+})
 
 test('free villages mend by themselves once the last bomb has landed', () => {
   const { world, raids, advance } = simulation(12)
@@ -124,14 +120,6 @@ test('free villages mend by themselves once the last bomb has landed', () => {
   assert.ok(!raids.eruption.active)
   assert.ok(raids.startNow(world))
   assert.deepEqual(world, original)
-})
-
-test('resource villages keep the damage until it is repaired', () => {
-  const { world, raids, advance } = simulation(12, true)
-  assert.ok(raids.erupt(world))
-  for (const b of raids.eruption.bombs) b.direct = false
-  advance(eruptionDuration + 20)
-  assert.deepEqual(Object.values(world.damage), [0.25, 0.25, 0.25])
 })
 
 test('a building demolished under a falling bomb takes no damage', () => {

@@ -5,7 +5,7 @@ import { cloudShadowGLSL, layer, noiseLayer, shared, sunGLSL, waterGLSL } from '
 import { kinds, type SurfaceKind } from './surfaceData'
 
 type Patch = (shader: WebGLProgramParametersWithUniforms) => void
-type Parameters = MeshStandardMaterialParameters & { kind?: SurfaceKind | Guess; polish?: number; onBeforeCompile?: Patch }
+type Parameters = MeshStandardMaterialParameters & { kind?: SurfaceKind | Guess; textured?: boolean; polish?: number; onBeforeCompile?: Patch }
 
 // Models with mixed materials are classified by paint. The guess decides what
 // saturated colours become: painted buildings, natural rock or fabric.
@@ -25,7 +25,6 @@ const vertexHeader = `
   varying vec2 vSurface;
   varying vec3 vAlong;
   varying vec3 vPlace;
-  varying float vSoil;
   // Models carry flat vertex colours. Read the intended material from the paint.
   float kindOf(vec3 paint, float pitch) {
     bool natural = surfaceKind < -1.5 && surfaceKind > -2.5, craft = surfaceKind < -2.5;
@@ -55,11 +54,7 @@ const vertexBody = `
     if (surfaceKind < 0.) vKind = ${layer('plaster')};
   #endif
   if (polish > 0. && (vKind == ${layer('stone')} || vKind == ${layer('plaster')})) vKind = ${layer('marble')};
-  // Sandy paint on the landscape turns turf into packed earth.
-  vSoil = 0.;
-  #if defined(USE_COLOR) || defined(USE_COLOR_ALPHA)
-    if (vKind < .5) vSoil = smoothstep(.72, 1.02, color.r / max(color.g, .001));
-  #endif
+  #ifndef PLAIN_SURFACE
   // Unwrap each face along its own plane so courses follow walls and roof pitches.
   // The ground is smooth and stays projected from above.
   vec3 faceNormal = vKind < .5 || vKind == ${layer('water')} || vKind == ${layer('soil')} ? vec3(0., 1., 0.) : normalize(normal);
@@ -82,6 +77,7 @@ const vertexBody = `
     along = mat3(instanceMatrix) * along;
   #endif
   vAlong = normalMatrix * along;
+  #endif
 `
 
 const fragmentHeader = `
@@ -92,7 +88,6 @@ const fragmentHeader = `
   varying vec2 vSurface;
   varying vec3 vAlong;
   varying vec3 vPlace;
-  varying float vSoil;
   ${sunGLSL}
   ${cloudShadowGLSL}
   ${waterGLSL}
@@ -104,7 +99,7 @@ export class SurfaceMaterial extends MeshStandardMaterial {
   private readonly surface = { surfaceKind: { value: -1 }, polish: { value: 0 } }
   private extra?: Patch
 
-  constructor(parameters: Parameters = {}) {
+  constructor({ textured, ...parameters }: Parameters = {}) {
     super({ roughness: 1, metalness: 0 })
     // Keep callers' shader patches working alongside this one.
     Object.defineProperty(this, 'onBeforeCompile', {
@@ -112,6 +107,9 @@ export class SurfaceMaterial extends MeshStandardMaterial {
       set: (patch: Patch) => { this.extra = patch },
     })
     this.setValues(parameters)
+    // Three includes material defines in its shader program cache key.
+    const useTextures = textured ?? (this.kind !== 'ground' && this.kind !== 'foliage')
+    if (!useTextures) this.defines = { ...this.defines, PLAIN_SURFACE: 1 }
   }
   private compile = (shader: WebGLProgramParametersWithUniforms) => {
     Object.assign(shader.uniforms, this.surface, {
@@ -137,34 +135,34 @@ export class SurfaceMaterial extends MeshStandardMaterial {
       .replace('#include <color_fragment>', `#include <color_fragment>
         int surfaceIndex = int(vKind + .5);
         bool isWater = surfaceIndex == ${kinds.indexOf('water')};
+        #ifndef PLAIN_SURFACE
         vec4 detail = texture(surfaces, vec3(vSurface, vKind), detailBias);
-        if (vSoil > 0.) detail = mix(detail, texture(surfaces, vec3(vSurface, ${layer('soil')}), detailBias), vSoil);
         #ifdef PAINTED
           float tone = detail.a * 2.;
           // A second, larger scale hides the repeat.
           vec4 broad = texture(surfaces, vec3(vPlace.xz * .021 + vPlace.y * .013, NOISE));
-          if (surfaceIndex == 0) {
-            float near = texture(surfaces, vec3(vSurface.yx * .37 + .4, 0.)).a;
-            tone = mix(tone, near * 2., .35 * (1. - vSoil));
-            vec3 lawn = mix(vec3(.80, .92, .82), vec3(1.14, 1.06, .94), smoothstep(.3, .7, broad.g));
-            diffuseColor.rgb *= mix(lawn, vec3(1.), vSoil);
-          }
           if (!isWater) diffuseColor.rgb *= mix(1., tone, surfaceIndex == ${kinds.indexOf('rock')} ? .34 : .46) * (.94 + .12 * broad.r);
+        #endif
         #endif
       `)
       .replace('#include <roughnessmap_fragment>', `
-        float roughnessFactor = roughness * detail.b;
+        float roughnessFactor = roughness;
+        #ifndef PLAIN_SURFACE
+          roughnessFactor *= detail.b;
+        #endif
         if (isWater) roughnessFactor = 1.;`)
       .replace('#include <metalnessmap_fragment>', `
         float metalnessFactor = surfaceIndex == ${kinds.indexOf('metal')} ? .72 : metalness;`)
       .replace('#include <normal_fragment_maps>', `
         vec3 faceNormal = normal;
+        #ifndef PLAIN_SURFACE
         float reliefScale = ${list(relief)}[surfaceIndex];
         // Keep relief gentle so the painted, storybook shapes stay in charge.
         vec2 bump = (detail.rg * 2. - 1.) * reliefScale * .6;
         vec3 tangent = normalize(vAlong - normal * dot(vAlong, normal));
         vec3 bitangent = cross(normal, tangent) * faceDirection;
         normal = normalize(normal + tangent * bump.x + bitangent * bump.y);
+        #endif
         if (isWater) normal = normalize((viewMatrix * vec4(waterNormal(vPlace.xz, seconds, .5), 0.)).xyz);
       `)
       .replace('#include <lights_fragment_begin>', `

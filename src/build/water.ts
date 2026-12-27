@@ -26,7 +26,7 @@ function protectedCells(world: World) {
   if (cached) return cached
   const mask = new Uint8Array(waterSize ** 2)
   const protect = (i: number) => { mask[i] = 1 }
-  for (const b of [...world.buildings, ...(world.forestry?.plans.map(p => p.building) ?? [])]) {
+  for (const b of world.buildings) {
     const { width, depth } = footprint(b)
     capsule(b, b, Math.hypot(width, depth) / 2 + 2.5, i => {
       if (contains(b, waterPoint(i), 2.5)) protect(i)

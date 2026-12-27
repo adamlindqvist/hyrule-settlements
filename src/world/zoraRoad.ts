@@ -1,4 +1,4 @@
-import { distance, entrance, path, roadRadius, type Point, type Road, type World } from '../build/planning.ts'
+import { isTower, distance, entrance, path, roadRadius, type Point, type Road, type World } from '../build/planning.ts'
 import { LIMIT, zora } from './field.ts'
 
 type Stop = Point & { road: Road; index: number }
@@ -47,7 +47,7 @@ export function zoraRoute({ roads, buildings }: Pick<World, 'roads' | 'buildings
   }
   if (!links.size) return
   const doors = buildings
-    .filter(b => b.kind !== 'wall' && b.kind !== 'gate' && b.kind !== 'tower')
+    .filter(b => b.kind !== 'wall' && b.kind !== 'gate' && !isTower(b.kind))
     .map(b => entrance(b))
   if (!doors.length) return
 

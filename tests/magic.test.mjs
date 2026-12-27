@@ -2,7 +2,6 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { emptyWorld, installBuilding } from '../src/build/planning.ts'
 import { readPlots } from '../src/build/zoraPlots.ts'
-import { newForest } from '../src/life/forestry.ts'
 import { Raids } from '../src/life/raids.ts'
 import { routine } from '../src/life/routines.ts'
 import { readSave } from '../src/save.ts'
@@ -15,36 +14,33 @@ const spire = readPlots(['crystalSpire', null, null, null, null, null])
 let saved
 globalThis.window = { localStorage: { getItem: () => saved, setItem: (_, value) => saved = value } }
 
-for (const mode of ['free', 'resources']) {
-  test(mode + ' mode requires a spire for new magic, preserves upgrades and allows undo', () => {
-    const tower = building('tower')
-    const house = building('cottage', 8)
-    const world = { ...emptyWorld(), buildings: [tower, house], zoraBridge: true, forestry: { ...newForest(), wood: 0 } }
-    useGame.setState({ world, gameMode: mode, history: [] })
-    game().select(tower)
-    game().enchant()
-    assert.equal(game().history.length, 0)
-    useGame.setState({ world: { ...world, zoraPlots: spire } })
-    game().select(house)
-    game().enchant()
-    assert.equal(game().history.length, 0)
-    game().select(tower)
-    game().enchant()
-    assert.equal(game().history.length, 1)
-    assert.equal(game().selection.enchanted, true)
-    assert.equal(game().world.forestry.wood, 0)
-    game().selectPlot(spire[0].id)
-    game().remove()
-    assert.equal(game().world.zoraPlots.length, 0)
-    flushSave()
-    const save = readSave()
-    assert.equal(save.world.buildings[0].enchanted, true)
-    assert.equal(save.history[0].buildings[0].enchanted, undefined)
-    game().undo()
-    game().undo()
-    assert.deepEqual(game().world.buildings, [tower, house])
-  })
-}
+test('the village requires a spire for new magic, preserves upgrades and allows undo', () => {
+  const tower = building('tower')
+  const house = building('cottage', 8)
+  const world = { ...emptyWorld(), buildings: [tower, house], zoraBridge: true }
+  useGame.setState({ world, history: [] })
+  game().select(tower)
+  game().enchant()
+  assert.equal(game().history.length, 0)
+  useGame.setState({ world: { ...world, zoraPlots: spire } })
+  game().select(house)
+  game().enchant()
+  assert.equal(game().history.length, 0)
+  game().select(tower)
+  game().enchant()
+  assert.equal(game().history.length, 1)
+  assert.equal(game().selection.enchanted, true)
+  game().selectPlot(spire[0].id)
+  game().remove()
+  assert.equal(game().world.zoraPlots.length, 0)
+  flushSave()
+  const save = readSave()
+  assert.equal(save.world.buildings[0].enchanted, true)
+  assert.equal(save.history[0].buildings[0].enchanted, undefined)
+  game().undo()
+  game().undo()
+  assert.deepEqual(game().world.buildings, [tower, house])
+})
 
 for (const kind of ['castle', 'well', 'tower', 'forge', 'wall']) {
   test(kind + ' can be turned off, saved and turned back on without another spire', () => {
@@ -83,8 +79,8 @@ test('one tap reinforces a full stroke, including sections left after cutting a 
 })
 
 // Pin one raider and one defender in reach, without depending on pathfinding or wave timing.
-function fight(buildings, role, damage) {
-  const world = { ...emptyWorld(), buildings, damage }
+function fight(buildings, role, ruined) {
+  const world = { ...emptyWorld(), buildings }
   const raids = new Raids(() => 0.5)
   const people = []
   if (role) {
@@ -93,12 +89,13 @@ function fight(buildings, role, damage) {
     people.push(guard.finish())
   }
   let time = 0
-  const tick = () => raids.tick(world, people, time += 0.05, 0.05, !!damage)
+  const tick = () => raids.tick(world, people, time += 0.05, 0.05)
   tick()
   assert.ok(raids.startNow(world))
   raids.remaining = 0
   const enemy = raids.trolls[0]
   raids.trolls = [enemy]
+  if (ruined) for (const id of ruined) raids.ruins.set(id, 1)
   Object.assign(enemy, { x: 0, z: -7, path: [], cooldown: 0 })
   tick()
   return { raids, enemy, tick, world }
@@ -114,7 +111,7 @@ test('only enchanted towers fire double-strength magic arrows', () => {
 test('multiple forges give a single bonus and a ruined forge gives none', () => {
   const buildings = [building('barracks'), enchanted('forge', 9), enchanted('forge', 16, 'second')]
   assert.equal(fight(buildings, 'knight').enemy.hp, 1 - 0.34 * 1.5)
-  assert.equal(fight(buildings, 'knight', { forge: 1, second: 1 }).enemy.hp, 1 - 0.34)
+  assert.equal(fight(buildings, 'knight', ['forge', 'second']).enemy.hp, 1 - 0.34)
 })
 
 test('healing pulses only reach nearby living defenders, without stacking', () => {

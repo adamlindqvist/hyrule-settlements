@@ -151,7 +151,13 @@ function grove(features: Feature[], surface: LandscapeSurface, flooded: Set<numb
     const kind = list[0].kind,
       far = key.includes('far')
     const geometry = model(kind, Number(key.slice(-1)), far)
-    const material = new SurfaceMaterial({ kind: kind === 'Boulder' ? 'rock' : 'auto', side: kind === 'Boulder' || far ? FrontSide : DoubleSide, vertexColors: true, flatShading: true })
+    const material = new SurfaceMaterial({
+      kind: kind === 'Boulder' ? 'rock' : 'auto',
+      textured: kind === 'Boulder',
+      side: kind === 'Boulder' || far ? FrontSide : DoubleSide,
+      vertexColors: true,
+      flatShading: true,
+    })
     material.onBeforeCompile = kind === 'Boulder' ? (shader) => foothillFog(shader) : breeze
     const rand = random(663)
     // Batch by area so whole stands behind the camera are skipped.
@@ -338,8 +344,6 @@ export function Vegetation({ surface, lake }: { surface: LandscapeSurface; lake?
   const local = useMemo(() => new Matrix4(), [])
   const position = useMemo(() => new Vector3(), [])
   const marked = new Set(world.forestry?.priority)
-  for (const plan of world.forestry?.plans ?? [])
-    for (const id of plan.trees) if (!world.removed.includes(id)) marked.add(id)
   useEffect(
     () => () => {
       for (const { tile } of grass) tile.dispose()

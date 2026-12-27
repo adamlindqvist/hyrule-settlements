@@ -1,3 +1,5 @@
+import { crystalHeight } from '../life/iceTowers.ts'
+import { catapultPreview } from './catapultModel.ts'
 import { Color } from 'three'
 import { gem } from './zoraModels.ts'
 import { castle } from './castle.ts'
@@ -750,6 +752,38 @@ class Workshop extends Batch {
     this.column(x, y + 0.16, z, 0.25, 0.09, 0.14, 6, '#354658')
     this.column(x, y - 0.23, z, 0.12, 0.21, 0.09, 6, '#354658')
   }
+  iceTower() {
+    const navy = '#193b78', lapis = '#2566b0', snow = '#e9ffff', frost = '#87daf9'
+    this.column(0, -1.3, 0, 1.54, 1.54, 1.79, 12, navy)
+    this.column(0, .48, 0, 1.54, 1.26, .38, 12, frost)
+    this.column(0, .84, 0, 1.29, .83, 3.65, 12, lapis)
+    for (const y of [.82, 1.08, 4.12, 4.39]) {
+      const r = y < 2 ? 1.32 : 1.04
+      this.column(0, y, 0, r, r, .12, 12, gold)
+    }
+    for (let i = 0; i < 8; i++) {
+      const a = i * tau / 8, x = Math.sin(a), z = Math.cos(a)
+      this.column(1.21*x, 1, 1.21*z, .2, .14, 3.38, 6, snow, -.35*x, -.35*z)
+      this.column(1.32*x, .43, 1.32*z, .21, 0, 1.5, 5, frost)
+      const mid = a + tau / 16
+      this.box(Math.sin(mid)*1.13, 2.63, Math.cos(mid)*1.13, .35, .35, .14, '#6dffff', Math.PI/4, mid)
+    }
+    this.column(0, 4.45, 0, 1.01, 1.58, .48, 12, navy)
+    this.column(0, 4.91, 0, 1.59, 1.59, .16, 12, gold)
+    this.column(0, 5.07, 0, 1.62, 1.4, .26, 12, snow)
+    for (let i = 0; i < 8; i++) {
+      const a = i * tau / 8, x = Math.sin(a), z = Math.cos(a)
+      this.column(1.23*x, 5.26, 1.23*z, .28, 0, i % 2 ? .72 : 1.16, 5, frost, .2*x, .2*z)
+      this.column(1.46*x, 4.19, 1.46*z, .014, .19, .74, 5, '#a2faff')
+    }
+    // A cut sapphire suspended above the crown.
+    for (let i = 0; i < 8; i++) {
+      const edge = (j: number): V3 => [.89 * Math.sin(j * tau / 8), crystalHeight, .89 * Math.cos(j * tau / 8)]
+      this.tri(edge(i), edge(i+1), [0, 8.18, 0], ['#61ffff', snow, '#12c9ff', frost][i % 4])
+      this.tri(edge(i+1), edge(i), [0, 5.53, 0], i % 2 ? '#0da0e8' : '#426bff')
+    }
+  }
+
   tower() {
     this.foundation(0, 0, 2.95, 2.95)
     this.box(0, 2.12, 0, 2.57, 4.14, 2.57, '#b3a998')
@@ -936,6 +970,7 @@ export function doorGeometry() {
 }
 
 export function modelGeometry(kind: Tool, closed = true) {
+  if (kind === 'catapult') return catapultPreview()
   const b = new Workshop()
   if (kind === 'cottage' || kind === 'manor') b.house(kind === 'manor', closed)
   else if (kind === 'linkHouse' || kind === 'zeldaHouse') b.heroHome(kind === 'zeldaHouse', closed)

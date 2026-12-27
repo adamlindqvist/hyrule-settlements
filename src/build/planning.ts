@@ -12,6 +12,7 @@ export type Model =
   | 'zeldaHouse'
   | 'castle'
   | 'barracks'
+  | 'catapult'
   | 'sawmill'
   | 'forge'
   | 'well'
@@ -20,6 +21,7 @@ export type Model =
   | 'harbor'
   | 'wall'
   | 'tower'
+  | 'iceTower'
   | 'gate'
 export type Tool = Model | 'road'
 export type Structure = Point & {
@@ -52,8 +54,6 @@ export type World = {
   zoraBridgeBroken?: boolean
   zoraPlots?: ZoraPlot[]
   goronPlots?: GoronPlots
-  damage?: Record<string, number>
-  repairs?: Record<string, { remaining: number; loss: number }>
   forestry?: Forestry
 }
 
@@ -66,6 +66,7 @@ export const catalog = {
   linkHouse: definition('linkHouse', 'Links hus', 5.6, 5.4, 1),
   zeldaHouse: definition('zeldaHouse', 'Zeldas hus', 6.4, 6.4, 1),
   castle: definition('castle', 'Kung Rhomams slott', 16.8, 14, 1.8),
+  catapult: definition('catapult', 'Katapult', 4.8, 4.8, 1.15),
   barracks: definition('barracks', 'Kasern', 6.4, 4.8, 1.2),
   sawmill: definition('sawmill', 'Sågverk', 5.8, 4.6, 1.2),
   forge: definition('forge', 'Smedja', 4.9, 4, 1.1),
@@ -74,16 +75,17 @@ export const catalog = {
   market: definition('market', 'Marknadstorg', 7.6, 5.2, 1),
   harbor: definition('harbor', 'Hamn', 4.2, 3.4, 2.1),
   wall: definition('wall', 'Mur', 4.5, 1, 1),
+  iceTower: definition('iceTower', 'Istorn', 3, 3, 1.15),
   tower: definition('tower', 'Vakttorn', 3, 3, 1.15),
   gate: definition('gate', 'Port', 4.5, 1.8, 0.9),
 }
 export const categories = [
   { name: 'Bostäder', icon: 'cottage', items: ['cottage', 'manor', 'linkHouse', 'zeldaHouse', 'castle'] },
-  { name: 'Byliv', icon: 'farm', items: ['farm', 'well', 'forge', 'market'] },
-  { name: 'Resurser', icon: 'sawmill', items: ['sawmill', 'harbor'] },
-  { name: 'Vägar & Vatten', icon: 'road', items: ['road'] },
-  { name: 'Försvar', icon: 'tower', items: ['barracks', 'wall', 'tower', 'gate'] },
+  { name: 'Byliv', icon: 'farm', items: ['farm', 'well', 'forge', 'market', 'sawmill'] },
+  { name: 'Vägar & Vatten', icon: 'road', items: ['road', 'harbor'] },
+  { name: 'Försvar', icon: 'tower', items: ['barracks', 'wall', 'tower', 'gate', 'catapult', 'iceTower'] },
 ] satisfies { name: string; icon: Tool; items: Tool[] }[]
+export const isTower = (kind: Tool) => kind === 'tower' || kind === 'iceTower'
 export const tools: Tool[] = categories.flatMap<Tool>((category) => category.items)
 export function nameOf(kind: Item['kind']) {
   if (kind === 'road') return 'Grusväg'
@@ -144,6 +146,10 @@ export function overlap(a: Structure, b: Structure) {
     }
   }
   return true
+}
+
+export function plotHeight(b: Structure) {
+  return Math.max(0, footing(b).top) - 0.1
 }
 
 export function footing(b: Structure) {
@@ -685,7 +691,7 @@ export function align(w: World, b: Structure) {
 
 function alignToFront(w: World, b: Structure) {
   if (b.kind === 'wall') return b
-  if (b.kind === 'gate' || b.kind === 'tower') {
+  if (b.kind === 'gate' || isTower(b.kind)) {
     if (b.kind === 'gate') {
       const hit = nearestRoad(w, b, 1.3)
       if (hit) return { ...b, ...hit.point, rotation: hit.angle + Math.PI / 2 }
@@ -698,7 +704,7 @@ function alignToFront(w: World, b: Structure) {
       const side = catalog[b.kind].width / 2
       const local = transform({ x: 0, z: 0 }, -wall.rotation, b.x - wall.x, b.z - wall.z)
       const offsets = [-half - side, half + side]
-      if (b.kind === 'tower') offsets.push(-half, half)
+      if (isTower(b.kind)) offsets.push(-half, half)
       if (half >= side) offsets.push(clamp(local.x, -half + side, half - side))
       for (const x of offsets) {
         const d = Math.hypot(x - local.x, local.z)
@@ -795,10 +801,10 @@ export function walkable(w: World, p: Point, owner: string) {
 }
 
 function joints(b: Structure) {
-  if (b.kind !== 'wall' && b.kind !== 'gate' && b.kind !== 'tower') return []
+  if (b.kind !== 'wall' && b.kind !== 'gate' && !isTower(b.kind)) return []
   const half = footprint(b).width / 2
   const points = [transform(b, b.rotation, -half, 0), transform(b, b.rotation, half, 0)]
-  if (b.kind === 'tower')
+  if (isTower(b.kind))
     points.push(transform(b, b.rotation, 0, -half), transform(b, b.rotation, 0, half))
   return points
 }
@@ -910,13 +916,13 @@ export function wallRuns(points: Point[]) {
 
 // Cut the opening only on confirmation. The preview uses the same side pieces.
 export function splitWall(wall: Structure, insert: Structure) {
-  if (wall.kind !== 'wall' || (insert.kind !== 'gate' && insert.kind !== 'tower')) return
+  if (wall.kind !== 'wall' || (insert.kind !== 'gate' && !isTower(insert.kind))) return
   const [a, b] = joints(wall)
   // A corner tower trims each run meeting at its centre, including diagonals.
-  if (insert.kind === 'tower' && (distance(a, insert) < 0.001 || distance(b, insert) < 0.001)) {
+  if (isTower(insert.kind) && (distance(a, insert) < 0.001 || distance(b, insert) < 0.001)) {
     const angle = insert.rotation - wall.rotation
     const radius =
-      (catalog.tower.width * 0.5) / Math.max(Math.abs(Math.sin(angle)), Math.abs(Math.cos(angle)))
+      (catalog[insert.kind].width * 0.5) / Math.max(Math.abs(Math.sin(angle)), Math.abs(Math.cos(angle)))
     const half = footprint(wall).width / 2
     if (half * 2 <= radius) return []
     return [
@@ -936,7 +942,6 @@ export function splitWall(wall: Structure, insert: Structure) {
   )
 }
 
-// A blueprint and an instant placement must cut identical openings.
 export function installBuilding(w: World, b: Structure) {
   const buildings = w.buildings.flatMap(o => {
     if (o.id === b.id) return [b]

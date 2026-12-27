@@ -4,7 +4,7 @@ import { PerspectiveCamera, Raycaster, Scene, Vector2, Vector3 } from 'three'
 import { clamp, LIMIT, height, fortress, lookout, eastLimit, zora, goron, northLimit } from './world/field.ts'
 import { useGame } from './store.ts'
 
-import { footprint, type Model, type Point, type Road, type World } from './build/planning.ts'
+import { isTower, footprint, type Model, type Point, type Road, type World } from './build/planning.ts'
 import { home, target } from './save.ts'
 import { limits } from './view.ts'
 import { ride } from './spellRide.ts'
@@ -163,6 +163,7 @@ type Finger = {
   startY: number
   button: number
   drag: boolean
+  power?: import('./life/powers').Power
   grip?: Point & { y: number }
   source?: { kind: Model | ZoraKind | GoronKind; tray: HTMLElement }
 }
@@ -295,7 +296,7 @@ function interact(
         else state.waterDown(p)
         return true
       }
-      const onWall = state.snap && a.mode === 'build' && (a.kind === 'gate' || a.kind === 'tower')
+      const onWall = state.snap && a.mode === 'build' && (a.kind === 'gate' || isTower(a.kind))
       const hit = onWall ? wallHit(state.world, point) : point
       state.position({ x: hit.x, z: hit.z }, drag)
       return true
@@ -367,7 +368,8 @@ export function bindInput(
     const { clientX: x, clientY: y } = e
     if (!pointers.size) multiTouch = false
     const finger: Finger = { x, y, startX: x, startY: y, button: e.button, drag: false, source }
-    const { action } = useGame.getState()
+    const { action, aimPower } = useGame.getState()
+    if (aimPower && !source && action.mode === 'explore') finger.power = aimPower
     if (!source && (action.mode === 'build' || action.mode === 'zora') && action.preview && pointers.size === 0 && e.button === 0) {
       const model = scene.getObjectByName('placement')
       aim(e, canvas, camera)
@@ -431,7 +433,6 @@ export function bindInput(
       const plot = hit && game.world.zoraPlots?.find(b => b.id === hit.object.userData.zoraSite)
       const item = plot ?? hit?.object.userData.item
       if (!item || !('rotation' in item) || ray.ray.direction.y >= -0.01) return
-      if (game.world.forestry?.plans.some(plan => plan.building.id === item.id)) return
       p.grip = { x: item.x - hit.point.x, y: hit.point.y, z: item.z - hit.point.z }
       if (plot) game.movePlot(plot)
       else game.move(item)
@@ -491,7 +492,7 @@ export function bindInput(
     const dx = x - p.x,
       dy = y - p.y,
       h = canvas.clientHeight
-    if (!p.drag && !multiTouch && !p.button) beginDrag(p)
+    if (!p.power && !p.drag && !multiTouch && !p.button) beginDrag(p)
     const action = useGame.getState().action
     if (!p.source && !p.drag && !multiTouch && !p.button) {
       const start = { clientX: p.startX, clientY: p.startY }
@@ -539,6 +540,10 @@ export function bindInput(
       if (e.type === 'pointerup' && carry(e, p)) useGame.getState().confirm()
       // Invalid, interrupted and off-canvas drops restore the original world.
       interruptDrop()
+    } else if (p.power) {
+      const game = useGame.getState()
+      if (!p.drag && !p.button && e.type === 'pointerup' && game.aimPower === p.power)
+        game.castPower?.(p.power, e.clientX, e.clientY)
     } else if (p.source && !p.drag && e.type === 'pointerup') {
       pickBuilding(p.source.kind)
     } else if (!p.drag && !p.button && !p.grip && e.type === 'pointerup') {
@@ -572,7 +577,7 @@ export function bindInput(
     (e) => {
       const game = useGame.getState()
       if (
-        game.help ||
+        game.help || game.choosingRaid ||
         (e.target instanceof HTMLInputElement && (e.code.startsWith('Arrow') || e.code === 'Enter'))
       )
         return

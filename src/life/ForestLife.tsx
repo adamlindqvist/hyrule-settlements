@@ -11,23 +11,26 @@ import {
   MeshBasicMaterial,
   Object3D,
   Sphere,
+  Vector3,
 } from 'three'
 import { useGame } from '../store'
 import { height, lookout, smooth } from '../world/field'
 import { Campsite } from './Campsite'
 import { battlePose, type Raider, type Raids } from './raids'
+import { FrozenMonsters } from './FrozenMonsters'
 import { raiderTypes, maxRaidSize } from './waves'
 import { sleeperPost } from './castleGuard'
 import { guardDuration, guardMood, taps } from './castleFun'
 import { sample, routine } from './routines'
 import { forestLife, type Troll } from './trolls'
+import { giantPose, giantParts, hipHeight, shoulderWidth } from './stoneGiant'
 import { trollBody, trollEyes, trollHead, trollLimb } from './trollModels'
 
 function seated(activity: string) {
   return activity === 'nap' || activity === 'eat' || activity === 'warm'
 }
 
-const variants = [0, 1, 2, 3, 4, 5]
+const variants = [0, 1, 2, 3, 4, 5, 6]
 const raiders = variants.map((variant): Troll => {
   const idle = routine('raid', 'troll', [{ x: 0, y: 0, z: 0 }], 1, 0)
   idle.wait(1, 'rest', 0)
@@ -64,17 +67,23 @@ function createTrolls(capacity: number) {
   ) {
     const mesh = new InstancedMesh(geometry, material, count)
     mesh.frustumCulled = false
-    mesh.receiveShadow = material === paint
+    mesh.receiveShadow = material !== shade
     mesh.count = 0
     meshes.push(mesh)
     return mesh
   }
+  const granite = new SurfaceMaterial({ kind: 'rock', vertexColors: true, side: DoubleSide })
+  const parts = giantParts()
+  const slab = batch(parts.trunk, 1, granite)
+  const fists = batch(parts.arm, 2, granite)
+  const feet = batch(parts.leg, 2, granite)
   const heads = variants.map((v) => batch(trollHead(v)))
   const coats = variants.map((v) => batch(trollBody(v)))
   const eyes = batch(trollEyes())
   const armSets = variants.map((v) => batch(trollLimb('arm', v), capacity * 2))
   const legSets = variants.map((v) => batch(trollLimb('leg', v), capacity * 2))
   const snack = batch(trollLimb('snack'))
+  const shadowScale = new Vector3(2.6, 1, 1.75)
   const shadow = batch(new CircleGeometry(0.39, 12).rotateX(-Math.PI / 2), capacity, shade)
   const pose = new Object3D(),
     view = new Frustum(),
@@ -93,7 +102,9 @@ function createTrolls(capacity: number) {
     const normal = sample(person, time)
     const p = fighter ? battlePose(normal, fighter) : normal
     const y = fighter || person.owner === 'fortress' ? p.y : height(p.x, p.z) + 0.035
-    bounds.center.set(p.x, y + 0.8, p.z)
+    const scale = fighter ? raiderTypes[fighter.kind].scale : person.scale
+    bounds.radius = 1.5 * scale
+    bounds.center.set(p.x, y + 0.8 * scale, p.z)
     if (!view.intersectsSphere(bounds)) return
     const t = time + i * 1.37
     const walking = p.activity === 'walk'
@@ -105,7 +116,7 @@ function createTrolls(capacity: number) {
         p.nextActivity === 'walk' ? 1 : p.remaining,
       ),
     )
-    const wave = walking ? gait * Math.sin(p.stride * 6.4 + i * 0.83) : 0
+    const wave = walking ? gait * Math.sin(p.stride * 6.4 / (person.variant >= 6 ? scale : 1) + i * 0.83) : 0
     const ease = smooth(0, 0.65, Math.min(p.elapsed, p.remaining))
     // The poked guard blends between sitting asleep and standing to attention.
     const nap = mood ? 1 - mood.awake : p.activity === 'nap' ? ease : 0
@@ -129,7 +140,7 @@ function createTrolls(capacity: number) {
     // Follow the ground even on long, sloping legs of a patrol.
     pose.position.set(p.x, y + 0.85 * (mood?.hop ?? 0), p.z)
     pose.rotation.set(0, p.heading, 0)
-    pose.scale.setScalar(fighter ? raiderTypes[fighter.kind].scale : person.scale)
+    pose.scale.setScalar(scale)
     pose.updateMatrix()
     root.copy(pose.matrix)
     shadow.setMatrixAt(shadow.count++, root)
@@ -170,6 +181,25 @@ function createTrolls(capacity: number) {
   }
   return {
     meshes,
+    drawGiant(f: Raider) {
+      const scale = raiderTypes.stone.scale
+      pose.position.set(f.x, f.y, f.z)
+      pose.rotation.set(0, f.heading, 0)
+      pose.scale.setScalar(scale)
+      pose.updateMatrix()
+      root.copy(pose.matrix)
+      const step = f.walking ? Math.sin(f.stride * 2.45) : 0
+      const body = giantPose(step, f.strike)
+      shadow.setMatrixAt(shadow.count++, local(root, 0, .01, 0).scale(shadowScale))
+      upper.copy(local(root, 0, body.y, 0, 0, body.yaw, body.roll))
+      slab.setMatrixAt(slab.count++, upper)
+      for (const side of [-1, 1]) {
+        const swing = side * step
+        feet.setMatrixAt(feet.count++, local(root, side * .32, hipHeight + .1 * Math.max(0, swing), .21 * swing))
+        const arm = body.arm(side)
+        fists.setMatrixAt(fists.count++, local(upper, side * shoulderWidth, -.08, 0, arm.pitch, 0, arm.roll))
+      }
+    },
     setView(projection: Matrix4, inverse: Matrix4) {
       view.setFromProjectionMatrix(root.multiplyMatrices(projection, inverse))
     },
@@ -179,6 +209,7 @@ function createTrolls(capacity: number) {
         mesh.geometry.dispose()
         mesh.dispose()
       }
+      granite.dispose()
       paint.dispose()
       shade.dispose()
     },
@@ -205,7 +236,9 @@ export function ForestLife({ raids }: { raids: Raids }) {
     cast.draw(dozer, time, 2, undefined, guardMood(time - poke.current.at))
     raids.trolls.forEach((f, i) => {
       const variant = raiderTypes[f.kind].variant
-      if (f.hp && !f.gateDelay && variant !== null) cast.draw(raiders[variant], clock.elapsedTime, i, f)
+      if (!f.hp || f.gateDelay) return
+      if (f.kind === 'stone') cast.drawGiant(f)
+      else if (variant !== null) cast.draw(raiders[variant], clock.elapsedTime, i, f)
     })
     for (const mesh of cast.meshes) {
       mesh.visible = mesh.count > 0
@@ -214,6 +247,7 @@ export function ForestLife({ raids }: { raids: Raids }) {
   })
   return (
     <group>
+      <FrozenMonsters raids={raids} />
       {sites.map((site) => (
         <Campsite key={site.id} site={site} lit={occupied.includes(site)} />
       ))}

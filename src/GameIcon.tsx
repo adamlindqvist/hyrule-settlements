@@ -40,10 +40,6 @@ const pictures = {
   </>,
   hammer,
   build: <>{house}<g transform="translate(13 11) scale(.71)">{hammer}</g></>,
-  free: <>{house}<path stroke="#194939" strokeWidth="8" d="M20 28C3 8 3 48 20 28S37 48 20 28Z"/><path stroke={gold} strokeWidth="4" d="M20 28C3 8 3 48 20 28S37 48 20 28Z"/></>,
-  wood: <>{[0,1,2].map(i => <g key={i} transform={`translate(${i===2?14:7+i*14} ${i===2?16:29})`}>
-    <path fill="#ab5727" d="M-5-5 5-12Q16-14 14-3L5 5Z"/><circle fill="#ffc177" r="7"/><circle stroke="#ac5724" r="3"/>
-  </g>)}</>,
   castle: <>
     <path stroke={cream} d="M19 18V2"/><path fill={red} d="M19 2h16l-5 4 5 4H19Z"/>
     <path fill="#ffda91" d="M3 36V12h4v4h4v-4h4v10h10V12h4v4h4v-4h4v24Z"/>

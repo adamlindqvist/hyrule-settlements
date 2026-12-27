@@ -67,30 +67,28 @@ test('a siege cannot destroy a bridge that has never been built', () => {
   assert.equal(advance(32), 0)
 })
 
-for (const gameMode of ['free', 'resources']) {
-  test(gameMode + ' preserves Zora, bridge damage and free repairs across saves and undo', () => {
-    let saved
-    globalThis.window = { localStorage: { getItem: () => saved, setItem: (_, data) => saved = data } }
-    const game = useGame.getState
-    useGame.setState({ gameMode, world: village, history: [village, village] })
-    game().syncBridge({ phase: 'battle', bridgeFell: true })
-    game().syncBridge({ phase: 'battle', bridgeFell: false })
-    game().undo()
-    flushSave()
-    const { world } = readSave()
-    assert.equal(world.zoraBridgeBroken, true)
-    assert.equal(world.zoraBridge, true)
-    assert.deepEqual(world.zoraPlots, village.zoraPlots)
-    game().syncBridge({ phase: 'repair', bridgeFell: false })
-    game().undo()
-    flushSave()
-    assert.ok(caravanRoute(readSave().world))
-    // Loading a mid-battle save starts in peace, with no raid to finish.
-    useGame.setState({ world })
-    game().syncBridge({ phase: 'quiet', bridgeFell: false })
-    assert.ok(caravanRoute(game().world))
-    const { raids, advance } = attack(game().world)
-    advance(6)
-    assert.ok(raids.zora.warriors.some(f => f.state === 'march'))
-  })
-}
+test('preserves Zora, bridge damage and free repairs across saves and undo', () => {
+  let saved
+  globalThis.window = { localStorage: { getItem: () => saved, setItem: (_, data) => saved = data } }
+  const game = useGame.getState
+  useGame.setState({ world: village, history: [village, village] })
+  game().syncBridge({ phase: 'battle', bridgeFell: true })
+  game().syncBridge({ phase: 'battle', bridgeFell: false })
+  game().undo()
+  flushSave()
+  const { world } = readSave()
+  assert.equal(world.zoraBridgeBroken, true)
+  assert.equal(world.zoraBridge, true)
+  assert.deepEqual(world.zoraPlots, village.zoraPlots)
+  game().syncBridge({ phase: 'repair', bridgeFell: false })
+  game().undo()
+  flushSave()
+  assert.ok(caravanRoute(readSave().world))
+  // Loading a mid-battle save starts in peace, with no raid to finish.
+  useGame.setState({ world })
+  game().syncBridge({ phase: 'quiet', bridgeFell: false })
+  assert.ok(caravanRoute(game().world))
+  const { raids, advance } = attack(game().world)
+  advance(6)
+  assert.ok(raids.zora.warriors.some(f => f.state === 'march'))
+})

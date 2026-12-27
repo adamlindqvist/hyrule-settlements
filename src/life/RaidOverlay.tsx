@@ -1,10 +1,13 @@
-import { useFrame } from '@react-three/fiber'
+import { drawIce, drawSnowflake } from './drawIce'
+import { stonePosition } from './catapults'
+import { drawPower } from './drawPower'
+import { pickMonster, blastRadius } from './powers'
+import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef } from 'react'
 import { Vector3 } from 'three'
 import { useGame } from '../store'
 import { roof } from '../view'
 import { height } from '../world/field'
-import { repairSeconds } from './repairs'
 import { raiderTypes } from './waves'
 import { orbDuration, type Raids } from './raids'
 
@@ -15,16 +18,23 @@ function updateControls(raids: Raids) {
   if (eruption !== stage) useGame.setState({ eruption: stage })
   const { canRaid } = raids
   if (!!startRaid !== canRaid)
-    useGame.setState({ startRaid: canRaid ? () => raids.startNow(useGame.getState().world) : null })
+    useGame.setState({ startRaid: canRaid ? choice => raids.startNow(useGame.getState().world, choice) : null })
   if (!!startEruption !== raids.canErupt)
     useGame.setState({ startEruption: raids.canErupt ? () => raids.erupt(useGame.getState().world) : null })
 }
 
 export function RaidOverlay({ raids }: { raids: Raids }) {
+  const get = useThree(s => s.get)
   const layer = useRef<HTMLCanvasElement | null>(null)
   const panel = useRef<HTMLElement | null>(null)
   useEffect(() => {
     updateControls(raids)
+    useGame.setState({ castPower: (power, x, y) => {
+      const { camera, gl } = get()
+      const rect = gl.domElement.getBoundingClientRect()
+      const target = pickMonster(raids.trolls, camera, rect.width, rect.height, x - rect.left, y - rect.top)
+      if (target) raids.cast(power, target)
+    } })
     const canvas = document.createElement('canvas')
     canvas.style.cssText =
       'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1'
@@ -32,10 +42,10 @@ export function RaidOverlay({ raids }: { raids: Raids }) {
     document.body.append(canvas)
     layer.current = canvas
     return () => {
-      useGame.setState({ startRaid: null, raidStatus: null, startEruption: null, eruption: null })
+      useGame.setState({ aimPower: null, castPower: null, startRaid: null, raidStatus: null, startEruption: null, eruption: null })
       canvas.remove()
     }
-  }, [raids])
+  }, [raids, get])
 
   useFrame(({ camera, size, clock }) => {
     const layerCanvas = layer.current
@@ -45,12 +55,12 @@ export function RaidOverlay({ raids }: { raids: Raids }) {
     const previous = useGame.getState().raidStatus
     const status = raids.status
     if (!previous || previous.seconds !== status.seconds || previous.phase !== phase ||
+      previous.fireball !== status.fireball || previous.lightning !== status.lightning ||
       previous.alive !== status.alive || previous.repairing !== status.repairing || previous.duration !== status.duration ||
       previous.bridgeHits !== status.bridgeHits) {
       useGame.setState({ raidStatus: status })
     }
     const escaping = raids.bossDefeated && !!raids.returningBoss
-    const resources = useGame.getState().gameMode === 'resources'
     const hidden = (phase === 'quiet' && !damage.size) ||
       (phase === 'repair' && !escaping && !damage.size && remaining < status.duration - 4)
     const display = hidden ? 'none' : 'block'
@@ -94,28 +104,39 @@ export function RaidOverlay({ raids }: { raids: Raids }) {
       c.restore()
     }
     const alive = phase === 'repair' ? [] : raids.trolls.filter((t) => t.hp > 0 && !t.gateDelay)
+    const lift = raids.flightLift
+    const aiming = useGame.getState().aimPower
     for (const t of alive) {
-      const chief = t.kind === 'chief' || t.kind === 'ganondorf'
+      if (aiming) {
+        const p = project(t.x, t.y + raiderTypes[t.kind].scale, t.z)
+        if (!p.behind) {
+          c.save()
+          c.beginPath()
+          c.arc(p.x, p.y, Math.max(19, Math.min(60, p.pixelsPerUnit * raiderTypes[t.kind].scale)), 0, 2 * Math.PI)
+          c.lineWidth = 3
+          c.strokeStyle = '#fff499'
+          c.stroke()
+          c.restore()
+        }
+      }
+      const chief = t.kind === 'chief' || raiderTypes[t.kind].scale >= 2
+      const top = project(t.x, t.y + (2.1 + (t.kind === 'ganondorf' ? 0.68 * lift : 0)) * raiderTypes[t.kind].scale, t.z)
+      if (t.frozen) drawSnowflake(c, top)
       bar(
-        project(t.x, t.y + 2.1 * raiderTypes[t.kind].scale, t.z),
+        top,
         t.hp,
         chief ? '#ffca45' : '#ff674b',
-        chief ? 45 : 29,
+        raiderTypes[t.kind].scale >= 2 ? 72 : chief ? 45 : 29,
       )
     }
     for (const f of raids.defenders.values()) {
       if (f.hp && (f.hp < 1 || f.cooldown > 0)) bar(project(f.x, f.y + 2.1, f.z), f.hp, '#8be870')
     }
-    const { buildings, repairs } = useGame.getState().world
+    const { buildings } = useGame.getState().world
     for (const b of buildings) {
       const loss = damage.get(b.id)
       if (!loss) continue
       const p = project(b.x, height(b.x, b.z) + Math.max(1.4, roof[b.kind] * raids.buildingScale(b.id)), b.z)
-      const job = resources && repairs?.[b.id]
-      if (job && (phase === 'quiet' || phase === 'repair')) {
-        bar(p, 1 - job.remaining / repairSeconds(job.loss), '#89e98b', 48)
-        continue
-      }
       bar(p, 1 - loss, raids.healing ? '#89e98b' : '#ffc452', 48)
       if (p.behind || raids.healing || phase === 'repair') continue
       for (let i = 0; i < 5; i++) {
@@ -126,10 +147,63 @@ export function RaidOverlay({ raids }: { raids: Raids }) {
         c.fill()
       }
     }
+    drawIce(c, raids.ice, project)
+    // A brief, tapered wake helps the stone stand out against the trees.
+    for (const shot of raids.catapults.shots) {
+      c.save()
+      c.lineCap = 'round'
+      c.strokeStyle = '#fff1be'
+      let last
+      for (let i = 0; i <= 8; i++) {
+        const age = shot.age - .035 - i * .027
+        if (age < 0) break
+        const at = stonePosition(shot, age)
+        const p = project(at.x, at.y, at.z)
+        if (p.behind) break
+        if (last) {
+          c.globalAlpha = .68 * (1 - i / 9)
+          c.lineWidth = Math.min(7, p.pixelsPerUnit * .35) * (1 - i / 10)
+          c.beginPath()
+          c.moveTo(last.x, last.y)
+          c.lineTo(p.x, p.y)
+          c.stroke()
+        }
+        last = p
+      }
+      c.restore()
+    }
     for (const e of effects) {
       if (e.age < 0) continue
-      const p = project(e.x, e.y + 1, e.z)
+      const p = project(e.x, e.y + (e.kind === 'impact' ? 0 : 1), e.z)
       if (p.behind) continue
+      if (e.kind === 'impact') {
+        const t = e.age / .85
+        const r = Math.min(92, Math.max(28, p.pixelsPerUnit * 2.5)) * Math.sqrt(t)
+        c.save()
+        c.translate(p.x, p.y)
+        c.globalAlpha = 1 - t
+        c.strokeStyle = '#ffe3a3'
+        c.lineWidth = 5 * (1 - t)
+        c.beginPath()
+        c.ellipse(0, 0, r, r * .46, 0, 0, Math.PI * 2)
+        c.stroke()
+        for (let i = 0; i < 12; i++) {
+          const a = i * Math.PI / 6
+          const x = Math.cos(a) * r, y = Math.sin(a) * r * .46
+          c.fillStyle = i % 2 ? '#f5d099aa' : '#ffecc0aa'
+          c.beginPath()
+          c.arc(x * .75, y * .75 - 18 * t, 4 + 11 * t, 0, Math.PI * 2)
+          c.fill()
+          c.fillStyle = i % 2 ? '#504654' : '#80685b'
+          c.fillRect(x, y - (80 + (i % 3) * 55) * t * (1 - t), 6, 5)
+        }
+        c.restore()
+        continue
+      }
+      if (e.kind === 'lightning' || e.kind === 'fireball') {
+        drawPower(c, e.kind, e.age, p.x, p.y, Math.max(38, Math.min(150, blastRadius * p.pixelsPerUnit)))
+        continue
+      }
       if (e.kind === 'orb') {
         const a = project(e.from.x, e.from.y + 1, e.from.z)
         if (a.behind) continue
@@ -175,7 +249,7 @@ export function RaidOverlay({ raids }: { raids: Raids }) {
         c.restore()
         continue
       }
-      if (e.kind === 'heal' || e.kind === 'shield') {
+      if (e.kind === 'heal' || e.kind === 'shield' || e.kind === 'spores') {
         const t = e.age / 0.85
         c.save()
         c.globalAlpha = 1 - t
@@ -187,7 +261,7 @@ export function RaidOverlay({ raids }: { raids: Raids }) {
           c.fillRect(-3, -10, 6, 20)
           c.fillRect(-10, -3, 20, 6)
         } else {
-          c.strokeStyle = '#b2ffff'
+          c.strokeStyle = e.kind === 'spores' ? '#64ffb2' : '#b2ffff'
           c.lineWidth = 4
           c.beginPath()
           c.arc(0, 0, 14 + 45 * t, 0, Math.PI * 2)
@@ -219,7 +293,7 @@ export function RaidOverlay({ raids }: { raids: Raids }) {
     if (!panel.current?.isConnected) panel.current = document.getElementById('raid-panel')
     panel.current?.toggleAttribute('data-split', leads.length > 1)
     for (const [index, t] of leads.entries()) {
-      const p = project(t.x, t.y + 2.1 * raiderTypes[t.kind].scale, t.z)
+      const p = project(t.x, t.y + (2.1 + (t.kind === 'ganondorf' ? 0.68 * lift : 0)) * raiderTypes[t.kind].scale, t.z)
       const angle = Math.atan2(p.y - h / 2, p.x - w / 2) + (p.behind ? Math.PI : 0)
       if (!p.behind) {
         const top = p.y - 12 + 3 * Math.sin(clock.elapsedTime * 5)

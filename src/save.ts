@@ -1,8 +1,7 @@
 import { readGoronPlots } from './build/goronPlots.ts'
 import { readPlots } from './build/zoraPlots.ts'
-import { repairSeconds } from './life/repairs.ts'
-import type { GameMode } from './life/forestry.ts'
-import { catalog, features, spells, type Structure, MAX_BOATS, roadWidths, type Point, type World } from './build/planning.ts'
+import { reconcileForest } from './life/forestry.ts'
+import { installBuilding, catalog, features, spells, type Structure, MAX_BOATS, roadWidths, type Point, type World } from './build/planning.ts'
 import { LIMIT, fortress, eastLimit, northLimit, waterSize } from './world/field.ts'
 import { restoreZora } from './world/zoraRoad.ts'
 import { clearBuiltCamps } from './world/camps.ts'
@@ -10,7 +9,7 @@ import { clearBuiltCamps } from './world/camps.ts'
 import { home, legacyView, limits } from './view.ts'
 export { home }
 export const SAVE_KEY = 'hyrule-settlements'
-export type Save = { version: 2; raidWins?: number; raidRoll?: number; volcanoRest?: number; world: World; history: World[]; camera: typeof home; snap: boolean; gameMode?: GameMode }
+export type Save = { version: 2; raidWins?: number; raidRoll?: number; volcanoRest?: number; world: World; history: World[]; camera: typeof home; snap: boolean }
 
 function validPoint(p: Point) {
   return Number.isFinite(p.x) && Number.isFinite(p.z) && Math.max(Math.abs(p.x), Math.abs(p.z)) <= LIMIT
@@ -32,15 +31,32 @@ function validForestry(w: World) {
   if (f === undefined) return true
   const trees = new Set(features(w.seed).filter(t => t.kind !== 'Boulder').map(t => t.id))
   const time = (n: number) => Number.isFinite(n) && n >= 0
-  const wood = (n: number) => Number.isSafeInteger(n) && n >= 0
-  return wood(f.wood) && time(f.time) &&
+  return time(f.time) && (f.logs === undefined || (Number.isInteger(f.logs) && f.logs >= 0 && f.logs <= 6)) &&
     Array.isArray(f.priority) && f.priority.every(id => trees.has(id)) &&
     Array.isArray(f.planted) && f.planted.every(p => trees.has(p.tree) && time(p.at)) &&
-    Array.isArray(f.plans) && f.plans.every(p => validBuilding(p.building) && wood(p.paid) &&
-      Array.isArray(p.trees) && p.trees.every(id => trees.has(id))) &&
     Array.isArray(f.jobs) && f.jobs.every(j => typeof j.mill === 'string' && trees.has(j.tree) &&
       time(j.start) && typeof j.felled === 'boolean' && Array.isArray(j.path) && j.path.length >= 2 &&
       j.path.every(p => Number.isFinite(p.x) && Number.isFinite(p.z) && Number.isFinite(p.y)))
+}
+// Finish paid building sites once, including those in undo history.
+function freeVillage(world: World) {
+  if ('zoraStock' in world) delete world.zoraStock
+  if ('damage' in world) delete world.damage
+  if ('repairs' in world) delete world.repairs
+  const forest = world.forestry
+  if (!forest) return world
+  const { plans = [], wood = 0 } = forest as typeof forest & {
+    plans?: { building: Structure }[]
+    wood?: number
+  }
+  forest.logs ??= Math.min(6, Math.floor(wood / 5))
+  if ('wood' in forest) delete forest.wood
+  if ('plans' in forest) delete forest.plans
+  for (const { building } of plans) {
+    if (!validBuilding(building)) throw new Error('Invalid building site')
+    world = installBuilding(world, building)
+  }
+  return reconcileForest(world)
 }
 function validWorld(w: World) {
   if (w.goronPlots !== undefined) {
@@ -66,11 +82,6 @@ function validWorld(w: World) {
       (Array.isArray(w.clearedCamps) && w.clearedCamps.every((id) => typeof id === 'string'))) &&
     Array.isArray(w.buildings) &&
     w.buildings.every(validBuilding) &&
-    (w.damage === undefined || (typeof w.damage === 'object' && !Array.isArray(w.damage) &&
-      Object.values(w.damage).every(n => Number.isFinite(n) && n > 0 && n <= 1))) &&
-    (w.repairs === undefined || (typeof w.repairs === 'object' && !Array.isArray(w.repairs) &&
-      Object.entries(w.repairs).every(([id, job]) => Number.isFinite(job.remaining) && job.remaining > 0 &&
-        Number.isFinite(job.loss) && job.loss > 0 && job.loss <= (w.damage?.[id] ?? 0)))) &&
     validForestry(w) &&
     Array.isArray(w.roads) &&
     w.roads.every(
@@ -92,19 +103,14 @@ export function readSave(): Save | undefined {
     const s: Save | (Omit<Save, 'version'> & { version: 1 }) = JSON.parse(raw)
     if (s.version !== 1 && s.version !== 2) return
     if (
-      (s.gameMode === undefined || s.gameMode === 'resources' || s.gameMode === 'free') &&
       validWorld(s.world) &&
       typeof s.snap === 'boolean' &&
       Array.isArray(s.history) &&
       s.history.every(validWorld)
     ) {
-      // Earlier saves assigned 30 seconds even to small repairs.
-      for (const world of [s.world, ...s.history]) {
-        // Retire the old lake inventory in the current world and every undo snapshot.
-        if ('zoraStock' in world) delete world.zoraStock
-        for (const job of Object.values(world.repairs ?? {}))
-          job.remaining = Math.min(job.remaining, repairSeconds(job.loss))
-      }
+      if ('gameMode' in s) delete s.gameMode
+      s.world = freeVillage(s.world)
+      s.history = s.history.map(freeVillage)
       const versions = [...s.history, s.world]
       for (let i = 1; i < versions.length; i++) {
         const world = versions[i], previous = versions[i - 1]

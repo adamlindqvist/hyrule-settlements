@@ -1,6 +1,6 @@
 # Hyrule city
 
-A browser-based, miniature village builder. Explore a seeded landscape, place buildings and connect them with dirt roads. Choose free construction or gather wood to expand the village. Villagers and animals appear as you build.
+A browser-based, miniature village builder. Explore a seeded landscape, place buildings and connect them with dirt roads. Build freely and defend the village from raids. Villagers and animals appear as you build.
 
 ![Villagers in a player-built settlement in Hyrule Field](docs/village.png)
 
@@ -31,31 +31,23 @@ Open the production game over HTTPS or on localhost and let it finish downloadin
 
 Each launch or reload checks the server for the latest page. If the server fails or takes over five seconds to respond, the game uses the saved copy. A new build replaces the offline copy only after all files have downloaded and passed their integrity checks. An update never forces a reload during play.
 
-## Game modes and forestry
+## Free construction and forestry
 
-Open **Spelkontroller → Spelläge** to switch modes in the same village. New and existing saves start in **Fritt bygge** with instant, free construction. In **Resursläge**, a small house costs 5 wood, a farm 10, a large house 15 and each additional sawmill 20. The other tools, moving and rotating remain free.
+All buildings are free and appear immediately. Older saves automatically complete pending buildings and restore damaged structures, including in undo history.
 
-Place **Resurser → Sågverk** near the woods. The first mill is free, even if the last one was demolished. Two loggers per mill seek nearby mature trees. Select a tree and choose **Prioritera** to move it ahead of automatic harvesting when a worker finishes a trip. An axe above each treetop marks trees queued for harvesting or site clearing. Workers need a clear route to the tree. Build a bridge or a second mill across the river to reach the other bank.
+Place **Byliv → Sågverk** near the woods. Two loggers per mill seek nearby mature trees. Select a tree and choose **Prioritera** to move it ahead of automatic harvesting when a worker finishes a trip. An axe above each treetop marks trees queued for harvesting. Workers need a clear route to the tree. Build a bridge or a second mill across the river to reach the other bank.
 
-Each log adds 5 wood to the shared stock on delivery. The return walk takes longer for distant trees. Loggers replant after felling and saplings mature in 90 seconds of play. Sawmills keep working in either mode.
-
-In resource mode, placing a new building over mature trees reserves the wood and leaves a blue blueprint. Loggers clear these sites first. A new mill brings its own team to clear its plot. The building appears when the last tree falls. **Avbryt bygge** cancels a blueprint and returns the reserved wood. Roads, wall strokes, moves and rotations still clear their sites immediately. Undo restores the previous village snapshot, including forestry progress.
-
-## Building repairs in Resursläge
-
-Damage is saved on each hit. At half health or below, sawmills dispatch one worker. Ruins stop operating until rebuilt. If all sawmills collapse, the next one is free. After combat, select a site for **Reparera** or **Återuppbygg**, or use **Reparera alla** beside the resource counter. Repair time scales with damage in both modes. A building at half health takes 15 seconds and a ruin takes 30 seconds. Bulk repairs run in parallel. Work pauses during warnings and battles and resumes afterward. Repairs cost wood proportional to damage, up to half the building price rounded up. Walls cost 1 per damaged section and other unpriced buildings cost up to 5.
-
-Switching to **Fritt bygge** hides resource damage. Returning to **Resursläge** restores saved damage for surviving buildings.
+Loggers carry logs back to the sawmill rack and replant felled trees. Saplings mature in 90 seconds of play. The logs are decorative.
 
 ## Build a village
 
 The building area spans 200 × 200 world units. A gold and orange line marks its edge on land and water while the build menu or a tool is open. The ground outside is shaded red. When drawing a road, a red cross marks the first change between green and red. Confirm to build all green stretches in one undoable step. Red stretches are skipped, including incomplete crossings. Widening an existing road still requires the whole road to fit. Keep the entire footprint of a building, wall or road inside the line.
 
-Choose **Bostäder**, **Byliv**, **Resurser**, **Vägar & hamn** or **Försvar** in the bottom toolbar. Tap the map, tap the same category again or press Escape to close it. Panning keeps it open. The toolbar fades out while you drag a building and returns to the same category after you release it.
+Choose **Bostäder**, **Byliv**, **Vägar & Vatten** or **Försvar** in the bottom toolbar. Tap the map, tap the same category again or press Escape to close it. Panning keeps it open. The toolbar fades out while you drag a building and returns to the same category after you release it.
 
 1. Drag a house, blacksmith, well, farm or market square from the bottom toolbar onto the meadow. The preview follows your finger or pointer. Release on a green site to build immediately. Drag back onto the toolbar to cancel. A short tap on a thumbnail still previews the building at the camera's focus. Drag that preview and release to build, or use the checkmark.
-2. A green footprint indicates a valid site. The marker on the front shows the entrance. Buildings can stand on gentle slopes. A red preview explains what's in the way. Trees and rocks under a valid building or wall preview disappear temporarily. In free mode, building clears the site. Cancelling restores the scenery, and Undo after building restores the whole previous scene.
-3. Choose **Vägar & hamn → Grusväg** and pick **Stig** (0.6×), **Grusväg** (1×) or **Landsväg** (2×). Drag to draw. Roads and walls follow 22.5° increments even with **Fäst av**. Turn during a stroke to add corners. With **Fäst på**, nearby connections take priority over the angle. You can change its width until you confirm. Release and drag again to continue from the last endpoint. Undo (Ctrl/⌘ Z) removes one stroke at a time. Confirm to finish.
+2. A green footprint indicates a valid site. The marker on the front shows the entrance. Buildings can stand on gentle slopes. A red preview explains what's in the way. Trees and rocks under a valid building or wall preview disappear temporarily. Building clears the site. Cancelling restores the scenery, and Undo after building restores the whole previous scene.
+3. Choose **Vägar & Vatten → Grusväg** and pick **Stig** (0.6×), **Grusväg** (1×) or **Landsväg** (2×). Drag to draw. Roads and walls follow 22.5° increments even with **Fäst av**. Turn during a stroke to add corners. With **Fäst på**, nearby connections take priority over the angle. You can change its width until you confirm. Release and drag again to continue from the last endpoint. Undo (Ctrl/⌘ Z) removes one stroke at a time. Confirm to finish.
 4. With **Fäst på**, buildings align to roads and nearby fronts. If a plot is occupied, the preview looks for free space nearby. Tap the same house again after building to try the space beside it. Draw past entrances to connect a road to them, even with a quick swipe. Switch to **Fäst av** for exact placement.
 5. Drag an existing building directly to move it. Release on an invalid site or interrupt the drag to restore the previous position. Tap the building to open its menu. Each tap on **Rotera** turns it 90° in place if there is room. **Riv** removes it. Select a road to preview a different width along its entire length, including bridges. Confirm a green preview or cancel to keep the original width. You can also remove roads, trees and boulders. Undo reverses the most recent change.
 
@@ -79,6 +71,14 @@ Link patrols from his green-roofed cottage. He responds to raids from farther aw
 
 Choose **Bostäder → Slott** to build King Rhomam's castle once per village. Two knights stand guard on either side of the gate. They escort the king on walks along a nearby road or across open ground, then return to their posts. When a raid warning sounds, the king takes shelter and his guards join the village defenders.
 
+## Ice towers
+
+Choose **Istorn** in **Försvar** to place a crystal tower on open ground or in a wall. It fires automatically during raids. A snowflake and a shell of ice mark monsters that cannot move or attack for 2.5 seconds (1.2 seconds for Ganondorf). Towers spread their shots across different targets, giving archers and catapults time to hit them.
+
+## Catapults
+
+Drag **Försvar → Katapult** onto open ground. Each catapult turns to face nearby raiders, swings its arm and throws a boulder about every four seconds during battle. It can reach 32 world units and shoot over walls. A direct hit deals the most damage, and the impact also hits monsters within 3.5 units. Villagers, defenders and buildings are safe. The crew needs no ammunition or barracks. Multiple catapults prefer different targets when possible.
+
 ## Barracks and patrols
 
 Place **Kasern** with its entrance facing a road. Two knights patrol the nearest accessible road, heading in opposite directions where possible. They pause to look around and return to their posts. Each patrol follows one road, including its bridges. Without a road the knights walk the open ground in front of the barracks. If the entrance is blocked they stand watch on the steps. Patrols are peaceful and leave the forest trolls alone.
@@ -93,7 +93,7 @@ Villagers and dogs use the deck. Select either the bridge or its approach to rem
 
 ## Harbour and fishing boats
 
-Drag **Hamn** near the river. With **Fäst på**, the preview finds a nearby stretch of open shoreline and turns the jetty towards deep water. Rocks and trees on the quay and jetty are cleared on placement. The jetty must reach deep water, and it cannot cross a bridge or come too close to another jetty.
+Drag **Vägar & Vatten → Hamn** near the river. With **Fäst på**, the preview finds a nearby stretch of open shoreline and turns the jetty towards deep water. Rocks and trees on the quay and jetty are cleared on placement. The jetty must reach deep water, and it cannot cross a bridge or come too close to another jetty.
 
 Select a harbour and use **− / +** to choose its fishing boats. Two boats tie up at the jetty head, and up to two more lie at anchor beside it where the river is wide enough. Each boat carries a seated fisher who casts a rod at the fishing spot. Each boat leaves its mooring, sails up- or downstream to its own fishing spot, stays a while and rows back. Boats turn before bridges and other jetties. A fishmonger carries the catch from the jetty head to the smokehouse. Undo reverses a change in the number of boats.
 
@@ -119,7 +119,7 @@ When a settlement gets too close, the fire goes out and the residents relocate t
 
 Open **Spelkontroller → Visa Zora Domain** or pan east beyond the meadow. The palace, fountain, waterfalls and ring bridge are visible from the start in both modes. Use the circular arrow or **R** to return to the meadow.
 
-Tap the broken bridge or the **!** above it. Choose **Bygg väg** to focus the camera on the landing and start drawing. Connect the marked end at the eastern building boundary to a village building's entrance. Any road width works, in either direction. You can use existing roads, intersections and river crossings. Walls, gates, watchtowers and unfinished blueprints do not count as village destinations.
+Tap the broken bridge or the **!** above it. Choose **Bygg väg** to focus the camera on the landing and start drawing. Connect the marked end at the eastern building boundary to a village building's entrance. Any road width works, in either direction. You can use existing roads, intersections and river crossings. Walls, gates, and watchtowers do not count as village destinations.
 
 Confirm the last stretch to lift the stones out of the lake. Two residents cross into the village and follow the connected roads. Removing the road stops visits but leaves the bridge standing. Undoing the original connection also undoes the repair. Older villages with an existing connection open with the bridge restored. The building boundary stays the same.
 
@@ -137,9 +137,7 @@ Connect the bridge by road to the entrance of a **Marknadstorg**. Two Zora merch
 
 In raids led by Ganondorf, defeat him before his third spell hits the bridge. A collapse stops visitors, caravans and new reinforcements. The city stays open. The bridge rebuilds automatically for free after the battle in both modes.
 
-The village wood counter returns when you leave Zora Domain. Loading an older game keeps the buildings, village wood and undo history. The next save omits old fish and crystal inventories and production timers.
-
-[View the warriors crossing the bridge](docs/zora-guard.png) · [View the lake in resource mode](docs/zora-work.png) · [View the broken bridge](docs/zora-crossing.png) · [View Zora Domain](docs/zora-domain.png) · [View the building menu](docs/zora-build.png) · [Development plan in Swedish](docs/zora-plan.md)
+[View the warriors crossing the bridge](docs/zora-guard.png) · [View the lake](docs/zora-work.png) · [View the broken bridge](docs/zora-crossing.png) · [View Zora Domain](docs/zora-domain.png) · [View the building menu](docs/zora-build.png) · [Development plan in Swedish](docs/zora-plan.md)
 
 ## Goron
 
@@ -165,9 +163,9 @@ From 12 buildings, a magic bridge lights up stone by stone during the warning, a
 
 In every other spell of peace, roughly halfway through, Ganondorf raises his arms at the fortress and hurls dark energy at the volcano. Smoke thickens, the ground trembles and lava bursts from the crater for about 20 seconds. The first spell of peace in a new village is calm. An eruption never overlaps a raid. Tap the notice to turn the camera to the mountain. While Ganondorf casts the spell, the camera rides along with it instead.
 
-Visit Ganondorf's fortress or Goron and press **Väck vulkanen!** to start one yourself. The camera follows the spell to the crater. Touch the screen, scroll or press a key to skip the ride. Reduced motion leaves it out. The button is disabled during raids and in the last minute before one. **Anfall nu!** is disabled during an eruption.
+Visit Ganondorf's fortress or Goron and press **Väck vulkanen!** to start one yourself. The camera follows the spell to the crater. Touch the screen, scroll or press a key to skip the ride. Reduced motion leaves it out. The button is disabled during raids and in the last minute before one. **Välj anfall** is disabled during an eruption.
 
-From 12 buildings, three lava bombs strike the village. Red rings show where they will land. One hit in three is a direct one, with a larger bomb, and destroys the building. The others take 25% of its health. In free mode the buildings mend themselves once the last bomb has landed. In resource mode the damage stays until repaired. The other bombs land harmlessly in the woods, as they all do in smaller villages. Five more bombs fall on Goron and level up to two buildings there. The Gorons curl up like boulders, cinders rain over the terraces, and the town rebuilds itself for free before the eruption is over. Reduced motion turns the trembling off.
+From 12 buildings, three lava bombs strike the village. Red rings show where they will land. One hit in three is a direct one, with a larger bomb, and destroys the building. The others take 25% of its health. The buildings mend themselves once the last bomb has landed. The other bombs land harmlessly in the woods, as they all do in smaller villages. Five more bombs fall on Goron and level up to two buildings there. The Gorons curl up like boulders, cinders rain over the terraces, and the town rebuilds itself for free before the eruption is over. Reduced motion turns the trembling off.
 
 ## Troll raids
 
@@ -182,13 +180,17 @@ Once the village has a building, trolls approach after a random five to ten minu
 | 21–35 | 8–12 | A purple chief can join Ganondorf |
 | 36+ | 12–18 | Larger parties |
 
-Press **Anfall nu!** beside the countdown to skip the wait. Automatic and manual raids use the same rules. Each village keeps its base roll across saves. Each victory adds one troll to that roll, capped at eight extra trolls or the tier’s maximum base size, whichever is smaller. Defeating all enemies or Ganondorf counts as a win. Timeouts leave the level unchanged. Wins are saved independently of building undo and cleared on world reset.
+Press **Välj anfall** beside the countdown to pause the timer. Tap one or more monster portraits, select a group picture and press **Anfall nu!**. The pictures show the actual lineup. Small groups include one of each selected boss. If you also pick troops, the group has at least three monsters and includes each selection. Larger boss-only selections bring green escorts. Stenjätte strikes buildings for triple damage every 2.4 seconds. Svamp heals nearby allies every six seconds while they are hurt. These two bosses appear only when picked. Larger groups have 8 or 18 monsters, regardless of village size or wins. The largest group attempts to attack from two sides.
 
-From 11 buildings, 30% of raids attempt to approach from two sides if terrain permits. Ganondorf replaces one green troll from 12 buildings. From 21 buildings, a quarter of raids include a chief. The group is set when the warning begins.
+The table above describes automatic raids. Each village keeps its base roll across saves. Each victory adds one troll to that roll, capped at eight extra trolls or the tier’s maximum base size, whichever is smaller. Defeating all enemies or Ganondorf counts as a win. Timeouts leave the level unchanged. Wins are saved independently of building undo and cleared on world reset.
+
+From 11 buildings, 30% of automatic raids attempt to approach from two sides if terrain permits. Ganondorf replaces one green troll from 12 buildings. From 21 buildings, a quarter of raids include a chief. The group is set when the warning begins. Ganondorf rises from the fortress, glides along the route and lands as the ten-second warning ends. He walks during combat and flies home after the battle.
+
+During battle, close the build menu and tap **Blixt** or **Eldklot**, then tap a highlighted monster. Lightning hits one enemy and recharges in two seconds. A fireball follows its target and explodes among nearby enemies, recharging in four seconds. Missed taps cost nothing. Neither power hurts allies or buildings. Tap the active power again to stop aiming. Dragging and pinching still move the camera.
 
 Knights respond automatically and archers defend from their towers. Walls and gates intercept trolls and take less damage per hit. Red and green bars show remaining health. Defeated characters disappear in a puff of smoke. When a structure collapses, trolls can cross the rubble and attack the next building. The battle clock starts after the warning and counts down from three minutes. Defeating all trolls ends the battle early. When time runs out, survivors stop attacking and run back to the forest.
 
-Smoke and a repair bar mark damaged structures. Ruins stay in place until the battle ends. In free mode repairs start automatically while survivors retreat. Each building recovers at a rate of one full health bar per 30 seconds. All defenders return to their patrols. In free mode raids and damage are temporary and do not change saved buildings or undo history. In resource mode damage persists until repaired. Reloading starts a new peaceful interval.
+Smoke and a repair bar mark damaged structures. Ruins stay in place until the battle ends. Repairs start automatically while survivors retreat. Each building recovers at a rate of one full health bar per 30 seconds. All defenders return to their patrols. Raids and damage are temporary and do not change saved buildings or undo history. Reloading starts a new peaceful interval.
 
 ## Controls
 
@@ -213,7 +215,7 @@ Two-finger camera gestures remain available during construction. Outside road an
 
 ## Local saves
 
-The game mode, wood, forestry jobs, blueprints, confirmed changes, the last 24 edits, world seed, snapping preference and camera are saved in this browser's localStorage under `hyrule-settlements`. Reopen the same URL on the same device to continue. Different devices, browsers, hostnames and ports have independent saves. A warning appears if storage fails. Changes to a preview remain temporary.
+Forestry jobs, confirmed changes, the last 24 edits, world seed, snapping preference and camera are saved in this browser's localStorage under `hyrule-settlements`. Reopen the same URL on the same device to continue. Different devices, browsers, hostnames and ports have independent saves. A warning appears if storage fails. Changes to a preview remain temporary.
 
 **Spelkontroller → Föräldrameny → Återställ världen** asks for confirmation before removing the settlement, raid progress and undo history. This also restores removed natural objects and the original camera.
 
@@ -225,7 +227,7 @@ The game mode, wood, forestry jobs, blueprints, confirmed changes, the last 24 e
 - `src/build/roadSurface.ts` draws a shared dirt surface with shading along its outer edges. `src/build/roads.ts` keeps separate meshes for previews, picking, highlights and timber bridges. The saved waypoints determine the same bridge height for walkers and the mesh.
 - `src/build/models.ts` creates the geometry used by both `Settlement.tsx` and `thumbnails.ts`. The latter renders the toolbar illustrations once in the game's WebGL context.
 - `src/life/eruption.ts` holds the timeline, bomb targets and damage of an eruption. `src/world/EruptionEffects.tsx` draws it from the age alone.
-- `src/life/forestry.ts` handles wood prices, site clearing, harvesting, regeneration and delivery. `src/life/walking.ts` finds paths for workers and raids.
+- `src/life/forestry.ts` handles harvesting, regeneration and delivery. `src/life/walking.ts` finds paths for workers and raids.
 - `src/life/fleet.ts` plans each fishing boat's voyage along the river. `FishingBoats.tsx` animates them.
 - `src/life/routines.ts` plans walks and work stops from the confirmed plots and road curves. `VillageLife.tsx` animates the doors and instanced figure parts from `figures.ts`.
 - `src/input.ts` handles gestures and picking. `CameraController.tsx` smooths camera movement and applies terrain clearance in the render loop.

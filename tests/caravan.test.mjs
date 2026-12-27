@@ -20,14 +20,11 @@ test('caravans need a restored bridge and a continuous road to a standing market
   assert.equal(caravanRoute({ ...world, zoraBridge: false }), undefined)
   assert.equal(caravanRoute({ ...world, roads: [approach] }), undefined)
   assert.equal(caravanRoute({ ...world, buildings: [house] }), undefined)
-  const damaged = { ...world, damage: { m: 1 } }
-  assert.equal(caravanRoute(damaged, true), undefined)
-  assert.ok(caravanRoute(damaged, false))
 })
 
 test('the convoy passes the house, takes a junction, trades at the market and returns without changing stock', () => {
   const before = structuredClone(world)
-  const { half, pose } = caravanRoute(world, true)
+  const { half, pose } = caravanRoute(world)
   const first = pose(6, 0), second = pose(6, 1)
   assert.ok(first.x < second.x && second.x < 121)
   assert.ok(Math.abs(first.y - crossingHeight(zora.x - first.x) - 0.06) < 1e-6)

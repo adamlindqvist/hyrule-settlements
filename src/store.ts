@@ -1,9 +1,8 @@
 import { goronPlacement, goronProblem, isGoronKind, starterPlots, type GoronKind, type GoronPlot } from './build/goronPlots.ts'
 import { isZoraKind, lakePosition, lakeProblem, type ZoraPlot, type ZoraKind } from './build/zoraPlots.ts'
 import {
-  advanceForestry, newForest, reconcileForest, treesOnPlot, withPlans, woodCost, type GameMode,
+  advanceForestry, newForest, reconcileForest,
 } from './life/forestry.ts'
-import { repairCost, repairSeconds } from './life/repairs.ts'
 import { create } from 'zustand'
 import { restoreZora } from './world/zoraRoad.ts'
 import { clearBuiltCamps } from './world/camps.ts'
@@ -143,14 +142,12 @@ function appendStroke(action: Drawing, points: Point[]): Drawing {
 
 function drawing(world: World, mode: Drawing['mode'], completed: Point[][], width?: RoadWidth) {
   return completed.reduce<Drawing>(appendStroke, {
-    mode, width, completed: [], points: [], parts: [], draftParts: [], draft: withPlans(world), draftProblem: '', problem: '',
+    mode, width, completed: [], points: [], parts: [], draftParts: [], draft: world, draftProblem: '', problem: '',
   })
 }
 
 type State = {
   world: World
-  gameMode: GameMode
-  setGameMode: (mode: GameMode) => void
   prioritize: () => void
   history: World[]
   selection: Item | null
@@ -169,7 +166,10 @@ type State = {
   raidWins: number
   raidRoll: number
   raidStatus: import('./life/raids').RaidStatus | null
-  startRaid: (() => boolean) | null
+  aimPower: import('./life/powers').Power | null
+  castPower: ((power: import('./life/powers').Power, x: number, y: number) => void) | null
+  choosingRaid: boolean
+  startRaid: ((choice: import('./life/waves').RaidChoice) => boolean) | null
   volcanoRest: number
   eruption: import('./life/eruption').Stage | null
   startEruption: (() => boolean) | null
@@ -190,8 +190,6 @@ type State = {
   move: (building?: Structure) => void
   turnSelected: () => string
   remove: () => void
-  repair: (id?: string) => void
-  recordDamage: (hits: Map<string, number>) => void
   syncBridge: (raid: Pick<import('./life/raids').Raids, 'phase' | 'bridgeFell'>) => void
   setBoats: (count: number) => void
   enchant: () => void
@@ -209,23 +207,8 @@ export function onDemolition(emit: DemolitionListener) {
 }
 
 export let forestTime = initial?.world.forestry?.time ?? 0
-// Keep sub-second progress per job so staggered repairs never share a tick.
-const partialTicks = new WeakMap<object, number>()
 function snapshot(world: World) {
-  if (world.repairs) {
-    const repairs = Object.fromEntries(Object.entries(world.repairs).map(([id, job]) =>
-      [id, { ...job, remaining: job.remaining - (partialTicks.get(job) ?? 0) }]))
-    world = { ...world, repairs }
-  }
   return world.forestry ? { ...world, forestry: { ...world.forestry, time: forestTime } } : world
-}
-
-function placementProblem(world: World, mode: GameMode, b: Structure) {
-  const problem = inspect(withPlans(world), b)
-  if (problem || b.id) return problem
-  const cost = woodCost(world, mode, b.kind)
-  if (cost > (world.forestry?.wood ?? 0)) return 'Du behöver ' + cost + ' trä'
-  return ''
 }
 
 const explore = { mode: 'explore' } as const
@@ -239,11 +222,6 @@ export const useGame = create<State>((set, get) => {
       const patch = step(world)
       world = reconcileForest(clearBuiltCamps({ ...world, ...patch }))
       if (patch.roads || patch.buildings) world = restoreZora(world)
-      if (world.damage) {
-        const ids = new Set(world.buildings.map(b => b.id))
-        if (world.repairs) world.repairs = Object.fromEntries(Object.entries(world.repairs).filter(([id]) => ids.has(id)))
-        world.damage = Object.fromEntries(Object.entries(world.damage).filter(([id]) => ids.has(id)))
-      }
     }
     set({ world, history, selection: null, action: explore })
   }
@@ -258,20 +236,8 @@ export const useGame = create<State>((set, get) => {
     set({ world: apply(world), history: history.map(apply) })
   }
   function placeBuilding(b: Structure, moving: boolean) {
-    const { world, gameMode } = get()
-    const cost = moving ? 0 : woodCost(world, gameMode, b.kind)
-    const forest = world.forestry ?? newForest()
-    const forestry = { ...forest, wood: forest.wood - cost }
-    if (!moving && gameMode === 'resources') {
-      const trees = treesOnPlot(world, b)
-      if (trees.length) {
-        const plan = { building: { ...b, id: id() }, paid: cost, trees }
-        commit({ forestry: { ...forestry, plans: [...forestry.plans, plan] } })
-        return
-      }
-    }
-    const built = installBuilding(world, moving ? b : { ...b, id: id() })
-    commit(cost ? { ...built, forestry } : built)
+    const { world } = get()
+    commit(installBuilding(world, moving ? b : { ...b, id: id() }))
   }
   function position(p: Point, drag = false) {
     const { world, action, snap } = get()
@@ -294,14 +260,14 @@ export const useGame = create<State>((set, get) => {
       const original = { ...raw, kind: action.kind, id: action.moving ?? '', rotation: action.angle }
       const moved = action.moving && world.buildings.find((o) => o.id === action.moving)
       const model = moved ? { ...moved, ...original } : original
-      const preview = snap ? align(withPlans(world), model) : model
+      const preview = snap ? align(world, model) : model
       set({
         action: {
           ...action,
           raw,
           preview,
           snapped: preview !== model,
-          problem: placementProblem(world, get().gameMode, preview),
+          problem: inspect(world, preview),
         },
       })
     } else if (action.mode === 'road' || action.mode === 'wall') {
@@ -331,15 +297,13 @@ export const useGame = create<State>((set, get) => {
   }
   return {
     world: initial?.world ?? emptyWorld(),
-    gameMode: initial?.gameMode ?? 'free',
-    setGameMode: (gameMode) => set({ gameMode, action: explore, selection: null }),
     prioritize: () => {
       const { selection, world } = get()
       if (!selection || (selection.kind !== 'Oak' && selection.kind !== 'Pine')) return
       const f = world.forestry ?? newForest()
       const tree = selection.id
       if (world.removed.includes(tree) || f.planted.some(p => p.tree === tree) ||
-          f.jobs.some(j => j.tree === tree) || f.plans.some(p => p.trees.includes(tree))) return
+          f.jobs.some(j => j.tree === tree)) return
       const priority = f.priority.includes(tree) ? f.priority.filter(id => id !== tree) : [...f.priority, tree]
       commit({ forestry: { ...f, priority } })
     },
@@ -378,19 +342,17 @@ export const useGame = create<State>((set, get) => {
     raidWins: initial?.raidWins ?? 0,
     raidRoll: initial?.raidRoll ?? Math.random(),
     raidStatus: null,
+    aimPower: null,
+    castPower: null,
+    choosingRaid: false,
     startRaid: null,
     volcanoRest: initial?.volcanoRest ?? 1,
     eruption: null,
     startEruption: null,
     saveFailed: false,
     select: (selection) => {
-      // A mature canopy can completely obscure a small blueprint.
-      const tree = selection?.id
-      const plan = typeof tree === 'number'
-        ? get().world.forestry?.plans.find(p => p.trees.includes(tree))
-        : undefined
       set(({ action }) => ({
-        selection: plan?.building ?? selection,
+        selection,
         action: action.mode === 'resize' || action.mode === 'explore' ? explore : action,
       }))
     },
@@ -468,14 +430,14 @@ export const useGame = create<State>((set, get) => {
       if (action.mode !== 'build') return
       const angle = (action.preview?.rotation ?? action.angle) + by
       const rotated = action.preview ? { ...action.preview, rotation: angle } : null
-      const preview = rotated && snap ? freePlot(withPlans(world), rotated) : rotated
+      const preview = rotated && snap ? freePlot(world, rotated) : rotated
       set({
         action: {
           ...action,
           angle,
           preview,
           snapped: preview !== rotated,
-          problem: preview ? placementProblem(world, get().gameMode, preview) : '',
+          problem: preview ? inspect(world, preview) : '',
         },
       })
     },
@@ -495,7 +457,7 @@ export const useGame = create<State>((set, get) => {
         set({
           action: width === (selection.width ?? 1)
             ? explore
-            : { mode: 'resize', width, ...roadFeedback(withPlans(world), selection.points, width, selection.id) },
+            : { mode: 'resize', width, ...roadFeedback(world, selection.points, width, selection.id) },
         })
       }
     },
@@ -536,7 +498,7 @@ export const useGame = create<State>((set, get) => {
       if (action.mode === 'explore' || (!('parts' in action) && action.problem)) return
       if (action.mode === 'build') {
         const b = action.preview
-        if (!b || placementProblem(world, get().gameMode, b)) return
+        if (!b || inspect(world, b)) return
         placeBuilding(b, !!action.moving)
       } else if (action.mode === 'wall') {
         // Publish once, but keep the world before each drag for Undo.
@@ -584,8 +546,7 @@ export const useGame = create<State>((set, get) => {
       const { selection, world } = get()
       if (!selection || !('rotation' in selection)) return ''
       const rotated = { ...selection, rotation: selection.rotation + Math.PI / 2 }
-      if (world.forestry?.plans.some(p => p.building.id === selection.id)) return ''
-      const problem = inspect(withPlans(world), rotated)
+      const problem = inspect(world, rotated)
       if (problem) return problem
       placeBuilding(rotated, true)
       set({ selection: rotated })
@@ -593,7 +554,7 @@ export const useGame = create<State>((set, get) => {
     },
     move: (building) => {
       const b = building ?? get().selection
-      if (!b || !('rotation' in b) || get().world.forestry?.plans.some(p => p.building.id === b.id)) return
+      if (!b || !('rotation' in b)) return
       set({
         selection: null,
         action: {
@@ -630,59 +591,21 @@ export const useGame = create<State>((set, get) => {
         commit({ roads: world.roads.filter((o) => o.id !== b.id) })
         for (const emit of demolitionListeners) emit([b])
       } else if ('rotation' in b) {
-        const f = world.forestry
-        const plan = f?.plans.find(p => p.building.id === b.id)
-        if (f && plan) {
-          commit({ forestry: { ...f, wood: f.wood + plan.paid, plans: f.plans.filter(p => p !== plan) } })
-          return
-        }
         const matches = (o: Structure) => b.kind === 'wall' ? sameWallStroke(o, b) : o.id === b.id
         commit({ buildings: world.buildings.filter((o) => !matches(o)) })
         for (const emit of demolitionListeners) emit(world.buildings.filter(matches))
-      } else if (get().gameMode === 'free' || b.kind === 'Boulder') {
+      } else {
         commit({ removed: [...world.removed, b.id] })
       }
-    },
-    repair: id => {
-      const { world, gameMode, raidStatus, selection } = get()
-      if (gameMode !== 'resources' || raidStatus?.phase === 'battle' || raidStatus?.phase === 'warning') return
-      const repairs = { ...world.repairs }
-      let cost = 0
-      for (const b of world.buildings) {
-        const loss = world.damage?.[b.id]
-        if (!loss || repairs[b.id] || (id !== undefined && id !== b.id)) continue
-        cost += repairCost(world, b)
-        repairs[b.id] = { remaining: repairSeconds(loss), loss }
-      }
-      const forestry = world.forestry ?? newForest()
-      if (!cost || cost > forestry.wood) return
-      commit({ repairs, forestry: { ...forestry, wood: forestry.wood - cost } })
-      set({ selection })
     },
     syncBridge: ({ phase, bridgeFell }) => {
       if (phase === 'repair' || phase === 'quiet') setBridgeBroken(false)
       else if (bridgeFell) setBridgeBroken(true)
     },
-    recordDamage: hits => {
-      const { world, history, action, gameMode } = get()
-      if (gameMode !== 'resources' || !hits.size) return
-      // An unrelated building undo must never heal a raid hit.
-      function apply(w: World) {
-        const damage = { ...w.damage }
-        for (const [id, loss] of hits) {
-          if (w.buildings.some(b => b.id === id)) damage[id] = Math.max(damage[id] ?? 0, loss)
-        }
-        return { ...w, damage }
-      }
-      const next = apply(world)
-      const preview = action.mode === 'build' && action.preview
-      set({ world: next, history: history.map(apply),
-        ...(preview && { action: { ...action, problem: placementProblem(next, gameMode, preview) } }) })
-    },
     enchant: () => {
-      const { selection, world, gameMode } = get()
+      const { selection, world } = get()
       const b = world.buildings.find(o => o.id === selection?.id)
-      if (!b || !canEnchant(world, b) || (gameMode === 'resources' && world.damage?.[b.id] === 1)) return
+      if (!b || !canEnchant(world, b)) return
       const next = { ...b, enchanted: !b.enchanted }
       const buildings = world.buildings.map(o =>
         o === b ? next : sameWallStroke(o, b) ? { ...o, enchanted: next.enchanted } : o)
@@ -739,54 +662,22 @@ useGame.subscribe(({ world }, before) => {
   if (world.water !== before.world.water) setWater(world.water)
 })
 
-// Publish only countdown changes and completions, not every animation frame.
-export function tickRepairs(dt: number) {
-  const { world, gameMode, raidStatus } = useGame.getState()
-  if (!world.repairs || gameMode !== 'resources' || raidStatus?.phase === 'warning' || raidStatus?.phase === 'battle') return
-  let repairs: World['repairs']
-  let updatedDamage: World['damage']
-  for (const [id, job] of Object.entries(world.repairs)) {
-    const elapsed = (partialTicks.get(job) ?? 0) + dt
-    const remaining = job.remaining - elapsed
-    if (remaining > 1e-8 && Math.ceil(remaining) === Math.ceil(job.remaining)) {
-      partialTicks.set(job, elapsed)
-      continue
-    }
-    repairs ??= { ...world.repairs }
-    if (remaining > 1e-8) repairs[id] = { ...job, remaining }
-    else {
-      delete repairs[id]
-      // A later raid can add damage beyond what the player paid to fix.
-      const damage = updatedDamage ??= { ...world.damage }
-      const extra = Math.round(((damage[id] ?? 0) - job.loss) * 100)
-      if (extra > 0) damage[id] = extra / 100
-      else delete damage[id]
-    }
-  }
-  if (!repairs) return
-  useGame.setState({ world: { ...world, damage: updatedDamage ?? world.damage,
-    repairs: Object.keys(repairs).length ? repairs : undefined } })
-}
-
 let nextCheck = 0
 let checked: World | undefined
 export function tickForestry(dt: number) {
-  const { world, selection, action, gameMode } = useGame.getState()
+  const { world, selection } = useGame.getState()
   if (!world.forestry && !world.buildings.some(b => b.kind === 'sawmill')) return
   forestTime += dt
   if (world === checked && forestTime < nextCheck) return
   nextCheck = forestTime + 0.2
-  const progress = advanceForestry(world, forestTime, gameMode === 'resources')
-  const next = progress.buildings === world.buildings ? progress : restoreZora(clearBuiltCamps(progress))
+  const next = advanceForestry(world, forestTime)
   checked = next
   if (next === world) return
   const treeGone = typeof selection?.id === 'number' &&
     (next.removed.includes(selection.id) || next.forestry?.planted.some(p => p.tree === selection.id))
-  const preview = action.mode === 'build' && action.preview
   useGame.setState({
     world: next,
     ...(treeGone && { selection: null }),
-    ...(preview && { action: { ...action, problem: placementProblem(next, gameMode, preview) } }),
   })
 }
 
@@ -805,11 +696,6 @@ export function onConstruction(emit: (building: Structure | GoronPlot | ZoraPlot
       if (built.x === draft.preview.x && built.z === draft.preview.z) return emit(built)
     }
     if (world.buildings === before.world.buildings) return
-    if (before.world.forestry?.plans.length && world.buildings.length > before.world.buildings.length) {
-      const plans = before.world.forestry.plans
-      const built = world.buildings.filter(b => plans.some(p => p.building.id === b.id))
-      if (built.length) return built.forEach(emit)
-    }
     if (
       (before.action.mode === 'wall' || (before.action.mode === 'build' && !before.action.moving)) &&
       action.mode === 'explore' &&
@@ -822,8 +708,8 @@ export function onConstruction(emit: (building: Structure | GoronPlot | ZoraPlot
 let timer: ReturnType<typeof setTimeout> | undefined
 export function flushSave() {
   clearTimeout(timer)
-  const { world, history, snap, gameMode, raidWins, raidRoll, volcanoRest } = useGame.getState()
-  const save: Save = { version: 2, world: snapshot(world), history, camera: target, snap, gameMode, raidWins, raidRoll, volcanoRest }
+  const { world, history, snap, raidWins, raidRoll, volcanoRest } = useGame.getState()
+  const save: Save = { version: 2, world: snapshot(world), history, camera: target, snap, raidWins, raidRoll, volcanoRest }
   try {
     // When storage is nearly full, preserve the current village first.
     // The full undo stack stays available in memory for the current session.
@@ -852,7 +738,7 @@ export function scheduleSave() {
 }
 export function connectStorage() {
   const unsub = useGame.subscribe((next, prev) => {
-    if (next.raidWins !== prev.raidWins || next.volcanoRest !== prev.volcanoRest || next.world !== prev.world || next.snap !== prev.snap || next.gameMode !== prev.gameMode) scheduleSave()
+    if (next.raidWins !== prev.raidWins || next.volcanoRest !== prev.volcanoRest || next.world !== prev.world || next.snap !== prev.snap) scheduleSave()
   })
   const visibility = () => {
     if (document.hidden) flushSave()

@@ -1,3 +1,7 @@
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { giantPortrait } from '../life/stoneGiant'
+import { trollEyes, trollHead } from '../life/trollModels'
+import { raiderTypes, portraitKinds } from '../life/waves'
 import { SurfaceMaterial } from '../render/SurfaceMaterial'
 import { goronKinds, isGoronKind, type GoronKind } from './goronPlots'
 import { goronBuilding } from './goronModels'
@@ -21,7 +25,7 @@ import { tools, type Tool } from './planning'
 import { Batch } from '../world/geometry'
 import { create } from 'zustand'
 
-type Thumbnails = Partial<Record<Tool | 'water' | ZoraKind | GoronKind, string>>
+type Thumbnails = Partial<Record<typeof portraitKinds[number] | Tool | 'water' | ZoraKind | GoronKind, string>>
 export const useThumbnails = create<{ images: Thumbnails }>(() => ({ images: {} }))
 
 function pond() {
@@ -63,12 +67,15 @@ export function renderCatalog(gl: WebGLRenderer, models: Record<Tool, BufferGeom
   try {
     gl.setClearAlpha(0)
 
-    for (const kind of [...tools, 'water', ...zoraKinds, ...goronKinds] as const) {
-      const geometry = kind === 'water' ? pond() : isGoronKind(kind) ? goronBuilding(kind).shell : Object.hasOwn(models, kind)
+    for (const kind of [...tools, 'water', ...zoraKinds, ...goronKinds, ...portraitKinds] as const) {
+      const troll = portraitKinds.find(t => t === kind)
+      const geometry = troll === 'stone' ? giantPortrait() : troll ? mergeGeometries([trollHead(raiderTypes[troll].variant!), trollEyes()])
+        : kind === 'water' ? pond() : isGoronKind(kind) ? goronBuilding(kind).shell : Object.hasOwn(models, kind)
         ? models[kind as Tool].clone() : zoraBuilding(kind as ZoraKind)
       const mesh = new Mesh(geometry, mat)
       scene.add(mesh)
-      camera.position.set(-12, kind === 'road' || kind === 'water' ? 27 : kind === 'farm' || kind === 'fishPool' ? 16 : 10, 21)
+      if (troll) camera.position.set(-4, 2, 21)
+      else camera.position.set(-12, kind === 'road' || kind === 'water' ? 27 : kind === 'farm' || kind === 'fishPool' ? 16 : 10, 21)
       camera.lookAt(0, 0, 0)
       camera.updateMatrixWorld()
       const box = new Box3()
@@ -76,7 +83,7 @@ export function renderCatalog(gl: WebGLRenderer, models: Record<Tool, BufferGeom
       const positions = mesh.geometry.getAttribute('position')
       for (let i = 0; i < positions.count; i++) {
         vertex.fromBufferAttribute(positions, i)
-        vertex.y = Math.max(-0.08, vertex.y)
+        if (!troll) vertex.y = Math.max(-0.08, vertex.y)
         positions.setY(i, vertex.y)
         box.expandByPoint(vertex.applyMatrix4(camera.matrixWorldInverse))
       }

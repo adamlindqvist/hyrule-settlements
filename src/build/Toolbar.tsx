@@ -1,14 +1,13 @@
 import { goronCatalog, goronKinds, starterPlots } from './goronPlots'
 import { goronResidents } from '../life/goronRoutines'
 import { zoraCatalog, zoraKinds } from './zoraPlots'
-import { repairCost, repairSeconds } from '../life/repairs'
 import { zoraHint } from '../world/zoraRoad'
 import { GameIcon } from '../GameIcon'
-import { reachable, treesOnPlot, withPlans, woodCost } from '../life/forestry'
+import { reachable } from '../life/forestry'
 import { memo, useMemo, useState } from 'react'
 import { pickBuilding } from '../input'
 import { useGame } from '../store'
-import { features, alreadyBuilt, categories, roadWidths, nameOf, hasBridge, itemName, boatCount, berths, canEnchant, spells, type Tool } from './planning'
+import { alreadyBuilt, categories, roadWidths, nameOf, hasBridge, itemName, boatCount, berths, canEnchant, spells, type Tool } from './planning'
 import { useThumbnails } from './thumbnails'
 import axeUrl from './axe.svg'
 
@@ -52,8 +51,6 @@ const Palette = memo(function Palette({ tool }: { tool?: Tool | 'water' }) {
   const choose = useGame((s) => s.choose)
   const cancel = useGame((s) => s.cancel)
   const world = useGame((s) => s.world)
-  const gameMode = useGame(s => s.gameMode)
-  const plots = withPlans(world)
   const images = useThumbnails((s) => s.images)
   return (
     <section
@@ -83,15 +80,12 @@ const Palette = memo(function Palette({ tool }: { tool?: Tool | 'water' }) {
       </div>
       <div className="tray options" id="build-options" role="group" aria-label={category.name} inert={!open}>
         {category.items.map((kind) => {
-          const cost = woodCost(world, gameMode, kind)
-          const price = cost ? cost + ' trä' : kind === 'sawmill' && gameMode === 'resources' ? 'Gratis' : ''
           return (
             <button
               key={kind}
-              disabled={alreadyBuilt(plots, kind)}
+              disabled={alreadyBuilt(world, kind)}
               aria-pressed={kind === tool}
               aria-label={nameOf(kind)}
-              aria-description={price || undefined}
               data-building={kind === 'road' || kind === 'wall' ? undefined : kind}
               onClick={(event) => {
                 if (kind === 'road' || kind === 'wall') return kind === tool ? cancel() : choose(kind)
@@ -102,7 +96,6 @@ const Palette = memo(function Palette({ tool }: { tool?: Tool | 'water' }) {
             >
               {images[kind] && <img src={images[kind]} draggable="false" alt="" />}
               <span>{shortNames[kind] ?? nameOf(kind)}</span>
-              {price && <small className="price" data-short={cost > (world.forestry?.wood ?? 0)}>{price}</small>}
             </button>
           )
         })}
@@ -303,40 +296,26 @@ export function Toolbar() {
   const world = useGame(s => s.world)
   const draftRoads = useGame(s => s.action.mode === 'road' && !s.action.pointer ? s.action.draft.roads : null)
   const connection = useMemo(() => draftRoads ? zoraHint(world, draftRoads) : '', [world, draftRoads])
-  const resources = useGame(s => s.gameMode === 'resources')
-  const preview = useGame(s => s.action.mode === 'build' ? s.action.preview : null)
   const building = world.buildings.find(b => b.id === selection?.id)
-  const selected = resources && building
-  const loss = selected ? world.damage?.[selected.id] ?? 0 : 0
-  const job = selected && world.repairs?.[selected.id]
-  const cost = selected ? repairCost(world, selected) : 0
-  const safe = useGame(s => s.raidStatus?.phase !== 'battle' && s.raidStatus?.phase !== 'warning')
-  const repair = useGame(s => s.repair)
   const forest = world.forestry
-  const plan = forest?.plans.find(p => p.building.id === selection?.id)
   const tree = selection?.kind === 'Oak' || selection?.kind === 'Pine' ? selection.id : undefined
-  const mill = world.buildings.some(b => b.kind === 'sawmill' && (!resources || world.damage?.[b.id] !== 1))
+  const mill = world.buildings.some(b => b.kind === 'sawmill')
   const priority = tree !== undefined && forest?.priority.includes(tree)
   const growing = forest?.planted.some(p => p.tree === tree)
   const assigned = forest?.jobs.some(j => j.tree === tree)
   const blocked = useMemo(() => {
     if (!mill || !selection) return false
     if (selection.kind === 'Oak' || selection.kind === 'Pine')
-      return !assigned && !growing && !reachable(world, selection, resources)
-    return plan && plan.building.kind !== 'sawmill' && features(world.seed).some(t =>
-      plan.trees.includes(t.id) && !world.removed.includes(t.id) &&
-      !forest?.jobs.some(j => j.tree === t.id) && !reachable(world, t, resources))
-  }, [world, mill, selection, assigned, growing, plan, forest, resources])
+      return !assigned && !growing && !reachable(world, selection)
+  }, [world, mill, selection, assigned, growing])
   const treeStatus = growing ? 'Växer' : assigned ? 'Avverkning pågår'
     : !mill ? 'Bygg ett sågverk först' : blocked && !priority ? 'Ingen väg från sågverket' : ''
-  const clearing = resources && preview && !moving && !problem && treesOnPlot(world, preview).length > 0
   const waterHint = waterBlocked
     ? ready ? 'Blockerade områden lämnas orörda' : 'Området är blockerat'
     : ready ? 'Fortsätt dra eller bekräfta'
     : waterTool === 'erase' ? 'Dra för att återställa marken' : 'Dra för att skapa vatten'
   const hint = waterTool ? waterHint : connection ||
     (partial && 'Bygg den gröna delen') || problem ||
-    (clearing && (mill || preview?.kind === 'sawmill' ? 'Placera ritning · Tomten röjs först' : 'Placera ritning · Kräver sågverk')) ||
     (mode === 'wall'
       ? !ready
         ? 'Dra muren fritt'
@@ -431,35 +410,24 @@ export function Toolbar() {
       )}
       {selection ? (
         <div className="management jewel" role="group" aria-label="Hantera markerat föremål">
-          {selected && loss > 0 && (
-            <div className="repairs jewel">
-              <strong>{loss === 1 ? 'Raserad' : Math.round(100 * (1 - loss)) + ' % hälsa'}</strong>
-              {job ? <strong>{safe ? 'Reparerar' : 'Pausad'} · {Math.ceil(job.remaining)} s</strong> :
-              <button disabled={!safe || cost > (forest?.wood ?? 0)} onClick={() => repair(selected.id)}>
-                {!safe ? 'Efter anfallet' : loss === 1 ? 'Återuppbygg' : 'Reparera'} · {cost} trä · {repairSeconds(loss).toLocaleString('sv-SE')} s
-              </button>}
-            </div>
-          )}
-          {'rotation' in selection && !plan && <GameIcon name="hand" />}
+          {'rotation' in selection && <GameIcon name="hand" />}
           {selection.kind === 'road' ? <RoadWidths /> : <span>{itemName(selection)}</span>}
-          {building && loss < 1 && canEnchant(world, building) && (
+          {building && canEnchant(world, building) && (
             <button className="magic" aria-pressed={building.enchanted} onClick={useGame.getState().enchant}
               title={spells[building.kind]} aria-label={building.enchanted !== undefined ? spells[building.kind] : 'Uppgradera med magi – ' + spells[building.kind]}>
               <GameIcon name="magic" />
               {building.enchanted === undefined ? 'Magi' : <><b>{spells[building.kind]}</b><i aria-hidden="true" /></>}
             </button>
           )}
-          {plan && <strong>{!mill && selection.kind !== 'sawmill' ? 'Väntar på sågverk'
-            : blocked ? 'Ingen väg till tomten' : 'Röjning · ' + plan.trees.filter(id => !world.removed.includes(id)).length + ' träd'}</strong>}
-          {tree !== undefined && (mill || resources) && (
+          {tree !== undefined && mill && (
             treeStatus ? <strong>{treeStatus}</strong> :
             <button className="turn" aria-pressed={!!priority} onClick={prioritize}>
               <AxeIcon cancel={!!priority} />
               {priority ? 'Ta bort prioritet' : 'Prioritera'}
             </button>
           )}
-          {!plan && 'rotation' in selection && <RotateSelection key={selection.id} />}
-          {loss < 1 && !plan && 'rotation' in selection && selection.kind === 'harbor' && (
+          {'rotation' in selection && <RotateSelection key={selection.id} />}
+          {'rotation' in selection && selection.kind === 'harbor' && (
             <span className="boats" role="group" aria-label="Fiskebåtar">
               <button
                 aria-label="Färre båtar"
@@ -483,10 +451,10 @@ export function Toolbar() {
             <button className="accept" aria-label="Bekräfta" disabled={!!problem} onClick={confirm}>
               <Icon type="check" />
             </button>
-          ) : (tree === undefined || !resources) && (
+          ) : (
             <button className="remove" onClick={remove}>
               <Icon type="remove" />
-              {plan ? 'Avbryt bygge' : selection.kind === 'wall' ? 'Riv muren' : 'rotation' in selection ? 'Riv' : 'Ta bort'}
+              {selection.kind === 'wall' ? 'Riv muren' : 'rotation' in selection ? 'Riv' : 'Ta bort'}
             </button>
           )}
           <button

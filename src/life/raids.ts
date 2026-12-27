@@ -1,3 +1,7 @@
+import { IceTowers } from './iceTowers.ts'
+import { contactTime, giantContact, recoveryEnd, type Strike } from './stoneGiant.ts'
+import { Catapults, impactRadius } from './catapults.ts'
+import { blastRadius, flight, recharge, type Power } from './powers.ts'
 import { ZoraGuard } from './zoraGuard.ts'
 import { bombedLoss, Eruption, eruptionMargin, planBombs, planTownBombs, type Bomb } from './eruption.ts'
 import { starterPlots } from '../build/goronPlots.ts'
@@ -5,6 +9,10 @@ import { fullRepairSeconds, repairSeconds } from './repairs.ts'
 import { deckAt, route } from './walking.ts'
 import {
   bridgeSections,
+  isTower,
+  transform,
+  footprint,
+  type Structure,
   contains,
   distance,
   nearby,
@@ -12,7 +20,7 @@ import {
   type Point,
   type World,
 } from '../build/planning.ts'
-import { planWave, raiderTypes, villageSize, type RaiderType } from './waves.ts'
+import { chosenWave, type RaidChoice, planWave, raiderTypes, villageSize, type RaiderType } from './waves.ts'
 import { bank, channel, height, LIMIT, lookout, smooth, stairs, stairHeight, zora } from '../world/field.ts'
 import { crossingHeight } from '../world/zoraModel.ts'
 import { sample, type Routine } from './routines.ts'
@@ -21,6 +29,16 @@ export const retreatDuration = 15
 export const warningDuration = 10
 export const bonusPeaceMinutes = 5
 const battleDuration = 3 * 60
+
+// Integral of a cosine speed ramp at each end of the journey. Differences
+// give the same distance at any frame rate, including after a route change.
+function travelTime(seconds: number, duration: number) {
+  const ramp = 1.4
+  const t = Math.max(0, Math.min(seconds, duration))
+  const edge = Math.min(t, duration - t, ramp)
+  const lost = 0.45 * (edge + ramp / Math.PI * Math.sin(Math.PI * edge / ramp))
+  return t <= duration / 2 ? t - lost : t - 0.9 * ramp + lost
+}
 
 type Spot = Point & { y: number }
 type Pose = ReturnType<typeof sample>
@@ -38,6 +56,10 @@ export type Fighter = Spot & {
 }
 export type Raider = Fighter & {
   kind: RaiderType
+  frozen?: number
+  strike?: Strike & { target: string | Fighter }
+  lastHand?: number
+  sporesIn?: number
   marchSpeed?: number
   gateDelay?: number
   group: number
@@ -48,9 +70,21 @@ export type Raider = Fighter & {
 }
 export const orbDuration = 0.6
 type Effect = Spot & { age: number } & (
-  | { kind: 'hit' | 'smoke' | 'bolt' | 'magic' | 'heal' | 'shield'; from?: Spot }
+  | { kind: 'hit' | 'smoke' | 'bolt' | 'magic' | 'heal' | 'spores' | 'shield' | 'impact'; from?: Spot }
+  | { kind: 'lightning' }
+  | { kind: 'fireball'; target: Raider; landed?: boolean }
   | { kind: 'orb'; from: Spot; target: Fighter | string | null }
 )
+const giantReach = 3.05
+
+// Face the closest surface, even at the far end of a long wall.
+function strikePoint(t: Point, b: Structure) {
+  const size = footprint(b)
+  const p = transform({ x: 0, z: 0 }, -b.rotation, t.x - b.x, t.z - b.z)
+  const clamp = (n: number, span: number) => Math.max(-span / 2, Math.min(n, span / 2))
+  return transform(b, b.rotation, clamp(p.x, size.width), clamp(p.z, size.depth))
+}
+
 const facing = (a: Point, b: Point) => Math.atan2(b.x - a.x, b.z - a.z)
 const ground = (p: Point) => height(p.x, p.z) + 0.035
 
@@ -127,6 +161,8 @@ export type RaidStatus = {
   victory: boolean
   bonus: boolean
   repairing: boolean
+  lightning: number
+  fireball: number
 }
 
 const entrance = { x: -LIMIT + 1, z: lookout.z }
@@ -164,7 +200,9 @@ export class Raids {
     const { phase, remaining, victory, bossDefeated } = this
     const duration = { quiet: this.peaceDuration, warning: warningDuration, battle: battleDuration, repair: this.recoveryDuration }[phase]
     return {
-      repairing: phase === 'repair' && !this.persistent && this.damage.size > 0,
+      lightning: Math.ceil(this.cooldowns.lightning * 10) / 10,
+      fireball: Math.ceil(this.cooldowns.fireball * 10) / 10,
+      repairing: phase === 'repair' && this.damage.size > 0,
       phase, duration, seconds: Math.max(0, Math.ceil(remaining)), bridgeHits: this.bridgeHits,
       alive: this.trolls.filter(t => t.hp > 0).length,
       boss: !!this.boss, victory, bonus: bossDefeated,
@@ -185,19 +223,79 @@ export class Raids {
   private magicTowers = new Set<string>()
   defenders = new Map<string, Fighter>()
   damage = new Map<string, number>()
-  readonly hits = new Map<string, number>()
-  private persistent = false
-  private savedDamage?: World['damage']
   private ruins = new Map<string, number>()
   private battlefield?: World
 
-  returningBoss?: Fighter & { speed: number }
+  returningBoss?: Fighter & { speed: number; remaining: number }
+
+  get flightLift() {
+    const home = this.returningBoss
+    if (!home && (this.phase !== 'warning' || !this.boss)) return 0
+    const left = home?.remaining ?? this.remaining
+    const duration = home ? retreatDuration : warningDuration
+    return smooth(0, 1.1, duration - left) * smooth(0, 1.25, left - 0.2)
+  }
   bossDefeated = false
   get boss() {
     return this.trolls.find((t) => t.kind === 'ganondorf')
   }
 
+  readonly ice = new IceTowers()
+  readonly catapults = new Catapults()
   effects: Effect[] = []
+
+  private tickCatapults(dt: number) {
+    if (!this.catapults.engines.size && !this.catapults.shots.length) return
+    const enemies = this.phase === 'battle' ? this.trolls : []
+    this.catapults.update(dt, enemies, id => this.ruins.has(id), point => {
+      this.effects.push({ ...point, age: 0, kind: 'impact' })
+      for (const t of enemies) {
+        if (!t.hp || t.gateDelay) continue
+        const d = distance(t, point)
+        if (d <= impactRadius) this.damageRaider(t, d <= 1.9 ? 1.85 : .85)
+      }
+    })
+  }
+
+  private cooldowns = { lightning: 0, fireball: 0 }
+
+  cast(power: Power, target: Raider) {
+    if (this.phase !== 'battle' || this.cooldowns[power] || !target.hp || target.gateDelay ||
+        !this.trolls.includes(target)) return false
+    this.cooldowns[power] = recharge[power]
+    const { x, y, z } = target
+    if (power === 'lightning') {
+      this.effects.push({ x, y, z, kind: power, age: 0 })
+      this.damageRaider(target, 2)
+    } else {
+      this.effects.push({ x, y, z, kind: power, age: 0, target })
+    }
+    return true
+  }
+
+  private damageRaider(t: Raider, damage: number) {
+    t.hp = Math.max(0, t.hp - damage / t.maxHealth)
+    const { x, y, z } = t
+    this.effects.push({ x, y, z, age: 0, kind: t.hp || t === this.boss ? 'hit' : 'smoke' })
+  }
+
+  private advancePowers(dt: number) {
+    for (const power of ['lightning', 'fireball'] as const) {
+      const remaining = this.cooldowns[power] - dt
+      this.cooldowns[power] = remaining < 1e-8 ? 0 : remaining
+    }
+    for (const e of this.effects) {
+      if (e.kind !== 'fireball' || e.landed) continue
+      e.x = e.target.x
+      e.y = e.target.y
+      e.z = e.target.z
+      if (e.age < flight) continue
+      e.landed = true
+      for (const t of this.trolls) {
+        if (t.hp && !t.gateDelay && distance(t, e) <= blastRadius) this.damageRaider(t, 1.1)
+      }
+    }
+  }
   poses = new Map<Routine, Fighter>()
   private world?: World
   private size = 0
@@ -257,17 +355,20 @@ export class Raids {
     }
     path.push({ x: stairs.foot, z: lookout.z }, lookout)
     const length = pathLength(boss, path)
-    this.returningBoss = { ...boss, path, swing: 0, speed: Math.max(6, length / retreatDuration) }
+    this.returningBoss = { ...boss, path, swing: 0, remaining: retreatDuration,
+      speed: length / travelTime(retreatDuration, retreatDuration) }
   }
 
   private advanceHome(w: World, dt: number) {
     const runner = this.returningBoss
     if (!runner) return
     // Carry unused distance across short waypoints, even on slow frames.
-    let budget = dt * runner.speed
+    const before = travelTime(runner.remaining, retreatDuration)
+    runner.remaining = Math.max(0, runner.remaining - dt)
+    let budget = (before - travelTime(runner.remaining, retreatDuration)) * runner.speed
     while (budget > 0 && runner.path.length) budget -= stepAlongPath(w, runner, budget)
     if (runner.x <= stairs.foot) runner.y = stairHeight(runner.x) + 0.045
-    if (!runner.path.length) this.returningBoss = undefined
+    if (!runner.path.length || runner.remaining < 1e-8) this.returningBoss = undefined
   }
 
   private retreat(w: World) {
@@ -277,6 +378,7 @@ export class Raids {
     this.battlefield = field
     for (const t of this.trolls) {
       t.swing = 0
+      t.strike = undefined
       if (t.marchSpeed !== undefined) {
         if (this.remaining < this.recoveryDuration) continue
         t.path = [...t.trail].reverse()
@@ -303,9 +405,9 @@ export class Raids {
     return this.peaceDuration
   }
 
-  // In free mode, let any bombed ruins rise again before the next raid.
+  // Let any bombed ruins rise again before the next raid.
   get canRaid() {
-    return this.phase === 'quiet' && !this.eruption.active && (this.persistent || !this.ruins.size)
+    return this.phase === 'quiet' && !this.eruption.active && !this.ruins.size
   }
 
   get canErupt() {
@@ -326,14 +428,13 @@ export class Raids {
     const b = w.buildings.find(b => b.id === building)
     if (!b || this.ruins.has(b.id) || !contains(b, spot)) return
     const loss = bombedLoss(this.damage.get(b.id) ?? 0, direct)
-    if (this.persistent) this.hits.set(b.id, loss)
     this.damage.set(b.id, loss)
     if (loss === 1) this.ruins.set(b.id, 0)
   }
 
-  // Free mode mends itself after a battle, and once the last bomb has landed.
+  // The village mends itself after a battle, and once the last bomb has landed.
   get healing() {
-    return !this.persistent && (this.phase === 'repair' || (this.phase === 'quiet' && !this.eruption.raining))
+    return this.phase === 'repair' || (this.phase === 'quiet' && !this.eruption.raining)
   }
 
   private heal(dt: number) {
@@ -348,9 +449,10 @@ export class Raids {
     }
   }
 
-  startNow(w: World) {
+  startNow(w: World, choice?: RaidChoice) {
     if (!this.canRaid || !villageSize(w)) return false
-    this.prepare(w)
+    if (choice && !choice.kinds.length) return false
+    this.prepare(w, choice)
     return this.trolls.length > 0
   }
 
@@ -361,7 +463,8 @@ export class Raids {
     const pass = t.path.slice(0, t.path.indexOf(entrance) + 1)
     const meadow = Math.max(0, length - pathLength(t, pass))
     const stop = Math.min(20 + index * 1.45, meadow * 0.85)
-    t.marchSpeed = (length - stop) / Math.max(0.01, this.remaining - (t.gateDelay ?? 0))
+    const time = travelTime(this.remaining - (t.gateDelay ?? 0), warningDuration)
+    t.marchSpeed = (length - stop) / Math.max(0.001, time)
   }
 
   private march(w: World, t: Raider, dt: number) {
@@ -370,24 +473,25 @@ export class Raids {
       t.gateDelay -= waiting
       dt -= waiting
     }
-    let budget = t.marchSpeed! * dt
+    const left = Math.max(0, this.remaining)
+    const travel = this.phase === 'warning'
+      ? travelTime(left + dt, warningDuration) - travelTime(left, warningDuration) : dt
+    let budget = t.marchSpeed! * travel
+    const stride = t.stride
     while (budget > 0 && t.path.length) {
       const point = t.path[0]
       budget -= stepAlongPath(w, t, budget)
       if (point !== t.path[0] && this.phase === 'warning') t.trail.push(point)
     }
+    // The boss floats. Keep the escort's leg cadence independent of route length.
+    t.stride = t.kind === 'ganondorf' ? stride : Math.min(t.stride, stride + 2.5 * dt)
     if (t.x <= stairs.foot) t.y = stairHeight(t.x) + 0.045
   }
 
-  private prepare(w: World) {
-    if (this.persistent && this.ruins.size) {
-      w = { ...w, buildings: w.buildings.filter(b => !this.ruins.has(b.id)) }
-      if (!villageSize(w)) return
-      this.battlefield = w
-    }
+  private prepare(w: World, choice?: RaidChoice) {
     // Keep the base roll stable so a lucky roll cannot erase an earned increase.
     this.sizeRoll ??= this.rand()
-    const { types, split } = planWave(villageSize(w), this.rand, this.wins, this.sizeRoll)
+    const { types, split } = choice ? chosenWave(choice) : planWave(villageSize(w), this.rand, this.wins, this.sizeRoll)
     const angle = this.rand() * Math.PI * 2
     const party: Raider[] = []
     // Look outward from an edge of the village, so a dense town centre
@@ -407,11 +511,13 @@ export class Raids {
             if (party.length >= end) break
             const offset = { x: -column * 1.85 * dz, z: column * 1.85 * dx }
             const goal = { x: target.x + offset.x, z: target.z + offset.z }
-            const p = { x: goal.x + depth * dx, z: goal.z + depth * dz }
+            // Leave room for the wide bosses while keeping the destination on the plot.
+            const spread = raiderTypes[types[party.length]].scale >= 2 ? 1 : 0
+            const p = { x: goal.x + depth * dx + spread * offset.x, z: goal.z + depth * dz + spread * offset.z }
             if (
               !walkable(w, p, '') ||
               w.buildings.some((b) => contains(b, p, 12)) ||
-              party.some((t) => distance(p, t) < 1.5)
+              party.some((t) => distance(p, t) < (raiderTypes[t.kind].scale >= 2 ? 2.6 : 1.5))
             )
               continue
             const path = route(w, p, goal, true)
@@ -474,6 +580,7 @@ export class Raids {
       this.trolls = party
       this.bridgeHits = 0
       this.bridgeCountdown = 6
+      this.cooldowns = { lightning: 0, fireball: 0 }
       this.phase = 'warning'
       this.remaining = warningDuration
       party.forEach((t, i) => {
@@ -509,7 +616,7 @@ export class Raids {
   }
 
   private damageBuilding(b: World['buildings'][number], power: number) {
-    const fortified = b.kind === 'wall' || b.kind === 'gate' || b.kind === 'tower'
+    const fortified = b.kind === 'wall' || b.kind === 'gate' || isTower(b.kind)
     let impact = power * (fortified ? 4 : 10)
     if (b.enchanted && b.kind === 'wall') impact /= 2
     if (b.enchanted && b.kind === 'castle' && this.shield(b.id)) {
@@ -521,7 +628,6 @@ export class Raids {
     }
     const points = Math.round((this.damage.get(b.id) ?? 0) * 100) + impact
     const loss = Math.min(points / 100, 1)
-    if (this.persistent) this.hits.set(b.id, loss)
     this.damage.set(b.id, loss)
     if (loss < 1) return false
     this.ruins.set(b.id, 0)
@@ -529,8 +635,8 @@ export class Raids {
     return true
   }
 
-  tick(w: World, people: Routine[], time: number, dt: number, resources = false) {
-    this.tickRaid(w, people, time, dt, resources)
+  tick(w: World, people: Routine[], time: number, dt: number) {
+    this.tickRaid(w, people, time, dt)
     // Wait for the middle of the peace. An empty meadow has no clock running.
     if (this.size && this.eruption.due && this.remaining <= this.peaceDuration / 2) this.erupt(w)
     for (const bomb of this.eruption.tick(dt)) this.strike(w, bomb)
@@ -539,32 +645,16 @@ export class Raids {
     if (this.healing) this.heal(dt)
   }
 
-  private tickRaid(w: World, people: Routine[], time: number, dt: number, resources: boolean) {
+  private tickRaid(w: World, people: Routine[], time: number, dt: number) {
     this.bridgeFell = false
-    this.hits.clear()
-    const switched = this.persistent !== resources
-    let ruinsChanged = false
-    if (switched || (resources && this.savedDamage !== w.damage)) {
-      this.persistent = resources
-      this.savedDamage = w.damage
-      this.damage = new Map(resources ? Object.entries(w.damage ?? {}) : [])
-      for (const id of this.ruins.keys()) {
-        if (this.damage.get(id) === 1) continue
-        this.ruins.delete(id)
-        ruinsChanged = true
-      }
-      for (const [id, loss] of this.damage) {
-        if (loss !== 1 || this.ruins.has(id)) continue
-        this.ruins.set(id, 1)
-        ruinsChanged = true
-      }
-    }
     this.poses.clear()
     // Deliveries and nonfatal hits do not change navigation.
-    const changed = switched || ruinsChanged || this.world?.buildings !== w.buildings ||
+    const changed = this.world?.buildings !== w.buildings ||
       this.world.roads !== w.roads || this.world.removed !== w.removed || this.world.seed !== w.seed
     if (changed) {
       if (this.world?.buildings !== w.buildings) {
+        this.ice.sync(w.buildings)
+        this.catapults.sync(w.buildings)
         this.forges = []
         this.magicTowers.clear()
         for (const b of w.buildings) {
@@ -583,16 +673,16 @@ export class Raids {
       if (!this.size) {
         this.bridgeHits = 0
         this.shields.clear()
-        if (!resources) {
-          this.damage.clear()
-          this.ruins.clear()
-        }
+        this.damage.clear()
+        this.ruins.clear()
         this.battlefield = undefined
         this.victory = false
         this.phase = 'quiet'
         this.remaining = this.peaceInterval()
         this.returningBoss = undefined
         this.bossDefeated = false
+        this.ice.reset()
+        this.catapults.reset()
         this.effects = []
         this.trolls = []
         this.defenders.clear()
@@ -605,8 +695,6 @@ export class Raids {
     }
     this.zora.update(w, this.phase === 'warning' || this.phase === 'battle', dt)
     if (!this.size) return
-    if (resources && this.phase === 'quiet' && this.ruins.size &&
-      !w.buildings.some(b => b.kind !== 'wall' && !this.ruins.has(b.id))) return
     this.remaining -= dt
     if (this.phase === 'quiet') {
       if (this.remaining <= 0) this.prepare(w)
@@ -616,6 +704,7 @@ export class Raids {
     for (const effect of this.effects) effect.age += dt
     this.effects = this.effects.filter((e) => e.age < 0.85)
     if (this.phase === 'repair') {
+      this.tickCatapults(dt)
       this.advanceHome(w, dt)
       for (const t of this.trolls) {
         if (t.marchSpeed !== undefined) this.march(this.battlefield ?? w, t, dt)
@@ -625,10 +714,9 @@ export class Raids {
       if (this.healing) this.heal(dt)
       if (this.remaining <= 1e-8) {
         this.trolls = []
-        if (!resources) {
-          this.damage.clear()
-          this.ruins.clear()
-        }
+        this.catapults.reset()
+        this.damage.clear()
+        this.ruins.clear()
         this.battlefield = undefined
         this.victory = false
         this.phase = 'quiet'
@@ -647,6 +735,9 @@ export class Raids {
       this.phase = 'battle'
       this.remaining = battleDuration
     }
+    this.advancePowers(dt)
+    this.ice.update(dt, this.trolls, this.ruins, t => this.damageRaider(t, .36))
+    this.tickCatapults(dt)
     const field = this.battlefield ?? w
     const forge = this.magicWeapons
     const knights: Fighter[] = []
@@ -737,7 +828,7 @@ export class Raids {
     // Ganondorf calls down a separate spell on the crossing every six
     // seconds. A null target is the span, independent of village plot IDs.
     const caster = this.boss
-    if (caster?.hp && w.zoraBridge && !w.zoraBridgeBroken && this.bridgeHits < 3) {
+    if (caster?.hp && !caster.frozen && w.zoraBridge && !w.zoraBridgeBroken && this.bridgeHits < 3) {
       this.bridgeCountdown -= dt
       if (this.bridgeCountdown <= 0) {
         this.bridgeCountdown = 6
@@ -778,8 +869,21 @@ export class Raids {
     for (const t of this.trolls) {
       if (!t.hp) continue
       t.walking = false
+      if (t.frozen) continue
       t.swing = Math.max(0, t.swing - dt)
       t.cooldown -= dt
+      if (t.kind === 'mushroom') {
+        t.sporesIn = Math.max(0, (t.sporesIn ?? 0) - dt)
+        if (!t.sporesIn) {
+          for (const ally of this.trolls) {
+            if (ally === t || !ally.hp || ally.hp >= 1 || ally.gateDelay || distance(t, ally) > 8) continue
+            ally.hp = Math.min(1, ally.hp + .35 / ally.maxHealth)
+            this.effects.push({ x: ally.x, y: ally.y + raiderTypes[ally.kind].scale, z: ally.z, age: 0, kind: 'heal' })
+            t.sporesIn = 6
+          }
+          if (t.sporesIn) this.effects.push({ x: t.x, y: t.y + 2, z: t.z, age: 0, kind: 'spores' })
+        }
+      }
       if (t.kind === 'ganondorf') {
         const defender = nearest(knights, t, 8)
         if (defender) {
@@ -796,8 +900,41 @@ export class Raids {
           }
         }
       }
-      const knight = nearest(knights, t, 1.35)
-      if (knight) this.hit(t, knight)
+      const giant = t.kind === 'stone'
+      const knight = nearest(knights, t, giant ? giantReach : 1.35)
+      const plot = giant && !knight && !t.strike && t.path.length <= 7
+        ? field.buildings.find(b => !this.ruins.has(b.id) && contains(b, t, giantReach) && contains(b, t.path.at(-1) ?? t, 1.06))
+        : undefined
+      if (giant && (t.strike || knight || plot)) {
+        if (!t.strike) {
+          if (t.cooldown > 0) continue
+          const target = knight ?? plot
+          if (!target) continue
+          t.heading = facing(t, plot ? strikePoint(t, plot) : target)
+          t.lastHand = -(t.lastHand ?? -1)
+          t.strike = { age: 0, hand: t.lastHand, target: 'id' in target ? target.id : target }
+          if (!knight) t.cooldown = 2.4
+        }
+        const strike = t.strike
+        const before = strike.age
+        strike.age += dt
+        if (before < contactTime && strike.age >= contactTime) {
+          const { target, hand } = strike
+          if (typeof target === 'string') {
+            const b = field.buildings.find(b => b.id === target && !this.ruins.has(b.id) && contains(b, t, giantReach))
+            if (b && this.damageBuilding(b, 3)) collapsed = true
+          } else if (target.hp && knights.includes(target) && distance(t, target) <= giantReach) {
+            this.hit(t, target)
+          }
+          const fist = giantContact(hand).multiplyScalar(raiderTypes.stone.scale)
+          const impact = transform(t, t.heading, fist.x, fist.z)
+          this.effects.push({
+            ...impact, y: t.y,
+            kind: 'impact', age: 0,
+          })
+        }
+        if (strike.age >= recoveryEnd) t.strike = undefined
+      } else if (knight) this.hit(t, knight)
       else if (t.path.length) {
         const waypoint = t.path[0]
         stepAlongPath(field, t, dt * raiderTypes[t.kind].speed)
@@ -821,18 +958,19 @@ export class Raids {
     if (collapsed) this.retarget(w)
     const boss = this.boss
     this.bossDefeated = !!boss && !boss.hp
-    const fallen = resources && this.ruins.size > 0 && !w.buildings.some(b => b.kind !== 'wall' && !this.ruins.has(b.id))
-    if (fallen || this.remaining <= 0 || this.bossDefeated || !this.trolls.some((t) => t.hp)) {
+    if (this.remaining <= 0 || this.bossDefeated || !this.trolls.some((t) => t.hp)) {
       this.victory = this.bossDefeated || !this.trolls.some(t => t.hp)
       if (this.victory) this.wins++
       if (boss) this.runHome(this.battlefield ?? w, boss)
       this.effects = this.effects.filter((e) => e.kind !== 'orb')
+      this.ice.reset()
+      for (const t of this.trolls) t.frozen = 0
       this.phase = 'repair'
       this.bridgeHits = 0
       this.shields.clear()
       this.healingIn = 0
       this.trolls = this.trolls.filter((t) => t.hp > 0 && t !== boss)
-      const longest = resources ? 0 : repairSeconds(Math.max(0, ...this.damage.values()))
+      const longest = repairSeconds(Math.max(0, ...this.damage.values()))
       const retreat = this.trolls.length || this.returningBoss || !longest ? retreatDuration : 0
       this.remaining = this.recoveryDuration = Math.max(retreat, longest)
       if (this.trolls.length) this.retreat(w)

@@ -34,6 +34,16 @@ function build(tool, ...points) {
 }
 beforeEach(() => game().resetWorld())
 
+test('an ice tower fits into a wall without adding an archer', () => {
+  build('wall', left, right)
+  const original = game().world.buildings
+  build('iceTower', center)
+  assert.deepEqual(game().world.buildings.map(b => b.kind), ['wall', 'wall', 'iceTower'])
+  assert.deepEqual(population(game().world), [])
+  game().undo()
+  assert.deepEqual(game().world.buildings, original)
+})
+
 test('draw a closed perimeter, undo and redraw, move a run and undo the whole build', () => {
   game().choose('wall')
   const corners = [point(-6, -9), point(3, -9), point(3, -3), point(-6, -3)]

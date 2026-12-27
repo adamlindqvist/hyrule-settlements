@@ -11,12 +11,12 @@ const center = { x: -40, z: 0 }
 const across = [{ x: -55, z: 0 }, { x: -25, z: 0 }]
 const house = { ...center, id: 'house', kind: 'cottage', rotation: Math.PI / 4 }
 
-test('a continuous drag skips rotated foundations, roads and reserved plots', t => {
+test('a continuous drag skips rotated foundations, roads and other buildings', t => {
   t.after(() => setWater())
   const world = emptyWorld()
   world.buildings.push(house)
   world.roads.push({ id: 'road', kind: 'road', points: [{ x: -30, z: -10 }, { x: -30, z: 10 }] })
-  world.forestry = { plans: [{ building: { ...house, id: 'pending', x: -50 } }] }
+  world.buildings.push({ ...house, id: 'second', x: -50 })
   const ground = footing(house)
   const road = height(-30, 0)
   const draft = previewWater(world, across, 7, 'brush')

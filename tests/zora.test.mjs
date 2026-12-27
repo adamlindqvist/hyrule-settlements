@@ -49,7 +49,6 @@ test('a disconnected road, a wall, a blueprint or a road behind the house cannot
   for (const kind of ['wall', 'gate', 'tower']) {
     assert.ok(!zoraRoute({ ...w, buildings: [{ ...house, kind }] }))
   }
-  assert.ok(!zoraRoute({ ...w, buildings: [], forestry: { plans: [{ building: house }] } }))
   assert.ok(!zoraRoute({ ...w, buildings: [{ ...house, rotation: -Math.PI / 2 }] }))
 })
 

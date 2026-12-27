@@ -136,7 +136,7 @@ test('timing out sends Ganondorf home without granting a victory bonus', () => {
   assert.ok(raids.remaining > 449 && raids.remaining <= 450)
 })
 
-test('Ganondorf runs continuously across the ground and up the stairs to the lookout', () => {
+test('the return flight follows the terrain and reaches the lookout continuously', () => {
   const { raids, advance } = battle(village())
   advance(11)
   raids.remaining = 0.01
@@ -258,4 +258,31 @@ test('all 26 attackers in a full column emerge from the gate before battle', () 
   for (let i = 0; i < 101; i++) raids.tick(w, [], i / 10, 0.1)
   assert.equal(raids.phase, 'battle')
   assert.ok(raids.trolls.every(t => !t.gateDelay && t.x > -LIMIT && t.path.length))
+})
+
+test('the approach eases in and lands without cycling the legs, independent of frame rate', () => {
+  function approach(dt) {
+    const w = village()
+    const { raids, boss } = battle(w)
+    const advance = seconds => {
+      for (let i = 0; i < Math.round(seconds / dt); i++) raids.tick(w, [], i * dt, dt)
+    }
+    assert.equal(raids.flightLift, 0)
+    advance(.5)
+    const departure = boss.x - lookout.x
+    assert.ok(raids.flightLift > 0 && raids.flightLift < 1)
+    advance(1)
+    const x = boss.x
+    advance(.5)
+    assert.ok(boss.x - x > departure * 2)
+    assert.equal(raids.flightLift, 1)
+    advance(7.5)
+    assert.ok(raids.flightLift < .4)
+    advance(.4)
+    assert.equal(raids.flightLift, 0)
+    assert.equal(boss.stride, 0)
+    return boss
+  }
+  const fast = approach(1 / 60), slow = approach(.1)
+  assert.ok(Math.hypot(fast.x - slow.x, fast.z - slow.z) < 1e-6)
 })

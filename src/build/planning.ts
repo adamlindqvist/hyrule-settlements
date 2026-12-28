@@ -9,7 +9,6 @@ export type Model =
   | 'cottage'
   | 'manor'
   | 'linkHouse'
-  | 'zeldaHouse'
   | 'castle'
   | 'barracks'
   | 'catapult'
@@ -64,8 +63,7 @@ export const catalog = {
   cottage: definition('cottage', 'Litet hus', 4.4, 3.8, 1.12),
   manor: definition('manor', 'Stort hus', 5.9, 4.6, 1.35),
   linkHouse: definition('linkHouse', 'Links hus', 5.6, 5.4, 1),
-  zeldaHouse: definition('zeldaHouse', 'Zeldas hus', 6.4, 6.4, 1),
-  castle: definition('castle', 'Kung Rhomams slott', 16.8, 14, 1.8),
+  castle: definition('castle', 'Kung Rhomams och Zeldas slott', 16.8, 14, 1.8),
   catapult: definition('catapult', 'Katapult', 4.8, 4.8, 1.15),
   barracks: definition('barracks', 'Kasern', 6.4, 4.8, 1.2),
   sawmill: definition('sawmill', 'Sågverk', 5.8, 4.6, 1.2),
@@ -80,7 +78,7 @@ export const catalog = {
   gate: definition('gate', 'Port', 4.5, 1.8, 0.9),
 }
 export const categories = [
-  { name: 'Bostäder', icon: 'cottage', items: ['cottage', 'manor', 'linkHouse', 'zeldaHouse', 'castle'] },
+  { name: 'Bostäder', icon: 'cottage', items: ['cottage', 'manor', 'linkHouse', 'castle'] },
   { name: 'Byliv', icon: 'farm', items: ['farm', 'well', 'forge', 'market', 'sawmill'] },
   { name: 'Vägar & Vatten', icon: 'road', items: ['road', 'harbor'] },
   { name: 'Försvar', icon: 'tower', items: ['barracks', 'wall', 'tower', 'gate', 'catapult', 'iceTower'] },
@@ -391,7 +389,7 @@ function roadConflict(w: World, b: Structure) {
 }
 
 export function alreadyBuilt(w: World, kind: Tool, except?: string) {
-  return (kind === 'linkHouse' || kind === 'zeldaHouse' || kind === 'castle') &&
+  return (kind === 'linkHouse' || kind === 'castle') &&
     w.buildings.some((o) => o.kind === kind && o.id !== except)
 }
 

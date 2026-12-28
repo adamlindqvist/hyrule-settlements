@@ -15,6 +15,8 @@ function validPoint(p: Point) {
   return Number.isFinite(p.x) && Number.isFinite(p.z) && Math.max(Math.abs(p.x), Math.abs(p.z)) <= LIMIT
 }
 function validBuilding(b: Structure) {
+  // Older saves and undo snapshots may still have the princess's former home.
+  if ((b.kind as string) === 'zeldaHouse') b.kind = 'cottage'
   return (
     Object.hasOwn(catalog, b.kind) &&
     (b.enchanted === undefined || (typeof b.enchanted === 'boolean' && !!spells[b.kind])) &&

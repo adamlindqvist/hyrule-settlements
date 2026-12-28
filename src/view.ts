@@ -40,7 +40,6 @@ export const roof = {
   cottage: 5,
   manor: 6.5,
   linkHouse: 5,
-  zeldaHouse: 5.2,
   castle: 15.1,
   well: 3.6,
   farm: 3,

@@ -493,7 +493,6 @@ export function Settlement({ raids }: { raids: Raids }) {
     () => ({
       cottage: modelGeometry('cottage', false),
       manor: modelGeometry('manor', false),
-      zeldaHouse: modelGeometry('zeldaHouse', false),
     }),
     [],
   )
@@ -541,7 +540,7 @@ export function Settlement({ raids }: { raids: Raids }) {
                 <Catapult item={b} raids={raids} parts={parts} selected={selected === b.id} /> :
                 <Building
                   geometry={
-                    b.kind === 'cottage' || b.kind === 'manor' || b.kind === 'zeldaHouse'
+                    b.kind === 'cottage' || b.kind === 'manor'
                       ? houses[b.kind]
                       : b.kind === 'sawmill'
                         ? sawmill

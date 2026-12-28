@@ -63,13 +63,11 @@ With **Fäst på**, drag **Vakttorn** to a wall or corner, or **Port** to a stra
 
 ## Link, Zelda and King Rhomam
 
-Choose **Link** or **Zelda** in the building menu to place their home. Each can be built once per village. A checkmark shows which homes you have built. Move or rotate them like other houses. Demolishing one removes its resident and makes the home available again.
+Choose **Bostäder → Link** to build Link's green-roofed cottage. Link patrols nearby roads. He responds to raids from farther away than the knights and has twice their health and damage.
 
-Link patrols from his green-roofed cottage. He responds to raids from farther away than the knights and has twice their health and damage. Zelda waters the four flower beds by her lavender-roofed house and takes walks between visits to the garden. When the raid warning appears, she heads home and stays inside until the village is safe.
+Choose **Bostäder → Slott** to build the castle where King Rhomam and Zelda live. Zelda waters four flower beds by the gate and takes walks through the village. She returns to the castle when a raid warning sounds. In older saves, her former house becomes a regular cottage.
 
-[View Link and Zelda outside their homes](docs/heroes.png)
-
-Choose **Bostäder → Slott** to build King Rhomam's castle once per village. Two knights stand guard on either side of the gate. They escort the king on walks along a nearby road or across open ground, then return to their posts. When a raid warning sounds, the king takes shelter and his guards join the village defenders.
+Each home can be built once per village. Two knights stand guard on either side of the gate. They escort the king on walks along a nearby road or across open ground, then return to their posts. When a raid warning sounds, the king takes shelter and his guards join the village defenders.
 
 ## Ice towers
 

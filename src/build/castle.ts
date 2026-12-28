@@ -15,7 +15,34 @@ export const approach = [
   { z: 6.1, y: 0.48, steps: 0 },
   { z: 7, y: 0.16, steps: 4 },
 ]
-export const guardPost = { x: 1.49, y: 0.24, z: 6.66 }
+export const guardPost = { x: 1.49, y: 0.24, z: 6.08 }
+
+export const gardenPath = { beds: [3.1, 4.86], z: 6.83, y: 0.24 }
+
+function flowerBeds(b: Batch) {
+  const rand = random(1843)
+  const colors = ['#fff8dd', '#fe4589', '#5289ff', '#b453ec', '#ffcc21']
+  for (const sign of sides) {
+    // Continue the guard platform as a paved walk in front of the flowers.
+    b.box(sign * 3.84, -0.84, 6.55, 3.82, 2, 0.9, shadow)
+    b.box(sign * 3.84, 0.2, 6.55, 3.82, 0.08, 0.9, trim)
+    for (const [i, center] of gardenPath.beds.entries()) {
+      const x = sign * center, z = gardenPath.z - 0.96
+      b.box(x, -0.72, z, 1.63, 2.26, 0.93, stone)
+      b.box(x, 0.42, z, 1.72, 0.13, 1, trim)
+      b.box(x, 0.49, z, 1.54, 0.06, 0.84, '#703e27')
+      for (let j = 0; j < 15; j++) {
+        const u = x + (j % 5 - 2) * 0.3
+        const v = z + (Math.floor(j / 5) - 1) * 0.27 + rand() * 0.05
+        const h = 0.22 + rand() * 0.23
+        b.column(u, 0.51, v, 0.16, 0.07, 0.2, 5, '#458829')
+        b.column(u, 0.51, v, 0.032, 0.023, h, 5, '#37782d')
+        b.column(u, 0.51 + h, v, 0.048, 0.14, 0.1, 6, colors[(j + i * 2 + sign + 1) % colors.length])
+        b.column(u, 0.61 + h, v, 0.06, 0.04, 0.035, 5, '#ffb819')
+      }
+    }
+  }
+}
 
 function windowArch(b: Batch, x: number, y: number, z: number, a: number, w: number, h: number, glass = recess) {
   function pane(width: number, height: number, depth: number, color: string) {
@@ -273,6 +300,7 @@ function hillside(b: Batch) {
       const x = s * (7.4 + rand() * 0.34) * Math.sin(a)
       const z = (s < 0 ? 6.12 : 5.58) * Math.cos(a)
       const h = 0.33 + rand() * 0.85
+      if (z > 5 && Math.abs(x) < 5.9) continue
       b.blob(x, -0.07, z, 0.69, h, 0.72, 6, i % 2 ? '#9a8877' : '#756962', rand)
       if (i % 3) b.blob(x, h * 0.65, z, 0.59, 0.31, 0.46, 6, '#63853b', rand)
     }
@@ -285,6 +313,7 @@ function hillside(b: Batch) {
 export function castle(b: Batch) {
   hillside(b)
   stairs(b)
+  flowerBeds(b)
   palace(b)
   // Outlying watch spires and small round gate lodges on the lower approach.
   tower(b, -5.88, 1.18, 0.49, 1.64, 5.89, 2.14)

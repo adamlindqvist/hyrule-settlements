@@ -11,8 +11,8 @@ import {
   type Structure,
   type World,
 } from '../build/planning.ts'
-import { flowerRows, homeFront, houseDepth, marketStalls } from '../build/models.ts'
-import { approach, guardPost } from '../build/castle.ts'
+import { houseDepth, marketStalls } from '../build/models.ts'
+import { approach, gardenPath, guardPost } from '../build/castle.ts'
 import { DECK, PIER } from '../build/planning.ts'
 import { height, lerp, random, smooth } from '../world/field.ts'
 
@@ -53,6 +53,7 @@ export type Routine<R extends string = Role> = {
   guardSide?: number
   stroll?: { start: number; turn: number; end: number }
   delivery?: { cargo: 'produce' | 'catch' | 'log'; pickup: number; dropoff: number }
+  gardenGate?: Spot
   door?: Spot & { heading: number }
 }
 const ground = (p: Point, lift = 0.035): Spot => ({ ...p, y: height(p.x, p.z) + lift })
@@ -370,26 +371,22 @@ function atBuilding(w: World, b: Structure, people: Routine[]) {
       const step = local(sign * 0.27, catalog.castle.depth / 2, 0.2)
       people.push(escort(monarch, post, step, sign, facingOut, departure, turn))
     }
-    return
-  }
-  if (b.kind === 'zeldaHouse') {
-    const door = local(0, homeFront - 0.38, 0.25)
-    const gate = local(0, 3.2, 0.21)
-    const garden = routine(b.id, 'zelda', [door], 1.04, rand(), 1.14)
-    for (const sign of [side, -side]) {
-      for (const row of sign === side ? flowerRows : [...flowerRows].reverse()) {
-        const path = local(0, row, 0.23)
-        garden.walk(path)
-        garden.walk(local(sign * 1.23, row, 0.23))
-        const look = b.rotation + sign * Math.PI / 2
-        garden.wait(2.8, 'work', look)
-        garden.wait(1.05, 'rest', look - 0.24 * sign)
-        garden.walk(path)
-      }
-    }
+
+    // Zelda enters through the lower arch and walks past the guard posts.
+    const arch = local(0, 5, 0.52)
+    const gate = local(0, gardenPath.z, gardenPath.y + 0.01)
+    const garden = routine(b.id, 'zelda', [arch], 1.04, rand(), 1.14)
     garden.walk(gate)
+    for (const sign of [side, -side]) {
+      for (const x of gardenPath.beds) {
+        garden.walk(local(sign * x, gardenPath.z, gardenPath.y + 0.01))
+        garden.wait(2.8, 'work', facingOut + Math.PI)
+        garden.wait(1.05, 'rest', facingOut + Math.PI - 0.24 * sign)
+      }
+      garden.walk(gate)
+    }
     let stroll
-    if (distance(front, gate) > 0) {
+    if (distance(front, threshold) > 0) {
       const start = garden.duration
       const road = lane(w, b, front, side)
       const route = [front, ...(road.length > 1 ? road : yard(w, b, front, side, 2.5))]
@@ -400,12 +397,12 @@ function atBuilding(w: World, b: Structure, people: Routine[]) {
       garden.walk(gate)
       stroll = { start, turn, end: garden.duration }
     }
-    garden.walk(door)
+    garden.walk(arch)
     garden.wait(2, 'inside', facingOut)
     people.push({
       ...garden.finish(),
       stroll,
-      door: { ...local(-0.465, homeFront + 0.13, 0), heading: facingOut },
+      gardenGate: gate,
     })
     return
   }
@@ -583,7 +580,6 @@ export function sample(r: Routine<string>, time: number) {
 }
 
 // During a warning, retrace an outbound walk or finish the return trip.
-// The garden's central path is clear straight through to the door.
 function runHome(person: Routine, time: number) {
   const p = sample(person, time)
   const t = (time + person.phase) % person.duration
@@ -597,12 +593,10 @@ function runHome(person: Routine, time: number) {
       for (const step of person.steps)
         if (step.end > t && step.end <= walk.end) run.walk(step.to)
     }
-  } else if (p.activity !== 'inside' && person.door) {
-    const door = person.steps[0].from
-    const heading = person.door.heading
-    const depth = (p.x - door.x) * Math.sin(heading) + (p.z - door.z) * Math.cos(heading)
-    run.walk({ ...transform(door, heading, 0, depth), y: p.y })
   }
+  // Between leaving and re-entering the arch, retrace the paved walk to the gate.
+  if (person.gardenGate && t >= person.steps[0].end && t < person.steps.at(-2)!.start)
+    run.walk(person.gardenGate)
   run.walk(person.steps[0].from)
   run.wait(1, person.guardSide ? 'watch' : 'inside', person.steps.at(-1)!.heading)
   return run.finish()

@@ -202,7 +202,9 @@ function createCast(capacity: number) {
       else if (p.cargo) part(p.cargo, upper, 0, 0.26, 0.42, -work * lean)
       for (const s of sides) {
         const king = role === 'rhomam'
-        part(role === 'link' || king ? 'linkBoot' : 'boot', root, s * (king ? 0.133 : 0.102), 0.483, 0, wave * s * 0.55)
+        // Keep Zelda's toes inside the swaying skirt at full stride.
+        const step = wave * s * (role === 'zelda' ? 0.22 : 0.55)
+        part(role === 'link' || king ? 'linkBoot' : 'boot', root, s * (king ? 0.133 : 0.102), 0.483, 0, step)
         if (king) {
           const greet = s === -1 && p.activity === 'watch' ? smooth(0, 0.5, Math.min(p.elapsed, p.remaining)) : 0
           part('royalSleeve', upper, s * 0.366, 0.402, 0, -0.15 - wave * s * 0.35 - greet * 2.15, 0,
@@ -224,7 +226,8 @@ function createCast(capacity: number) {
                 : -1.54 + beat * 0.7
         const swing = p.cargo === 'log' ? (s === 1 ? -2.08 : arm) : p.cargo ? -1.18 : arm + work * (reach - arm) * (s === 1 ? 1 : 0.68)
         const sleeve = role === 'link' ? 'linkArm' : role === 'zelda' ? 'zeldaArm' : 'arm'
-        hand.copy(part(sleeve, upper, 0.25 * s, 0.406, 0, swing, 0, s * 0.105))
+        const roll = s * (role === 'link' ? 0.21 : 0.105)
+        hand.copy(part(sleeve, upper, 0.25 * s, 0.406, 0, swing, 0, roll))
         if (carryingBow) part('bow', hand, 0, -0.36, 0.02, -swing, -0.35, 0.13)
         if (s !== 1) continue
         if (magicWeapons && (role === 'link' || role === 'knight'))

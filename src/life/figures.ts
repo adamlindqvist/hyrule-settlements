@@ -1,6 +1,6 @@
 import { pineLog } from '../build/models.ts'
 import { Batch, type Point } from '../world/geometry.ts'
-import { heroArm, link, rhomam, royalSleeve, sword, zelda } from './heroes.ts'
+import { heroArm, link, rhomam, royalSleeve, skirt, sword, zelda } from './heroes.ts'
 import type { Role } from './routines.ts'
 
 const leather = '#673618',
@@ -224,9 +224,7 @@ export function figure(part: Part) {
       b.box(0, -0.465, 0.049, 0.21, 0.045, 0.3, sole)
       break
     case 'skirt':
-      b.column(0, -0.544, 0, 0.418, 0.201, 0.548, 12, '#a91b65')
-      b.column(0, -0.533, 0, 0.423, 0.412, 0.044, 12, brass)
-      b.column(0, -0.48, 0, 0.405, 0.385, 0.046, 12, '#e569a0')
+      skirt(b)
       break
     case 'can':
       b.column(0, -0.198, 0, 0.154, 0.137, 0.225, 9, '#28999c')

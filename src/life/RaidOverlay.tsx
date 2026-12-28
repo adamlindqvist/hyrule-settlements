@@ -249,7 +249,7 @@ export function RaidOverlay({ raids }: { raids: Raids }) {
         c.restore()
         continue
       }
-      if (e.kind === 'heal' || e.kind === 'shield' || e.kind === 'spores') {
+      if (e.kind === 'heal' || e.kind === 'shield' || e.kind === 'healPulse') {
         const t = e.age / 0.85
         c.save()
         c.globalAlpha = 1 - t
@@ -261,7 +261,7 @@ export function RaidOverlay({ raids }: { raids: Raids }) {
           c.fillRect(-3, -10, 6, 20)
           c.fillRect(-10, -3, 20, 6)
         } else {
-          c.strokeStyle = e.kind === 'spores' ? '#64ffb2' : '#b2ffff'
+          c.strokeStyle = e.kind === 'healPulse' ? '#64ffb2' : '#b2ffff'
           c.lineWidth = 4
           c.beginPath()
           c.arc(0, 0, 14 + 45 * t, 0, Math.PI * 2)

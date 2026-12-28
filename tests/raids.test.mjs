@@ -1,3 +1,4 @@
+import { hinoxHead, hinoxParts } from '../src/life/hinox.ts'
 import { planWave, villageSize, raiderTypes } from '../src/life/waves.ts'
 import { giantContact, giantPose, contactTime, recoveryEnd, giantPortrait, giantParts } from '../src/life/stoneGiant.ts'
 import { trollHead, trollBody } from '../src/life/trollModels.ts'
@@ -339,9 +340,9 @@ test('manual raids use exactly the illustrated party even at high wins in a tiny
 test('custom raids support a lone boss, a mixed party and every individual troll', () => {
   for (const [kinds, size, count] of [
     [['stone'], 'small', 1],
-    [['mushroom'], 'small', 1],
-    [['stone', 'mushroom'], 'small', 2],
-    [['stone', 'mushroom', 'regular'], 'large', 18],
+    [['hinox'], 'small', 1],
+    [['stone', 'hinox'], 'small', 2],
+    [['stone', 'hinox', 'regular'], 'large', 18],
     [Object.keys(raiderTypes), 'small', 7],
     [['ganondorf'], 'small', 1],
     [['ganondorf'], 'medium', 8],
@@ -355,7 +356,7 @@ test('custom raids support a lone boss, a mixed party and every individual troll
     assert.ok(raids.startNow(world, { kinds, size }))
     assert.equal(raids.status.alive, count)
     const party = raids.trolls.map(t => t.kind)
-    for (const boss of ['stone', 'mushroom', 'ganondorf'])
+    for (const boss of ['stone', 'hinox', 'ganondorf'])
       assert.equal(party.filter(k => k === boss).length, Number(kinds.includes(boss)))
     for (const k of kinds) assert.ok(party.includes(k))
     assert.ok(party.every(k => kinds.includes(k) || (k === 'regular' && kinds.length === 1 && kinds[0] === 'ganondorf')))
@@ -414,22 +415,35 @@ test('stone giant takes a long swing between triple hits and ice stops the next 
   assert.equal(raids.damage.get('0'), .6)
 })
 
-test('mushroom heals nearby living allies only, pauses in ice and waits between pulses', () => {
+test('Hinox portrait and animated parts have valid vertex data', () => {
+  for (const mesh of [hinoxHead(), ...Object.values(hinoxParts())]) {
+    const positions = mesh.getAttribute('position')
+    assert.ok(positions.count > 0)
+    for (const attribute of ['position', 'color', 'normal']) {
+      const data = mesh.getAttribute(attribute)
+      assert.equal(data.count, positions.count)
+      assert.ok(data.array.every(Number.isFinite))
+    }
+    mesh.dispose()
+  }
+})
+
+test('hinox heals nearby living allies only, pauses in ice and waits between pulses', () => {
   const { world, raids, advance } = simulation('cottage')
   advance(.1)
-  assert.ok(raids.startNow(world, { kinds: ['mushroom'], size: 'medium' }))
-  const [cap, near, far, dead] = raids.trolls
+  assert.ok(raids.startNow(world, { kinds: ['hinox'], size: 'medium' }))
+  const [hinox, near, far, dead] = raids.trolls
   for (const t of raids.trolls) Object.assign(t, { x: 0, z: 8, path: [] })
-  cap.hp = near.hp = far.hp = .5
+  hinox.hp = near.hp = far.hp = .5
   far.x = 16
   dead.hp = 0
-  cap.frozen = .5
+  hinox.frozen = .5
   raids.remaining = .01
   advance(.25)
   assert.equal(near.hp, .5)
   advance(1)
   assert.equal(near.hp, .85)
-  assert.equal(cap.hp, .5)
+  assert.equal(hinox.hp, .5)
   assert.equal(far.hp, .5)
   assert.equal(dead.hp, 0)
   advance(5.5)

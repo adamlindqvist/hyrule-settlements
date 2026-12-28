@@ -59,7 +59,7 @@ export type Raider = Fighter & {
   frozen?: number
   strike?: Strike & { target: string | Fighter }
   lastHand?: number
-  sporesIn?: number
+  healIn?: number
   marchSpeed?: number
   gateDelay?: number
   group: number
@@ -70,7 +70,7 @@ export type Raider = Fighter & {
 }
 export const orbDuration = 0.6
 type Effect = Spot & { age: number } & (
-  | { kind: 'hit' | 'smoke' | 'bolt' | 'magic' | 'heal' | 'spores' | 'shield' | 'impact'; from?: Spot }
+  | { kind: 'hit' | 'smoke' | 'bolt' | 'magic' | 'heal' | 'healPulse' | 'shield' | 'impact'; from?: Spot }
   | { kind: 'lightning' }
   | { kind: 'fireball'; target: Raider; landed?: boolean }
   | { kind: 'orb'; from: Spot; target: Fighter | string | null }
@@ -872,16 +872,16 @@ export class Raids {
       if (t.frozen) continue
       t.swing = Math.max(0, t.swing - dt)
       t.cooldown -= dt
-      if (t.kind === 'mushroom') {
-        t.sporesIn = Math.max(0, (t.sporesIn ?? 0) - dt)
-        if (!t.sporesIn) {
+      if (t.kind === 'hinox') {
+        t.healIn = Math.max(0, (t.healIn ?? 0) - dt)
+        if (!t.healIn) {
           for (const ally of this.trolls) {
             if (ally === t || !ally.hp || ally.hp >= 1 || ally.gateDelay || distance(t, ally) > 8) continue
             ally.hp = Math.min(1, ally.hp + .35 / ally.maxHealth)
             this.effects.push({ x: ally.x, y: ally.y + raiderTypes[ally.kind].scale, z: ally.z, age: 0, kind: 'heal' })
-            t.sporesIn = 6
+            t.healIn = 6
           }
-          if (t.sporesIn) this.effects.push({ x: t.x, y: t.y + 2, z: t.z, age: 0, kind: 'spores' })
+          if (t.healIn) this.effects.push({ x: t.x, y: t.y + 2, z: t.z, age: 0, kind: 'healPulse' })
         }
       }
       if (t.kind === 'ganondorf') {

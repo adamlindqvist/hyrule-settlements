@@ -5,28 +5,13 @@ const hide = '#bd3525',
   leather = '#572f29',
   gold = '#ffbc42',
   bone = '#fff2ca'
-const skin = ['#da4126', '#ed552d', '#af2f28', '#529548', '#348fd0', '#9150b7', '#ffe4a3']
-const cloth = ['#206862', '#813548', '#68412d', '#653e26', '#183a70', '#571650', '#317259']
+const skin = ['#da4126', '#ed552d', '#af2f28', '#529548', '#348fd0', '#9150b7']
+const cloth = ['#206862', '#813548', '#68412d', '#653e26', '#183a70', '#571650']
 
 export function trollHead(v: number) {
   const b = new Batch(),
     rand = random(89)
   const face = skin[v]
-  if (v === 6) {
-    b.blob(0, -.02, 0, .425, .36, .36, 10, face, rand)
-    b.box(0, -.085, .35, .145, .045, .04, '#713441')
-    for (const s of [-1, 1]) b.box(s * .274, -.057, .269, .106, .052, .07, '#ff8b79')
-    b.column(0, .19, 0, .42, .73, .1, 16, '#fff0c1')
-    b.column(0, .29, 0, .74, .44, .32, 16, '#ef3345')
-    b.column(0, .61, 0, .44, .18, .085, 16, '#ff6450')
-    for (let i = 0; i < 9; i++) {
-      const a = i * Math.PI * 2 / 9
-      const r = i % 2 ? .59 : .515
-      const size = i % 2 ? .085 : .126
-      b.blob(r * Math.sin(a), i % 2 ? .39 : .49, r * Math.cos(a), size, size, size, 7, bone, rand)
-    }
-    return b.geometry()
-  }
   b.blob(0, 0.02, 0, 0.43, 0.375, 0.36, 10, face, rand)
   b.column(0, -0.245, 0.115, 0.227, 0.319, 0.19, 9, face)
   b.box(0, -0.126, 0.345, 0.39, 0.08, 0.09, '#471a25')
@@ -96,11 +81,6 @@ export function trollBody(v: number) {
   b.box(0, 0.31, 0.225, 0.099, 0.55, 0.066, leather, -0.83)
   b.column(0, 0.41, 0.028, 0.334, 0.285, 0.099, 9, cloth[v])
   b.column(0, 0.302, 0.293, 0.014, 0.07, 0.138, 5, bone)
-  if (v === 6) {
-    b.column(0, -.1, 0, .4, .23, .46, 10, cloth[v])
-    b.column(0, .29, 0, .38, .25, .16, 10, '#84c745')
-    b.box(0, .32, .36, .12, .12, .04, gold, Math.PI / 4)
-  }
   if (v === 2) {
     b.box(0, 0.3, -0.266, 0.39, 0.4, 0.195, '#935638')
     b.box(0, 0.415, -0.38, 0.4, 0.109, 0.055, leather)

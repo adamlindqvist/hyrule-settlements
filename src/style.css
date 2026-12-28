@@ -1094,7 +1094,7 @@ svg.action-cancel { color: #ff9986; stroke-width: 3.5; }
 .raid-start .game-icon { width: 41px; height: 41px; }
 .raid-enemies { font-size: 17px; gap: 3px; }
 .raid-portrait { width: 35px; height: 35px; overflow: hidden; border-radius: 50%; background: #441c24; }
-.raid-portrait img { width: 63px; margin-left: -9px; display: block; }
+.raid-portrait img { width: 184px; max-width: none; margin: -10px 0 0 -103px; display: block; }
 .direction {
   background: #ffe071;
   width: 20px;

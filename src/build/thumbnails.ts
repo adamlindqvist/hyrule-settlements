@@ -1,4 +1,5 @@
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { hinoxHead } from '../life/hinox'
 import { giantPortrait } from '../life/stoneGiant'
 import { trollEyes, trollHead } from '../life/trollModels'
 import { raiderTypes, portraitKinds } from '../life/waves'
@@ -69,7 +70,8 @@ export function renderCatalog(gl: WebGLRenderer, models: Record<Tool, BufferGeom
 
     for (const kind of [...tools, 'water', ...zoraKinds, ...goronKinds, ...portraitKinds] as const) {
       const troll = portraitKinds.find(t => t === kind)
-      const geometry = troll === 'stone' ? giantPortrait() : troll ? mergeGeometries([trollHead(raiderTypes[troll].variant!), trollEyes()])
+      const geometry = troll === 'stone' ? giantPortrait() : troll === 'hinox' ? hinoxHead()
+        : troll ? mergeGeometries([trollHead(raiderTypes[troll].variant!), trollEyes()])
         : kind === 'water' ? pond() : isGoronKind(kind) ? goronBuilding(kind).shell : Object.hasOwn(models, kind)
         ? models[kind as Tool].clone() : zoraBuilding(kind as ZoraKind)
       const mesh = new Mesh(geometry, mat)

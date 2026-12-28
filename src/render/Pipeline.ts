@@ -35,7 +35,8 @@ const target = (options = {}) => new WebGLRenderTarget(1, 1, {
 export class Pipeline {
   readonly governor = new Governor()
   private scene = target({ depthBuffer: true, minFilter: NearestFilter, magFilter: LinearFilter })
-  private occlusion = [target(), target()]
+  private occlusion = target()
+  private occlusionHistory = [target(), target()]
   private composite = target()
   private history = [target(), target()]
   private velocity = target({ format: RGFormat, minFilter: NearestFilter, magFilter: NearestFilter })
@@ -79,9 +80,12 @@ export class Pipeline {
     ...this.common, sunView: this.uniforms.sunView, size: this.uniforms.half, pixelScale: this.uniforms.pixelScale,
     samples: this.uniforms.samples, contact: this.uniforms.contact,
   })
-  private denoise = pass(shaders.denoiseFragment, { source: this.uniforms.source })
+  private denoise = pass(shaders.denoiseFragment, {
+    ...this.common, source: { value: this.occlusion.texture }, history: this.uniforms.history,
+    historyWeight: { value: 0 },
+  })
   private combine = pass(shaders.compositeFragment, {
-    ...this.common, scene: { value: this.scene.texture }, occlusion: { value: this.occlusion[1].texture },
+    ...this.common, scene: { value: this.scene.texture }, occlusion: this.uniforms.source,
     fogColor: this.uniforms.fogColor, steps: this.uniforms.steps,
   })
   private temporal = pass(shaders.temporalFragment, {
@@ -130,7 +134,7 @@ export class Pipeline {
     this.uniforms.half.value.set(Math.ceil(w / 2), Math.ceil(h / 2))
     for (const t of [this.scene, this.composite]) t.setSize(w, h)
     for (const t of this.history) t.setSize(outW, outH)
-    for (const t of [this.velocity, ...this.occlusion]) t.setSize(Math.ceil(w / 2), Math.ceil(h / 2))
+    for (const t of [this.velocity, this.occlusion, ...this.occlusionHistory]) t.setSize(Math.ceil(w / 2), Math.ceil(h / 2))
     this.bloom.forEach((t, i) => t.setSize(Math.max(2, w >> (i + 2)), Math.max(2, h >> (i + 2))))
     // Uniforms rather than defines: recompiling here would cause a visible hitch.
     this.uniforms.samples.value = samples
@@ -269,10 +273,15 @@ export class Pipeline {
         gl.render(this.motion.scene, camera)
       }
 
-      this.draw(gl, this.ao, this.occlusion[0])
-      uniforms.source.value = this.occlusion[0].texture
-      this.draw(gl, this.denoise, this.occlusion[1])
+      this.draw(gl, this.ao, this.occlusion)
+      const [previous, filtered] = this.occlusionHistory
+      uniforms.history.value = previous.texture
+      // Keep the response to moving shadows short even at low frame rates.
+      this.denoise.uniforms.historyWeight.value = this.stale ? 0 : Math.exp(-10 * delta)
+      this.draw(gl, this.denoise, filtered)
+      uniforms.source.value = filtered.texture
       this.draw(gl, this.combine, this.composite)
+      this.occlusionHistory = [filtered, previous]
 
       const [past, next] = this.history
       uniforms.history.value = past.texture
@@ -307,7 +316,7 @@ export class Pipeline {
   }
 
   dispose() {
-    for (const t of [this.scene, this.composite, this.velocity, ...this.occlusion, ...this.history, ...this.bloom]) t.dispose()
+    for (const t of [this.scene, this.composite, this.velocity, this.occlusion, ...this.occlusionHistory, ...this.history, ...this.bloom]) t.dispose()
     this.scene.depthTexture?.dispose()
     for (const m of [this.ao, this.denoise, this.combine, this.temporal, this.down, this.up, this.finish]) m.dispose()
     this.triangle.geometry.dispose()

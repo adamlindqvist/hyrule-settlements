@@ -1,3 +1,4 @@
+import { CircleGeometry, Float32BufferAttribute } from 'three'
 import { Batch, tau } from '../world/geometry.ts'
 import { gem } from '../build/zoraModels.ts'
 import { residents } from './zoraFigures.ts'
@@ -40,6 +41,11 @@ export function caravanModels() {
     timber.column(x, -0.79, -y, 0.16, 0.16, 1.58, 9, oak)
     for (const s of [-1, 1]) timber.column(x, s * 0.79, -y, 0.13, 0.13, s * 0.012, 9, '#ffd68a')
   }
-  return { ...residents(), wagon: wagon.geometry(), wheel: wheel.geometry().rotateY(Math.PI / 2), fish: fish.geometry().rotateX(Math.PI / 2),
+  // Fade from the centre of the contact shadow to a transparent rim.
+  const shadow = new CircleGeometry(1, 16).rotateX(-Math.PI / 2)
+  const color = new Float32BufferAttribute(shadow.getAttribute('position').count * 4, 4)
+  for (let i = 0; i < color.count; i++) color.setXYZW(i, 1, 1, 1, i === 0 ? 1 : 0)
+  shadow.setAttribute('color', color)
+  return { ...residents(), shadow, wagon: wagon.geometry(), wheel: wheel.geometry().rotateY(Math.PI / 2), fish: fish.geometry().rotateX(Math.PI / 2),
     crystals: crystals.geometry(), timber: timber.geometry().rotateX(Math.PI / 2) }
 }

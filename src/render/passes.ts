@@ -90,9 +90,23 @@ export const occlusionFragment = head + depthGLSL + noiseGLSL + `
   }
 `
 
+const velocityGLSL = `
+  uniform sampler2D velocityMap;
+  uniform mat4 reproject;
+  uniform vec2 jitterOffset;
+  // Objects write their own motion. Everything else follows from the camera.
+  vec2 motionAt(vec2 at, float d) {
+    vec2 v = textureLod(velocityMap, at, 0.).rg;
+    if (v.x < .9) return v;
+    vec4 before = reproject * vec4(vec3(at, d) * 2. - 1., 1.);
+    return at - jitterOffset - (before.xy / before.w * .5 + .5);
+  }
+`
+
 // Depth-aware 4x4 box, matching the noise footprint.
-export const denoiseFragment = head + `
-  uniform sampler2D source;
+export const denoiseFragment = head + velocityGLSL + `
+  uniform sampler2D source, history, depthMap;
+  uniform float historyWeight;
   void main() {
     ivec2 at = ivec2(gl_FragCoord.xy), limit = textureSize(source, 0) - 1;
     float depth = texelFetch(source, at, 0).b;
@@ -102,7 +116,23 @@ export const denoiseFragment = head + `
       float w = max(0., 1. - abs(s.b - depth) / (.06 + depth * .03)) + .0001;
       sum += vec3(s.rg, 1.) * w;
     }
-    result = vec4(sum.rg / sum.b, depth, 1.);
+    vec2 visible = sum.rg / sum.b;
+    // A thin blade can fall between the rays for a whole frame. Filter its
+    // shadow before the colour pass clamps away that history as an outlier.
+    if (historyWeight > 0. && depth < 16.) {
+      vec2 motion = motionAt(uv, textureLod(depthMap, uv, 0.).r);
+      vec2 before = uv - motion;
+      float speed = length(motion * vec2(limit + 1));
+      if (speed < 3. && all(lessThan(abs(before - .5), vec2(.5)))) {
+        vec3 past = textureLod(history, before, 0.).rgb;
+        // Reject newly exposed surfaces and fade out on fast pans.
+        float trust = 1. - smoothstep(.02, .08, abs(past.b - depth));
+        trust *= 1. - smoothstep(.5, 3., speed);
+        trust *= 1. - smoothstep(8., 16., depth);
+        visible = mix(visible, past.rg, historyWeight * trust);
+      }
+    }
+    result = vec4(visible, depth, 1.);
   }
 `
 
@@ -203,19 +233,6 @@ export const compositeFragment = head + noiseLayer + depthGLSL + noiseGLSL + `
       color.rgb = mix(color.rgb, reflected, fresnel * (1. - haze * .85));
     }
     result = vec4(min(color.rgb, vec3(60.)), 1.);
-  }
-`
-
-const velocityGLSL = `
-  uniform sampler2D velocityMap;
-  uniform mat4 reproject;
-  uniform vec2 jitterOffset;
-  // Objects write their own motion. Everything else follows from the camera.
-  vec2 motionAt(vec2 at, float d) {
-    vec2 v = textureLod(velocityMap, at, 0.).rg;
-    if (v.x < .9) return v;
-    vec4 before = reproject * vec4(vec3(at, d) * 2. - 1., 1.);
-    return at - jitterOffset - (before.xy / before.w * .5 + .5);
   }
 `
 

@@ -1,7 +1,7 @@
 import { SurfaceMaterial } from '../render/SurfaceMaterial'
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
-import { DoubleSide, type Group, type Mesh } from 'three'
+import { DoubleSide, MeshBasicMaterial, type Group, type Mesh } from 'three'
 import { caravanModels } from './caravanModels'
 import type { caravanRoute } from './caravanRoute'
 import type { advanceGate } from './gates'
@@ -12,13 +12,19 @@ type Visitors = Parameters<typeof advanceGate>[3]
 export function Caravan({ route, visitors }: { route: Route; visitors: Visitors }) {
   const model = useMemo(caravanModels, [])
   const paint = useMemo(() => new SurfaceMaterial({ kind: 'craft', vertexColors: true, side: DoubleSide }), [])
+  // The sun's cached shadow map would leave silhouettes behind on the bridge.
+  const shade = useMemo(() => new MeshBasicMaterial({
+    color: '#20243c', vertexColors: true, transparent: true, opacity: 0.48, depthWrite: false,
+  }), [])
   useEffect(() => () => {
     for (const geo of Object.values(model)) geo.dispose()
     paint.dispose()
-  }, [model, paint])
+    shade.dispose()
+  }, [model, paint, shade])
   const carts = useRef<Group>(null!)
   const wheels = useRef<Mesh[]>([]), legs = useRef<Mesh[]>([]), cargo = useRef<Mesh[]>([])
   const merchants = useRef<Group[]>([]), arms = useRef<Mesh[]>([])
+  const merchantShadows = useRef<Mesh[]>([])
   const elapsed = useRef(4.85)
   // VillageLife clears the visitor list at -1. Add the carts before doors animate at 0.
   useFrame((_, dt) => {
@@ -30,6 +36,8 @@ export function Caravan({ route, visitors }: { route: Route; visitors: Visitors 
       const activity = p.moving ? 'walk' : 'rest'
       visitors.push({ x: p.x, y: p.y, z: p.z, heading: p.heading + (p.homeward ? Math.PI : 0), activity })
       const m = p.merchant
+      // Follow the merchant around the wagon without bobbing with each step.
+      merchantShadows.current[i].position.set(m.x, 0.016, m.z)
       merchants.current[i].position.set(m.x, 0.035 * Math.abs(m.beat), m.z)
       merchants.current[i].rotation.y = m.heading
       for (let j = 0; j < 2; j++) {
@@ -47,9 +55,12 @@ export function Caravan({ route, visitors }: { route: Route; visitors: Visitors 
     <group ref={carts}>
       {(['fish', 'crystals'] as const).map((load, i) => (
         <group key={load}>
-          <mesh geometry={model.wagon} material={paint} castShadow />
+          <mesh geometry={model.shadow} material={shade} position-y={0.016} scale={[1.07, 1, 1.24]} />
+          <mesh geometry={model.shadow} material={shade} scale={[0.5, 1, 0.52]}
+            ref={m => { if (m) merchantShadows.current[i] = m }} />
+          <mesh geometry={model.wagon} material={paint} />
           <group ref={g => { if (g) merchants.current[i] = g }}>
-            <mesh geometry={model.body} material={paint} position={[0, 0.62, 0]} rotation-x={0.12} castShadow />
+            <mesh geometry={model.body} material={paint} position={[0, 0.62, 0]} rotation-x={0.12} />
             {[-1, 1].map((s, j) => (
               <group key={s}>
                 <mesh geometry={model.leg} material={paint} position={[s * 0.116, 0.62, 0]}

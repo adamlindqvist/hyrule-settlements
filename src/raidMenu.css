@@ -34,14 +34,13 @@
 }
 .raid-picks button { font-size: clamp(14px, 1.95vw, 22px); }
 .raid-picks [data-kind=stone] { --light: #518ba5; }
-.raid-picks [data-kind=mushroom] { --light: #bd5064; }
+.raid-picks [data-kind=hinox] { --light: #388677; }
 .raid-picks [data-kind=runner] { --light: #387699; }
 .raid-picks [data-kind=brute] { --light: #ad5140; }
 .raid-picks [data-kind=chief] { --light: #86509e; }
 .raid-picks [data-kind=ganondorf] { --light: #ac7039; }
 .raid-menu img { pointer-events: none; object-fit: contain; }
 .raid-picks img { width: 98%; height: min(16vw, 21dvh, 145px); filter: drop-shadow(0 5px 3px #06182080); }
-.raid-picks [data-kind=ganondorf] img { width: 85%; border-radius: 50%; }
 .raid-menu [aria-pressed=true] {
   border-color: #ffe189;
   box-shadow: inset 0 0 0 2px #efae39, 0 0 14px #ffa72e66;

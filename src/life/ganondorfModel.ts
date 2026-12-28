@@ -1,131 +1,326 @@
-import { Batch, type Point } from '../world/geometry.ts'
+import { Color } from 'three'
+import { Batch, tau, type Point } from '../world/geometry.ts'
 
-const iron = '#26333e'
-const edge = '#526371'
-const gold = '#ffbc32'
-const leather = '#79391e'
-const hide = '#40232a'
-const skin = '#91823d'
-const hair = '#c02c14'
-const linen = '#e7d4b8'
+const iron = '#32334c', steel = '#555974', dark = '#1c1a2a'
+const gold = '#edbd59', light = '#ffe69a', brass = '#ac7438', garnet = '#ab2247'
+const leather = '#462634', hide = '#39303c', linen = '#f1dab1'
+const skin = '#85875c', shadow = '#55583e', hair = '#c23b1e', copper = '#f26024'
+const sides = [-1, 1]
 
-function jewel(b: Batch, y: number, z: number, size: number) {
-  b.box(0, y, z, size, size, 0.036, gold, Math.PI / 4)
-  b.box(0, y, z + 0.023, size * 0.63, size * 0.63, 0.025, '#2ebdf8', Math.PI / 4)
+// Elliptical sections, from the soles or chin upwards. Each row colours the
+// band down to the previous row. Offsets let the profile lean or taper.
+type Section = [y: number, width: number, depth: number, color: string, z?: number, x?: number]
+function shape(b: Batch, sections: Section[], n = 12) {
+  const rings = sections.map(([y, w, d, , z = 0, x = 0]) =>
+    Array.from({ length: n }, (_, i): Point => {
+      const a = i * tau / n
+      return [x + w * Math.sin(a), y, z + d * Math.cos(a)]
+    }))
+  for (let i = 0; i < n; i++) {
+    const k = (i + 1) % n
+    for (let j = 1; j < rings.length; j++) {
+      const lo = rings[j - 1], hi = rings[j]
+      b.quad(lo[i], lo[k], hi[k], hi[i], sections[j][3])
+    }
+    for (const j of [0, sections.length - 1]) {
+      const [y, , , color, z = 0, x = 0] = sections[j]
+      b.tri([x, y, z], rings[j][i], rings[j][k], color)
+    }
+  }
+}
+
+// A raised, faceted centre and a narrow bevel follow the outline of each plate.
+function plate(b: Batch, center: Point, outline: Point[], color: string, rim = gold, inset = .14) {
+  const inner = outline.map(([x, y, z]): Point => [
+    x + (center[0] - x) * inset, y + (center[1] - y) * inset, z + (center[2] - z) * inset,
+  ])
+  for (let i = 0; i < outline.length; i++) {
+    const k = (i + 1) % outline.length
+    b.quad(outline[i], outline[k], inner[k], inner[i], rim)
+    b.tri(inner[i], inner[k], center, color)
+  }
+}
+
+function stud(b: Batch, x: number, y: number, z: number, r: number, color: string, rim = gold) {
+  const points = Array.from({ length: 10 }, (_, i): Point => {
+    const a = tau * i / 10
+    return [x + r * Math.cos(a), y + r * Math.sin(a), z]
+  })
+  plate(b, [x, y, z + r * .52], points, color, rim, .3)
+}
+
+// Follow the curvature of the breastplate with continuous raised gold lines.
+function ridge(b: Batch, points: Point[], width: number, color: string) {
+  const edges = points.map(([x, y, z], i) => {
+    const prev = points[Math.max(0, i - 1)], next = points[Math.min(i + 1, points.length - 1)]
+    const angle = Math.atan2(next[1] - prev[1], next[0] - prev[0])
+    return sides.map((s): Point => [x - s*width*.6*Math.sin(angle), y + s*width*.6*Math.cos(angle), z])
+  })
+  for (let i = 1; i < points.length; i++) {
+    b.quad(edges[i-1][0], edges[i][0], edges[i][1], edges[i-1][1], color)
+  }
 }
 
 function head() {
   const b = new Batch()
-  b.column(0, -0.22, 0.071, 0.158, 0.266, 0.158, 10, skin)
-  b.column(0, -0.062, 0.04, 0.286, 0.297, 0.263, 10, skin)
-  b.column(0, -0.134, -0.095, 0.231, 0.326, 0.337, 10, '#8a2016')
-  b.column(0, 0.156, -0.013, 0.323, 0.243, 0.135, 10, hair, 0, -0.083)
-  // Layer the swept locks over a solid hairline, including the back of the head.
+  // Broad, squared jaw, a recessed eye line and tall bare forehead.
+  shape(b, [
+    [-.153, .106, .089, shadow, .063], [-.126, .145, .131, skin, .036],
+    [-.058, .151, .148, skin, .024], [-.026, .174, .149, skin, .017],
+    [.021, .166, .137, shadow, .02], [.062, .17, .15, skin, .015],
+    [.148, .155, .141, skin, .007], [.186, .11, .108, skin],
+  ])
+  shape(b, [
+    [-.127, .116, .102, '#85241c', -.059], [.001, .188, .159, hair, -.043],
+    [.134, .183, .157, hair, -.037], [.184, .142, .135, copper, -.019],
+    [.201, .089, .089, hair, -.034],
+  ])
+  // A low crest of swept locks, with alternating copper facets.
   for (let i = -3; i <= 3; i++) {
-    const fall = Math.abs(i) * 0.038
-    b.column(
-      i * 0.076,
-      0.19 - fall,
-      0.159 - fall,
-      0.095,
-      0,
-      0.287 - fall,
-      5,
-      i % 2 ? '#f14616' : '#db3012',
-      i * 0.025,
-      -0.303,
-    )
-    b.column(i * 0.076, 0.16 - fall, -0.161, 0.108, 0, 0.241 - fall, 5, hair, i * 0.021, -0.269)
+    const drop = i*i*.006
+    const peak = .232 - drop + .005*Math.sin(i*2)
+    const y = .159 - drop*.64 + .017*Math.sin(Math.abs(i))
+    b.column(i*.043, y, .143 - drop, .022, .041, peak - y - .021,
+      7, i % 2 ? hair : copper, .006*i, -.035)
+    b.column(i*.049, peak - .021, .108 - drop, .041, .032, .021,
+      7, i % 2 ? copper : hair, -.002*i, -.069)
+    b.column(i*.047, peak, .039 - drop, .032, .021, -.035,
+      7, i % 2 ? copper : hair, -.008*i, -.165 + drop)
   }
-  for (const s of [-1, 1]) {
-    b.column(s * 0.26, -0.081, 0, 0.076, 0, 0.205, 5, skin, s * 0.165, -0.094)
-    b.column(s * 0.315, -0.112, 0.025, 0.027, 0.034, 0.084, 6, gold)
-    b.box(s * 0.226, 0.081, 0.197, 0.074, 0.245, 0.08, hair, -s * 0.19, s * 0.64)
-    b.box(s * 0.123, 0.005, 0.3, 0.143, 0.066, 0.038, '#28161d', s * 0.23, s * 0.39)
-    b.box(s * 0.117, 0.007, 0.321, 0.081, 0.037, 0.024, '#ffd759', s * 0.23, s * 0.39)
-    b.box(s * 0.129, 0.066, 0.308, 0.208, 0.052, 0.043, '#8a2016', s * 0.4, s * 0.39)
-    b.box(s * 0.148, 0.166, 0.293, 0.23, 0.036, 0.04, gold, s * 0.22, s * 0.49)
+  for (const s of sides) {
+    // Leaf-shaped ears with a hollow inner fold and a hanging gold ring.
+    plate(b, [s*.184, -.012, .065], [
+      [s*.133, .021, .067], [s*.254, .065, -.011], [s*.203, -.05, .027], [s*.161, -.061, .063],
+    ], shadow, skin, .39)
+    stud(b, s*.195, -.058, .049, .021, dark, light)
+    for (let i = 0; i < 4; i++) {
+      b.column(s*(.143 + .005*i), .137 - i*.045, .088, .042, .014, .037 - .025*i,
+        6, i % 2 ? hair : copper, s*.035, -.136)
+    }
+    // Sideburns flow into the short, pointed beard under his chin.
+    for (let i = 0; i < 4; i++)
+      b.column(s*.141, -.037 - .023*i, .092, .035, .009, -.046, 6, i % 2 ? copper : hair, s*.025, -.078)
+    b.column(s*.133, -.084, .092, .039, .026, -.083, 7, hair, -s*.033, .04)
+
+    // Slanted sockets with a thin strip of amber beneath the overhanging brow.
+    const yaw = s*.42
+    plate(b, [s*.071, .003, .182], [
+      [s*.019, -.009, .174], [s*.029, .018, .178], [s*.089, .033, .159],
+      [s*.139, .04, .115], [s*.126, .002, .125], [s*.078, -.022, .163], [s*.037, -.021, .171],
+    ], '#ffb21f', '#231921', .47)
+    b.box(s*.065, .005, .183, .012, .023, .006, '#4b2019', s*.16, yaw)
+    b.box(s*.055, .009, .188, .01, .01, .005, '#fff5a8', 0, yaw)
+    plate(b, [s*.082, .047, .191], [
+      [s*.012, .016, .185], [s*.04, .053, .181], [s*.11, .066, .146],
+      [s*.177, .108, .092], [s*.131, .038, .141], [s*.047, .014, .181],
+    ], hair, '#862414', .25)
+    b.tri([s*.034, -.026, .169], [s*.148, -.004, .112], [s*.088, -.06, .151], '#a3a076')
+    b.box(s*.048, -.105, .17, .102, .012, .016, '#362025', -s*.13, s*.27)
+    b.box(s*.036, -.12, .17, .075, .011, .016, '#ada074', -s*.13, s*.26)
+    b.box(s*.036, -.065, .185, .031, .025, .028, shadow, s*.26, yaw)
+
+    // The diadem crosses the temples, continuing over the swept hair.
+    b.box(s*.089, .125, .134, .15, .014, .016, gold, s*.34, s*.6)
+    b.box(s*.163, .145, .023, .16, .017, .017, brass, -.15*s, 1.44*s)
+    stud(b, s*.132, .143, .121, .023, steel, light)
+    b.column(s*.16, .145, .072, .018, 0, .05, 5, gold, s*.028)
   }
-  b.column(0, -0.102, 0.344, 0.061, 0.036, 0.178, 5, '#ab9449', 0, -0.046)
-  b.box(0, -0.147, 0.289, 0.167, 0.024, 0.025, '#392021', 0.07)
-  jewel(b, 0.151, 0.337, 0.127)
-  return b.geometry()
+  shape(b, [
+    [-.081, .022, .021, shadow, .19], [-.062, .035, .04, '#a3a076', .192],
+    [.035, .021, .02, skin, .166],
+  ], 6)
+  for (let i = -4; i <= 4; i++) {
+    const z = .15 - .002*i*i
+    b.column(i*.026, -.137, z, .026, .016, -.056 + .003*Math.abs(i), 5,
+      i % 2 ? copper : hair, .005*i, .007)
+  }
+  for (let i = 0; i < 8; i++) {
+    const a = tau*i/8
+    b.box(.046*Math.sin(a), .099 + .046*Math.cos(a), .174, .011, .028, .013, gold, -a)
+  }
+  stud(b, 0, .099, .176, .042, '#4b2918', light)
+  stud(b, -.006, .107, .194, .014, '#fff99c', gold)
+  return b.geometry().scale(.92, 1, 1)
 }
 
 function torso() {
   const b = new Batch()
-  b.column(0, -0.092, 0, 0.313, 0.232, 0.234, 9, leather)
-  b.column(0, 0.084, 0, 0.225, 0.351, 0.423, 10, hide)
-  b.column(0, 0.323, 0, 0.302, 0.368, 0.175, 10, leather)
-  b.column(0, 0.464, 0, 0.391, 0.273, 0.138, 10, iron)
-  b.column(0, 0.56, 0, 0.321, 0.303, 0.049, 10, edge)
-  b.column(0, 0.047, 0, 0.279, 0.275, 0.102, 10, iron)
-  for (const s of [-1, 1]) {
-    for (const [i, color] of [linen, '#26738a', gold].entries()) {
-      b.box(s * 0.129, 0.314 + i * 0.065, 0.279 + i * 0.016, 0.32, 0.045, 0.043, color, s * 0.49, s * 0.37)
+  shape(b, [
+    [-.115, .267, .179, hide], [-.02, .285, .195, hide], [.062, .252, .183, leather],
+    [.15, .252, .188, dark], [.171, .275, .199, gold], [.316, .364, .235, iron],
+    [.454, .397, .241, steel], [.541, .378, .196, iron], [.59, .25, .156, dark],
+  ], 16)
+  shape(b, [
+    [.511, .192, .161, dark], [.614, .186, .155, dark], [.702, .126, .124, shadow, .026],
+  ])
+  // The collar flares up behind the jaw and opens at the throat.
+  const collar = (i: number, t: number): Point => {
+    const a = .72 + (tau - 1.44)*i/16
+    return [(.209 + t*.058)*Math.sin(a), .5 + t*(.235 - .052*Math.cos(a)), (.181 + t*.026)*Math.cos(a)]
+  }
+  for (let i = 0; i < 16; i++) {
+    const start = i === 0 ? .22 : i, end = i === 15 ? 15.78 : i+1
+    for (const [low, high, color] of [[0, .91, iron], [.91, 1, gold]] as const)
+      b.quad(collar(start, low), collar(end, low), collar(end, high), collar(start, high), color)
+    if (i === 0 || i === 15) {
+      const k = i === 0 ? 0 : 16, j = i === 0 ? start : end
+      b.quad(collar(k, 0), collar(k, 1), collar(j, 1), collar(j, 0), light)
     }
-    b.box(s * 0.126, 0.093, 0.251, 0.159, 0.04, 0.04, gold, s * 0.14, s * 0.49)
-    b.box(s * 0.135, 0.326, -0.26, 0.092, 0.526, 0.067, leather, -s * 0.65)
   }
-  // Swept spikes on the shoulders and a high collar give him a wider silhouette.
-  for (const s of [-1, 1]) {
-    b.column(s * 0.37, 0.53, -0.02, 0.235, 0.17, 0.13, 8, iron, s * 0.03)
-    b.column(s * 0.395, 0.655, -0.02, 0.18, 0.13, 0.035, 8, gold)
-    for (const [x, z, h] of [[0.34, 0.1, 0.24], [0.46, -0.02, 0.36], [0.35, -0.15, 0.28]])
-      b.column(s * x, 0.6, z, 0.075, 0, h, 5, edge, s * h * 0.62, z * 0.5 - 0.04)
-    b.column(s * 0.2, 0.55, -0.2, 0.1, 0, 0.44, 4, '#7d1a35', s * 0.1, -0.1)
-    b.box(s * 0.27, 0.565, 0.17, 0.12, 0.12, 0.05, gold, Math.PI / 4, s * 0.5)
+
+  plate(b, [0, .316, .295], [
+    [0, .506, .246], [.271, .416, .194], [.208, .227, .171], [.119, .181, .2],
+    [0, .096, .214], [-.119, .181, .2], [-.208, .227, .171], [-.271, .416, .194],
+  ], iron, gold, .085)
+  for (const s of sides) {
+    // Layered pauldrons sit on the moving sleeves, under the collar clasps.
+    for (let i = 0; i < 3; i++) {
+      const x = s*(.461 - i*.074), y = .509 + .024*i, z = .004 + .048*i
+      shape(b, [
+        [y, .155, .161, dark, z, x], [y+.017, .161, .172, gold, z, x],
+        [y+.065, .135, .131, iron, z, x-s*.026], [y+.081, .059, .082, steel, z, x-s*.054],
+      ], 10)
+      stud(b, x, y+.038, z+.159, .023, '#cc9db9', dark)
+    }
+    plate(b, [s*.245, .51, .249], [
+      [s*.149, .421, .259], [s*.173, .545, .202], [s*.307, .616, .118],
+      [s*.359, .58, .152], [s*.246, .44, .237],
+    ], steel, gold)
+    stud(b, s*.227, .492, .249, .038, garnet, light)
+    ridge(b, [[s*.022, .323, .295], [s*.079, .363, .283], [s*.122, .336, .262],
+      [s*.166, .348, .25], [s*.16, .376, .25], [s*.14, .375, .262]], .015, light)
+    ridge(b, [[0, .315, .301], [s*.079, .301, .276], [s*.108, .262, .26],
+      [s*.13, .273, .253]], .014, gold)
+    ridge(b, [[0, .132, .235], [s*.043, .183, .248], [s*.07, .177, .238]], .013, gold)
   }
-  b.column(0, 0.55, -0.25, 0.12, 0, 0.4, 4, '#7d1a35', 0, -0.09)
-  jewel(b, 0.461, 0.354, 0.143)
-  jewel(b, 0.091, 0.287, 0.108)
+  // Folded, woven bib with a stepped olive and rust pattern.
+  for (let i = 0; i < 2; i++) {
+    const y = .368 + i*.061, z = .293 + .009*i, w = .136 + .035*i
+    for (const s of sides) {
+      b.quad([0, y, z], [s*w, y+.026, z-.034], [s*w, y+.099, z-.049], [0, y+.074, z-.013], linen)
+      b.box(s*w*.5, y+.019, z-.014, w*1.04, .012, .012, brass, s*.18, s*.22)
+      for (let k = 0; k < 3; k++) {
+        const x = w*(k+.5)/3
+        b.box(s*x, y+.04+.009*k, z-.007-.011*k, w/3, k === i ? .034 : .017,
+          .009, (k+i)%2 ? '#ad603e' : '#697854', s*.16, s*.22)
+      }
+    }
+  }
+  stud(b, 0, .348, .301, .026, garnet, gold)
+
+  // A wine-red sash and a belt of articulated gold links and pendants.
+  shape(b, [
+    [-.035, .304, .213, dark], [.026, .292, .21, leather], [.042, .283, .202, light],
+    [.074, .26, .191, garnet],
+  ], 20)
+  for (let i = 0; i < 20; i++) {
+    const a = i*tau/20, x = Math.sin(a), z = Math.cos(a)
+    b.box(.304*x, -.007, .215*z, .061, .061, .025, gold, Math.PI/4, a)
+    b.box(.316*x, -.007, .228*z, .034, .034, .016, dark, Math.PI/4, a)
+    b.column(.306*x, -.068, .216*z, .008, .015, .034, 6, light)
+  }
   return b.geometry()
 }
 
-function arm() {
+export const elbowY = -.295
+
+function sleeve() {
   const b = new Batch()
-  b.column(0, -0.508, 0, 0.109, 0.138, 0.533, 8, hide)
-  b.column(0, -0.081, 0, 0.208, 0.217, 0.043, 8, gold)
-  b.column(0, -0.04, 0, 0.221, 0.181, 0.134, 8, iron)
-  b.column(0, 0.093, 0, 0.181, 0.082, 0.067, 8, edge)
-  for (const s of [-1, 1]) b.box(s * 0.094, 0.031, 0.175, 0.066, 0.066, 0.037, gold, Math.PI / 4, s * 0.48)
-  b.column(0, -0.499, 0, 0.124, 0.157, 0.244, 8, linen)
-  for (const y of [-0.492, -0.329, -0.28])
-    b.column(0, y, 0, 0.157, 0.157, 0.032, 8, y === -0.329 ? '#247181' : iron)
-  b.box(0, -0.548, 0.025, 0.204, 0.17, 0.202, skin)
-  b.box(0, -0.529, 0.127, 0.179, 0.076, 0.04, iron)
-  b.box(0, -0.53, 0.152, 0.051, 0.051, 0.012, gold, Math.PI / 4)
+  shape(b, [
+    [elbowY-.063, .083, .081, hide], [elbowY, .113, .106, hide],
+    [-.22, .123, .121, hide], [-.205, .139, .13, brass], [-.187, .146, .135, linen],
+    [-.168, .143, .138, dark], [-.155, .146, .14, garnet], [-.037, .157, .149, hide],
+    [.045, .141, .14, hide], [.105, .078, .094, dark],
+  ])
   return b.geometry()
 }
 
+function gauntlet(open: boolean) {
+  const b = new Batch()
+  shape(b, [
+    [-.276, .074, .078, dark], [-.253, .083, .086, gold], [-.148, .101, .107, steel],
+    [-.126, .115, .123, gold], [-.058, .123, .122, iron], [-.043, .126, .127, gold],
+    [-.01, .119, .12, leather], [.036, .081, .093, hide],
+  ], 10)
+  // The outside of the raised forearm faces forward when the elbow folds.
+  const face = open ? -1 : 1
+  plate(b, [0, -.143, face*.146], [
+    [-.092, -.034, face*.105], [.092, -.034, face*.105], [.075, -.163, face*.096],
+    [.043, -.183, face*.106], [0, -.285, face*.083], [-.043, -.183, face*.106], [-.075, -.163, face*.096],
+  ], iron)
+  b.box(0, -.103, face*.133, .043, .043, .018, garnet, Math.PI/4)
+  shape(b, [
+    [-.379, .074, .041, shadow], [-.321, .088, .058, skin], [-.26, .066, .053, shadow],
+  ], 9)
+  for (let i = 0; i < 4; i++) {
+    const x = (i - 1.5)*.037, length = open ? .087 - .014*Math.abs(i-1) : .045
+    const spread = open ? x*.66 : 0
+    b.column(x, -.355, .002, .023, .019, -length, 7, skin, spread, .01)
+    b.column(x+spread, -.355-length, .012, .019, .014, open ? -.029 : .006, 7,
+      shadow, open ? -.027 : -.008, open ? .046 : .057)
+  }
+  b.column(-.068, -.307, .015, .032, .022, -.067, 7, skin, open ? -.051 : .015, .034)
+  b.column(open ? -.119 : -.053, -.374, .049, .022, .015, -.013, 6, shadow, .024, .031)
+  return b.geometry()
+}
+
+export const stance = .097
 function leg() {
   const b = new Batch()
-  b.column(0, -0.33, 0, 0.124, 0.147, 0.363, 8, hide)
-  b.column(0, -0.567, 0, 0.105, 0.129, 0.288, 8, linen)
-  for (const y of [-0.525, -0.435]) b.box(0, y, 0.102, 0.183, 0.032, 0.036, leather, -0.33)
-  b.column(0, -0.39, 0, 0.138, 0.161, 0.141, 8, iron)
-  b.box(0, -0.323, 0.145, 0.064, 0.064, 0.03, gold, Math.PI / 4)
-  b.column(0, -0.681, 0.075, 0.164, 0.135, 0.129, 8, leather, 0, -0.048)
-  b.box(0, -0.666, 0.087, 0.248, 0.051, 0.334, hide)
+  shape(b, [
+    [-.408, .118, .119, dark], [-.344, .137, .134, hide], [-.298, .153, .15, '#483c49'],
+    [-.151, .164, .164, hide], [-.075, .158, .157, dark], [.012, .129, .133, hide],
+  ])
+  // Overlapping hip plates. The other leg mirrors this one.
+  for (let i = 0; i < 2; i++) {
+    const y = -.157 + .083*i, z = .167 + .014*i
+    plate(b, [.113, y, z], [
+      [.026, y+.051, z-.003], [.123, y+.064, z-.027], [.187, y+.04, .019],
+      [.191, y-.061, .015], [.132, y-.105, .109], [.053, y-.049, .16],
+    ], i ? iron : steel)
+    stud(b, .072, y+.008, z+.004, .016, garnet)
+  }
+  shape(b, [
+    [-.731, .105, .116, dark], [-.65, .108, .114, iron], [-.575, .112, .11, iron],
+    [-.462, .142, .142, steel], [-.447, .154, .154, gold], [-.394, .154, .154, iron],
+    [-.379, .156, .155, light], [-.346, .142, .144, brass],
+  ])
+  plate(b, [0, -.532, .17], [
+    [0, -.466, .164], [.112, -.428, .127], [.073, -.611, .104], [.105, -.696, .147],
+    [0, -.66, .167], [-.105, -.696, .147], [-.073, -.611, .104], [-.112, -.428, .127],
+  ], iron, gold, .105)
+  plate(b, [0, -.37, .194], [
+    [0, -.275, .158], [.082, -.314, .129], [.118, -.392, .115], [0, -.441, .168],
+    [-.118, -.392, .115], [-.082, -.314, .129],
+  ], steel)
+  for (const s of sides) stud(b, s*.071, -.368, .163, .014, light)
+  shape(b, [
+    [-.794, .127, .193, dark, .075], [-.763, .134, .201, dark, .075],
+    [-.714, .129, .186, steel, .071], [-.699, .126, .184, linen, .066],
+    [-.681, .118, .148, leather, .053], [-.646, .096, .108, dark, .015],
+  ])
+  // Counter the splayed stance at the soles so both boots sit flat.
+  for (let i = 0; i < b.positions.length; i += 3) {
+    if (b.positions[i+1] < -.7) b.positions[i+1] -= b.positions[i] * Math.tan(stance)
+  }
   return b.geometry()
 }
 
-// The cape hangs from the shoulders and ends in torn points. The vertex shader
-// in Ganondorf.tsx makes it billow, so it needs a few rows to bend along.
-export const capeLength = 1.2
+export const capeLength = 1.29
 function cape() {
   const b = new Batch()
-  const columns = 8, rows = 7
+  const columns = 32, rows = 14
   const point = (i: number, j: number): Point => {
-    const u = (i / columns) * 2 - 1, v = j / rows
-    const wide = 0.33 + 0.3 * v
-    const hem = j === rows ? (i % 2 ? 0.09 : -0.05) : 0
-    return [u * wide, -v * capeLength - hem, -0.1 * (1 - u * u) - 0.13 * v + 0.022 * Math.cos(i * 2.4) * v]
+    const u = i/columns*2 - 1, v = j/rows
+    const fold = Math.cos(5*Math.PI*u + 1.3*v)
+    const hem = .062*fold + .16*u*u - .102*u
+    return [u*(.353 + .448*v) - .136*v*v, -v*capeLength + v**4*hem,
+      -.09*(1-u*u) - .204*v + (.017 + .06*v)*fold]
   }
+  const wine = new Color('#932f41'), plum = new Color('#411b39')
   for (let j = 0; j < rows; j++) for (let i = 0; i < columns; i++) {
-    const outerEdge = i === 0 || i === columns - 1
-    const color = outerEdge ? '#c9853c' : j === rows - 1 ? '#4f1029' : i % 2 ? '#8d1733' : '#7a132d'
-    b.quad(point(i, j), point(i + 1, j), point(i + 1, j + 1), point(i, j + 1), color)
+    const color = wine.clone().lerp(plum, j/rows).multiplyScalar(.83 + .17*Math.cos(5*tau*i/columns))
+    b.quad(point(i, j), point(i+1, j), point(i+1, j+1), point(i, j+1), color)
   }
   return b.geometry()
 }
@@ -154,5 +349,8 @@ function blade() {
 }
 
 export function ganondorfModel() {
-  return { head: head(), torso: torso(), arm: arm(), leg: leg(), cape: cape(), hilt: hilt(), blade: blade() }
+  return {
+    head: head(), torso: torso(), sleeve: sleeve(), fist: gauntlet(false), hand: gauntlet(true),
+    leg: leg(), cape: cape(), hilt: hilt(), blade: blade(),
+  }
 }

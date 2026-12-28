@@ -23,6 +23,7 @@ import { sleeperPost } from './castleGuard'
 import { guardDuration, guardMood, taps } from './castleFun'
 import { sample, routine } from './routines'
 import { forestLife, type Troll } from './trolls'
+import { hinoxHead, hinoxParts, shoulder } from './hinox'
 import { giantPose, giantParts, hipHeight, shoulderWidth } from './stoneGiant'
 import { trollBody, trollEyes, trollHead, trollLimb } from './trollModels'
 
@@ -30,7 +31,7 @@ function seated(activity: string) {
   return activity === 'nap' || activity === 'eat' || activity === 'warm'
 }
 
-const variants = [0, 1, 2, 3, 4, 5, 6]
+const variants = [0, 1, 2, 3, 4, 5]
 const raiders = variants.map((variant): Troll => {
   const idle = routine('raid', 'troll', [{ x: 0, y: 0, z: 0 }], 1, 0)
   idle.wait(1, 'rest', 0)
@@ -77,6 +78,12 @@ function createTrolls(capacity: number) {
   const slab = batch(parts.trunk, 1, granite)
   const fists = batch(parts.arm, 2, granite)
   const feet = batch(parts.leg, 2, granite)
+  const hinox = hinoxParts()
+  const torso = batch(hinox.body, 1)
+  const cyclops = batch(hinoxHead(), 1)
+  const hands = batch(hinox.arm, 2)
+  const boots = batch(hinox.leg, 2)
+  const hinoxShadow = new Vector3(1.7, 1, 1.4)
   const heads = variants.map((v) => batch(trollHead(v)))
   const coats = variants.map((v) => batch(trollBody(v)))
   const eyes = batch(trollEyes())
@@ -116,7 +123,7 @@ function createTrolls(capacity: number) {
         p.nextActivity === 'walk' ? 1 : p.remaining,
       ),
     )
-    const wave = walking ? gait * Math.sin(p.stride * 6.4 / (person.variant >= 6 ? scale : 1) + i * 0.83) : 0
+    const wave = walking ? gait * Math.sin(p.stride * 6.4 + i * 0.83) : 0
     const ease = smooth(0, 0.65, Math.min(p.elapsed, p.remaining))
     // The poked guard blends between sitting asleep and standing to attention.
     const nap = mood ? 1 - mood.awake : p.activity === 'nap' ? ease : 0
@@ -181,6 +188,28 @@ function createTrolls(capacity: number) {
   }
   return {
     meshes,
+    drawHinox(f: Raider, time: number) {
+      pose.position.set(f.x, f.y, f.z)
+      pose.rotation.set(0, f.heading, 0)
+      pose.scale.setScalar(raiderTypes.hinox.scale)
+      pose.updateMatrix()
+      root.copy(pose.matrix)
+      const step = f.walking ? Math.sin(f.stride * 2.9) : 0
+      const strike = Math.sin(Math.PI * f.swing / .32)
+      const breath = Math.sin(time * 2.2)
+      shadow.setMatrixAt(shadow.count++, local(root, 0, .01, 0).scale(hinoxShadow))
+      upper.copy(local(root, 0, .464 + .039 * Math.abs(step) + .009 * breath, 0,
+        .07 + .12 * strike, .105 * step - .29 * strike, .055 * step))
+      torso.setMatrixAt(torso.count++, upper)
+      cyclops.setMatrixAt(cyclops.count++, local(upper, 0, .966, .41, -.32 + .035 * breath, -.12 * step))
+      for (const side of [-1, 1]) {
+        const swing = side * step
+        boots.setMatrixAt(boots.count++, local(root, side * .257, .468 + .093 * Math.max(0, swing),
+          .219 * swing, 0, side * .17))
+        hands.setMatrixAt(hands.count++, local(upper, side * shoulder, .884, 0,
+          -.084 - swing * .31 - (side === 1 ? 1.44 : -.32) * strike, 0, side * (.248 + .021 * breath)))
+      }
+    },
     drawGiant(f: Raider) {
       const scale = raiderTypes.stone.scale
       pose.position.set(f.x, f.y, f.z)
@@ -238,6 +267,7 @@ export function ForestLife({ raids }: { raids: Raids }) {
       const variant = raiderTypes[f.kind].variant
       if (!f.hp || f.gateDelay) return
       if (f.kind === 'stone') cast.drawGiant(f)
+      else if (f.kind === 'hinox') cast.drawHinox(f, clock.elapsedTime)
       else if (variant !== null) cast.draw(raiders[variant], clock.elapsedTime, i, f)
     })
     for (const mesh of cast.meshes) {

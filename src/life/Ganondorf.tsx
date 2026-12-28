@@ -8,7 +8,7 @@ import { lookout, smooth } from '../world/field'
 import { crater, gesture } from './eruption'
 import { warningDuration, type Raids } from './raids'
 import { raiderTypes } from './waves'
-import { capeLength, ganondorfModel } from './ganondorfModel'
+import { capeLength, elbowY, ganondorfModel, stance } from './ganondorfModel'
 
 const towardsCrater = Math.atan2(crater.x - lookout.x, crater.z - lookout.z)
 
@@ -70,7 +70,7 @@ export function Ganondorf({ raids }: { raids: Raids }) {
   }, [])
   const wave = useRef<Mesh>(null!)
   const poke = useRef({ count: taps.boss, move: 0, at: -Infinity })
-  const paint = useMemo(() => new SurfaceMaterial({ kind: 'cloth', vertexColors: true, side: DoubleSide }), [])
+  const paint = useMemo(() => new SurfaceMaterial({ kind: 'cloth', roughness: .75, vertexColors: true, side: DoubleSide }), [])
   const root = useRef<Group>(null!)
   const airborne = useRef<Group>(null!)
   const walk = useRef(0)
@@ -79,6 +79,8 @@ export function Ganondorf({ raids }: { raids: Raids }) {
   const head = useRef<Mesh>(null!)
   const left = useRef<Mesh>(null!)
   const right = useRef<Mesh>(null!)
+  const elbow = useRef<Mesh>(null!)
+  const raised = useRef(1)
   useEffect(
     () => () => {
       for (const part of Object.values(model)) part.dispose()
@@ -108,8 +110,9 @@ export function Ganondorf({ raids }: { raids: Raids }) {
     const age = t - poke.current.at
     const move = bossMove(idle ? poke.current.move : 0, age)
     // Two heavy steps, each sending a ring across the floor.
-    const step = (age * 1.25) % 1
-    const lift = move.stamp * Math.sin(Math.PI * Math.min(1, step * 1.5)), foot = Math.floor(age * 1.25) % 2
+    const steps = move.stamp ? age * 1.25 : 0
+    const step = steps % 1, foot = Math.floor(steps) % 2
+    const lift = move.stamp * Math.sin(Math.PI * Math.min(1, step * 1.5))
     const laugh = move.laugh * Math.abs(Math.sin(t * 9))
     // Keep feet and cloak in a steady flying pose on the long approach.
     // Only the figure leaves the ground. Its shadow stays on the terrain.
@@ -135,40 +138,52 @@ export function Ganondorf({ raids }: { raids: Raids }) {
     const speed = Math.max(glide, walk.current * 0.42)
     const billow = Math.max(speed, 0.75 * move.swirl, 0.4 * spell, 0.35 * cast)
     flow.value += (billow - flow.value) * (1 - Math.exp(-5 * Math.min(dt, 0.1)))
-    chest.current.position.y = 0.69 + 0.009 * breath + 0.032 * Math.abs(stride) + 0.035 * laugh
+    chest.current.position.y = 0.79 + 0.009 * breath + 0.032 * Math.abs(stride) + 0.035 * laugh
     chest.current.rotation.x = 0.056 + 0.16 * glide + 0.015 * breath + 0.095 * cast - 0.16 * move.laugh
     head.current.rotation.y = actor ? 0 : Math.sin(t * 0.77) * 0.28 * (1 - spell)
     head.current.rotation.x = -0.14 * glide - 0.3 * spell - 0.34 * move.laugh + 0.06 * laugh
     left.current.rotation.x = -0.15 + 0.04 * breath + stride * 0.4 - cast - spell * 2.7 - 0.5 * move.swirl
-    right.current.rotation.x = -0.15 + 0.04 * breath - stride * 0.4 - cast * 1.68 - signal * 2 - spell * 2.7 - 1.1 * move.swirl
+    // At the gate he beckons with his free hand. Unfold it for the other gestures.
+    const beckon = actor ? 0 : 1 - Math.max(signal, spell, move.swirl, move.laugh, move.stamp)
+    raised.current += (beckon - raised.current) * (1 - Math.exp(-10 * dt))
+    right.current.rotation.x = -0.15 + 0.04 * breath - stride * 0.4 - cast * 1.68 - signal * 2
+      - spell * 2.7 - 1.1 * move.swirl - 1.84 * raised.current
+    elbow.current.rotation.x = (-1.38 + 0.05 * breath) * raised.current
+    elbow.current.rotation.y = 0.61 * raised.current
     left.current.rotation.z = -0.16 - 0.35 * glide - 0.75 * move.swirl - 0.42 * move.laugh
-    right.current.rotation.z = 0.16 + 0.28 * glide + 0.75 * move.swirl + 0.3 * move.laugh
+    right.current.rotation.z = 0.16 + 0.28 * glide + 0.75 * move.swirl + 0.3 * move.laugh + 0.68 * raised.current
     legs.current.children[0].rotation.x = 0.42 * glide - stride * 0.41 - (foot ? 0 : 0.95 * lift)
     legs.current.children[1].rotation.x = 0.12 * glide + stride * 0.41 - (foot ? 0.95 * lift : 0)
   })
   return (
     <group ref={root} rotation-y={Math.PI / 2} scale={raiderTypes.ganondorf.scale}>
       <group ref={airborne}>
-        <group ref={chest} position-y={0.69}>
+        <group ref={chest} position-y={0.79}>
           <mesh geometry={model.torso} material={paint} receiveShadow />
-          <mesh geometry={model.cape} material={cloak} position={[0, 0.6, -0.27]} receiveShadow />
-          <mesh ref={head} geometry={model.head} material={paint} position={[0, 0.765, 0.074]} receiveShadow />
+          <mesh geometry={model.cape} material={cloak} position={[0, 0.56, -0.135]} receiveShadow />
+          <mesh ref={head} geometry={model.head} material={paint} position={[0, 0.795, 0.066]} receiveShadow />
           {[-1, 1].map((s) => (
             <mesh
               key={s}
               ref={s < 0 ? left : right}
-              geometry={model.arm}
+              geometry={model.sleeve}
               material={paint}
-              position={[s * 0.398, 0.471, 0]}
+              position={[s * 0.424, 0.476, 0]}
               rotation-z={s * 0.16}
               receiveShadow
             >
-              {s > 0 && <group position={[0, -0.56, 0.1]} rotation-x={0.42}>
-                <mesh geometry={model.hilt} material={paint} />
-                <mesh geometry={model.blade}>
-                  <meshBasicMaterial color={[2, 1.5, 2.6]} vertexColors side={DoubleSide} fog={false} />
+              {s > 0 ? (
+                <mesh ref={elbow} geometry={model.hand} position-y={elbowY} material={paint} receiveShadow />
+              ) : (
+                <mesh geometry={model.fist} position-y={elbowY} material={paint} receiveShadow>
+                  <group position={[0, -0.35, 0.04]} rotation-x={0.42}>
+                    <mesh geometry={model.hilt} material={paint} />
+                    <mesh geometry={model.blade}>
+                      <meshBasicMaterial color={[2, 1.5, 2.6]} vertexColors side={DoubleSide} fog={false} />
+                    </mesh>
+                  </group>
                 </mesh>
-              </group>}
+              )}
             </mesh>
           ))}
         </group>
@@ -178,8 +193,9 @@ export function Ganondorf({ raids }: { raids: Raids }) {
               key={s}
               geometry={model.leg}
               material={paint}
-              position={[s * 0.151, 0.69, 0]}
-              rotation={[0, s * 0.17, s * 0.097]}
+              position={[s * 0.157, 0.79, 0]}
+              scale-x={s}
+              rotation={[0, s * 0.17, s * stance]}
               receiveShadow
             />
           ))}

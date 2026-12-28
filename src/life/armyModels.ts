@@ -98,7 +98,7 @@ function boar(b: Batch, v: number, near: boolean) {
   }
 }
 
-export function armyHead(v: number, near: boolean) {
+export function armyHead(v: number, near: boolean, asleep = false) {
   const b = near ? new Batch() : new DistantBatch(), n = near ? 10 : 5, rand = random(42), face = skin(v)
   if (v === liz) {
     b.blob(0,.018,0,.289,.241,.374,n,face,rand)
@@ -147,6 +147,10 @@ export function armyHead(v: number, near: boolean) {
     : v === boss ? [.267,-.012,.302,'#ff9212'] as const : [.239,.016,.278,'#00edff'] as const
   const r = v === mob ? .045 : .066
   for (const s of sides) {
+    if (asleep) {
+      b.box(s*x,y,z+.035,.127,.022,.038,ink,s*.14,s*.46)
+      continue
+    }
     if (near) b.blob(s*x,y,z,r*1.35,r*1.21,r,n,ink,rand)
     b.blob(s*(x+.021),y,z+.036,r,r,r*.75,n,iris,rand)
     if (near) b.blob(s*(x+.032),y+.008,z+.069,r*.48,r*.48,r*.4,6,bone,rand)

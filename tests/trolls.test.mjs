@@ -4,6 +4,7 @@ import { contains, distance, emptyWorld, path, walkable } from '../src/build/pla
 import { camps, clearBuiltCamps } from '../src/world/camps.ts'
 import { LIMIT } from '../src/world/field.ts'
 import { forestLife, buffer } from '../src/life/trolls.ts'
+import { raiderTypes } from '../src/life/waves.ts'
 import { sample } from '../src/life/routines.ts'
 import { useGame, flushSave } from '../src/store.ts'
 import { readSave } from '../src/save.ts'
@@ -31,6 +32,7 @@ test('forest groups stay together on repeatable, dry, unobstructed routes', () =
       for (const activity of ['walk', 'watch', 'warm', 'eat', 'nap']) assert.ok(tasks.has(activity))
     }
     for (const p of party) {
+      assert.equal(p.variant, raiderTypes.regular.variant)
       assert.deepEqual(p.steps[0].from, p.steps.at(-1).to)
       for (let t = 0; t < p.duration; t += 0.1) {
         const pos = sample(p, t)
@@ -53,6 +55,7 @@ test('expansion empties the nearby camp and reroutes its residents without movin
   assert.deepEqual(sites, [west, east])
   assert.deepEqual(occupied, [east])
   assert.equal(people.length, 15)
+  assert.ok(people.every(p => p.variant === raiderTypes.regular.variant))
   for (const p of people)
     for (let t = 0; t < p.duration; t += 0.2)
       assert.ok(!contains(w.buildings[0], sample(p, t), buffer))

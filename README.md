@@ -79,7 +79,7 @@ Drag **Försvar → Katapult** onto open ground. Each catapult turns to face nea
 
 ## Barracks and patrols
 
-Place **Kasern** with its entrance facing a road. Two knights patrol the nearest accessible road, heading in opposite directions where possible. They pause to look around and return to their posts. Each patrol follows one road, including its bridges. Without a road the knights walk the open ground in front of the barracks. If the entrance is blocked they stand watch on the steps. Patrols are peaceful and leave the forest trolls alone.
+Place **Kasern** with its entrance facing a road. Two knights patrol the nearest accessible road, heading in opposite directions where possible. They pause to look around and return to their posts. Each patrol follows one road, including its bridges. Without a road the knights walk the open ground in front of the barracks. If the entrance is blocked they stand watch on the steps. Patrols are peaceful and leave the forest Bokoblins alone.
 
 ## Cross the river
 
@@ -105,9 +105,9 @@ Select a harbour and use **− / +** to choose its fishing boats. Two boats tie 
 
 These are ambient routines. Characters need no resources and never block construction or selection. Existing saves populate automatically. The settlement determines the cast and routes, and the animation clock restarts on reload.
 
-## Forest trolls
+## Forest Bokoblins
 
-Look for smoke northwest and northeast of the starting meadow. Three trolls live at each camp, and groups of two to four roam the woods. They keep at least eight small house widths from buildings, walls and roads. These groups stay in the forest. A separate raiding party can enter the village.
+Look for smoke northwest and northeast of the starting meadow. Three Bokoblins live at each camp, and groups of two to four roam the woods. They keep at least eight small house widths from buildings, walls and roads. These groups stay in the forest. A separate raiding party can enter the village.
 
 When a settlement gets too close, the fire goes out and the residents relocate to a safe forest route if one is available. The tent and supplies stay where they are. Build a structure, wall or road over the camp to clear it permanently. Undo restores the camp, while demolishing the replacement leaves the land clear.
 

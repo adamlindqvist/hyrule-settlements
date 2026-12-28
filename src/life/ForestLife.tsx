@@ -26,7 +26,7 @@ import { forestLife, type Troll } from './trolls'
 import { hinoxHead, hinoxParts, shoulder } from './hinox'
 import { giantPose, giantParts, hipHeight, shoulderWidth } from './stoneGiant'
 import { trollBody, trollEyes, trollHead, trollLimb, trollWeapon } from './trollModels'
-import { armLength } from './armyModels'
+import { armyHead, armLength } from './armyModels'
 import { armyMotion } from './armyMotion'
 import { ActorLod } from './actorLod'
 
@@ -85,6 +85,7 @@ function createTrolls(capacity: number) {
       feet: batch(stone.leg, 2, granite),
       torso: batch(hinox.body, 1), cyclops: batch(hinoxHead(near), 1),
       hands: batch(hinox.arm, 2), boots: batch(hinox.leg, 2),
+      sleepingBokoblin: batch(armyHead(raiderTypes.regular.variant, near, true)),
       trolls: variants.map(v => ({
         head: batch(trollHead(v, near)), body: batch(trollBody(v, near)),
         arms: batch(trollLimb('arm', v, near), capacity * 2),
@@ -168,7 +169,8 @@ function createTrolls(capacity: number) {
     const { arms, legs, body, head, weapon } = set.trolls[person.variant]
     body.setMatrixAt(body.count++, upper)
     const face = local(upper, 0, v === 6 ? .73 : .663, v === 6 || v === 5 ? .275 : .097, -lean + nap * 0.68 + bite * 0.17 + (motion?.nod ?? 0), look - (motion?.twist ?? 0) * .55, 0.2 * nap)
-    head.setMatrixAt(head.count++, face)
+    const portrait = v === raiderTypes.regular.variant && nap >= .55 ? set.sleepingBokoblin : head
+    portrait.setMatrixAt(portrait.count++, face)
     if (v < 3 && nap < 0.55) eyes.setMatrixAt(eyes.count++, face)
     for (const s of [-1, 1]) {
       legs.setMatrixAt(
@@ -185,7 +187,7 @@ function createTrolls(capacity: number) {
         0,
         -reach - lift,
         s === 1 && motion ? motion.yaw : -s * (0.11 * warm + 0.27 * eat + 0.5 * salute),
-        s * (v >= 3 ? .32 : .16),
+        s * (fighter ? .32 : .16),
       )
       arms.setMatrixAt(arms.count++, arm)
       if (motion && weapon && s === 1) {
@@ -194,7 +196,7 @@ function createTrolls(capacity: number) {
       }
       if (s === 1 && eat > 0.2) {
         hand.copy(arm)
-        snack.setMatrixAt(snack.count++, local(hand, -0.12, -0.54, 0.061))
+        snack.setMatrixAt(snack.count++, local(hand, -0.12, -armLength(v), 0.061))
       }
     }
   }

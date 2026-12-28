@@ -11,6 +11,7 @@ import {
 } from '../build/planning.ts'
 import { camps, campRadius, clearings, fireOffset, type Camp } from '../world/camps.ts'
 import { height, LIMIT, random } from '../world/field.ts'
+import { raiderTypes } from './waves.ts'
 import { routine, type Routine } from './routines.ts'
 
 export const buffer = 8 * catalog.cottage.width
@@ -22,14 +23,14 @@ function residents(c: Camp): Troll[] {
   const seat = (x: number, z: number) => ground({ x: c.x + x, z: c.z + z })
   const east = c.id === 'east'
   return [seat(-1.73, 0.64), seat(1.65, 0.45), seat(-0.53, -1.15)].map((home, i) => {
-    const variant = (i + Number(east)) % 3
+    const sizeIndex = (i + Number(east)) % 3
     const loop = routine(
       c.id,
       'troll',
       [home],
       1.05,
       [0.05, 0.34, 0.7][i],
-      [1, 0.93, 1.07][variant],
+      [1, 0.93, 1.07][sizeIndex],
     )
     const fire = facing(home, { x: c.x, z: c.z + fireOffset })
     loop.wait(10, 'warm', fire)
@@ -44,7 +45,7 @@ function residents(c: Camp): Troll[] {
       loop.walk(home)
       loop.wait(12, i ? 'nap' : 'warm', fire)
     }
-    return { ...loop.finish(), variant }
+    return { ...loop.finish(), variant: raiderTypes.regular.variant }
   })
 }
 
@@ -70,7 +71,7 @@ function patrol(w: World, start: Point, angle: number, count: number, id: string
     loop.walk(b)
     loop.walk(a)
     loop.wait(3.2, 'watch', angle + Math.PI + (i % 2 ? 0.4 : -0.4))
-    return { ...loop.finish(), variant: i % 3 }
+    return { ...loop.finish(), variant: raiderTypes.regular.variant }
   })
 }
 

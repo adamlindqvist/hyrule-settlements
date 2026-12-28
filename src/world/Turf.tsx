@@ -1,15 +1,14 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { DoubleSide, Float32BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, Sphere, Vector3, type Group } from 'three'
+import { DoubleSide, Float32BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, Sphere, Vector3 } from 'three'
 import { SurfaceMaterial } from '../render/SurfaceMaterial'
 import { shared } from '../render/shared'
-import { target } from '../save'
 import { bank, desert, height, LIMIT, random } from './field'
 
 const span = 20
 const edge = LIMIT - 1
 const density = 3.4
-const reach = 52
+const reach = 62
 type Mask = (x: number, z: number) => boolean
 
 // One tuft: curved blades fanning out from a shared root.
@@ -38,24 +37,29 @@ function tuft() {
   }
 }
 
-type Patch = { mesh: Mesh<InstancedBufferGeometry>; seeds: Float32Array; x: number; z: number }
+type Patch = { mesh: Mesh<InstancedBufferGeometry>; seeds: Float32Array }
 
 export function Turf({ occupied, water }: { occupied: Mask; water: unknown }) {
-  const group = useRef<Group>(null!)
   const material = useMemo(() => {
     const material = new SurfaceMaterial({ kind: 'ground', vertexColors: true, side: DoubleSide })
     material.onBeforeCompile = (shader) => {
       shader.uniforms.seconds = shared.seconds
-      shader.vertexShader = 'attribute vec4 root;\nattribute vec4 tone;\nuniform float seconds;\n' + shader.vertexShader
-        .replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb *= tone.rgb;')
+      shader.uniforms.focalPixels = shared.focalPixels
+      shader.vertexShader = 'attribute vec4 root;\nattribute vec4 tone;\nuniform float seconds, focalPixels;\n' + shader.vertexShader
         .replace('#include <begin_vertex>', `#include <begin_vertex>
           float turn = tone.a, c = cos(turn), s = sin(turn);
-          // Sink into the lawn with distance instead of popping.
-          float near = 1. - smoothstep(${(reach * 0.5).toFixed(1)}, ${(reach * 0.96).toFixed(1)}, distance(root.xyz, cameraPosition) * .8);
+          // Use one width for the whole tuft so jitter never changes its LOD.
+          float depth = max(.01, -(modelViewMatrix * vec4(root.xyz, 1.)).z);
+          float pixels = .06 * (.8 + root.w) * focalPixels / depth;
+          float detail = smoothstep(.65, 2.1, pixels) *
+            (1. - smoothstep(40., ${reach}.0, distance(root.xyz, cameraPosition)));
+          vColor.rgb = tone.rgb * mix(vec3(1.), vColor.rgb, detail);
           transformed.xz = mat2(c, s, -s, c) * transformed.xz * (.8 + root.w);
-          transformed.y *= root.w * near;
+          transformed.y *= root.w;
           float gust = sin(seconds * 1.6 + root.x * .21 + root.z * .13) * .6 + sin(seconds * 3.7 + root.x * .9) * .25;
-          transformed.xz += vec2(.13, .05) * gust * position.y * position.y * root.w * 1.6;
+          transformed.xz += vec2(.13, .05) * gust * position.y * position.y * root.w * 1.6 * detail;
+          // Collapse horizontally too, leaving no moving slivers on slopes.
+          transformed *= detail;
           transformed += root.xyz;`)
       // Both sides of a blade take the lawn's light.
       shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>',
@@ -85,7 +89,7 @@ export function Turf({ occupied, water }: { occupied: Mask; water: unknown }) {
         const mesh = new Mesh(geometry, material)
         mesh.receiveShadow = true
         mesh.raycast = () => {}
-        result.push({ mesh, seeds: new Float32Array(seeds), x: x + span / 2, z: z + span / 2 })
+        result.push({ mesh, seeds: new Float32Array(seeds) })
       }
     return result
     // The height field changes with painted water.
@@ -113,15 +117,13 @@ export function Turf({ occupied, water }: { occupied: Mask; water: unknown }) {
   }, [patches])
   useEffect(() => () => material.dispose(), [material])
   useFrame(({ camera }) => {
-    group.current.visible = target.distance < 75
-    if (!group.current.visible) return
-    for (const { mesh, x, z } of patches) {
-      const distance = Math.hypot(camera.position.x - x, camera.position.y, camera.position.z - z)
-      mesh.visible = mesh.geometry.instanceCount > 0 && distance < reach * 1.2 + span * 0.7
+    for (const { mesh } of patches) {
+      const bounds = mesh.geometry.boundingSphere!
+      mesh.visible = mesh.geometry.instanceCount > 0 && bounds.distanceToPoint(camera.position) < reach
     }
   })
   return (
-    <group ref={group}>
+    <group>
       {patches.map(({ mesh }) => <primitive key={mesh.uuid} object={mesh} />)}
     </group>
   )

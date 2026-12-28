@@ -1,6 +1,7 @@
 import type { Raids } from '../life/raids'
 import { CanopySightlines } from './canopy'
 import { SurfaceMaterial } from '../render/SurfaceMaterial'
+import { shared } from '../render/shared'
 import { fallTime, growthTime, loggerTrip } from '../life/forestry'
 import { forestTime, useGame } from '../store'
 import { camps, campRadius } from './camps'
@@ -134,8 +135,13 @@ function breeze(shader: Parameters<SurfaceMaterial['onBeforeCompile']>[0]) {
       float sway = sin(wind*1.45 + instanceMatrix[3].x*.62 + instanceMatrix[3].z*.14);
       transformed.x += .014*sway*max(0.,position.y-1.6);
     #else
+      // Meadow triangles taper to less than half their base width.
+      float depth = max(.01, -(modelViewMatrix * vec4(position, 1.)).z);
+      float pixels = .08 * focalPixels / depth;
+      vMeadowDetail = smoothstep(.55, 2., pixels);
+      vColor.rgb = mix(vec3(.35, .58, .07), vColor.rgb, vMeadowDetail);
       float tip = gl_VertexID % 3 == 2 || color.r > .9 ? 1. : 0.;
-      transformed.x += .051*sin(wind*2.15+position.x*1.1+position.z*.48)*tip;
+      transformed.x += .051*sin(wind*2.15+position.x*1.1+position.z*.48)*tip*vMeadowDetail;
     #endif
   `,
     )
@@ -362,7 +368,15 @@ export function Vegetation({ surface, lake, raids }: { raids: Raids; surface: La
   }, [trees, world.removed, clearing, world.forestry, lake, flooded])
   const blades = useMemo(() => {
     const material = new SurfaceMaterial({ kind: 'foliage', side: DoubleSide, vertexColors: true })
-    material.onBeforeCompile = breeze
+    material.onBeforeCompile = shader => {
+      breeze(shader)
+      // Let distant blades take the same light on both sides as the lawn.
+      shader.uniforms.focalPixels = shared.focalPixels
+      shader.vertexShader = 'uniform float focalPixels; varying float vMeadowDetail;\n' + shader.vertexShader
+      shader.fragmentShader = 'varying float vMeadowDetail;\n' + shader.fragmentShader.replace(
+        '#include <normal_fragment_begin>', `#include <normal_fragment_begin>
+          normal = normalize(mix(viewMatrix[1].xyz, normal, vMeadowDetail));`)
+    }
     return material
   }, [])
   useEffect(() => () => blades.dispose(), [blades])

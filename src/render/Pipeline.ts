@@ -227,6 +227,7 @@ export class Pipeline {
     const { x: w, y: h } = size
     camera.updateMatrixWorld()
     this.projection.copy(camera.projectionMatrix)
+    shared.focalPixels.value = 0.5 * h * this.projection.elements[5]
     this.viewProjection.multiplyMatrices(this.projection, camera.matrixWorldInverse)
     if (this.stale) this.previousViewProjection.copy(this.viewProjection)
 

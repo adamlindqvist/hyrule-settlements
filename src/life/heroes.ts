@@ -38,7 +38,7 @@ function lock(b: Batch, root: Point, bend: Point, end: Point, width: number, col
   taper(b, middle, end, color)
 }
 
-function jewel(b: Batch, x: number, y: number, z: number, size: number, color: string, slope = 0) {
+export function jewel(b: Batch, x: number, y: number, z: number, size: number, color: string, slope = 0) {
   const depth = Math.sign(z) * size
   const corners = (r: number, d: number): Point[] =>
     [[x, y + r, d - r * slope], [x + r, y, d], [x, y - r, d + r * slope], [x - r, y, d]]
@@ -123,6 +123,16 @@ function shield(b: Batch) {
 }
 
 export function link(b: Batch) {
+  // Travel scarf with a short, split tail and a clasp over the baldric.
+  b.column(0,.419,0,.302,.227,.098,10,'#18768a')
+  b.tri([-.216,.422,.206],[.192,.43,.224],[-.038,.232,.304],'#25aeb9')
+  b.tri([-.216,.422,.206],[-.038,.232,.304],[-.129,.371,.266],'#88f4ce')
+  for (const s of [-1,1]) {
+    b.tri([-.119,.469,-.228],[-.303,.442,-.162],[-.47+s*.078,.066+s*.106,-.296],'#25aeb9')
+    b.column(s*.26,.296,0,.139,.11,.092,7,'#8e4a29')
+    b.column(s*.26,.287,0,.144,.139,.034,7,gold)
+  }
+  jewel(b,.168,.407,.252,.051,'#137d72')
   portrait(b, false)
   b.column(0, 0.835, -0.025, 0.333, 0.31, 0.134, 12, blond)
   for (const s of [-1, 1]) {
@@ -149,6 +159,7 @@ export function link(b: Batch) {
   b.column(0, 0.093, 0, 0.249, 0.239, 0.088, 10, leather)
   b.box(0, 0.14, 0.245, 0.136, 0.097, 0.038, gold)
   b.box(0, 0.14, 0.267, 0.079, 0.048, 0.013, '#482421')
+  jewel(b, 0, 0.14, 0.274, 0.034, '#35dfc6')
   b.box(-0.221, 0.078, 0.151, 0.144, 0.151, 0.091, leather, -0.09, -0.62)
   b.box(-0.234, 0.111, 0.174, 0.151, 0.075, 0.077, '#ac5e28', -0.09, -0.62)
   b.box(-0.261, 0.088, 0.207, 0.033, 0.033, 0.019, gold, 0, -0.62)
@@ -204,6 +215,16 @@ function tiara(b: Batch) {
 }
 
 export function zelda(b: Batch) {
+  for (const s of [-1,1]) {
+    // Double scallops of the mantle meet at the existing necklace.
+    b.quad([0,.409,.282],[s*.269,.452,.144],[s*.397,.316,.102],[s*.163,.208,.228],'#8653bb')
+    b.tri([0,.409,.282],[s*.163,.208,.228],[0,.278,.269],'#b790e1')
+    b.quad([0,.279,.271],[s*.163,.209,.23],[s*.163,.177,.23],[0,.248,.273],gold)
+    b.quad([s*.163,.209,.23],[s*.397,.316,.103],[s*.407,.29,.105],[s*.163,.177,.23],gold)
+    b.column(s*.276,.357,0,.141,.083,.101,8,cream)
+    jewel(b,s*.242,.321,.198,.064,'#5ad4da')
+    b.column(s*.303,.616,.047,.039,0,-.139,5,'#4de3da')
+  }
   portrait(b, true)
   royalHair(b)
   tiara(b)
@@ -218,6 +239,10 @@ export function zelda(b: Batch) {
   }
   jewel(b, 0, 0.116, 0.222, 0.075, ruby)
   jewel(b, 0, 0.397, 0.266, 0.087, ruby)
+  for (const s of [-1, 1]) {
+    jewel(b, s * 0.098, 0.36, 0.239, 0.039, '#69dedc')
+    jewel(b, s * 0.157, 0.387, 0.195, 0.029, cream)
+  }
 }
 
 // The skirt sways independently of the bodice. All trim follows the same pleats.
@@ -297,6 +322,17 @@ const pearl = '#fff8de'
 const kingSkin = '#efac6b'
 
 export function rhomam(b: Batch) {
+  // Ermine over the shoulders, with a matching train at the back.
+  for (const s of [-1,1]) {
+    b.quad([0,.432,-.384],[s*.428,.387,-.13],[s*.535,-.364,-.346],[0,-.441,-.504],mantle)
+    b.quad([s*.4,.387,-.158],[s*.432,.388,-.128],[s*.535,-.364,-.346],[s*.493,-.37,-.371],gold)
+    for (let i=0;i<5;i++) {
+      const x = .202 + i*.073, z = .327 - i*.061
+      b.column(s*x,.297+i*.011,z,.118,.089,.147,7,pearl)
+      b.column(s*x,.328+i*.011,z+.094,.028,0,-.068,5,velvet)
+    }
+    jewel(b,s*.349,.323,.334,.077,'#cf1638')
+  }
   // Flared coat, ivory waistcoat and the jewelled belt.
   b.column(0, -0.233, -0.042, 0.402, 0.304, 0.341, 10, velvet)
   b.column(0, -0.242, -0.042, 0.41, 0.394, 0.045, 10, gold)
@@ -305,6 +341,7 @@ export function rhomam(b: Batch) {
   b.column(0, 0.015, 0, 0.352, 0.333, 0.092, 10, leather)
   b.box(0, 0.063, 0.345, 0.14, 0.14, 0.04, gold, Math.PI / 4)
   b.box(0, 0.063, 0.372, 0.088, 0.088, 0.04, mantle, Math.PI / 4)
+  for (const y of [0.18, 0.261, 0.342]) jewel(b, 0, y, 0.335, 0.034, mantle)
   b.column(0, 0.341, 0, 0.438, 0.433, 0.068, 10, gold)
   b.column(0, 0.4, 0, 0.441, 0.291, 0.142, 10, mantle)
   // Hair falls over the back of the cape. The beard projects over the collar.

@@ -143,8 +143,24 @@ function head() {
   return b.geometry().scale(.92, 1, 1)
 }
 
+function mantle(b: Batch, near: boolean) {
+  for (const s of sides) {
+    // Raised wing plates, with the same outer edge at both distances.
+    plate(b, [s*.513,.627,.103], [
+      [s*.269,.572,.103], [s*.534,.536,.113], [s*.721,.769,-.057],
+      [s*.533,.694,-.022], [s*.38,.706,-.067],
+    ], garnet, gold, .21)
+    if (near) {
+      stud(b,s*.493,.615,.116,.048,'#f77cff',light)
+      b.column(s*.419,.61,-.084,.078,0,.252,6,brass,s*.132,-.104)
+      b.column(s*.398,.577,-.101,.086,0,.189,6,iron,s*.302,-.19)
+    }
+  }
+}
+
 function torso() {
   const b = new Batch()
+  mantle(b, true)
   shape(b, [
     [-.115, .267, .179, hide], [-.02, .285, .195, hide], [.062, .252, .183, leather],
     [.15, .252, .188, dark], [.171, .275, .199, gold], [.316, .364, .235, iron],
@@ -307,9 +323,9 @@ function leg() {
 }
 
 export const capeLength = 1.29
-function cape() {
+function cape(near = true) {
   const b = new Batch()
-  const columns = 32, rows = 14
+  const columns = near ? 32 : 12, rows = near ? 14 : 4
   const point = (i: number, j: number): Point => {
     const u = i/columns*2 - 1, v = j/rows
     const fold = Math.cos(5*Math.PI*u + 1.3*v)
@@ -319,7 +335,8 @@ function cape() {
   }
   const wine = new Color('#932f41'), plum = new Color('#411b39')
   for (let j = 0; j < rows; j++) for (let i = 0; i < columns; i++) {
-    const color = wine.clone().lerp(plum, j/rows).multiplyScalar(.83 + .17*Math.cos(5*tau*i/columns))
+    const color = j === rows-1 || i === 0 || i === columns-1 ? brass
+      : wine.clone().lerp(plum, j/rows).multiplyScalar(.83 + .17*Math.cos(5*tau*i/columns))
     b.quad(point(i, j), point(i+1, j), point(i+1, j+1), point(i, j+1), color)
   }
   return b.geometry()
@@ -330,6 +347,10 @@ function hilt() {
   const b = new Batch()
   b.box(0, 0, 0, 0.07, 0.07, 0.34, leather)
   b.box(0, 0, 0.19, 0.4, 0.09, 0.08, gold)
+  for (const s of [-1, 1]) {
+    b.box(s * .109, 0, .19, .062, .105, .093, iron, Math.PI / 4)
+    stud(b, s * .109, 0, .239, .035, garnet, light)
+  }
   for (const s of [-1, 1]) b.box(s * 0.21, 0, 0.23, 0.08, 0.1, 0.15, iron, 0, s * 0.4)
   b.box(0, 0, -0.2, 0.12, 0.12, 0.12, gold, Math.PI / 4)
   return b.geometry()
@@ -348,7 +369,41 @@ function blade() {
   return b.geometry()
 }
 
-export function ganondorfModel() {
+function distantModel() {
+  const head = new Batch(), torso = new Batch(), sleeve = new Batch(), leg = new Batch(), glove = new Batch()
+  shape(head,[[-.163,.111,.093,shadow,.047],[-.038,.171,.143,skin,.019],
+    [.146,.162,.148,skin],[.199,.136,.14,hair]],8)
+  head.column(0,-.125,-.069,.123,.192,.305,8,hair)
+  head.column(0,.143,0,.192,.122,.083,8,copper)
+  head.column(0,-.173,.083,.061,.126,.075,7,hair)
+  head.box(0,.094,.147,.282,.052,.044,gold)
+  head.box(0,.106,.171,.068,.068,.021,garnet,Math.PI/4)
+  for (const s of sides) {
+    head.box(s*.074,.027,.151,.097,.034,.036,dark,s*.28)
+    head.column(s*.153,-.044,.034,.051,0,.113,4,skin,s*.104,-.055)
+  }
+  mantle(torso, false)
+  shape(torso,[[-.319,.365,.255,dark],[-.036,.313,.228,iron],[.043,.283,.217,gold],
+    [.431,.391,.263,iron],[.562,.289,.199,steel],[.688,.136,.132,skin]],8)
+  for (const s of sides) {
+    torso.box(s*.121,.374,.231,.033,.285,.044,gold,-s*.98,s*.35)
+    torso.box(s*.112,.219,.225,.04,.239,.045,brass,-s*1.17,s*.25)
+    torso.column(s*.439,.491,0,.187,.142,.08,7,steel)
+  }
+  torso.box(0,.324,.266,.072,.072,.041,garnet,Math.PI/4)
+  sleeve.column(0,-.347,0,.111,.169,.426,7,hide)
+  sleeve.column(0,-.032,0,.189,.154,.135,7,brass)
+  glove.column(0,-.41,.016,.081,.13,.442,7,iron)
+  glove.column(0,-.246,0,.112,.12,.064,7,gold)
+  leg.column(0,-.781,0,.116,.155,.8,7,iron)
+  leg.column(0,-.426,0,.155,.155,.081,7,brass)
+  leg.box(0,-.727,.061,.239,.133,.379,dark)
+  return { head:head.geometry(), torso:torso.geometry(), sleeve:sleeve.geometry(),
+    hand:glove.geometry(), fist:glove.geometry(), leg:leg.geometry(), cape:cape(false), hilt:hilt(), blade:blade() }
+}
+
+export function ganondorfModel(near = true) {
+  if (!near) return distantModel()
   return {
     head: head(), torso: torso(), sleeve: sleeve(), fist: gauntlet(false), hand: gauntlet(true),
     leg: leg(), cape: cape(), hilt: hilt(), blade: blade(),

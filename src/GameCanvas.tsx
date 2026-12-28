@@ -9,6 +9,7 @@ import { ForestLife } from './life/ForestLife'
 import { useGame } from './store'
 import { Canvas } from '@react-three/fiber'
 import { Lighting } from './render/Lighting'
+import { budget } from './render/quality'
 import { PostProcessing } from './render/PostProcessing'
 import { Sky } from './render/Sky'
 import { CameraController } from './CameraController'
@@ -81,7 +82,7 @@ export function GameCanvas({ prepared }: { prepared: PreparedWorld }) {
       flat
       shadows={{ type: PCFShadowMap }}
       gl={{ antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' }}
-      dpr={[1, 1.75]}
+      dpr={[1, budget.dpr]}
       camera={{ fov: 55, near: 0.25, far: 640 }}
     >
       <CameraController surface={surface} eruption={raids.eruption} />

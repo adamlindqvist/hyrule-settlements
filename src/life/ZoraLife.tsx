@@ -6,9 +6,10 @@ import { useGame } from '../store'
 import { commute, zoraTrip } from './zoraTrip'
 import { sample } from './routines'
 import { residents } from './zoraFigures'
+import { ActorLod } from './actorLod'
 import { tau } from '../world/geometry'
 import { landingZ, ringHeight, ringRadius } from '../world/zoraModel'
-import { smooth } from '../world/field'
+import { smooth, zora } from '../world/field'
 import { crescentRadius, lakeZ, promenade, promenadeLength } from '../world/zoraWalks'
 
 const walkers = 12, swimmers = 5
@@ -33,16 +34,20 @@ export function ZoraLife({ connected }: { connected: boolean }) {
   const travel = useRef(0)
   const model = useMemo(residents, [])
   const body = useRef<InstancedMesh>(null!), arms = useRef<InstancedMesh>(null!)
+  const far = useRef<InstancedMesh>(null!)
+  const lod = useMemo(() => new ActorLod(), [])
+  const actors = useMemo(() => Array.from({ length: capacity }, () => ({})), [capacity])
   const legs = useRef<InstancedMesh>(null!), wakes = useRef<InstancedMesh>(null!)
   const root = useMemo(() => new Object3D(), []), limb = useMemo(() => new Object3D(), [])
   useEffect(() => () => {
     for (const part of Object.values(model)) part.dispose()
   }, [model])
-  useFrame(({ clock }, dt) => {
+  useFrame(({ clock, camera, size }, dt) => {
+    lod.setView(camera.projectionMatrix, camera.matrixWorldInverse, size.height)
     const t = clock.elapsedTime
     travel.current = trip ? travel.current + dt : 0
     const total = trip ? count + (travel.current > 2.1 ? 2 : 1) : count
-    body.current.count = total
+    body.current.count = far.current.count = 0
     arms.current.count = legs.current.count = total * 2
     for (let i = 0; i < total; i++) {
       const visitor = trip && i >= count ? sample(trip, travel.current - (i - count) * 2.1) : undefined
@@ -86,7 +91,11 @@ export function ZoraLife({ connected }: { connected: boolean }) {
       const lean = working ? 0.2 + 0.1 * beat : swimming ? 0.93 + 0.06 * beat : 0.05
       root.rotation.set(lean, pose?.heading ?? local?.heading ?? a + dir * Math.PI / 2, 0, 'YXZ')
       root.updateMatrix()
-      body.current.setMatrixAt(i, root.matrix)
+      // The domain is turned a quarter turn relative to the town.
+      const pos = root.position
+      const mesh = lod.detailed(actors[i], zora.x - pos.z, pos.y + .27, zora.z + pos.x, 1.78)
+        ? body.current : far.current
+      mesh.setMatrixAt(mesh.count++, root.matrix)
       for (let j = 0; j < 2; j++) {
         const s = j * 2 - 1
         limb.position.set(s * 0.116, 0, 0)
@@ -105,11 +114,14 @@ export function ZoraLife({ connected }: { connected: boolean }) {
         wakes.current.setMatrixAt(diving ? swimmers + outer - strollers : i - walkers, root.matrix)
       }
     }
-    for (const mesh of [body.current, arms.current, legs.current, wakes.current]) mesh.instanceMatrix.needsUpdate = true
+    for (const mesh of [body.current, far.current, arms.current, legs.current, wakes.current]) mesh.instanceMatrix.needsUpdate = true
   })
   return (
     <>
-      <instancedMesh ref={body} args={[model.body, undefined, capacity]} frustumCulled={!trip}>
+      <instancedMesh ref={far} args={[model.distant, undefined, capacity]} frustumCulled={false}>
+        <surfaceMaterial kind="cloth" vertexColors side={DoubleSide} />
+      </instancedMesh>
+      <instancedMesh ref={body} args={[model.body, undefined, capacity]} frustumCulled={false}>
         <surfaceMaterial kind="cloth" vertexColors side={DoubleSide} />
       </instancedMesh>
       <instancedMesh ref={arms} args={[model.arm, undefined, capacity * 2]} frustumCulled={!trip}>

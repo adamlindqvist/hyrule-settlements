@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Governor, levels } from '../src/render/quality.ts'
+import { Governor, levels, renderBudget } from '../src/render/quality.ts'
+import { figure } from '../src/life/figures.ts'
 import { buildSurfaceData, kinds, size as width } from '../src/render/surfaceData.ts'
 import { Vector3 } from 'three'
 import { Batch } from '../src/world/geometry.ts'
@@ -9,6 +10,36 @@ import { splitIntoTiles } from '../src/world/tiles.ts'
 const run = (governor, seconds, frame) => {
   for (let t = 0; t < seconds; t += frame(governor.level)) governor.tick(frame(governor.level))
 }
+
+test('touch screens retain detail at the lowest setting and skip motion blur', () => {
+  const touch = renderBudget(true), desktop = renderBudget(false)
+  assert.ok(touch.dpr < desktop.dpr && touch.shadow < desktop.shadow)
+  for (const level of touch.levels) {
+    assert.equal(level.blur, false)
+    assert.ok(touch.dpr * level.output >= 1.2)
+    assert.ok(touch.pixels * level.scale ** 2 >= 750000)
+  }
+})
+
+test('town characters keep their details in one bounded torso mesh', () => {
+  for (const role of ['knight', 'royalGuard', 'archer', 'local', 'baker', 'merchant', 'carrier',
+    'farmer', 'logger', 'fisher', 'smith', 'link', 'zelda', 'rhomam', 'dog', 'hen', 'sheep', 'muzzle']) {
+    const mesh = figure(role)
+    assert.equal(mesh.groups.length, 0, role)
+    const hero = ['link', 'zelda', 'rhomam'].includes(role)
+    assert.ok(mesh.attributes.position.count / 3 <= (hero ? 1300 : 800), role)
+    for (const a of Object.values(mesh.attributes)) assert.ok(a.array.every(Number.isFinite), role)
+    mesh.dispose()
+  }
+})
+
+test('quality recovers after a demanding view returns to a steady 60 fps', () => {
+  const governor = new Governor()
+  run(governor, 9, level => level ? 1 / 60 : 1 / 30)
+  assert.equal(governor.level, 1)
+  run(governor, 25, () => 1 / 60)
+  assert.equal(governor.level, 0)
+})
 
 test('a steady 60 fps keeps full quality', () => {
   const governor = new Governor()

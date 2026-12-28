@@ -305,9 +305,9 @@ export const temporalFragment = head + velocityGLSL + `
     float over = max(unit.x, max(unit.y, unit.z));
     if (over > 1.) past = mean + offset / over;
     // Trust a frame less where none of its samples fell close to this pixel.
-    float weight = mix(.085 * mix(1., closest, .85), .16, moving);
+    float weight = mix(.085 * mix(1., closest, .85), .24, moving);
     // Without usable history, a smooth sample beats a sharp but blocky one.
-    float fresh = max(moving, clamp((over - 1.) * .5, 0., 1.));
+    float fresh = max(moving * .55, clamp((over - 1.) * .5, 0., 1.));
     result = vec4(decode(mix(toRGB(past), mix(now, wide, fresh), weight)), 1.);
   }
 `

@@ -25,7 +25,8 @@ import { sample, routine } from './routines'
 import { forestLife, type Troll } from './trolls'
 import { hinoxHead, hinoxParts, shoulder } from './hinox'
 import { giantPose, giantParts, hipHeight, shoulderWidth } from './stoneGiant'
-import { trollBody, trollEyes, trollHead, trollLimb } from './trollModels'
+import { trollBody, trollEyes, trollHead, trollLimb, trollWeapon } from './trollModels'
+import { ActorLod } from './actorLod'
 
 function seated(activity: string) {
   return activity === 'nap' || activity === 'eat' || activity === 'warm'
@@ -74,21 +75,25 @@ function createTrolls(capacity: number) {
     return mesh
   }
   const granite = new SurfaceMaterial({ kind: 'rock', vertexColors: true, side: DoubleSide })
-  const parts = giantParts()
-  const slab = batch(parts.trunk, 1, granite)
-  const fists = batch(parts.arm, 2, granite)
-  const feet = batch(parts.leg, 2, granite)
-  const hinox = hinoxParts()
-  const torso = batch(hinox.body, 1)
-  const cyclops = batch(hinoxHead(), 1)
-  const hands = batch(hinox.arm, 2)
-  const boots = batch(hinox.leg, 2)
+  const lod = new ActorLod()
+  function models(near: boolean) {
+    const stone = giantParts(near), hinox = hinoxParts(near)
+    return {
+      slab: batch(stone.trunk, 1, granite), fists: batch(stone.arm, 2, granite),
+      feet: batch(stone.leg, 2, granite),
+      torso: batch(hinox.body, 1), cyclops: batch(hinoxHead(near), 1),
+      hands: batch(hinox.arm, 2), boots: batch(hinox.leg, 2),
+      trolls: variants.map(v => ({
+        head: batch(trollHead(v, near)), body: batch(trollBody(v, near)),
+        arms: batch(trollLimb('arm', v, near), capacity * 2),
+        legs: batch(trollLimb('leg', v, near), capacity * 2),
+        weapon: v >= 2 ? batch(trollWeapon(v, near), capacity * (v === 4 ? 2 : 1)) : null,
+      })),
+    }
+  }
+  const near = models(true), far = models(false)
   const hinoxShadow = new Vector3(1.7, 1, 1.4)
-  const heads = variants.map((v) => batch(trollHead(v)))
-  const coats = variants.map((v) => batch(trollBody(v)))
   const eyes = batch(trollEyes())
-  const armSets = variants.map((v) => batch(trollLimb('arm', v), capacity * 2))
-  const legSets = variants.map((v) => batch(trollLimb('leg', v), capacity * 2))
   const snack = batch(trollLimb('snack'))
   const shadowScale = new Vector3(2.6, 1, 1.75)
   const shadow = batch(new CircleGeometry(0.39, 12).rotateX(-Math.PI / 2), capacity, shade)
@@ -110,7 +115,7 @@ function createTrolls(capacity: number) {
     const p = fighter ? battlePose(normal, fighter) : normal
     const y = fighter || person.owner === 'fortress' ? p.y : height(p.x, p.z) + 0.035
     const scale = fighter ? raiderTypes[fighter.kind].scale : person.scale
-    bounds.radius = 1.5 * scale
+    bounds.radius = 1.85 * scale
     bounds.center.set(p.x, y + 0.8 * scale, p.z)
     if (!view.intersectsSphere(bounds)) return
     const t = time + i * 1.37
@@ -153,10 +158,8 @@ function createTrolls(capacity: number) {
     shadow.setMatrixAt(shadow.count++, root)
     const hip = 0.455 + bob - 0.302 * sit
     upper.copy(local(root, 0, hip, 0, 0.25 + 0.13 * nap + 0.035 * breath, look * 0.25, 0.07 * wave))
-    const arms = armSets[person.variant],
-      legs = legSets[person.variant]
-    const body = coats[person.variant],
-      head = heads[person.variant]
+    const set = lod.detailed(fighter ?? person, p.x, y + .8*scale, p.z, 1.65*scale) ? near : far
+    const { arms, legs, body, head, weapon } = set.trolls[person.variant]
     body.setMatrixAt(body.count++, upper)
     const face = local(upper, 0, 0.663, 0.097, -0.25 + nap * 0.68 + bite * 0.17, look, 0.2 * nap)
     head.setMatrixAt(head.count++, face)
@@ -172,7 +175,7 @@ function createTrolls(capacity: number) {
       const lift = s === 1 ? eat * 0.45 + bite * 0.66 + strike + 1.75 * salute : 0
       const arm = local(
         upper,
-        s * 0.303,
+        s * (person.variant === 2 ? .38 : person.variant === 4 ? .259 : .303),
         0.405,
         0,
         -reach - lift,
@@ -180,6 +183,8 @@ function createTrolls(capacity: number) {
         s * 0.16,
       )
       arms.setMatrixAt(arms.count++, arm)
+      if (fighter && weapon && (s === 1 || person.variant === 4))
+        weapon.setMatrixAt(weapon.count++, arm)
       if (s === 1 && eat > 0.2) {
         hand.copy(arm)
         snack.setMatrixAt(snack.count++, local(hand, -0.12, -0.54, 0.061))
@@ -189,6 +194,7 @@ function createTrolls(capacity: number) {
   return {
     meshes,
     drawHinox(f: Raider, time: number) {
+      const { torso, cyclops, hands, boots } = lod.detailed(f, f.x, f.y + 2, f.z, 1.85 * raiderTypes.hinox.scale) ? near : far
       pose.position.set(f.x, f.y, f.z)
       pose.rotation.set(0, f.heading, 0)
       pose.scale.setScalar(raiderTypes.hinox.scale)
@@ -212,6 +218,7 @@ function createTrolls(capacity: number) {
     },
     drawGiant(f: Raider) {
       const scale = raiderTypes.stone.scale
+      const { slab, feet, fists } = lod.detailed(f, f.x, f.y + scale, f.z, 1.82 * scale) ? near : far
       pose.position.set(f.x, f.y, f.z)
       pose.rotation.set(0, f.heading, 0)
       pose.scale.setScalar(scale)
@@ -229,7 +236,8 @@ function createTrolls(capacity: number) {
         fists.setMatrixAt(fists.count++, local(upper, side * shoulderWidth, -.08, 0, arm.pitch, 0, arm.roll))
       }
     },
-    setView(projection: Matrix4, inverse: Matrix4) {
+    setView(projection: Matrix4, inverse: Matrix4, height: number) {
+      lod.setView(projection, inverse, height)
       view.setFromProjectionMatrix(root.multiplyMatrices(projection, inverse))
     },
     draw,
@@ -251,8 +259,8 @@ export function ForestLife({ raids }: { raids: Raids }) {
   const cast = useMemo(() => createTrolls(people.length + guards.length + 1 + maxRaidSize), [people.length])
   useEffect(() => () => cast.dispose(), [cast])
   const poke = useRef({ count: taps.guard, at: -Infinity })
-  useFrame(({ clock, camera }) => {
-    cast.setView(camera.projectionMatrix, camera.matrixWorldInverse)
+  useFrame(({ clock, camera, size }) => {
+    cast.setView(camera.projectionMatrix, camera.matrixWorldInverse, size.height)
     for (const mesh of cast.meshes) mesh.count = 0
     people.forEach((person, i) => cast.draw(person, clock.elapsedTime, i))
     guards.forEach((guard, i) => cast.draw(guard, clock.elapsedTime, i))

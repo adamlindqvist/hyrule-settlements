@@ -19,7 +19,8 @@ import { doorGeometry, gateLeafGeometry } from '../build/models'
 import { distance, footing, transform, type Structure } from '../build/planning'
 import { smooth } from '../world/field'
 import { advanceGate } from './gates'
-import { figure, type Part } from './figures'
+import { figure, distantFigure, type Part } from './figures'
+import { ActorLod } from './actorLod'
 import { battlePose, type Raids } from './raids'
 import { population, sample, Shelter, type Routine } from './routines'
 
@@ -78,6 +79,9 @@ function createCast(capacity: number) {
     color: '#362216',
   })
   const meshes = new Map<Part | 'shadow' | 'door', InstancedMesh>()
+  const lod = new ActorLod()
+  const distant = new Map<Part, InstancedMesh>()
+  let near = false
   const door = new InstancedMesh(doorGeometry(), paint, capacity)
   meshes.set('door', door)
   const open = new Map<string, number>()
@@ -85,16 +89,20 @@ function createCast(capacity: number) {
     const count =
       name === 'hoof' || name === 'paw'
         ? 4
-        : name === 'boot' || name === 'arm' || name === 'claw'
+        : name === 'boot' || name === 'arm' || name === 'claw' ||
+          name === 'linkArm' || name === 'zeldaArm' || name === 'linkBoot' || name === 'royalSleeve'
           ? 2
           : 1
     meshes.set(name, new InstancedMesh(figure(name), paint, capacity * count))
+    const simple = distantFigure(name)
+    if (simple) distant.set(name, new InstancedMesh(simple, paint, capacity * count))
   }
   meshes.set(
     'shadow',
     new InstancedMesh(new CircleGeometry(1, 10).rotateX(-Math.PI / 2), shade, capacity),
   )
-  for (const mesh of meshes.values()) {
+  const all = [...meshes.values(), ...distant.values()]
+  for (const mesh of all) {
     mesh.frustumCulled = false
     mesh.receiveShadow = mesh.material === paint
     mesh.count = 0
@@ -119,7 +127,7 @@ function createCast(capacity: number) {
     pose.scale.setScalar(1)
     pose.updateMatrix()
     pose.matrix.premultiply(parent)
-    const mesh = meshes.get(key)!
+    const mesh = (near ? undefined : distant.get(key)) ?? meshes.get(key)!
     mesh.setMatrixAt(mesh.count++, pose.matrix)
     return pose.matrix
   }
@@ -141,6 +149,8 @@ function createCast(capacity: number) {
     if (p.activity === 'inside' || (p.x - camera.x) ** 2 + (p.z - camera.z) ** 2 > 125 ** 2) return
     const { role, scale } = person
     const animal = role === 'dog' || role === 'hen' || role === 'sheep'
+    const height = scale * (role === 'hen' ? .72 : animal ? 1.06 : 1.65)
+    near = lod.detailed(person, p.x, p.y + height / 2, p.z, height)
     const t = time + person.phase
     const walking = p.activity === 'walk'
     const moving = walking ? 1 : 0
@@ -258,7 +268,8 @@ function createCast(capacity: number) {
     }
   }
   return {
-    meshes: Array.from(meshes.values()),
+    meshes: all,
+    lod,
     draw,
     drawDoors(people: Routine[], raids: Raids, moving?: string | null) {
       for (const r of people) {
@@ -275,7 +286,7 @@ function createCast(capacity: number) {
       }
     },
     dispose() {
-      for (const mesh of meshes.values()) {
+      for (const mesh of all) {
         mesh.geometry.dispose()
         mesh.dispose()
       }
@@ -359,7 +370,8 @@ export function VillageLife({ raids }: { raids: Raids }) {
   const capacity = 2 ** Math.ceil(Math.log2(Math.max(8, people.length + jobs.length)))
   const cast = useMemo(() => createCast(capacity), [capacity])
   useEffect(() => () => cast.dispose(), [cast])
-  useFrame(({ clock, camera }, dt) => {
+  useFrame(({ clock, camera, size }, dt) => {
+    cast.lod.setView(camera.projectionMatrix, camera.matrixWorldInverse, size.height)
     tickForestry(Math.min(dt, 0.25))
     const { raidWins: wins, raidRoll, volcanoRest } = useGame.getState()
     raids.eruption.rest = volcanoRest

@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { DoubleSide, MeshBasicMaterial, type Group, type Mesh } from 'three'
 import { caravanModels } from './caravanModels'
+import { ActorLod } from './actorLod'
 import type { caravanRoute } from './caravanRoute'
 import type { advanceGate } from './gates'
 
@@ -24,10 +25,13 @@ export function Caravan({ route, visitors }: { route: Route; visitors: Visitors 
   const carts = useRef<Group>(null!)
   const wheels = useRef<Mesh[]>([]), legs = useRef<Mesh[]>([]), cargo = useRef<Mesh[]>([])
   const merchants = useRef<Group[]>([]), arms = useRef<Mesh[]>([])
+  const bodies = useRef<Mesh[]>([])
+  const lod = useMemo(() => new ActorLod(), [])
   const merchantShadows = useRef<Mesh[]>([])
   const elapsed = useRef(4.85)
   // VillageLife clears the visitor list at -1. Add the carts before doors animate at 0.
-  useFrame((_, dt) => {
+  useFrame(({ camera, size }, dt) => {
+    lod.setView(camera.projectionMatrix, camera.matrixWorldInverse, size.height)
     elapsed.current += dt
     carts.current.children.forEach((cart, i) => {
       const p = route.pose(elapsed.current, i)
@@ -40,6 +44,10 @@ export function Caravan({ route, visitors }: { route: Route; visitors: Visitors 
       merchantShadows.current[i].position.set(m.x, 0.016, m.z)
       merchants.current[i].position.set(m.x, 0.035 * Math.abs(m.beat), m.z)
       merchants.current[i].rotation.y = m.heading
+      cart.updateMatrixWorld()
+      const world = bodies.current[i].matrixWorld.elements
+      bodies.current[i].geometry = lod.detailed(cart, world[12], world[13]+.27, world[14], 1.78)
+        ? model.body : model.distant
       for (let j = 0; j < 2; j++) {
         const k = 2 * i + j
         wheels.current[k].rotation.x = p.stride / 0.43
@@ -60,7 +68,7 @@ export function Caravan({ route, visitors }: { route: Route; visitors: Visitors 
             ref={m => { if (m) merchantShadows.current[i] = m }} />
           <mesh geometry={model.wagon} material={paint} />
           <group ref={g => { if (g) merchants.current[i] = g }}>
-            <mesh geometry={model.body} material={paint} position={[0, 0.62, 0]} rotation-x={0.12} />
+            <mesh ref={m => { if (m) bodies.current[i] = m }} geometry={model.body} material={paint} position={[0, 0.62, 0]} rotation-x={0.12} />
             {[-1, 1].map((s, j) => (
               <group key={s}>
                 <mesh geometry={model.leg} material={paint} position={[s * 0.116, 0.62, 0]}

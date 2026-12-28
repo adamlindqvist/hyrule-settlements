@@ -5,12 +5,12 @@ import {
 } from 'three'
 import { MotionVectors } from './motion'
 import * as shaders from './passes'
-import { Governor, levels } from './quality'
+import { budget, Governor, levels } from './quality'
 import { shared, sunDirection } from './shared'
 
 const bloomLevels = 4
 // Temporal upscaling recovers the detail beyond this from earlier frames.
-const pixelBudget = 1.35e6
+const pixelBudget = budget.pixels
 // Objects visit this otherwise unused layer while they are being prepared.
 const warmUpLayer = 31
 const halton = (i: number, base: number) => {

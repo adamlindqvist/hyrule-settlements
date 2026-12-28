@@ -25,12 +25,46 @@ function rock(b: Batch, x: number, y: number, z: number, w: number, h: number, d
   sphere.dispose()
 }
 
-export function giantParts() {
+export function giantParts(near = true) {
   const trunk = new Batch(), arm = new Batch(), leg = new Batch()
+  // A fractured ledge, moss along the upper faces and a vein of crystals.
+  for (const s of [-1,1]) {
+    rock(trunk,s*.634,.323,.114,.341,.242,.451,12+s,'#415e6a',s*.072,near ? 2 : 0)
+    rock(trunk,s*.618,.521,.098,.303,.068,.353,13+s,'#82a548',s*.067,near ? 1 : 0)
+    trunk.column(s*.629,.509,.139,.146,.11,.187,5,'#098f99',s*.059)
+    trunk.column(s*.688,.696,.139,.11,0,.188,5,'#71ffec',s*.052)
+    trunk.column(s*.104,.049,.603,.081,0,.072,5,'#42ffe3',s*.29,.051)
+    if (near) {
+      for (let i=0;i<2;i++) {
+        const x=s*(.496+i*.296)
+        trunk.column(x,.453,.26,.086,.062,.157,5,'#149cad',s*.031)
+        trunk.column(x+s*.031,.61,.26,.062,0,.101,5,'#54ffed',s*.024)
+      }
+      rock(arm,s*.187,-.579,.213,.148,.176,.162,17+s,'#394e5b',.05,1)
+      for (let i=0;i<4;i++)
+        trunk.column(s*(.446+i*.107),.491,.393,.068,0,-.135-i%2*.108,5,'#7c9a44',s*.052,.082)
+      trunk.tri([s*.084,.019,.655],[s*.14,.009,.675],[s*.312,-.254,.623],'#122e39')
+      trunk.tri([s*.256,-.215,.64],[s*.295,-.208,.65],[s*.187,-.414,.587],'#3ac9c1')
+    }
+  }
+  if (!near) {
+    rock(trunk,0,0,0,.966,.55,.63,3,'#61828a',.105,2)
+    rock(trunk,-.08,-.4,0,.56,.28,.45,11,'#35585c',0,0)
+    rock(arm,0,-.221,0,.204,.374,.207,5,'#466871',0,0)
+    rock(arm,0,-.66,.05,.352,.33,.346,7,'#567781',.045,1)
+    rock(leg,0,-.232,.045,.171,.213,.2,9,'#4b6a71',0,0)
+    return { trunk:trunk.geometry(), arm:arm.geometry(), leg:leg.geometry() }
+  }
   rock(trunk, -.08, -.4, 0, .56, .28, .45, 11, '#35585c')
   rock(trunk, 0, 0, 0, .96, .54, .62, 3, '#61828a', .105, 6)
   rock(trunk, -.51, .49, -.09, .146, .17, .14, 4, '#00ffda', -.022, 1)
   rock(trunk, -.48, .62, -.09, .093, .045, .095, 6, '#77fff2', 0, 0)
+  // Smaller crystals grow out of the same exposed seam.
+  for (const s of [-1, 1]) {
+    trunk.column(-.49 + s*.135, .376, -.065, .087, .054, .15, 5, '#218b92', s*.06)
+    trunk.column(-.49 + s*.195, .526, -.065, .054, 0, .079, 5, '#72ffe9', s*.032)
+    arm.column(s*.116, -.56, .316, .063, 0, -.171, 5, '#38cabd', -s*.06, .048)
+  }
   rock(arm, 0, -.07, 0, .19, .23, .19, 5, '#466871')
   rock(arm, 0, -.32, .025, .154, .19, .15, 2, '#56757c')
   rock(arm, 0, -.66, .05, .345, .33, .34, 7, '#567781', .045, 4)
@@ -82,8 +116,8 @@ export function giantContact(hand: number) {
     .add(new Vector3(0, pose.y, 0))
 }
 
-export function giantPortrait() {
-  const { trunk, arm, leg } = giantParts()
+export function giantPortrait(near = true) {
+  const { trunk, arm, leg } = giantParts(near)
   const pieces = [trunk.translate(0, 1.1, 0)]
   for (const side of [-1, 1]) {
     pieces.push(arm.clone().rotateZ(side * armSpread).translate(side * shoulderWidth, 1.02, 0))

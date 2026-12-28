@@ -9,12 +9,13 @@ import { bloodMoonIntensity } from '../world/bloodMoon'
 import { focusHeight, fortress, goron, LIMIT, lookout, zora } from '../world/field'
 import { stormShade } from '../world/storm'
 import { shared, sunOffset } from './shared'
+import { budget } from './quality'
 
 const daylight = new Color('#ffe9c4'), moonlight = new Color('#ffb08c')
 const blueHaze = new Color('#82c4f8'), redHaze = new Color('#c4574d')
 const ashlight = new Color('#ffa873'), ashHaze = new Color('#9c6463')
 const stormlight = new Color('#c9b4ff'), stormHaze = new Color('#5b4287')
-const resolution = 4096
+const resolution = budget.shadow
 // Redrawing the shadow map takes longer than a whole frame on a tablet, so each
 // district has a fixed one. Panning within a district never redraws it.
 const districts = {

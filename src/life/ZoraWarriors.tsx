@@ -5,6 +5,7 @@ import { DoubleSide, Object3D, type InstancedMesh } from 'three'
 import { useGame } from '../store'
 import { guardsPerSpring } from './zoraGuard'
 import { residents, spear } from './zoraFigures'
+import { ActorLod } from './actorLod'
 import type { Raids } from './raids'
 
 export function ZoraWarriors({ raids }: { raids: Raids }) {
@@ -18,10 +19,14 @@ function Squad({ raids, capacity }: { raids: Raids; capacity: number }) {
     for (const geometry of Object.values(model)) geometry.dispose()
   }, [model])
   const bodies = useRef<InstancedMesh>(null!), arms = useRef<InstancedMesh>(null!)
+  const far = useRef<InstancedMesh>(null!)
+  const lod = useMemo(() => new ActorLod(), [])
   const legs = useRef<InstancedMesh>(null!), spears = useRef<InstancedMesh>(null!)
   const root = useMemo(() => new Object3D(), []), part = useMemo(() => new Object3D(), [])
   const headings = useMemo(() => new WeakMap<object, number>(), [])
-  useFrame(({ clock }, dt) => {
+  useFrame(({ clock, camera, size }, dt) => {
+    lod.setView(camera.projectionMatrix, camera.matrixWorldInverse, size.height)
+    bodies.current.count = far.current.count = 0
     let count = 0
     for (const f of raids.zora.warriors) {
       if (!f.hp || count >= capacity) continue
@@ -38,7 +43,8 @@ function Squad({ raids, capacity }: { raids: Raids; capacity: number }) {
       root.rotation.set(0.045 + 0.16 * jab, heading, 0, 'YXZ')
       root.scale.setScalar(1.17)
       root.updateMatrix()
-      bodies.current.setMatrixAt(count, root.matrix)
+      const mesh = lod.detailed(f, f.x, f.y + 1, f.z, 2) ? bodies.current : far.current
+      mesh.setMatrixAt(mesh.count++, root.matrix)
       const grip = -1.02 - jab * 0.65
       for (let j = 0; j < 2; j++) {
         const side = j ? 1 : -1
@@ -57,12 +63,15 @@ function Squad({ raids, capacity }: { raids: Raids; capacity: number }) {
       spears.current.setMatrixAt(count, part.matrix.premultiply(root.matrix))
       count++
     }
-    bodies.current.count = spears.current.count = count
+    spears.current.count = count
     arms.current.count = legs.current.count = count * 2
-    for (const mesh of [bodies.current, arms.current, legs.current, spears.current])
+    for (const mesh of [bodies.current, far.current, arms.current, legs.current, spears.current])
       mesh.instanceMatrix.needsUpdate = true
   })
   return <>
+    <instancedMesh ref={far} args={[model.distant, undefined, capacity]} frustumCulled={false}>
+      <surfaceMaterial kind="cloth" vertexColors side={DoubleSide} />
+    </instancedMesh>
     <instancedMesh ref={bodies} args={[model.body, undefined, capacity]} frustumCulled={false}>
       <surfaceMaterial kind="cloth" vertexColors side={DoubleSide} />
     </instancedMesh>

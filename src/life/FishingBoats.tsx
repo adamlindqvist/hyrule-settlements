@@ -12,7 +12,8 @@ import {
 import { useGame } from '../store'
 import { boatGeometry } from '../build/models'
 import { smooth } from '../world/field'
-import { figure } from './figures'
+import { figure, distantFigure } from './figures'
+import { ActorLod } from './actorLod'
 import { fleet, WATERLINE } from './fleet'
 import { sample } from './routines'
 
@@ -26,6 +27,8 @@ function createFleetMeshes(capacity: number) {
   const hull = new InstancedMesh(boat.hull, paint, capacity)
   const tackle = new InstancedMesh(boat.tackle, paint, capacity)
   const body = new InstancedMesh(figure('fisher'), paint, capacity)
+  const far = new InstancedMesh(distantFigure('fisher')!, paint, capacity)
+  const lod = new ActorLod()
   const arms = new InstancedMesh(figure('arm'), paint, capacity * 2)
   // The sun's shadow map is cached between edits. Keep moving hulls out of it.
   const shadow = new InstancedMesh(
@@ -33,7 +36,7 @@ function createFleetMeshes(capacity: number) {
     new MeshBasicMaterial({ color: '#12394b', transparent: true, opacity: 0.32, depthWrite: false }),
     capacity,
   )
-  const meshes = [hull, tackle, body, arms, shadow]
+  const meshes = [hull, tackle, body, far, arms, shadow]
   for (const mesh of meshes) {
     mesh.frustumCulled = false
     mesh.receiveShadow = mesh !== shadow
@@ -51,7 +54,8 @@ function createFleetMeshes(capacity: number) {
   }
   return {
     meshes,
-    draw(p: ReturnType<typeof sample>, t: number, i: number) {
+    lod,
+    draw(p: ReturnType<typeof sample>, t: number, i: number, boatId: object) {
       // Follow the heading but stay flat on the water as the hull rocks.
       pose.position.set(p.x - 0.38, WATERLINE, p.z - 0.2)
       pose.rotation.set(0, p.heading, 0)
@@ -76,7 +80,8 @@ function createFleetMeshes(capacity: number) {
         p.activity === 'work' ? smooth(0, 0.8, Math.min(p.elapsed, p.remaining)) : 0
       const look = 0.15 * Math.sin(t * 0.7 + i)
       upper.copy(local(root, 0, SEAT.y, SEAT.z, 0.05 * Math.sin(t * 1.6 + i), look * 0.3))
-      body.setMatrixAt(body.count++, upper)
+      const mesh = lod.detailed(boatId, upper.elements[12], upper.elements[13]+.5, upper.elements[14], 1.3) ? body : far
+      mesh.setMatrixAt(mesh.count++, upper)
       if (fishing > 0.5) tackle.setMatrixAt(tackle.count++, root)
       const tug = fishing * 0.12 * Math.max(0, Math.sin(t * 2.3 + i)) ** 4
       for (const s of [-1, 1]) {
@@ -92,6 +97,7 @@ function createFleetMeshes(capacity: number) {
       boat.hull.dispose()
       boat.tackle.dispose()
       body.geometry.dispose()
+      far.geometry.dispose()
       arms.geometry.dispose()
       shadow.geometry.dispose()
       shadow.material.dispose()
@@ -110,11 +116,12 @@ export function Boats() {
   const capacity = 2 ** Math.ceil(Math.log2(Math.max(4, boats.length)))
   const cast = useMemo(() => createFleetMeshes(capacity), [capacity])
   useEffect(() => () => cast.dispose(), [cast])
-  useFrame(({ clock }) => {
+  useFrame(({ clock, camera, size }) => {
+    cast.lod.setView(camera.projectionMatrix, camera.matrixWorldInverse, size.height)
     const t = clock.elapsedTime
     for (const mesh of cast.meshes) mesh.count = 0
     boats.forEach((boat, i) => {
-      if (boat.owner !== moving) cast.draw(sample(boat, t), t, i)
+      if (boat.owner !== moving) cast.draw(sample(boat, t), t, i, boat)
     })
     for (const mesh of cast.meshes) {
       mesh.visible = mesh.count > 0

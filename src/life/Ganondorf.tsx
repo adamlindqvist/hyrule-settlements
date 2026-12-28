@@ -1,6 +1,7 @@
 import { SurfaceMaterial } from '../render/SurfaceMaterial'
 import { useFrame } from '@react-three/fiber'
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { ActorLod } from './actorLod'
 import { AdditiveBlending, CylinderGeometry, DoubleSide, ShaderMaterial, type Group, type Mesh } from 'three'
 import { shared } from '../render/shared'
 import { bossMove, moveDuration, taps } from './castleFun'
@@ -63,7 +64,10 @@ function auraMaterial() {
 }
 
 export function Ganondorf({ raids }: { raids: Raids }) {
-  const model = useMemo(ganondorfModel, [])
+  const lod = useMemo(() => new ActorLod(), [])
+  const models = useMemo(() => [ganondorfModel(false), ganondorfModel(true)], [])
+  const [near, setNear] = useState(false)
+  const model = models[Number(near)]
   const { flow, cloak, aura, wisps } = useMemo(() => {
     const flow = { value: 0 }
     return { flow, cloak: capeMaterial(flow), aura: auraMaterial(), wisps: new CylinderGeometry(0.5, 0.72, 1.7, 24, 1, true) }
@@ -83,17 +87,21 @@ export function Ganondorf({ raids }: { raids: Raids }) {
   const raised = useRef(1)
   useEffect(
     () => () => {
-      for (const part of Object.values(model)) part.dispose()
+      for (const level of models) for (const part of Object.values(level)) part.dispose()
       for (const part of [paint, cloak, aura, wisps]) part.dispose()
     },
-    [model, paint, cloak, aura, wisps],
+    [models, paint, cloak, aura, wisps],
   )
-  useFrame(({ clock }, dt) => {
+  useFrame(({ clock, camera, size }, dt) => {
     const t = clock.elapsedTime
     const boss = raids.boss
     const runner = raids.returningBoss
     const actor = runner ?? boss
     const p = actor ?? lookout
+    lod.setView(camera.projectionMatrix, camera.matrixWorldInverse, size.height)
+    const scale = raiderTypes.ganondorf.scale
+    const detailed = lod.detailed(root.current, p.x, p.y + scale, p.z, 1.83 * scale)
+    if (near !== detailed) setNear(detailed)
     const figure = root.current
     figure.position.set(p.x, p.y, p.z)
     // He turns to the volcano and raises both arms to wake it.

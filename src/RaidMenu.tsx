@@ -5,7 +5,7 @@ import { useGame } from './store'
 import './raidMenu.css'
 
 const monsters = [...portraitKinds, 'ganondorf'] as const
-const names = { stone: 'Stenjätte', hinox: 'Hinox', regular: 'Troll', runner: 'Springare', brute: 'Jätte', chief: 'Kung', ganondorf: 'Ganondorf' }
+const names = { stone: 'Stenjätte', hinox: 'Hinox', regular: 'Bokoblin', runner: 'Lizalfos', brute: 'Moblin', chief: 'Boss Bokoblin', ganondorf: 'Ganondorf' }
 const sizes = { small: 'Litet', medium: 'Stort', large: 'Jättestort' }
 
 export function RaidMenu({ start, close }: { start: (choice: RaidChoice) => boolean; close: () => void }) {

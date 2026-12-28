@@ -1,8 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { PerspectiveCamera } from 'three'
+import { armyMotion } from '../src/life/armyMotion.ts'
 import { ActorLod } from '../src/life/actorLod.ts'
-import { trollHead, trollBody, trollLimb, trollWeapon, trollEyes } from '../src/life/trollModels.ts'
+import { trollHead, trollBody, trollLimb, trollWeapon } from '../src/life/trollModels.ts'
 import { giantPortrait } from '../src/life/stoneGiant.ts'
 import { hinoxHead, hinoxParts } from '../src/life/hinox.ts'
 import { ganondorfModel } from '../src/life/ganondorfModel.ts'
@@ -39,8 +40,8 @@ function parts(kind, near) {
   const v = raiderTypes[kind].variant
   const arm = trollLimb('arm', v, near), leg = trollLimb('leg', v, near)
   const weapon = trollWeapon(v, near)
-  return [trollHead(v, near), trollBody(v, near), trollEyes(), arm, arm, leg, leg,
-    weapon, ...(kind === 'runner' ? [weapon] : [])]
+  return [trollHead(v, near), trollBody(v, near), arm, arm, leg, leg,
+    weapon]
 }
 
 for (const kind of [...trollKinds, 'stone', 'hinox', 'ganondorf']) {
@@ -57,6 +58,37 @@ for (const kind of [...trollKinds, 'stone', 'hinox', 'ganondorf']) {
       mesh.dispose()
     }
     const vertices = meshes => meshes.reduce((n, m) => n + m.attributes.position.count, 0)
+    if (trollKinds.includes(kind)) {
+      assert.ok(vertices(far) / 3 <= 500)
+      assert.ok(vertices(far) < vertices(near) * .16)
+    }
     assert.ok(vertices(far) < vertices(near) * .55)
   })
 }
+
+test('army visuals leave speed and health unchanged', () => {
+  const values = trollKinds.map(kind => [raiderTypes[kind].speed, raiderTypes[kind].health])
+  assert.deepEqual(values, [[1.7, 1], [2.55, .65], [1.32, 1.8], [1.55, 2.6]])
+})
+
+test('each troop has a distinct gait and swing that blends back to rest', () => {
+  const walks = new Set(), attacks = new Set()
+  for (const kind of trollKinds) {
+    const v = raiderTypes[kind].variant
+    const pose = (gait, swing) => armyMotion(v, .21, 0, gait, swing)
+    const rest = pose(0, 0)
+    const start = pose(0, .32)
+    for (const key of Object.keys(rest)) assert.ok(start[key] === rest[key])
+    assert.equal(rest.lift, 0)
+    assert.equal(rest.leg, 0)
+    for (let i=0; i<=32; i++) {
+      const current = pose(0, i/100)
+      assert.ok(Object.values(current).every(Number.isFinite))
+      assert.equal(current.leg, 0)
+    }
+    walks.add(pose(1, 0).leg)
+    attacks.add(pose(0, .16).lift)
+  }
+  assert.equal(walks.size, 4)
+  assert.equal(attacks.size, 4)
+})

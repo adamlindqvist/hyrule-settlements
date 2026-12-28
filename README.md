@@ -165,24 +165,24 @@ Visit Ganondorf's fortress or Goron and press **Väck vulkanen!** to start one y
 
 From 12 buildings, three lava bombs strike the village. Red rings show where they will land. One hit in three is a direct one, with a larger bomb, and destroys the building. The others take 25% of its health. The buildings mend themselves once the last bomb has landed. The other bombs land harmlessly in the woods, as they all do in smaller villages. Five more bombs fall on Goron and level up to two buildings there. The Gorons curl up like boulders, cinders rain over the terraces, and the town rebuilds itself for free before the eruption is over. Reduced motion turns the trembling off.
 
-## Troll raids
+## Monster raids
 
 Once the village has a building, trolls approach after a random five to ten minutes of play. Roads and wall segments do not count toward village size. The banner counts down ten seconds and shows the number of trolls. Each group has a direction arrow and a gold marker above its leader.
 
 | Buildings | Usual party size | New arrivals |
 | --- | --- | --- |
-| 1–5 | 2–3 | Green trolls |
-| 6–10 | 3–5 | Small blue runners with less health |
-| 11 | 5–8 | Slower, tougher red trolls |
+| 1–5 | 2–3 | Bokoblins |
+| 6–10 | 3–5 | Fast Lizalfos with less health |
+| 11 | 5–8 | Slower, tougher Moblins |
 | 12–20 | 5–8 | Ganondorf leads every raid |
-| 21–35 | 8–12 | A purple chief can join Ganondorf |
+| 21–35 | 8–12 | A Boss Bokoblin can join Ganondorf |
 | 36+ | 12–18 | Larger parties |
 
-Press **Välj anfall** beside the countdown to pause the timer. Tap one or more monster portraits, select a group picture and press **Anfall nu!**. The pictures show the actual lineup. Small groups include one of each selected boss. If you also pick troops, the group has at least three monsters and includes each selection. Larger boss-only selections bring green escorts. Stenjätte strikes buildings for triple damage every 2.4 seconds. Hinox heals nearby allies every six seconds while they are hurt. These two bosses appear only when picked. Larger groups have 8 or 18 monsters, regardless of village size or wins. The largest group attempts to attack from two sides.
+Press **Välj anfall** beside the countdown to pause the timer. Tap one or more monster portraits, select a group picture and press **Anfall nu!**. The pictures show the actual lineup. Small groups include one of each selected boss. If you also pick troops, the group has at least three monsters and includes each selection. Larger boss-only selections bring Bokoblin escorts. Stenjätte strikes buildings for triple damage every 2.4 seconds. Hinox heals nearby allies every six seconds while they are hurt. These two bosses appear only when picked. Larger groups have 8 or 18 monsters, regardless of village size or wins. The largest group attempts to attack from two sides.
 
 The table above describes automatic raids. Each village keeps its base roll across saves. Each victory adds one troll to that roll, capped at eight extra trolls or the tier’s maximum base size, whichever is smaller. Defeating all enemies or Ganondorf counts as a win. Timeouts leave the level unchanged. Wins are saved independently of building undo and cleared on world reset.
 
-From 11 buildings, 30% of automatic raids attempt to approach from two sides if terrain permits. Ganondorf replaces one green troll from 12 buildings. From 21 buildings, a quarter of raids include a chief. The group is set when the warning begins. Ganondorf rises from the fortress, glides along the route and lands as the ten-second warning ends. He walks during combat and flies home after the battle.
+From 11 buildings, 30% of automatic raids attempt to approach from two sides if terrain permits. Ganondorf replaces one Bokoblin from 12 buildings. From 21 buildings, a quarter of raids include a Boss Bokoblin. The group is set when the warning begins. Ganondorf rises from the fortress, glides along the route and lands as the ten-second warning ends. He walks during combat and flies home after the battle.
 
 During battle, close the build menu and tap **Blixt** or **Eldklot**, then tap a highlighted monster. Lightning hits one enemy and recharges in two seconds. A fireball follows its target and explodes among nearby enemies, recharging in four seconds. Missed taps cost nothing. Neither power hurts allies or buildings. Tap the active power again to stop aiming. Dragging and pinching still move the camera.
 

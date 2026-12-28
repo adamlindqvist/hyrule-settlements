@@ -26,13 +26,15 @@ import { forestLife, type Troll } from './trolls'
 import { hinoxHead, hinoxParts, shoulder } from './hinox'
 import { giantPose, giantParts, hipHeight, shoulderWidth } from './stoneGiant'
 import { trollBody, trollEyes, trollHead, trollLimb, trollWeapon } from './trollModels'
+import { armLength } from './armyModels'
+import { armyMotion } from './armyMotion'
 import { ActorLod } from './actorLod'
 
 function seated(activity: string) {
   return activity === 'nap' || activity === 'eat' || activity === 'warm'
 }
 
-const variants = [0, 1, 2, 3, 4, 5]
+const variants = [0, 1, 2, 3, 4, 5, 6]
 const raiders = variants.map((variant): Troll => {
   const idle = routine('raid', 'troll', [{ x: 0, y: 0, z: 0 }], 1, 0)
   idle.wait(1, 'rest', 0)
@@ -87,7 +89,7 @@ function createTrolls(capacity: number) {
         head: batch(trollHead(v, near)), body: batch(trollBody(v, near)),
         arms: batch(trollLimb('arm', v, near), capacity * 2),
         legs: batch(trollLimb('leg', v, near), capacity * 2),
-        weapon: v >= 2 ? batch(trollWeapon(v, near), capacity * (v === 4 ? 2 : 1)) : null,
+        weapon: v >= 3 ? batch(trollWeapon(v, near), capacity) : null,
       })),
     }
   }
@@ -128,6 +130,8 @@ function createTrolls(capacity: number) {
         p.nextActivity === 'walk' ? 1 : p.remaining,
       ),
     )
+    const v = person.variant
+    const motion = fighter ? armyMotion(v, p.stride, i * .83, walking ? gait : 0, fighter.swing) : null
     const wave = walking ? gait * Math.sin(p.stride * 6.4 + i * 0.83) : 0
     const ease = smooth(0, 0.65, Math.min(p.elapsed, p.remaining))
     // The poked guard blends between sitting asleep and standing to attention.
@@ -148,7 +152,7 @@ function createTrolls(capacity: number) {
     const bite = (0.5 + 0.5 * Math.sin(t * 3.2)) * eat
     const look = (p.activity === 'watch' ? 0.73 : 0.14) * Math.sin(t * 1.65) * (1 - nap)
     const breath = Math.sin(t * 3.2)
-    const bob = Math.abs(wave) * 0.047 + 0.012 * breath
+    const bob = (motion?.bob ?? Math.abs(wave) * 0.047) + 0.012 * breath
     // Follow the ground even on long, sloping legs of a patrol.
     pose.position.set(p.x, y + 0.85 * (mood?.hop ?? 0), p.z)
     pose.rotation.set(0, p.heading, 0)
@@ -157,34 +161,37 @@ function createTrolls(capacity: number) {
     root.copy(pose.matrix)
     shadow.setMatrixAt(shadow.count++, root)
     const hip = 0.455 + bob - 0.302 * sit
-    upper.copy(local(root, 0, hip, 0, 0.25 + 0.13 * nap + 0.035 * breath, look * 0.25, 0.07 * wave))
+    const lean = v === 4 ? .49 : v === 5 ? .13 : .25
+    upper.copy(local(root, 0, hip, 0, lean + 0.13 * nap + 0.035 * breath + (motion?.pitch ?? 0),
+      look * 0.25 + (motion?.twist ?? 0), motion?.roll ?? 0.07 * wave))
     const set = lod.detailed(fighter ?? person, p.x, y + .8*scale, p.z, 1.65*scale) ? near : far
     const { arms, legs, body, head, weapon } = set.trolls[person.variant]
     body.setMatrixAt(body.count++, upper)
-    const face = local(upper, 0, 0.663, 0.097, -0.25 + nap * 0.68 + bite * 0.17, look, 0.2 * nap)
+    const face = local(upper, 0, v === 6 ? .73 : .663, v === 6 || v === 5 ? .275 : .097, -lean + nap * 0.68 + bite * 0.17 + (motion?.nod ?? 0), look - (motion?.twist ?? 0) * .55, 0.2 * nap)
     head.setMatrixAt(head.count++, face)
-    if (nap < 0.55) eyes.setMatrixAt(eyes.count++, face)
+    if (v < 3 && nap < 0.55) eyes.setMatrixAt(eyes.count++, face)
     for (const s of [-1, 1]) {
       legs.setMatrixAt(
         legs.count++,
-        local(root, s * 0.148, hip, 0, s * wave * 0.57 - sit * 1.41, s * sit * 0.34, s * 0.13),
+        local(root, s * (v === 5 ? .263 : .148), hip, 0, s * (motion?.leg ?? wave * 0.57) - sit * 1.41, s * sit * 0.34, s * 0.13),
       )
-      const reach = 0.46 + s * wave * 0.51 + sit * 0.57 + warm * (0.55 + 0.1 * breath)
-      const strike = fighter ? Math.sin((Math.PI * fighter.swing) / 0.32) : 0
+      const reach = 0.46 + s * (motion?.pump ?? wave * 0.51) + sit * 0.57 + warm * (0.55 + 0.1 * breath)
       const salute = s === 1 ? mood?.salute ?? 0 : 0
-      const lift = s === 1 ? eat * 0.45 + bite * 0.66 + strike + 1.75 * salute : 0
+      const lift = s === 1 ? eat * 0.45 + bite * 0.66 + (motion?.lift ?? 0) + 1.75 * salute : motion?.guard ?? 0
       const arm = local(
         upper,
-        s * (person.variant === 2 ? .38 : person.variant === 4 ? .259 : .303),
-        0.405,
+        s * (v === 5 ? .51 : v === 6 || v === 2 ? .38 : v === 4 ? .213 : .303),
+        v === 6 ? .547 : .405,
         0,
         -reach - lift,
-        -s * (0.11 * warm + 0.27 * eat + 0.5 * salute),
-        s * 0.16,
+        s === 1 && motion ? motion.yaw : -s * (0.11 * warm + 0.27 * eat + 0.5 * salute),
+        s * (v >= 3 ? .32 : .16),
       )
       arms.setMatrixAt(arms.count++, arm)
-      if (fighter && weapon && (s === 1 || person.variant === 4))
-        weapon.setMatrixAt(weapon.count++, arm)
+      if (motion && weapon && s === 1) {
+        hand.copy(arm)
+        weapon.setMatrixAt(weapon.count++, local(hand, 0, -armLength(v), .045, motion.wrist))
+      }
       if (s === 1 && eat > 0.2) {
         hand.copy(arm)
         snack.setMatrixAt(snack.count++, local(hand, -0.12, -0.54, 0.061))

@@ -1,3 +1,5 @@
+import type { Raids } from '../life/raids'
+import { CanopySightlines } from './canopy'
 import { SurfaceMaterial } from '../render/SurfaceMaterial'
 import { fallTime, growthTime, loggerTrip } from '../life/forestry'
 import { forestTime, useGame } from '../store'
@@ -10,7 +12,9 @@ import axeUrl from '../build/axe.svg'
 import { treeMarker } from '../view'
 import { foothillFog } from './volcanoFog'
 import {
-  type BufferGeometry,
+  BufferGeometry,
+  EqualDepth,
+  InstancedBufferAttribute,
   Color,
   DoubleSide,
   FrontSide,
@@ -57,6 +61,7 @@ function fringe(b: Batch, from: number, count: number, rand: () => number, size:
 function model(kind: Feature['kind'], variant: number, distant: boolean) {
   const b = new Batch(),
     rand = random(149 + variant * 71)
+  let firstLeaf = 0
   if (kind === 'Oak') {
     const bark = '#805331'
     b.column(0, -0.35, 0, 0.4, 0.19, 2.77, 6, bark, 0.09, 0.04)
@@ -71,7 +76,7 @@ function model(kind: Feature['kind'], variant: number, distant: boolean) {
       ['#6ea82a', '#9acc28', '#ccde36'],
       ['#318446', '#5fa538', '#85be37'],
     ][variant]
-    const crown = b.positions.length
+    firstLeaf = b.positions.length
     if (distant) b.blob(0, 3.35, 0, 2.2, 2.04, 2.1, 6, colors[1], rand)
     else {
       for (let j = 0; j < 5; j++) {
@@ -90,11 +95,11 @@ function model(kind: Feature['kind'], variant: number, distant: boolean) {
       }
       b.blob(0.08, 4.07, 0, 1.73, 1.42, 1.71, 7, colors[1], rand)
       b.blob(-0.58, 4.52, 0.16, 1.09, 1.05, 1.19, 6, colors[2], rand)
-      fringe(b, crown, 260, random(311 + variant), 0.4)
+      fringe(b, firstLeaf, 260, random(311 + variant), 0.4)
     }
   } else if (kind === 'Pine') {
     b.column(0, -0.36, 0, 0.27, 0.12, 2.35, 6, '#724630')
-    const needles = b.positions.length
+    firstLeaf = b.positions.length
     for (let i = 0; i < 3; i++)
       b.column(
         0,
@@ -106,11 +111,13 @@ function model(kind: Feature['kind'], variant: number, distant: boolean) {
         8,
         ['#226946', '#30834a', '#4c9a48'][i],
       )
-    if (!distant) fringe(b, needles, 170, random(521 + variant), 0.34)
+    if (!distant) fringe(b, firstLeaf, 170, random(521 + variant), 0.34)
   } else {
     b.blob(0, 0.1, 0, 1.24, 0.84 + rand() * 0.4, 0.92, 6, '#aba998', rand)
   }
-  return b.geometry()
+  const geometry = b.geometry()
+  geometry.userData.firstLeaf = firstLeaf / 3
+  return geometry
 }
 
 const wind = { value: 0 }
@@ -133,6 +140,30 @@ function breeze(shader: Parameters<SurfaceMaterial['onBeforeCompile']>[0]) {
   `,
     )
 }
+// The depth pass selects just the frontmost leaf across all obscuring
+// crowns. Otherwise every leaf blends again, making a dense crown opaque.
+function treeMaterial(far: boolean, firstLeaf: number, pass: 'solid' | 'depth' | 'blend') {
+  const material = new SurfaceMaterial({
+    textured: false, side: far ? FrontSide : DoubleSide, vertexColors: true, flatShading: true,
+    transparent: pass !== 'solid', colorWrite: pass !== 'depth', depthWrite: pass !== 'blend',
+    opacity: pass === 'blend' ? .5 : 1,
+  })
+  if (pass === 'blend') material.depthFunc = EqualDepth
+  material.forceSinglePass = true
+  material.defines = { ...material.defines, CROWN_PASS: pass === 'solid' ? 0 : 1 }
+  material.onBeforeCompile = shader => {
+    breeze(shader)
+    shader.uniforms.firstLeaf = { value: firstLeaf }
+    shader.vertexShader = 'attribute float obscures; uniform int firstLeaf;\n' +
+      shader.vertexShader.replace('#include <project_vertex>', `
+        #include <project_vertex>
+        bool fadedLeaf = obscures > .5 && gl_VertexID >= firstLeaf;
+        if (fadedLeaf != (CROWN_PASS == 1)) gl_Position = vec4(2., 2., 2., 1.);
+      `)
+  }
+  return material
+}
+
 function grove(features: Feature[], surface: LandscapeSurface, flooded: Set<number>) {
   const groups = new Map<string, Feature[]>()
   const roots = new Map<number, number>()
@@ -151,14 +182,12 @@ function grove(features: Feature[], surface: LandscapeSurface, flooded: Set<numb
     const kind = list[0].kind,
       far = key.includes('far')
     const geometry = model(kind, Number(key.slice(-1)), far)
-    const material = new SurfaceMaterial({
-      kind: kind === 'Boulder' ? 'rock' : 'auto',
-      textured: kind === 'Boulder',
-      side: kind === 'Boulder' || far ? FrontSide : DoubleSide,
-      vertexColors: true,
-      flatShading: true,
+    const first = geometry.userData.firstLeaf
+    const material = first ? treeMaterial(far, first, 'solid') : new SurfaceMaterial({
+      kind: 'rock', textured: true, side: FrontSide, vertexColors: true, flatShading: true,
     })
-    material.onBeforeCompile = kind === 'Boulder' ? (shader) => foothillFog(shader) : breeze
+    if (!first) material.onBeforeCompile = shader => foothillFog(shader)
+    const layers = first ? [treeMaterial(far, first, 'depth'), treeMaterial(far, first, 'blend')] : []
     const rand = random(663)
     // Batch by area so whole stands behind the camera are skipped.
     const span = far ? 300 : 68
@@ -174,7 +203,13 @@ function grove(features: Feature[], surface: LandscapeSurface, flooded: Set<numb
       stands.get(area)!.push({ feature, matrix: standIn.matrix.clone(), tint: 0.85 + rand() * 0.23 })
     }
     return Array.from(stands.values(), (stand) => {
-      const mesh = new InstancedMesh(geometry, material, stand.length)
+      // Only the visibility flag varies per stand. Share all model buffers.
+      const model = first ? new BufferGeometry() : geometry
+      if (first) {
+        for (const [name, attr] of Object.entries(geometry.attributes)) model.setAttribute(name, attr)
+        model.setAttribute('obscures', new InstancedBufferAttribute(new Float32Array(stand.length), 1))
+      }
+      const mesh = new InstancedMesh(model, material, stand.length)
       mesh.castShadow = mesh.receiveShadow = true
       stand.forEach(({ matrix, tint }, i) => {
         mesh.setMatrixAt(i, matrix)
@@ -182,6 +217,18 @@ function grove(features: Feature[], surface: LandscapeSurface, flooded: Set<numb
       })
       // Measure while every tree stands. Hidden ones are parked far below.
       mesh.computeBoundingSphere()
+      for (const [order, layer] of layers.entries()) {
+        const overlay = new InstancedMesh(model, layer, 0)
+        overlay.count = mesh.count
+        overlay.instanceMatrix = mesh.instanceMatrix
+        overlay.instanceColor = mesh.instanceColor
+        overlay.boundingSphere = mesh.boundingSphere
+        overlay.visible = false
+        overlay.receiveShadow = true
+        overlay.renderOrder = order - 2
+        overlay.raycast = () => {}
+        mesh.add(overlay)
+      }
       mesh.userData.base = mesh.instanceMatrix.array.slice()
       mesh.userData.features = stand.map(({ feature }) => feature)
       return mesh
@@ -286,7 +333,7 @@ function TreeMarker({ tree }: { tree: Feature }) {
   )
 }
 
-export function Vegetation({ surface, lake }: { surface: LandscapeSurface; lake?: (x: number, z: number) => number }) {
+export function Vegetation({ surface, lake, raids }: { raids: Raids; surface: LandscapeSurface; lake?: (x: number, z: number) => number }) {
   const world = useGame((s) => s.world)
   // Keep the ghost visible and grabbable through trees. Only confirmation
   // changes the saved landscape, so moving away or cancelling restores them.
@@ -298,6 +345,7 @@ export function Vegetation({ surface, lake }: { surface: LandscapeSurface; lake?
     return []
   }))
   const flooded = useMemo(() => new Set(world.floodedTrees), [world.floodedTrees])
+  const sightlines = useMemo(() => new CanopySightlines(), [])
   const trees = useMemo(() => grove(features(world.seed), surface, flooded), [world.seed, surface, flooded])
   const grass = useMemo(() => splitIntoTiles(meadow(), 55).map(tile => ({ tile, all: tile.index!.array.slice() })), [world.water])
   useLayoutEffect(() => {
@@ -348,6 +396,10 @@ export function Vegetation({ surface, lake }: { surface: LandscapeSurface; lake?
     () => () => {
       for (const { tile } of grass) tile.dispose()
       for (const tree of trees) {
+        for (const child of tree.children) if (child instanceof InstancedMesh) {
+          child.material.dispose()
+          child.dispose()
+        }
         tree.geometry.dispose()
         tree.material.dispose()
         tree.dispose()
@@ -355,7 +407,7 @@ export function Vegetation({ surface, lake }: { surface: LandscapeSurface; lake?
     },
     [trees, grass],
   )
-  useFrame(({ clock }) => {
+  useFrame(({ clock, camera }) => {
     wind.value = clock.elapsedTime
     for (const { id, axis, at } of animated) {
       const age = forestTime - at
@@ -376,6 +428,23 @@ export function Vegetation({ surface, lake }: { surface: LandscapeSurface; lake?
       local.premultiply(pivot).setPosition(position)
       mesh.setMatrixAt(i, local)
       mesh.instanceMatrix.needsUpdate = true
+    }
+    sightlines.update(camera, raids)
+    for (const tree of trees) {
+      const flags = tree.geometry.getAttribute('obscures')
+      if (!flags || (!sightlines.active && !tree.children[0].visible)) continue
+      const pine = tree.userData.features[0].kind === 'Pine'
+      let visible = false, changed = false
+      for (let i = 0; i < tree.count; i++) {
+        const before = flags.getX(i) === 1
+        const after = sightlines.blocks(tree.instanceMatrix.array, i, pine, before)
+        if (after) visible = true
+        if (before === after) continue
+        flags.setX(i, Number(after))
+        changed = true
+      }
+      if (changed) flags.needsUpdate = true
+      for (const child of tree.children) child.visible = visible
     }
   })
   return (

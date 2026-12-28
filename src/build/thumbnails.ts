@@ -1,7 +1,6 @@
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { hinoxHead } from '../life/hinox'
 import { giantPortrait } from '../life/stoneGiant'
-import { trollEyes, trollHead } from '../life/trollModels'
+import { trollHead } from '../life/trollModels'
 import { raiderTypes, portraitKinds } from '../life/waves'
 import { SurfaceMaterial } from '../render/SurfaceMaterial'
 import { goronKinds, isGoronKind, type GoronKind } from './goronPlots'
@@ -71,12 +70,12 @@ export function renderCatalog(gl: WebGLRenderer, models: Record<Tool, BufferGeom
     for (const kind of [...tools, 'water', ...zoraKinds, ...goronKinds, ...portraitKinds] as const) {
       const troll = portraitKinds.find(t => t === kind)
       const geometry = troll === 'stone' ? giantPortrait() : troll === 'hinox' ? hinoxHead()
-        : troll ? mergeGeometries([trollHead(raiderTypes[troll].variant!), trollEyes()])
+        : troll ? trollHead(raiderTypes[troll].variant!)
         : kind === 'water' ? pond() : isGoronKind(kind) ? goronBuilding(kind).shell : Object.hasOwn(models, kind)
         ? models[kind as Tool].clone() : zoraBuilding(kind as ZoraKind)
       const mesh = new Mesh(geometry, mat)
       scene.add(mesh)
-      if (troll) camera.position.set(-4, 2, 21)
+      if (troll) camera.position.set(troll === 'runner' || troll === 'brute' ? -23 : -4, 2, 21)
       else camera.position.set(-12, kind === 'road' || kind === 'water' ? 27 : kind === 'farm' || kind === 'fishPool' ? 16 : 10, 21)
       camera.lookAt(0, 0, 0)
       camera.updateMatrixWorld()

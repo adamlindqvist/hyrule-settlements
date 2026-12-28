@@ -25,7 +25,8 @@ import { Landmarks } from './world/Landmarks'
 import { Vegetation } from './world/Vegetation'
 import { height, waterDistance, waterPoint } from './world/field'
 
-function Landscape({ terrain, surface }: {
+function Landscape({ terrain, surface, raids }: {
+  raids: Raids
   terrain: ReturnType<typeof ground>
   surface: ReturnType<typeof landscapeSurface>
 }) {
@@ -55,7 +56,7 @@ function Landscape({ terrain, surface }: {
     <>
       <Terrain geometry={terrain} />
       <Water lake={lake} />
-      <Vegetation surface={surface} lake={lake} />
+      <Vegetation raids={raids} surface={surface} lake={lake} />
       {blocked && (
         <mesh renderOrder={100} frustumCulled={false} raycast={() => null}>
           <bufferGeometry>
@@ -88,7 +89,7 @@ export function GameCanvas({ prepared }: { prepared: PreparedWorld }) {
       <CameraController surface={surface} eruption={raids.eruption} />
       <Lighting raids={raids} />
       <Sky />
-      <Landscape terrain={terrain} surface={surface} />
+      <Landscape raids={raids} terrain={terrain} surface={surface} />
       <Landmarks {...landmarks} eruption={raids.eruption} />
       <GoronCity model={city} eruption={raids.eruption} />
       <ZoraDomain model={domain} />

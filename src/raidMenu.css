@@ -32,10 +32,11 @@
   text-shadow: 0 2px 3px #001c17;
   box-shadow: inset 0 -4px #041e2444, 0 4px 5px #031b1b66;
 }
-.raid-picks button { font-size: clamp(14px, 1.95vw, 22px); }
+.raid-picks button { display: flex; flex-direction: column; align-items: center; overflow-wrap: anywhere; font-size: clamp(14px, 1.95vw, 22px); }
 .raid-picks [data-kind=stone] { --light: #518ba5; }
 .raid-picks [data-kind=hinox] { --light: #388677; }
-.raid-picks [data-kind=runner] { --light: #387699; }
+.raid-picks [data-kind=regular] { --light: #aa5734; }
+.raid-picks [data-kind=runner] { --light: #328b83; }
 .raid-picks [data-kind=brute] { --light: #ad5140; }
 .raid-picks [data-kind=chief] { --light: #86509e; }
 .raid-picks [data-kind=ganondorf] { --light: #ac7039; }

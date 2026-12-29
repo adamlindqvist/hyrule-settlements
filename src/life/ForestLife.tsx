@@ -16,8 +16,9 @@ import {
 import { useGame } from '../store'
 import { height, lookout, smooth } from '../world/field'
 import { Campsite } from './Campsite'
-import { battlePose, type Raider, type Raids } from './raids'
+import { cheerDuration, battlePose, type Raider, type Raids } from './raids'
 import { FrozenMonsters } from './FrozenMonsters'
+import { RaidTriumph } from './RaidTriumph'
 import { raiderTypes, maxRaidSize } from './waves'
 import { sleeperPost } from './castleGuard'
 import { guardDuration, guardMood, taps } from './castleFun'
@@ -114,7 +115,7 @@ function createTrolls(capacity: number) {
     pose.updateMatrix()
     return pose.matrix.premultiply(parent)
   }
-  function draw(person: Troll, time: number, i: number, fighter?: Raider, mood?: ReturnType<typeof guardMood>) {
+  function draw(person: Troll, time: number, i: number, fighter?: Raider, mood?: ReturnType<typeof guardMood>, cheer = 0) {
     const normal = sample(person, time)
     const p = fighter ? battlePose(normal, fighter) : normal
     const y = fighter || person.owner === 'fortress' ? p.y : height(p.x, p.z) + 0.035
@@ -162,7 +163,11 @@ function createTrolls(capacity: number) {
     pose.updateMatrix()
     root.copy(pose.matrix)
     shadow.setMatrixAt(shadow.count++, root)
-    const hip = 0.455 + bob - 0.302 * sit
+    // Push off in short, staggered hops. Keep the shadow on the ground.
+    const beat = (cheer * 1.65 + i * .31) % 1
+    const joy = smooth(0, .35, Math.min(cheer, cheerDuration - cheer))
+    const jump = Math.max(0, 1 - ((beat - .38) / .38) ** 2) * joy
+    const hip = .46 * jump + 0.455 + bob - 0.302 * sit
     const lean = v === 4 ? .49 : v === 5 ? .13 : .25
     upper.copy(local(root, 0, hip, 0, lean + 0.13 * nap + 0.035 * breath + (motion?.pitch ?? 0),
       look * 0.25 + (motion?.twist ?? 0), motion?.roll ?? 0.07 * wave))
@@ -186,7 +191,7 @@ function createTrolls(capacity: number) {
         s * (v === 5 ? .51 : v === 6 || v === 2 ? .38 : v === 4 ? .213 : .303),
         v === 6 ? .547 : .405,
         0,
-        -reach - lift,
+        -reach - lift - 1.88 * joy - .45 * jump,
         s === 1 && motion ? motion.yaw : -s * (0.11 * warm + 0.27 * eat + 0.5 * salute),
         s * (fighter ? .32 : .16),
       )
@@ -203,7 +208,7 @@ function createTrolls(capacity: number) {
   }
   return {
     meshes,
-    drawHinox(f: Raider, time: number) {
+    drawHinox(f: Raider, time: number, joy: number) {
       const fade = lod.detail(f, f.x, f.y + 2, f.z, 1.85 * raiderTypes.hinox.scale)
       pose.position.set(f.x, f.y, f.z)
       pose.rotation.set(0, f.heading, 0)
@@ -223,10 +228,10 @@ function createTrolls(capacity: number) {
         drawLod(near.boots, far.boots, fade, local(root, side * .257, .468 + .093 * Math.max(0, swing),
           .219 * swing, 0, side * .17))
         drawLod(near.hands, far.hands, fade, local(upper, side * shoulder, .884, 0,
-          -.084 - swing * .31 - (side === 1 ? 1.44 : -.32) * strike, 0, side * (.248 + .021 * breath)))
+          -.084 - 2.25 * joy - swing * .31 - (side === 1 ? 1.44 : -.32) * strike, 0, side * (.248 + .021 * breath)))
       }
     },
-    drawGiant(f: Raider) {
+    drawGiant(f: Raider, joy: number) {
       const scale = raiderTypes.stone.scale
       const fade = lod.detail(f, f.x, f.y + scale, f.z, 1.82 * scale)
       pose.position.set(f.x, f.y, f.z)
@@ -243,7 +248,7 @@ function createTrolls(capacity: number) {
         const swing = side * step
         drawLod(near.feet, far.feet, fade, local(root, side * .32, hipHeight + .1 * Math.max(0, swing), .21 * swing))
         const arm = body.arm(side)
-        drawLod(near.fists, far.fists, fade, local(upper, side * shoulderWidth, -.08, 0, arm.pitch, 0, arm.roll))
+        drawLod(near.fists, far.fists, fade, local(upper, side * shoulderWidth, -.08, 0, arm.pitch - 2.1 * joy, 0, arm.roll))
       }
     },
     setView(projection: Matrix4, inverse: Matrix4, height: number, dt: number) {
@@ -282,12 +287,14 @@ export function ForestLife({ raids }: { raids: Raids }) {
       poke.current = { count, at: time - poke.current.at > guardDuration ? time : poke.current.at }
     }
     cast.draw(dozer, time, 2, undefined, guardMood(time - poke.current.at))
+    const cheer = raids.cheerAge
+    const joy = smooth(0, .65, Math.min(cheer, cheerDuration - cheer)) * (.9 - .1 * Math.cos(cheer * 7))
     raids.trolls.forEach((f, i) => {
       const variant = raiderTypes[f.kind].variant
       if (!f.hp || f.gateDelay) return
-      if (f.kind === 'stone') cast.drawGiant(f)
-      else if (f.kind === 'hinox') cast.drawHinox(f, clock.elapsedTime)
-      else if (variant !== null) cast.draw(raiders[variant], clock.elapsedTime, i, f)
+      if (f.kind === 'stone') cast.drawGiant(f, joy)
+      else if (f.kind === 'hinox') cast.drawHinox(f, clock.elapsedTime, joy)
+      else if (variant !== null) cast.draw(raiders[variant], clock.elapsedTime, i, f, undefined, cheer)
     })
     for (const mesh of cast.meshes) {
       mesh.visible = mesh.count > 0
@@ -297,6 +304,7 @@ export function ForestLife({ raids }: { raids: Raids }) {
   return (
     <group>
       <FrozenMonsters raids={raids} />
+      <RaidTriumph raids={raids} />
       {sites.map((site) => (
         <Campsite key={site.id} site={site} lit={occupied.includes(site)} />
       ))}

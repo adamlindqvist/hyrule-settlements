@@ -7,7 +7,7 @@ import { shared } from '../render/shared'
 import { bossMove, moveDuration, taps } from './castleFun'
 import { lookout, smooth } from '../world/field'
 import { crater, gesture } from './eruption'
-import { warningDuration, type Raids } from './raids'
+import { cheerDuration, warningDuration, type Raids } from './raids'
 import { raiderTypes } from './waves'
 import { capeLength, elbowY, ganondorfModel, stance } from './ganondorfModel'
 
@@ -153,29 +153,31 @@ export function Ganondorf({ raids }: { raids: Raids }) {
     wave.current.scale.setScalar(0.4 + 1.5 * ring + 1.8 * landing)
     ;(wave.current.material as unknown as { opacity: number }).opacity = 0.8 * move.stamp * Math.sin(Math.PI * ring) + 0.6 * Math.sin(Math.PI * landing)
     const breath = Math.sin(t * 2.4)
-    const walking = boss?.walking && raids.phase === 'battle'
+    const cheer = raids.cheerAge
+    const triumph = smooth(.15, .95, Math.min(cheer, cheerDuration - cheer))
+    const walking = boss?.walking && (raids.phase === 'battle' || raids.phase === 'march')
     walk.current += ((walking ? 1 : 0) - walk.current) * (1 - Math.exp(-12 * dt))
     const stride = boss ? walk.current * Math.sin(boss.stride * 2.1) : 0
     const cast = boss ? Math.sin((Math.PI * boss.swing) / 0.32) : 0
     const signal =
       !boss && raids.phase === 'warning' ? smooth(0, 0.6, Math.min(warningDuration - raids.remaining, raids.remaining)) : 0
     const speed = Math.max(glide, walk.current * 0.42)
-    const billow = Math.max(speed, 0.75 * move.swirl, 0.4 * spell, 0.35 * cast)
+    const billow = Math.max(speed, triumph, 0.75 * move.swirl, 0.4 * spell, 0.35 * cast)
     flow.value += (billow - flow.value) * (1 - Math.exp(-5 * Math.min(dt, 0.1)))
     chest.current.position.y = 0.79 + 0.009 * breath + 0.032 * Math.abs(stride) + 0.035 * laugh
     chest.current.rotation.x = 0.056 + 0.16 * glide + 0.015 * breath + 0.095 * cast - 0.16 * move.laugh
     head.current.rotation.y = actor ? 0 : Math.sin(t * 0.77) * 0.28 * (1 - spell)
     head.current.rotation.x = -0.14 * glide - 0.3 * spell - 0.34 * move.laugh + 0.06 * laugh
-    left.current.rotation.x = -0.15 + 0.04 * breath + stride * 0.4 - cast - spell * 2.7 - 0.5 * move.swirl
+    left.current.rotation.x = -2.04 * triumph - 0.15 + 0.04 * breath + stride * 0.4 - cast - spell * 2.7 - 0.5 * move.swirl
     // At the gate he beckons with his free hand. Unfold it for the other gestures.
     const beckon = actor ? 0 : 1 - Math.max(signal, spell, move.swirl, move.laugh, move.stamp)
     raised.current += (beckon - raised.current) * (1 - Math.exp(-10 * dt))
-    right.current.rotation.x = -0.15 + 0.04 * breath - stride * 0.4 - cast * 1.68 - signal * 2
+    right.current.rotation.x = -1.45 * triumph - 0.15 + 0.04 * breath - stride * 0.4 - cast * 1.68 - signal * 2
       - spell * 2.7 - 1.1 * move.swirl - 1.84 * raised.current
     elbow.current.rotation.x = (-1.38 + 0.05 * breath) * raised.current
     elbow.current.rotation.y = 0.61 * raised.current
     left.current.rotation.z = -0.16 - 0.35 * glide - 0.75 * move.swirl - 0.42 * move.laugh
-    right.current.rotation.z = 0.16 + 0.28 * glide + 0.75 * move.swirl + 0.3 * move.laugh + 0.68 * raised.current
+    right.current.rotation.z = .8 * triumph + 0.16 + 0.28 * glide + 0.75 * move.swirl + 0.3 * move.laugh + 0.68 * raised.current
     legs.current.children[0].rotation.x = 0.42 * glide - stride * 0.41 - (foot ? 0 : 0.95 * lift)
     legs.current.children[1].rotation.x = 0.12 * glide + stride * 0.41 - (foot ? 0.95 * lift : 0)
   })

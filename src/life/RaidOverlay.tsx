@@ -103,7 +103,7 @@ export function RaidOverlay({ raids }: { raids: Raids }) {
       c.fillRect(-width / 2, 0, width * value, 4)
       c.restore()
     }
-    const alive = phase === 'repair' ? [] : raids.trolls.filter((t) => t.hp > 0 && !t.gateDelay)
+    const alive = phase === 'repair' || !!raids.banner ? [] : raids.trolls.filter((t) => t.hp > 0 && !t.gateDelay)
     const lift = raids.flightLift
     const aiming = useGame.getState().aimPower
     for (const t of alive) {
@@ -135,7 +135,7 @@ export function RaidOverlay({ raids }: { raids: Raids }) {
     const { buildings } = useGame.getState().world
     for (const b of buildings) {
       const loss = damage.get(b.id)
-      if (!loss) continue
+      if (!loss || (raids.banner && !raids.healing)) continue
       const p = project(b.x, height(b.x, b.z) + Math.max(1.4, roof[b.kind] * raids.buildingScale(b.id)), b.z)
       bar(p, 1 - loss, raids.healing ? '#89e98b' : '#ffc452', 48)
       if (p.behind || raids.healing || phase === 'repair') continue

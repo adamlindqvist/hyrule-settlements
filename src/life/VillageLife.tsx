@@ -141,6 +141,7 @@ function createCast(capacity: number) {
     camera: { x: number; y: number; z: number },
     swingTime: number,
     magicWeapons = false,
+    rebuilding = false,
   ) {
     if (person.door) {
       const swing =
@@ -151,6 +152,7 @@ function createCast(capacity: number) {
     }
     if (p.activity === 'inside' || (p.x - camera.x) ** 2 + (p.z - camera.z) ** 2 > 125 ** 2) return
     const { role, scale } = person
+    const hammer = rebuilding || role === 'smith'
     const animal = role === 'dog' || role === 'hen' || role === 'sheep'
     const height = scale * (role === 'hen' ? .72 : animal ? 1.06 : 1.65)
     fade = lod.detail(person, p.x, p.y + height / 2, p.z, height)
@@ -203,9 +205,9 @@ function createCast(capacity: number) {
       const planting = role === 'logger' && p.activity === 'rest' && p.previousActivity === 'watch'
         ? Math.sin(Math.PI * p.elapsed / (p.elapsed + p.remaining)) : 0
       const beat = chopping ? (0.5 - 0.5 * Math.cos(p.elapsed * 2 * Math.PI / 0.9)) ** 2
-        : 0.5 - 0.5 * Math.cos(t * (role === 'smith' ? 7.7 : 4.2))
+        : 0.5 - 0.5 * Math.cos(t * (hammer ? 7.7 : 4.2))
       const lean =
-        role === 'farmer' ? 0.21 + beat * 0.34 : role === 'smith' ? 0.18 * beat : 0.26 * beat
+        role === 'farmer' ? 0.21 + beat * 0.34 : hammer ? 0.18 * beat : 0.26 * beat
       upper.copy(
         part(person.guardSide ? 'royalGuard' : role, root, 0, 0.483 + bob - 0.15 * planting, 0, planting * 0.92 + work * lean + moving * 0.064, look * 0.7, wave * 0.04),
       )
@@ -230,7 +232,7 @@ function createCast(capacity: number) {
           ? -0.88 + wave * 0.12 - strike * 0.48
           : -0.17 - wave * s * 0.46 - (s === 1 ? strike * 1.3 : 0)
         const reach =
-          chopping ? -2.94 + beat * 1.5 : role === 'smith'
+          chopping ? -2.94 + beat * 1.5 : hammer
             ? -2.66 + beat * 0.82
             : role === 'farmer'
               ? -1.73 + beat * 0.57
@@ -263,7 +265,7 @@ function createCast(capacity: number) {
         }
         if (role === 'logger' && !p.cargo && !planting)
           part('axe', hand, 0, -0.36, 0.02, chopping ? 1.32 : 0.36, -0.25)
-        if (role === 'smith') part('hammer', hand, 0, -0.366, 0.02, 1.4)
+        if (hammer) part('hammer', hand, 0, -0.366, 0.02, 1.4)
         if (role === 'farmer') part('hoe', hand, 0, -0.366, 0.02, 0.53)
         if (role === 'carrier' && !person.delivery)
           part('bucket', hand, 0.074, -0.363, 0.036, -swing - work * lean)
@@ -395,6 +397,18 @@ export function VillageLife({ raids }: { raids: Raids }) {
     for (const person of people) {
       if (person.owner === moving) continue
       if (person.role === 'archer' && raids.buildingScale(person.owner) < 1) continue
+      if (raids.banner && person.door && raids.damage.has(person.owner)) {
+        if (raids.phase === 'repair') {
+          const step = person.steps[0].to
+          const front = transform(step, person.door.heading, person.role === 'baker' ? .57 : -.57, .25)
+          cast.draw(person, {
+            ...sample(person, clock.elapsedTime), ...front, y: step.y, heading: person.door.heading + Math.PI,
+            activity: 'work', elapsed: raids.recoveryDuration - raids.remaining, remaining: raids.remaining,
+            cargo: undefined,
+          }, clock.elapsedTime, camera.position, 0, false, true)
+        }
+        continue
+      }
       const fighter = raids.poses.get(person)
       if (fighter && !fighter.hp) continue
       const refuge = person.role === 'zelda' ? shelter

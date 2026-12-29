@@ -11,6 +11,8 @@ test('blood moon rises through the warning, holds through battle and fades durin
   assert.equal(intensity('warning', 0), 1)
   assert.equal(intensity('battle', 120), 1)
   assert.equal(intensity('battle', 0), 1)
+  assert.equal(intensity('triumph', 3), 1)
+  assert.equal(intensity('march', 8), 1)
   assert.equal(intensity('repair', retreatDuration), 1)
   assert.equal(intensity('repair', retreatDuration - 2.5), 0.5)
   assert.equal(intensity('repair', 0), 0)

@@ -6,6 +6,8 @@ export function bloodMoonIntensity({ phase, remaining, recoveryDuration }: Pick<
     case 'warning':
       return smooth(0, warningDuration, warningDuration - remaining)
     case 'battle':
+    case 'triumph':
+    case 'march':
       return 1
     case 'repair':
       return 1 - smooth(0, Math.min(5, recoveryDuration), recoveryDuration - remaining)

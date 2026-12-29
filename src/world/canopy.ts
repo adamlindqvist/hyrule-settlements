@@ -30,7 +30,7 @@ export class CanopySightlines {
 
   update(camera: Camera, raids: Raids) {
     this.count = 0
-    if (raids.phase !== 'battle') return
+    if (raids.phase !== 'battle' && raids.phase !== 'triumph' && raids.phase !== 'march') return
     this.eye.setFromMatrixPosition(camera.matrixWorld)
     this.view.setFromProjectionMatrix(this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
     for (const f of raids.trolls) if (!f.gateDelay) this.add(f, raiderTypes[f.kind].scale)

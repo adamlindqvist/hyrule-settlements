@@ -28,6 +28,7 @@ import { sample, type Routine } from './routines.ts'
 export const retreatDuration = 15
 export const warningDuration = 10
 export const bonusPeaceMinutes = 5
+export const cheerDuration = 4.5
 const battleDuration = 3 * 60
 
 // Integral of a cosine speed ramp at each end of the journey. Differences
@@ -198,18 +199,18 @@ export class Raids {
 
   get status(): RaidStatus {
     const { phase, remaining, victory, bossDefeated } = this
-    const duration = { quiet: this.peaceDuration, warning: warningDuration, battle: battleDuration, repair: this.recoveryDuration }[phase]
+    const duration = { quiet: this.peaceDuration, warning: warningDuration, battle: battleDuration, triumph: cheerDuration, march: retreatDuration, repair: this.recoveryDuration }[phase]
     return {
       lightning: Math.ceil(this.cooldowns.lightning * 10) / 10,
       fireball: Math.ceil(this.cooldowns.fireball * 10) / 10,
       repairing: phase === 'repair' && this.damage.size > 0,
       phase, duration, seconds: Math.max(0, Math.ceil(remaining)), bridgeHits: this.bridgeHits,
       alive: this.trolls.filter(t => t.hp > 0).length,
-      boss: !!this.boss, victory, bonus: bossDefeated,
+      boss: !!this.boss, victory, bonus: bossDefeated || !!this.banner,
     }
   }
 
-  phase: 'quiet' | 'warning' | 'battle' | 'repair' = 'quiet'
+  phase: 'quiet' | 'warning' | 'battle' | 'triumph' | 'march' | 'repair' = 'quiet'
   remaining: number
   trolls: Raider[] = []
   bridgeFell = false
@@ -225,6 +226,11 @@ export class Raids {
   damage = new Map<string, number>()
   private ruins = new Map<string, number>()
   private battlefield?: World
+
+  banner?: Spot
+  get cheerAge() {
+    return this.phase === 'triumph' ? cheerDuration - this.remaining : 0
+  }
 
   returningBoss?: Fighter & { speed: number; remaining: number }
 
@@ -346,7 +352,7 @@ export class Raids {
     for (const f of this.defenders.values()) f.retry = 0
   }
 
-  private runHome(w: World, boss: Fighter) {
+  private castlePath(w: World, boss: Point) {
     // Use village paths and bridges first. Without a crossing he can wade through the river.
     const exit = entrance
     const path = route(w, boss, exit, false)
@@ -354,6 +360,11 @@ export class Raids {
       path.push(...route(w, boss, exit, false, 1.15, true))
     }
     path.push({ x: stairs.foot, z: lookout.z }, lookout)
+    return path
+  }
+
+  private runHome(w: World, boss: Fighter) {
+    const path = this.castlePath(w, boss)
     const length = pathLength(boss, path)
     this.returningBoss = { ...boss, path, swing: 0, remaining: retreatDuration,
       speed: length / travelTime(retreatDuration, retreatDuration) }
@@ -369,6 +380,25 @@ export class Raids {
     while (budget > 0 && runner.path.length) budget -= stepAlongPath(w, runner, budget)
     if (runner.x <= stairs.foot) runner.y = stairHeight(runner.x) + 0.045
     if (!runner.path.length || runner.remaining < 1e-8) this.returningBoss = undefined
+  }
+
+  // Survivors converge on the leader's route and file through the gate in order.
+  private victoryMarch(w: World) {
+    this.phase = 'march'
+    this.remaining = retreatDuration
+    const field = this.battlefield = { ...w, buildings: w.buildings.filter(b => !this.ruins.has(b.id)) }
+    const leader = this.boss ?? this.trolls[0]
+    const rally = { x: leader.x, z: leader.z }
+    const home = this.castlePath(field, rally)
+    const spacing = Math.min(.38, 6 / this.trolls.length)
+    const travel = retreatDuration - spacing * (this.trolls.length - 1)
+    for (const [i, t] of this.trolls.entries()) {
+      const join = route(field, t, rally, false)
+      if (!join.length && distance(t, rally) > 1.15) join.push(...route(field, t, rally, false, 1.15, true))
+      if (t !== leader) join.push(rally)
+      t.path = [...join, ...home]
+      t.marchSpeed = pathLength(t, t.path) / (travel + i * spacing)
+    }
   }
 
   private retreat(w: World) {
@@ -484,7 +514,7 @@ export class Raids {
       if (point !== t.path[0] && this.phase === 'warning') t.trail.push(point)
     }
     // The boss floats. Keep the escort's leg cadence independent of route length.
-    t.stride = t.kind === 'ganondorf' ? stride : Math.min(t.stride, stride + 2.5 * dt)
+    t.stride = t.kind === 'ganondorf' && this.phase === 'warning' ? stride : Math.min(t.stride, stride + 2.5 * dt)
     if (t.x <= stairs.foot) t.y = stairHeight(t.x) + 0.045
   }
 
@@ -677,6 +707,7 @@ export class Raids {
         this.ruins.clear()
         this.battlefield = undefined
         this.victory = false
+        this.banner = undefined
         this.phase = 'quiet'
         this.remaining = this.peaceInterval()
         this.returningBoss = undefined
@@ -689,7 +720,10 @@ export class Raids {
         this.zora.update(w, false, dt)
         return
       }
-      if (this.phase === 'repair' && this.trolls.length) this.retreat(w)
+      if (this.phase === 'march' || this.phase === 'triumph') {
+        // Keep the procession on its chosen route when the player edits the village.
+        this.battlefield = { ...w, buildings: w.buildings.filter(b => !this.ruins.has(b.id)) }
+      } else if (this.phase === 'repair' && this.trolls.length) this.retreat(w)
       else if (this.trolls.length) this.retarget(w)
       else this.battlefield = undefined
     }
@@ -703,6 +737,20 @@ export class Raids {
     for (const [id, age] of this.ruins) this.ruins.set(id, age + dt)
     for (const effect of this.effects) effect.age += dt
     this.effects = this.effects.filter((e) => e.age < 0.85)
+    if (this.phase === 'triumph') {
+      if (this.remaining <= 1e-8) this.victoryMarch(w)
+      return
+    }
+    if (this.phase === 'march') {
+      for (const t of this.trolls) this.march(this.battlefield ?? w, t, dt)
+      this.trolls = this.trolls.filter(t => t.path.length)
+      if (this.remaining <= 1e-8) {
+        this.trolls = []
+        this.phase = 'repair'
+        this.remaining = this.recoveryDuration = fullRepairSeconds
+      }
+      return
+    }
     if (this.phase === 'repair') {
       this.tickCatapults(dt)
       this.advanceHome(w, dt)
@@ -720,7 +768,8 @@ export class Raids {
         this.battlefield = undefined
         this.victory = false
         this.phase = 'quiet'
-        this.remaining = this.peaceInterval(this.bossDefeated)
+        this.remaining = this.peaceInterval(this.bossDefeated || !!this.banner)
+        this.banner = undefined
         this.eruption.rest++
         this.returningBoss = undefined
         this.bossDefeated = false
@@ -958,23 +1007,45 @@ export class Raids {
     if (collapsed) this.retarget(w)
     const boss = this.boss
     this.bossDefeated = !!boss && !boss.hp
-    if (this.remaining <= 0 || this.bossDefeated || !this.trolls.some((t) => t.hp)) {
+    const overrun = this.ruins.size === w.buildings.length && this.ruins.size > 0
+    if (overrun || this.remaining <= 0 || this.bossDefeated || !this.trolls.some((t) => t.hp)) {
       this.victory = this.bossDefeated || !this.trolls.some(t => t.hp)
       if (this.victory) this.wins++
-      if (boss) this.runHome(this.battlefield ?? w, boss)
       this.effects = this.effects.filter((e) => e.kind !== 'orb')
       this.ice.reset()
       for (const t of this.trolls) t.frozen = 0
-      this.phase = 'repair'
       this.bridgeHits = 0
       this.shields.clear()
       this.healingIn = 0
+      this.defenders.clear()
+      this.poses.clear()
+      if (overrun && !this.victory) {
+        const last = w.buildings.reduce((a, b) => this.ruins.get(a.id)! < this.ruins.get(b.id)! ? a : b)
+        // Keep the flag outside the walls as the building rises again.
+        const plot = footprint(last)
+        const pole = transform(last, last.rotation, -plot.width * .4, plot.depth / 2 + .35)
+        this.banner = { ...pole, y: ground(pole) }
+        this.phase = 'triumph'
+        this.remaining = cheerDuration
+        this.catapults.reset()
+        this.effects = this.effects.filter(e => e.kind === 'smoke' || e.kind === 'impact')
+        this.trolls = this.trolls.filter(t => t.hp > 0)
+        for (const t of this.trolls) {
+          t.walking = false
+          t.swing = 0
+          t.strike = undefined
+          t.gateDelay = 0
+          t.path = []
+        }
+        return
+      }
+      this.phase = 'repair'
+      if (boss) this.runHome(this.battlefield ?? w, boss)
       this.trolls = this.trolls.filter((t) => t.hp > 0 && t !== boss)
       const longest = repairSeconds(Math.max(0, ...this.damage.values()))
       const retreat = this.trolls.length || this.returningBoss || !longest ? retreatDuration : 0
       this.remaining = this.recoveryDuration = Math.max(retreat, longest)
       if (this.trolls.length) this.retreat(w)
-      this.defenders.clear()
     }
   }
 }

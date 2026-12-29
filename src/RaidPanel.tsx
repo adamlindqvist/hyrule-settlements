@@ -33,7 +33,9 @@ export function RaidPanel() {
     </div>
     {quiet ? <button className="raid-start" disabled={!start} aria-haspopup="dialog" onClick={() => setOpen(true)}>
       <GameIcon name="troll" />Välj anfall
-    </button> : repair ? <div className="raid-result" role="status">
+    </button> : phase === 'triumph' || phase === 'march' ? <div className="raid-result" role="status">
+      <GameIcon name="troll" />{phase === 'triumph' ? 'Byn har fallit!' : 'Segermarsch'}
+    </div> : repair ? <div className="raid-result" role="status">
       {celebrate ? <><GameIcon name="shield" />★ Seger! ★</> :
         <><GameIcon name="hammer" /> {status.repairing ? 'Byn repareras' : 'Anfallet är över'}</>}
       {bonus && <small>+{bonusPeaceMinutes} min fred</small>}

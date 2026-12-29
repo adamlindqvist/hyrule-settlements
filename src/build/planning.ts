@@ -1,5 +1,6 @@
 import type { GoronPlots } from './goronPlots.ts'
 import type { ZoraPlot } from './zoraPlots.ts'
+import type { ZoraSpan } from '../world/zoraWalks.ts'
 import type { Forestry } from '../life/forestry.ts'
 import { CatmullRomCurve3, Vector3 } from 'three'
 import { bank, channel, clamp, height, landscape, LIMIT, SOUTH, fieldEdge, riverBank, terrainRevision, waterPoint, waterSize, WORLD_SEED, zora, type Feature } from '../world/field.ts'
@@ -49,6 +50,7 @@ export type World = {
   removed: number[]
   clearedCamps?: string[]
   zoraPlots?: ZoraPlot[]
+  zoraSpans?: ZoraSpan[]
   goronPlots?: GoronPlots
   forestry?: Forestry
 }

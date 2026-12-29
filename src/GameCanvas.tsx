@@ -2,12 +2,13 @@ import { useEffect, useLayoutEffect, useMemo, useState, Fragment } from 'react'
 import { PCFShadowMap } from 'three'
 import { Settlement } from './build/Settlement'
 import { ZoraWarriors } from './life/ZoraWarriors'
+import { LakeFishers } from './life/LakeFishers'
 import { VillageLife } from './life/VillageLife'
 import { Raids } from './life/raids'
 import { RaidOverlay } from './life/RaidOverlay'
 import { ForestLife } from './life/ForestLife'
 import { useGame } from './store'
-import { Canvas } from '@react-three/fiber'
+import { Canvas, useThree } from '@react-three/fiber'
 import { Lighting } from './render/Lighting'
 import { budget } from './render/quality'
 import { PostProcessing } from './render/PostProcessing'
@@ -18,6 +19,7 @@ import { ZoraDomain } from './world/ZoraDomain'
 import { GoronCity } from './world/GoronCity'
 import { Fortress } from './world/Fortress'
 import { prepareWorld, type PreparedWorld } from './world/prepare'
+import { renderCatalog, useThumbnails } from './build/thumbnails'
 import { ConstructionEffect } from './build/ConstructionEffect'
 import { Hud } from './Hud'
 import { mapNames, type MapId } from './maps'
@@ -97,17 +99,29 @@ function Hyrule({ prepared, raids }: {
   </>
 }
 
+// The meadow draws every picture in the menus. A game that opens in a town
+// has not been there yet, so draw the pictures for its toolbar on arrival.
+function TownCatalog() {
+  const gl = useThree(s => s.gl)
+  useLayoutEffect(() => {
+    if (!useThumbnails.getState().images.shellHouse) renderCatalog(gl)
+  }, [gl])
+  return null
+}
+
 function WorldScene({ prepared, raids }: { prepared: PreparedWorld; raids: Raids }) {
   return <>
     <Lighting raids={raids} />
     <Sky />
     {prepared.map === 'hyrule' ? <Hyrule prepared={prepared} raids={raids} /> : <>
+      <TownCatalog />
       <CameraController surface={prepared.surface} eruption={raids.eruption} />
       {prepared.map === 'zora' ? <>
         <mesh geometry={prepared.terrain} receiveShadow>
           <surfaceMaterial kind="natural" vertexColors />
         </mesh>
         <ZoraDomain model={prepared.domain} />
+        <LakeFishers />
         <ZoraWarriors raids={raids} />
       </> : <>
         <Landmarks {...prepared.landmarks} eruption={raids.eruption} />

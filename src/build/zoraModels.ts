@@ -4,11 +4,12 @@ import { deckRadius, type ZoraKind } from './zoraPlots.ts'
 const white = '#fff9e6', ice = '#b2e7fa', blue = '#245898', ink = '#143965'
 const sea = '#0895ab', mint = '#47eee2', gold = '#ffbf4c', pink = '#ff8498'
 
-export function platform(distance: number) {
+export function platform(distance: number, gangway = true) {
   const b = new Batch()
   const r = deckRadius
   // Local +Z points towards the nearest walkway. Leave the swimming lanes under the walkways open.
   const length = Math.max(3, distance - 1.1)
+  if (gangway) {
   b.box(0, -0.34, length / 2, 1.88, 0.46, length, blue)
   for (let z = 2.8; z < length; z += 0.46)
     b.box(0, -0.115, z, 1.8, 0.12, 0.46, ice)
@@ -18,6 +19,7 @@ export function platform(distance: number) {
     b.box(s * 0.9, 0.12, center, 0.18, 0.07, length - railStart, white)
   }
   if (length > 9) b.column(0, -5.9, length / 2 + 1.7, 0.62, 0.42, 5.4, 8, sea)
+  }
   b.column(0, -5.9, 0, 1.74, 0.94, 4.12, 10, sea)
   for (let i = 0; i < 8; i++) {
     const a = i * tau / 8
@@ -136,9 +138,122 @@ function spring(b: Batch) {
   gem(b, 0, 3.41, 0, 0.54, mint)
 }
 
+function porthole(b: Batch, r: number, y: number, a: number, size = 1) {
+  const [x, , z] = outer(0, 0, 0, r, a)
+  b.box(x, y, z, 0.78 * size, 1.05 * size, 0.18, blue, 0, a)
+  b.box(x, y, z, 0.57 * size, 0.82 * size, 0.21, mint, 0, a)
+  b.box(x, y, z, 0.08, 0.86 * size, 0.23, gold, 0, a)
+}
+
+// Two storeys with a balcony, a pearl dome and a coral porch.
+function villa(b: Batch) {
+  b.column(0, 0, 0, 2.86, 2.7, 0.34, 20, blue)
+  b.column(0, 0.34, 0, 2.62, 2.4, 2.1, 20, white)
+  for (let i = 1; i < 10; i++) porthole(b, 2.5, 1.42, i * tau / 10)
+  b.column(0, 2.44, 0, 2.5, 2.95, 0.3, 20, sea)
+  b.column(0, 2.74, 0, 2.95, 2.95, 0.12, 20, gold)
+  for (let i = 0; i < 14; i++) {
+    const [x, , z] = outer(0, 0, 0, 2.8, i * tau / 14)
+    b.column(x, 2.86, z, 0.08, 0.06, 0.5, 6, white)
+    b.column(x, 3.36, z, 0.1, 0, 0.16, 6, mint)
+  }
+  b.column(0, 2.86, 0, 1.95, 1.75, 1.72, 18, white)
+  for (let i = 0; i < 8; i++) porthole(b, 1.85, 3.7, i * tau / 8, 0.86)
+  shell(b, 0, 4.58, 0, 2.2, 2.05, false)
+  b.box(0, 1.1, 2.5, 1.2, 1.9, 0.34, ink)
+  b.box(0, 1.12, 2.68, 0.95, 1.74, 0.06, sea)
+  b.box(0, 1.62, 2.74, 0.42, 0.42, 0.11, gold, Math.PI / 4)
+  b.box(0, 0.12, 2.8, 1.6, 0.24, 0.5, ice)
+  shell(b, 0, 2.1, 2.3, 0.95, 0.66, true)
+}
+
+// Striped awnings around a round counter heaped with the day's catch.
+function market(b: Batch) {
+  b.column(0, 0, 0, 2.9, 2.8, 0.2, 20, blue)
+  b.column(0, 0.2, 0, 2.8, 2.8, 0.06, 20, gold)
+  b.column(0, 0.26, 0, 0.34, 0.24, 3.1, 8, white)
+  gem(b, 0, 3.3, 0, 0.26, mint)
+  const folds = 16, awning = [[0.3, 3.3], [1.5, 2.88], [2.72, 2.28]]
+  for (let i = 0; i < folds; i++) for (let j = 0; j < 2; j++) {
+    const p = (k: number, t: number, drop = 0) => outer(0, awning[k][1] - drop, 0, awning[k][0], (i + t) * tau / folds)
+    const color = i % 2 ? white : '#f47757'
+    b.quad(p(j, 0), p(j + 1, 0), p(j + 1, 1), p(j, 1), color)
+    if (j) b.quad(p(2, 0), p(2, 0, 0.26), p(2, 1, 0.26), p(2, 1), color)
+  }
+  for (let i = 0; i < 4; i++) {
+    const a = (i + 0.5) * tau / 4
+    b.column(...outer(0, 0.26, 0, 2.5, a), 0.1, 0.08, 2.12, 7, gold)
+    const [x, , z] = outer(0, 0, 0, 1.55, a)
+    // Each crate faces outwards with its own colour of fish.
+    b.box(x, 0.66, z, 1.5, 0.8, 0.86, '#c57539', 0, a)
+    b.box(x, 1.08, z, 1.62, 0.1, 0.98, '#e69e4f', 0, a)
+    for (let j = 0; j < 5; j++) {
+      const [u, , v] = outer(x, 0, z, (j - 2) * 0.28, a + Math.PI / 2)
+      const color = ['#ff8f62', '#6fd8f0', '#ffcf5a', '#8f8cff'][i]
+      b.column(u, 1.13, v, 0.13, 0.09, 0.16, 6, color, Math.sin(a) * 0.12, Math.cos(a) * 0.12)
+      b.column(u + Math.sin(a) * 0.12, 1.29, v + Math.cos(a) * 0.12, 0.09, 0.15, 0.1, 5, color)
+    }
+  }
+}
+
+// An open shed under an upturned hull, with drying nets and barrels.
+function boatHouse(b: Batch) {
+  b.box(0, 0.1, 0, 4.4, 0.2, 4.2, '#c57539')
+  for (let i = -5; i <= 5; i++) b.box(i * 0.4, 0.22, 0, 0.35, 0.06, 4.2, i % 2 ? '#e69e4f' : '#d58a45')
+  for (const s of [-1, 1]) for (const z of [-1.8, 0, 1.8]) {
+    b.column(s * 1.85, 0.2, z, 0.17, 0.13, 2.2, 7, white)
+    b.column(s * 1.85, 2.3, z, 0.2, 0.2, 0.14, 7, gold)
+  }
+  const ribs = 10
+  const roof = (i: number, end: number, out = 0): Point => {
+    const a = (i / ribs - 0.5) * Math.PI
+    return [Math.sin(a) * (2.15 + out), 2.36 + Math.cos(a) * (1.75 + out), end * (2.35 - 0.3 * Math.abs(Math.sin(a)))]
+  }
+  for (let i = 0; i < ribs; i++) {
+    b.quad(roof(i, 1), roof(i + 1, 1), roof(i + 1, -1), roof(i, -1), i % 2 ? '#13b6ca' : '#2473bd')
+    for (const end of [1, -1]) b.quad(roof(i, end), roof(i + 1, end), roof(i + 1, end, 0.14), roof(i, end, 0.14), gold)
+  }
+  b.box(0, 4.15, 0, 0.2, 0.2, 4.5, white)
+  gem(b, 0, 3.55, 2.1, 0.16, mint)
+  // A net hangs from the ridge beside a keel under repair.
+  for (let i = 0; i < 7; i++) {
+    b.box(-1.55, 1.3, -1.5 + i * 0.5, 0.04, 1.7, 0.04, ice)
+    b.box(-1.55, 0.55 + i * 0.27, 0, 0.04, 0.04, 3.1, ice)
+  }
+  b.column(0.5, 0.42, -1.2, 0.16, 0.5, 0.46, 8, '#87512b', 0, 0.3)
+  b.box(0.5, 0.86, 0, 0.98, 0.12, 2.3, '#a5653a')
+  b.box(0.5, 0.95, 0, 0.7, 0.08, 1.9, ink)
+  for (const [x, z] of [[1.35, 1.3], [1.3, 0.55]]) {
+    b.column(x, 0.24, z, 0.3, 0.36, 0.42, 9, '#a5653a')
+    b.column(x, 0.66, z, 0.36, 0.3, 0.42, 9, '#87512b')
+    b.column(x, 0.62, z, 0.38, 0.38, 0.08, 9, gold)
+  }
+}
+
+// A slender lookout with a lantern room. It guards the lake in looks only.
+function lakeTower(b: Batch) {
+  b.column(0, 0, 0, 2.3, 1.8, 1, 12, blue)
+  b.column(0, 1, 0, 1.75, 1.2, 6.6, 12, white)
+  for (const h of [1, 3.4, 5.8]) b.column(0, h, 0, 1.86 - h * 0.075, 1.82 - h * 0.075, 0.2, 12, gold)
+  for (let i = 0; i < 3; i++) {
+    const a = i * tau / 3, y = 2.4 + i * 1.7, r = 1.72 - y * 0.078
+    porthole(b, r, y, a, 0.72)
+  }
+  b.box(0, 0.75, 1.92, 0.95, 1.5, 0.4, ink)
+  b.box(0, 0.75, 2.14, 0.72, 1.3, 0.05, sea)
+  b.column(0, 7.6, 0, 1.2, 2.1, 0.7, 12, sea)
+  b.column(0, 8.3, 0, 2.1, 2.1, 0.15, 12, gold)
+  for (let i = 0; i < 8; i++) {
+    const [x, , z] = outer(0, 0, 0, 1.72, i * tau / 8)
+    b.column(x, 8.45, z, 0.13, 0.1, 1.75, 6, white)
+  }
+  gem(b, 0, 8.45, 0, 0.36, mint)
+  shell(b, 0, 10.2, 0, 2.15, 1.75, false)
+}
+
 export function zoraBuilding(kind: ZoraKind) {
   const b = new Batch()
-  const draw = { shellHouse: house, fishPool: pool, crystalSpire: spire, spring }
+  const draw = { shellHouse: house, fishPool: pool, crystalSpire: spire, spring, villa, fishMarket: market, boatHouse, lakeTower }
   draw[kind](b)
   return b.geometry()
 }

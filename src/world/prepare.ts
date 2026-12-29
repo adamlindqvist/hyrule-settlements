@@ -13,7 +13,7 @@ export function prepareWorld(map: MapId) {
   if (map === 'zora') {
     const domain = { ...zoraModel(), ...zoraLake() }
     const terrain = townTerrain(map).geometry()
-    const surface = townSurface(map, [terrain], [domain.city, domain.cliffs, domain.falls, domain.lights])
+    const surface = townSurface(map, [terrain], [domain.city, domain.cliffs, domain.falls, domain.lights, domain.crystals])
     return { map, domain, terrain, surface } as const
   }
   if (map === 'goron') {

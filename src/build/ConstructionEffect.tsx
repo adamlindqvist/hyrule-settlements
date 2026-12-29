@@ -6,6 +6,7 @@ import { goron, height, random, smooth } from '../world/field'
 import { Batch, tau, type Point } from '../world/geometry'
 import { facing, type GoronPlot, isMine, terraceAt } from './goronPlots'
 import { deckHeight, deckRadius, isZoraKind, type ZoraPlot } from './zoraPlots'
+import { ringHeight, spanLine, toWorld, type ZoraSpan } from '../world/zoraWalks'
 import { footprint, roadProfile, transform, type Road, type Structure } from './planning'
 
 const puffs = 36
@@ -104,6 +105,20 @@ function roadDust(road: Road) {
   })
 }
 
+function spanFoam({ points }: ZoraSpan) {
+  const line = spanLine(points).map(toWorld), rand = random(line.length)
+  return Array.from({ length: Math.min(maxDust, line.length * 2) }, () => {
+    const i = 1 + Math.floor(rand() * (line.length - 1)), side = (rand() - 0.5) * 2.6
+    const a = line[i - 1], b = line[i], length = Math.hypot(b.x - a.x, b.z - a.z) || 1
+    const nx = (b.z - a.z) / length, nz = (a.x - b.x) / length
+    return {
+      x: b.x + nx * side, z: b.z + nz * side, y: ringHeight - 0.4,
+      dx: nx * side * 0.6, dz: nz * side * 0.6, rise: 0.4 + rand() * 0.9, radius: 0.5 + rand() * 0.4,
+      delay: rand() * 0.12, duration: 0.68 + rand() * 0.32, twist: rand() * tau,
+    }
+  })
+}
+
 function construction(building: Site) {
   return {
     colors: onLake(building) ? foam : earth,
@@ -117,6 +132,7 @@ function construction(building: Site) {
 function demolition(items: DemolitionItem[]) {
   const particles = items.flatMap((item) => {
     if (item.kind === 'road') return roadDust(item)
+    if (item.kind === 'span') return spanFoam(item)
     const { particles, size } = foundation(item, true)
     for (const p of particles) p.radius *= size
     return particles
@@ -125,7 +141,7 @@ function demolition(items: DemolitionItem[]) {
   const stride = Math.max(1, particles.length / maxDust)
   return {
     building: null,
-    colors: items.some(onLake) ? foam : earth,
+    colors: items.some(item => onLake(item) || item.kind === 'span') ? foam : earth,
     world: useGame.getState().world,
     mountain: items.some(item => !('id' in item)),
     particles: stride === 1

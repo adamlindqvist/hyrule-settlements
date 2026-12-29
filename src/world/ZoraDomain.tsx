@@ -33,6 +33,9 @@ export function ZoraDomain({ model }: { model: Domain | ReturnType<typeof zoraMo
         <mesh geometry={model.water} receiveShadow>
           <surfaceMaterial kind="water" vertexColors />
         </mesh>
+        <mesh geometry={model.crystals}>
+          <meshBasicMaterial vertexColors color={glow.crystal} side={DoubleSide} />
+        </mesh>
         <mesh ref={ripples} geometry={model.ripples}>
           <meshBasicMaterial vertexColors transparent opacity={0.4} depthWrite={false} />
         </mesh>

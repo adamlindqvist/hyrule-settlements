@@ -21,11 +21,12 @@ import {
 } from 'three'
 import { zoraKinds, type ZoraKind } from './zoraPlots'
 import { zoraBuilding } from './zoraModels'
+import { spanModel } from '../world/zoraModel'
 import { tools, type Tool } from './planning'
 import { Batch } from '../world/geometry'
 import { create } from 'zustand'
 
-type Thumbnails = Partial<Record<typeof portraitKinds[number] | Tool | 'water' | ZoraKind | GoronKind, string>>
+type Thumbnails = Partial<Record<typeof portraitKinds[number] | Tool | 'water' | 'span' | ZoraKind | GoronKind, string>>
 export const useThumbnails = create<{ images: Thumbnails }>(() => ({ images: {} }))
 
 function pond() {
@@ -45,9 +46,19 @@ function pond() {
   return b.geometry()
 }
 
+// A short stretch, with the lamps in the same mesh as the stone.
+function bridge() {
+  const b = new Batch()
+  const { city, lights } = spanModel(
+    Array.from({ length: 19 }, (_, i) => ({ x: i * 0.7 - 6.3, z: 1.6 * Math.sin(i / 3) })), [], undefined, b, b)
+  lights.dispose()
+  return city
+}
+
 // Render the catalog once through the game's renderer. No extra WebGL contexts
 // or network assets are needed and the thumbnails track future model edits.
-export function renderCatalog(gl: WebGLRenderer, models: Record<Tool, BufferGeometry>) {
+// The towns have no village models. A game that opens there draws only their own.
+export function renderCatalog(gl: WebGLRenderer, models?: Record<Tool, BufferGeometry>) {
   const scene = new Scene()
   const sun = new DirectionalLight('#fff0cb', 2.52)
   sun.position.set(-5, 9, 6)
@@ -67,11 +78,12 @@ export function renderCatalog(gl: WebGLRenderer, models: Record<Tool, BufferGeom
   try {
     gl.setClearAlpha(0)
 
-    for (const kind of [...tools, 'water', ...zoraKinds, ...goronKinds, ...portraitKinds] as const) {
+    const towns = [...zoraKinds, 'span' as const, ...goronKinds]
+    for (const kind of models ? [...tools, 'water', ...towns, ...portraitKinds] as const : towns) {
       const troll = portraitKinds.find(t => t === kind)
       const geometry = troll === 'stone' ? giantPortrait() : troll === 'hinox' ? hinoxHead()
         : troll ? trollHead(raiderTypes[troll].variant!)
-        : kind === 'water' ? pond() : isGoronKind(kind) ? goronBuilding(kind).shell : Object.hasOwn(models, kind)
+        : kind === 'water' ? pond() : kind === 'span' ? bridge() : isGoronKind(kind) ? goronBuilding(kind).shell : models && Object.hasOwn(models, kind)
         ? models[kind as Tool].clone() : zoraBuilding(kind as ZoraKind)
       const mesh = new Mesh(geometry, mat)
       scene.add(mesh)

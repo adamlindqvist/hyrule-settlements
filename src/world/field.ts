@@ -12,6 +12,10 @@ export const skylineOffset = 28
 export const zora = { x: 144, z: 0 }
 // The palace stands near the western shore. The lake opens out behind it.
 export const zoraBasin = { x: 166, z: 0, radius: 56 }
+// The lake on the Zora map. It shares the western shore with the basin seen from
+// the meadow, but opens out much further east. Hyrule keeps the smaller basin.
+export const zoraSea = { x: 200, z: 0, radius: 90 }
+export const seaDistance = (x: number, z: number) => Math.hypot(x - zoraSea.x, z - zoraSea.z)
 export const basinDistance = (x: number, z: number) => Math.hypot(x - zoraBasin.x, z - zoraBasin.z)
 export const volcano = { x: 88, z: -173 }
 export const goron = { x: 80, z: -140, plaza: 17, middle: 20.25, upper: 23.5 }
@@ -30,7 +34,7 @@ export function passHeight(z: number) {
   // The curved plaza rim extends to about z = 16.3 at the entrance.
   return lerp(goron.plaza, 1.65, clamp((z - 16.3) / (39 - 16.3), 0, 1))
 }
-export const eastLimit = zoraBasin.x + 42
+export const eastLimit = zoraSea.x + 66
 // Leave room for the rock shelves beyond the north edge of the meadow.
 export const northBluff = { x: -4, z: -LIMIT - 46 }
 export const beacon = { x: -57, z: -LIMIT - 32 }
@@ -77,9 +81,9 @@ export function focusHeight(x: number, z: number) {
     return lerp(town, ground, blend)
   }
   if (x > LIMIT) {
-    const r = basinDistance(x, z)
+    // Only the Zora map has a focus this far east. Ignore the meadow's outer hills.
     const deck = 6 + 2.5 * (1 - smooth(8, 15, Math.hypot(x - zora.x - 6, z - zora.z)))
-    return lerp(deck, ground, smooth(zoraBasin.radius - 9, zoraBasin.radius, r))
+    return lerp(deck, 1.7, smooth(zoraSea.radius - 9, zoraSea.radius, seaDistance(x, z)))
   }
   const ledge = 1 - smooth(20, 46, Math.hypot(x - fortress.x, z - fortress.z))
   return lerp(ground, fortress.y + 0.5, ledge)

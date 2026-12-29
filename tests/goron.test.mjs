@@ -8,6 +8,7 @@ import { goronResidents } from '../src/life/goronRoutines.ts'
 import { goronBuilding } from '../src/build/goronModels.ts'
 import { facing, goronKinds, goronPlacement, goronProblem, goronSpots, localPoint, readGoronPlots, starterPlots, terraceAt } from '../src/build/goronPlots.ts'
 import { onConstruction, onDemolition, useGame } from '../src/store.ts'
+import { arrival } from '../src/maps.ts'
 import { readSave } from '../src/save.ts'
 import { goron, LIMIT, northLimit } from '../src/world/field.ts'
 import { bridgeZ, climb, hearth, levels } from '../src/world/goronLayout.ts'
@@ -388,5 +389,32 @@ test('all terrace models are finite and Goron saves include the plots and undo s
     assert.equal(readSave(), undefined)
     save.world.goronPlots = [{ kind: 'ironMine', x: 0, z: 4 }]
     assert.equal(readSave(), undefined)
+  } finally { delete globalThis.window }
+})
+
+test('a save from the trial version with open ground keeps the village, the lake and the houses that fit', () => {
+  const lake = [{ id: 'a', kind: 'shellHouse', x: 190, z: 30, rotation: 0 }]
+  const outside = ['ironMine', 'caveHome', 'rockHouse', 'hotSpring'].map((kind, i) => ({ kind, x: -30 + 12 * i, z: 70, rotation: i }))
+  const trail = { id: 't', kind: 'trail', points: [{ x: 60, z: -70 }, { x: 80, z: -70 }] }
+  const views = { hyrule: home, goron: { ...home, x: goron.x + 1, z: goron.z + 58 } }
+  const save = { version: 3, activeMap: 'hyrule', views, camera: home, snap: true, history: [], zoraHistory: [],
+    goronHistory: [null, { trails: null }, [...starterPlots, outside[0]]],
+    world: { ...world, removed: [3], zoraPlots: lake, goronPlots: [...starterPlots, ...outside], goronTrails: [trail] } }
+  globalThis.window = { localStorage: { getItem: () => JSON.stringify(save) } }
+  try {
+    const loaded = readSave()
+    assert.deepEqual(loaded.world.removed, [3])
+    assert.equal(loaded.world.zoraPlots.length, 1)
+    assert.ok(!('goronTrails' in loaded.world))
+    const plots = loaded.world.goronPlots
+    assert.deepEqual(plots.map(p => p.kind), ['rockHouse', 'ironMine', 'rockHouse', 'hotSpring'])
+    assert.deepEqual(plots[0], starterPlots[0])
+    for (const [i, p] of plots.entries()) assert.equal(goronProblem(plots, p, i), '')
+    assert.deepEqual(readGoronPlots(plots), plots)
+    assert.equal(loaded.goronHistory.length, 2)
+    assert.deepEqual(loaded.views.goron, arrival('goron'))
+    // More houses than the town has room for never spoil the save.
+    save.world.goronPlots = Array.from({ length: 30 }, (_, i) => ({ kind: 'rockHouse', x: i, z: 60, rotation: 0 }))
+    assert.equal(readSave().world.goronPlots.length, 9)
   } finally { delete globalThis.window }
 })

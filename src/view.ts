@@ -11,6 +11,7 @@ import {
   type World,
 } from './build/planning.ts'
 import { cameraFloor, goron, height, LIMIT, smooth } from './world/field.ts'
+import { lakeWalks, ringHeight, toLake } from './world/zoraWalks.ts'
 import type { LandscapeSurface } from './world/surface.ts'
 
 export const degree = Math.PI / 180
@@ -89,6 +90,11 @@ export function viewPose(view: View, focusY: number, world: World, surface?: Lan
       const d = Math.hypot(plot.x - x, plot.z - z)
       const top = deckHeight + zoraCatalog[plot.kind].height
       base = Math.max(base, (top + 1) * (1 - smooth(deckRadius, deckRadius + 2.5, d)))
+    }
+    // The lamps on a drawn bridge reach about a unit above its deck.
+    if (world.zoraSpans?.length) {
+      const p = toLake({ x, z })
+      base = Math.max(base, (ringHeight + 2.4) * (1 - smooth(2.6, 5, lakeWalks(world.zoraSpans).drawnGap(p.x, p.z))))
     }
   }
   let y = Math.max(base, focusY + distance * Math.sin(pitch))

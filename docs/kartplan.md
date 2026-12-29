@@ -1,6 +1,6 @@
-# Separata kartor – överlämning efter etapp 3
+# Separata kartor – överlämning efter etapp 4
 
-**Nästa steg är etapp 4, en större Zora-karta.** Utgå från grenen `feat/separate-maps` där både kartarbetet och planen finns. Kontrollera `git status --short --branch`, läs [README](../README.md) och provspela den befintliga versionen innan du ändrar terrängen.
+**Etapp 4, en större Zora-karta, är byggd.** Den har en större sjö med laguner och öar, en liten startstad, egna broar som ritas som vägarna i Hyrule, åtta byggnadstyper, simmande invånare och fiskare. Två manuella kontroller återstår där. **Etapp 5, en större Goron-karta, är pausad.** Två försök togs bort och Goron är åter som före etappen. Utgå från grenen `feat/separate-maps` där både kartarbetet och planen finns. Kontrollera `git status --short --branch`, läs [README](../README.md) och provspela den befintliga versionen innan du ändrar terrängen.
 
 ## Ursprunglig plan i sju etapper
 
@@ -9,8 +9,8 @@
 | 1 | Världshantering, kartbyte och separat sparning | Stor | Klar |
 | 2 | Världskarta och resemeny | Medel | Pausad |
 | 3 | Separera och anpassa Hyrule Field | Medel | Klar |
-| 4 | Skapa en helt ny Zora-karta | Stor | Nästa steg |
-| 5 | Skapa en helt ny Goron-karta | Stor | Planerad |
+| 4 | Skapa en helt ny Zora-karta | Stor | Byggd, manuella kontroller kvar |
+| 5 | Skapa en helt ny Goron-karta | Stor | Pausad, två försök borttagna |
 | 6 | Handel, allianser och gemensamma fördelar | Medel | Planerad |
 | 7 | Unika anfall och händelser | Stor | Planerad |
 
@@ -21,6 +21,9 @@ Etapperna följer den ursprungliga diskussionen. Byggnader, effekter och spelmek
 - Hyrule Field, Zora och Goron ska vara **tre separata spelbara kartor**. När spelaren trycker på en pil ska spelet ladda destinationens scen. En kameraförflyttning över en gemensam karta uppfyller inte kravet.
 - Från Hyrule ska man bara skymta resmålen i bakgrunden. Behåll pilarna **Gå till Zora**, **Gå till Goron** och vägen tillbaka till Hyrule Field.
 - Varje karta har sitt eget tema och sina egna byggverktyg. Resor är fria från start. Bron får synas men ska aldrig behöva repareras för att öppna Zora. Äldre uppgifter om en trasig bro i [Zora-planen](zora-plan.md) är inaktuella.
+- **Zora byggs som Hyrule.** Broarna är sjöns vägar och ritas fritt. Byggnader får stå var som helst på öppet vatten, även utan bro. Beslutat 2026-12-29.
+- **Zora börjar litet.** Bara palatset, fontänen, ringbron och stenbron finns från start. Spelaren bygger resten. Lägg inte till nya färdiga stadsdelar utan ett nytt beslut. Beslutat 2026-12-29.
+- **Etapp 5 är pausad.** Bygg inte om Goron utan ett nytt beslut. Beslutat 2026-12-29.
 - **Etapp 2 är pausad.** Bygg ingen världskarta eller ny resemeny utan ett nytt beslut. Behåll befintliga genvägar i Spelkontroller.
 
 ## Redan genomfört
@@ -51,15 +54,42 @@ Den ursprungliga idén var en illustrerad karta med en bild av varje stad, antal
 - Låt spelaren dra en bro, placera en plattform och bygga ett hus på den. Utforska senare flera höjdnivåer längs vattenfallen. Låt invånare simma mellan hus och fiskare arbeta på sjön.
 - Utöka den befintliga menyn med exempelvis villor, kungliga residens, vattenpalats, fiskmarknader, kristallgruvor, stenbroar, gångbryggor, plattformar, hamnar, magiska barriärer, krigarskolor och vakttorn.
 
+### Klart hittills
+
+- Sjön har vuxit från radie 56 till 90 (`zoraSea` i `src/world/field.ts`). Hyrule ritar fortfarande den mindre `zoraBasin`, så vyn från ängen är oförändrad.
+- Halvmånen, avenyn, de fyra tornen och broarna till öarna är borttagna. Två orörda öar ligger kvar i öster. En egen bro kan landa mitt på varje ö. `groves` i `src/world/zoraWalks.ts` håller träden fria.
+- Spelaren ritar egna broar med **Bro**. Verktyget delar ritmotor med väg och mur i `src/store.ts`. Reglerna finns i `src/build/zoraSpans.ts`. Broar sparas som `zoraSpans`, kan ångras och rivas i valfri ordning.
+- `lakeWalks` i `src/world/zoraWalks.ts` räknar om bryggnätet från de sparade broarna och hittar korsningar från lägena. Invånarna går på egna broar.
+- En plattform får en gångbro när en bro finns inom 16 enheter. Annars står den fritt. Gångbron väljer i första hand en bro som hänger ihop med staden.
+- Naturen i vikarna ligger i `src/world/zoraLake.ts`. Fyra små öar (`islets`) står vid stranden mellan vattenfallen. Fem laguner (`lagoons`) är låga rev under brohöjd och tar ingen byggyta. Kristaller växer på klipphyllor och längs strandlinjen.
+- Fyra nya byggnader: Zora-villa, Fiskmarknad, Båthus och Vakttorn. De är bara visuella. Effekter i Hyrule hör till etapp 6 och kräver ett eget beslut. Menyn har flikar som i byn (`zoraCategories`).
+- Invånarna går till jobbet eller en granne, och simmar när ingen bro leder dit. Varje båthus har en fiskare i egen båt. `src/life/lakeTraffic.ts` räknar ut vägar runt öar, bropelare och hus.
+- `readPlots` kontrollerar bara att sparade plattformar står i sjön. Hus som stod vid de borttagna broarna ligger kvar på sina platser men behöver en ny bro.
+- Byggmenyns bilder ritas även när spelet startar direkt i Zora eller Goron.
+
+### Möjliga tillägg
+
+- Övriga byggnadsidéer från listan ovan, till exempel kungligt residens, vattenpalats, kristallgruva, magisk barriär och krigarskola.
+- Flera höjdnivåer längs vattenfallen.
+
 ### Kontrollera under arbetet
 
 - [ ] Granska ankomstvyn, sjön, vattenfallen och silhuetten mot horisonten. Bedöm om det är lätt att se ledigt vatten och hitta tillbaka till Hyrule.
 - [ ] Prova alla fyra byggnaderna. Kontrollera gångbroar, flytt, rivning och ångra även nära sjökanten. Bevara gamla plattformars lägen vid terrängändringar.
-- [ ] Kontrollera att handelskaravaner, försvarare och kristallmagi fortfarande fungerar i Hyrule enligt README efter kartbyten.
+- [x] Kontrollera att handelskaravaner, försvarare och kristallmagi fortfarande fungerar i Hyrule enligt README efter kartbyten. Provspelat 2026-12-29 med resor till båda kartorna, också mitt i ett anfall. Vakterna svävade över vattnet i Hyrule när de samlades. De följer nu stenbron (`bridgePose` i `src/life/zoraGuard.ts`).
 
 Läs `src/world/townTerrain.ts`, `src/world/ZoraDomain.tsx`, `src/build/zoraPlots.ts`, `src/build/ZoraPlatforms.tsx` och `src/life/ZoraLife.tsx`.
 
 ## Etapp 5 – Goron City som en större vulkanvärld
+
+**Pausad 2026-12-29.** Två försök är gjorda och borttagna. Goron är åter den ursprungliga kartan med gamla staden och sex byggnadstyper på fasta platser. Spelaren vill tänka mer innan något nytt byggs. Målen nedan är de ursprungliga förslagen, inte beslut.
+
+| Försök | Innehåll | Omdöme |
+|---|---|---|
+| 1 | Terrasser på flera höjder sydväst om staden, med ramper över klipporna | Jättesvårt att bygga på |
+| 2 | En stor, plan slätt nedanför vulkanen med lavaflod, fria vägar, räls och fyra nya byggnader | Inte heller bra |
+
+Koden från försöken sparades inte. Hus som stod utanför gamla staden flyttas till lediga platser där när spelet laddas. De som inte får plats tas bort, liksom vägar och räls (`readGoronPlots` i `src/build/goronPlots.ts`).
 
 **Mål.** Ge spelaren större frihet att placera byggnader än dagens fasta tomter. Börja med två terrasser på olika höjd och en byggbar väg mellan dem. Kontrollera att äldre hus står kvar och går att nå.
 
@@ -121,4 +151,4 @@ npm run build
 git diff --check
 ```
 
-Vid slutet av etapp 3 gick alla 342 tester och produktionsbygget igenom. Vite varnade för storleken på JavaScript-paketet. Ett hus provbyggdes på södra ängarna. Checklistorna ovan är fortsatta manuella kontroller, inte en lista över bekräftade fel.
+Efter återställningen av Goron gick alla 368 tester och produktionsbygget igenom. I Zora provades fria hus, böjda broar, rivning, ångra, resa och omladdning i webbläsaren. Vite varnade för storleken på JavaScript-paketet. Ett hus provbyggdes på södra ängarna. Checklistorna ovan är fortsatta manuella kontroller, inte en lista över bekräftade fel.

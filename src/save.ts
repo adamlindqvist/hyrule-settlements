@@ -1,6 +1,7 @@
 import { arrival, focusOnMap, maps, type MapId, type Views } from './maps.ts'
 import { readGoronPlots } from './build/goronPlots.ts'
 import { readPlots } from './build/zoraPlots.ts'
+import { readSpans } from './build/zoraSpans.ts'
 import { reconcileForest } from './life/forestry.ts'
 import { installBuilding, catalog, features, spells, type Structure, MAX_BOATS, roadWidths, type Point, type World } from './build/planning.ts'
 import { LIMIT, fortress, eastLimit, northLimit, SOUTH, fieldEdge, waterCells } from './world/field.ts'
@@ -16,7 +17,8 @@ export type Save = {
   camera: View
   world: World
   history: World[]
-  zoraHistory: (World['zoraPlots'] | null)[]
+  // Each entry holds what one edit replaced: the platforms, or the drawn bridges.
+  zoraHistory: (World['zoraPlots'] | { spans: World['zoraSpans'] | null } | null)[]
   goronHistory: (World['goronPlots'] | null)[]
   snap: boolean
   raidWins?: number
@@ -32,7 +34,10 @@ function validCamera(c: View | undefined): c is View {
 }
 
 function localView(map: MapId, c: View) {
-  return { ...c, ...focusOnMap(map, c.x, c.z) }
+  const focus = focusOnMap(map, c.x, c.z)
+  // A trial version of Goron reached further out. A view from there would face the rocks.
+  if (map === 'goron' && Math.hypot(focus.x - c.x, focus.z - c.z) > 1) return arrival(map)
+  return { ...c, ...focus }
 }
 
 function readStack<T>(data: unknown, read: (value: unknown) => T | undefined): (T | null)[] {
@@ -44,6 +49,14 @@ function readStack<T>(data: unknown, read: (value: unknown) => T | undefined): (
     result.push(plots)
   }
   return result
+}
+
+// Drop the steps that undid a road in the trial version of Goron.
+const withoutTrails = (data: unknown) => Array.isArray(data)
+  ? data.filter(edit => !(typeof edit === 'object' && edit && 'trails' in edit)) : data
+function readLakeEdit(data: unknown) {
+  if (Array.isArray(data)) return readPlots(data)
+  if (typeof data === 'object' && data && 'spans' in data) return { spans: data.spans === null ? null : readSpans(data.spans) }
 }
 
 // Older saves interleaved all three towns in one undo stack. Each edit
@@ -123,6 +136,9 @@ function validWorld(w: World) {
     if (!plots) return false
     w.zoraPlots = plots
   }
+  // Roads and rails belonged to the trial version of Goron.
+  if ('goronTrails' in w) delete w.goronTrails
+  if (w.zoraSpans !== undefined) w.zoraSpans = readSpans(w.zoraSpans)
   return (
     Number.isInteger(w.seed) &&
     (w.water === undefined || (Array.isArray(w.water) && w.water.length <= waterCells &&
@@ -187,8 +203,8 @@ export function readSave(): Save | undefined {
       }
       const stacks = s.version === 3 ? {
         history: s.history,
-        zoraHistory: readStack(s.zoraHistory, readPlots),
-        goronHistory: readStack(s.goronHistory, readGoronPlots),
+        zoraHistory: readStack(s.zoraHistory, readLakeEdit),
+        goronHistory: readStack(withoutTrails(s.goronHistory), readGoronPlots),
       } : splitHistory(versions)
       return {
         version: 3, activeMap, views, snap: s.snap,

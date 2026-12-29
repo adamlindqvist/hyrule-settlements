@@ -1,6 +1,6 @@
 import { Batch, outer, tau, type Point } from './geometry.ts'
 import { clamp, lerp, LIMIT, skylineOffset, zora } from './field.ts'
-import { crescentEnd, crescentFork, crescentRadius, lakeZ, ringFork, ringHeight, ringRadius, towerRadius, towers } from './zoraWalks.ts'
+import { deckHalf, islandBearing, islands, ringHeight, ringRadius } from './zoraWalks.ts'
 
 const pearl = '#fff9df', ice = '#c9f4f4', stone = '#73b5d4', cobalt = '#235997'
 const gold = '#ffc759', teal = '#069fac', navy = '#193c74', aqua = '#52fff9'
@@ -13,10 +13,9 @@ export function crossingHeight(z: number) {
 const balcony = 8.4
 const sides = [-1, 1]
 
-// Local +Z points west along the approach. The beaded edges of the bridges
-// and fluted roofs follow the same curves as the stone surfaces.
-export function zoraModel(detail: 'city' | 'skyline' = 'city') {
-  const b = new Batch(), glow = new Batch()
+// The stonework shared by the city and the bridges drawn by the player. The beaded
+// edges and fluted roofs follow the same curves as the stone surfaces.
+function masonry(b: Batch, glow: Batch) {
   function jewel(x: number, y: number, z: number, r: number) {
     b.column(x, y, z, r * 1.15, r * 0.6, r * 0.6, 8, gold)
     glow.column(x, y + r * 0.5, z, r * 0.4, r, r * 1.35, 6, '#00dafa')
@@ -115,6 +114,62 @@ export function zoraModel(detail: 'city' | 'skyline' = 'city') {
     canopy(x, y + h, z, r * 1.14, r * 1.24, 6)
   }
 
+  return { jewel, pier, dais, bridge, span, canopy, pavilion }
+}
+
+type Spot = { x: number; z: number }
+// Where a drawn bridge stands in the water: a landing at each junction and loose
+// end, and a pair of lamps on a pier at regular intervals between them.
+export function spanPiers(line: Spot[], meets: Spot[] = [], gap: (x: number, z: number) => number = () => Infinity) {
+  const last = line.length - 1, landings = [...meets], lamps: (Spot & { dx: number; dz: number })[] = []
+  for (const p of [line[0], line[last]]) if (landings.every(q => Math.hypot(p.x - q.x, p.z - q.z) > 2)) landings.push(p)
+  let walked = 0, next = 4
+  for (let i = 1; i < last; i++) {
+    const p = line[i], a = line[i - 1], c = line[i + 1]
+    walked += Math.hypot(p.x - a.x, p.z - a.z)
+    if (walked < next || landings.some(q => Math.hypot(p.x - q.x, p.z - q.z) < 3.6) || gap(p.x, p.z) < 3.4) continue
+    next = walked + 8
+    const length = Math.hypot(c.x - a.x, c.z - a.z) || 1
+    lamps.push({ ...p, dx: (c.x - a.x) / length, dz: (c.z - a.z) / length })
+  }
+  return { landings, lamps }
+}
+
+// A drawn bridge follows a curve in the palace's coordinates. The kerb opens where
+// `gap` says another bridge passes, and a landing covers each junction and loose end.
+export function spanModel(line: { x: number; z: number }[], meets: { x: number; z: number }[] = [],
+  gap: (x: number, z: number) => number = () => Infinity, b = new Batch(), glow = new Batch()) {
+  const { jewel, pier, dais, bridge } = masonry(b, glow)
+  const last = line.length - 1
+  const frames = line.map((p, i) => {
+    const a = line[Math.max(0, i - 1)], c = line[Math.min(last, i + 1)]
+    const length = Math.hypot(c.x - a.x, c.z - a.z) || 1
+    return { ...p, dx: (c.x - a.x) / length, dz: (c.z - a.z) / length }
+  })
+  // Sink a hair below the fixed decks, so that crossing floors never flicker.
+  const floor = ringHeight - 0.02
+  for (let i = 0; i < last; i++) {
+    const a = frames[i], c = frames[i + 1]
+    const open = gap((a.x + c.x) / 2, (a.z + c.z) / 2) < 2 * deckHalf + 0.2
+    bridge((t, side, lift) => [
+      lerp(a.x + a.dz * side, c.x + c.dz * side, t), floor + (open && lift > 0 ? 0 : lift),
+      lerp(a.z - a.dx * side, c.z - c.dx * side, t),
+    ], 1, deckHalf)
+  }
+  // Raise the landings just above the kerb of the bridge they join.
+  const { landings, lamps } = spanPiers(line, meets, gap)
+  for (const p of landings) dais(p.x, ringHeight + 0.1, p.z, 2.45)
+  for (const p of lamps) {
+    pier(p.x, floor, p.z, 1.28)
+    for (const side of sides) jewel(p.x + side * 1.36 * p.dz, ringHeight + 0.14, p.z - side * 1.36 * p.dx, 0.26)
+  }
+  return { city: b.geometry(), lights: glow.geometry() }
+}
+
+// Local +Z points west along the approach.
+export function zoraModel(detail: 'city' | 'skyline' = 'city') {
+  const b = new Batch(), glow = new Batch()
+  const { jewel, pier, dais, bridge, span, canopy, pavilion } = masonry(b, glow)
   span(0, ringHeight, 24.15, 0, crossingHeight(landingZ), landingZ, 1.82)
   for (const z of [26, 36]) {
     const y = crossingHeight(z)
@@ -162,12 +217,8 @@ export function zoraModel(detail: 'city' | 'skyline' = 'city') {
   for (let i = 0; i < 16; i++) {
     const a = i * tau / 16
     bridge((t, s, h) => outer(0, ringHeight + h, 0, ringRadius + s, a + t * tau / 16), 10, 1.45, true)
-    // The crescent branches off through an open landing on either side.
-    const fork = i === 3 ? ringFork : i === 13 ? -ringFork : undefined
-    const p = outer(0, ringHeight, 0, ringRadius, fork ?? a)
-    if (fork !== undefined) {
-      dais(p[0], p[1] + 0.055, p[2], 3.1)
-    } else if (i === 6 || i === 10) {
+    const p = outer(0, ringHeight, 0, ringRadius, a)
+    if (i === 6 || i === 10) {
       // Place the columns astride the path, leaving room for walkers.
       pavilion(p[0], p[1] + 0.015, p[2], 3.2, 3.25, a)
     } else if (i === 0 || i === 5 || i === 8 || i === 11) {
@@ -182,50 +233,16 @@ export function zoraModel(detail: 'city' | 'skyline' = 'city') {
     }
   }
 
-  // The outer district: a wide crescent behind the palace and an avenue across the water.
-  for (const s of sides) {
-    const bays = 10, bay = (Math.PI - crescentFork) / bays
-    for (let i = 0; i < bays; i++) {
-      const start = crescentFork + i * bay + (i ? 0 : 0.045), end = crescentFork + (i + 1) * bay
-      bridge((t, u, h) => outer(0, ringHeight + h, lakeZ, crescentRadius + u, s * lerp(start, end, t)), 12, 1.45, true)
-      if (!i) continue
-      const a = s * (crescentFork + i * bay)
-      const p = outer(0, ringHeight, lakeZ, crescentRadius, a)
-      if (i === 2 || i === 5 || i === 8) pavilion(p[0], p[1] + 0.015, p[2], 2.6, 3.25, a)
-      else {
-        pier(...p, 1.28)
-        for (const u of sides) {
-          const [x, y, z] = outer(0, ringHeight, lakeZ, crescentRadius + 1.36 * u, a)
-          b.column(x, y, z, 0.38, 0.24, 0.77, 6, cobalt)
-          jewel(x, y + 0.77, z, 0.24)
-        }
-      }
+  // Luminous crystals crown the far rim of each island.
+  for (const { x, z, side } of islands) {
+    const bearing = side * islandBearing
+    for (const [turn, r, h] of [[0.42, 6.9, 3.4], [0.62, 7.7, 2.1], [0.2, 7.8, 2.4], [-0.62, 7.4, 2.6], [-0.8, 7.9, 1.6]]) {
+      const [cx, , cz] = outer(x, 0, z, r, bearing + turn * side)
+      const lean = 0.16 * h
+      const dx = Math.sin(bearing) * lean, dz = Math.cos(bearing) * lean
+      glow.column(cx, ringHeight - 0.4, cz, 0.3 * h * 0.62, 0.3 * h * 0.78, h, 6, '#29dcf5', dx, dz)
+      glow.column(cx + dx, ringHeight - 0.4 + h, cz + dz, 0.3 * h * 0.78, 0, h * 0.42, 6, aqua, dx * 0.4, dz * 0.4)
     }
-  }
-  dais(0, ringHeight + 0.055, crescentEnd, 3.1)
-  const plaza = (crescentEnd - ringRadius) / 2
-  span(0, ringHeight, -ringRadius - 1.6, 0, ringHeight, plaza, 1.45)
-  span(0, ringHeight, plaza, 0, ringHeight, crescentEnd + 1.6, 1.45)
-  pavilion(0, ringHeight + 0.055, plaza, 3.6, 4.2)
-  for (const z of [(plaza - ringRadius) / 2, (plaza + crescentEnd) / 2]) {
-    pier(0, ringHeight, z, 1.28)
-    for (const s of sides) jewel(s * 1.36, ringHeight + 0.14, z, 0.26)
-  }
-  // Slender towers rise above the crescent and frame the palace from the meadow.
-  for (const { x, z } of towers) {
-    const y = ringHeight + 0.1
-    dais(x, y, z, towerRadius)
-    b.column(x, y, z, 2.2, 1.7, 1.1, 12, cobalt)
-    b.column(x, y + 1.1, z, 1.7, 1.15, 8.4, 12, pearl)
-    for (const h of [1.1, 4.2, 7.3]) b.column(x, y + h, z, 1.86 - h * 0.065, 1.8 - h * 0.065, 0.22, 12, gold)
-    for (let i = 0; i < 6; i++) {
-      const [u, , v] = outer(x, 0, z, 1.36, i * tau / 6)
-      glow.column(u, y + 5, v, 0.2, 0.3, 1.3, 6, '#37ecff')
-      glow.column(u, y + 6.3, v, 0.3, 0, 0.6, 6, aqua)
-    }
-    b.column(x, y + 9.5, z, 1.15, 2.2, 0.8, 12, stone)
-    b.column(x, y + 10.3, z, 2.2, 2.2, 0.16, 12, gold)
-    canopy(x, y + 10.4, z, 2.8, 4.6, 6)
   }
 
   // Fork around the lower fountain court, then reunite at the palace stairs.

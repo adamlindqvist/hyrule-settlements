@@ -1,6 +1,6 @@
 import { goronCatalog, goronKinds, starterPlots } from './goronPlots'
 import { goronResidents } from '../life/goronRoutines'
-import { zoraCatalog, zoraKinds } from './zoraPlots'
+import { zoraCatalog, zoraCategories, type ZoraKind } from './zoraPlots'
 import { GameIcon } from '../GameIcon'
 import { reachable } from '../life/forestry'
 import { memo, useMemo, useState } from 'react'
@@ -121,24 +121,59 @@ const Palette = memo(function Palette({ tool }: { tool?: Tool | 'water' }) {
     </section>
   )
 })
+const shortLakeNames: Partial<Record<ZoraKind, string>> = { shellHouse: 'Bostad', villa: 'Villa', fishMarket: 'Fisktorg' }
+// The same two levels as in the village. The bridge is a tool of its own.
 function LakePalette() {
-  const lake = useGame(s => s.action.mode === 'zora' ? s.action : undefined)
+  const draft = useGame(s => s.action.mode === 'zora' ? s.action : undefined)
+  const drawing = useGame(s => s.action.mode === 'span')
   const images = useThumbnails(s => s.images)
+  const open = useGame(s => s.paletteOpen) && !drawing
+  const [category, setCategory] = useState<typeof zoraCategories[number]>(zoraCategories[0])
+  const { choose, cancel, setPaletteOpen } = useGame.getState()
   return (
-    <section className="palette" aria-label="Bygg i Zora Domain" data-open="true"
-      data-editing="true" inert={lake?.dragging}>
-      <div className="tray options">
-        {zoraKinds.map(kind => {
-          const item = zoraCatalog[kind]
+    <section className="palette" aria-label="Bygg i Zora Domain" data-open={open || !!draft}
+      data-editing={!!draft && !draft.dragging} inert={draft?.dragging}>
+      <div className="tray categories lake-categories">
+        <i className="tip left" />
+        <i className="tip right" />
+        {zoraCategories.map(group => (
+          <button key={group.name} aria-expanded={open && category === group} aria-controls="build-options"
+            onClick={() => {
+              if (drawing) cancel()
+              setPaletteOpen(!open || category !== group)
+              setCategory(group)
+            }}>
+            {images[group.icon] && <img src={images[group.icon]} draggable="false" alt="" />}
+            <span>{group.name}</span>
+          </button>
+        ))}
+        <button aria-label="Bro" aria-pressed={drawing} onClick={() => {
+          setPaletteOpen(false)
+          if (drawing) cancel()
+          else choose('span')
+        }}>
+          {images.span && <img src={images.span} draggable="false" alt="" />}
+          <span>Bro</span>
+        </button>
+      </div>
+      <div className="tray options" id="build-options" role="group" aria-label={category.name} inert={!open && !draft}>
+        {category.items.map(kind => {
+          const { name } = zoraCatalog[kind]
           return (
-            <button key={kind} aria-label={item.name} aria-pressed={kind === lake?.kind}
-              data-building={kind} onClick={event => { if (!event.detail) pickBuilding(kind) }}>
+            <button key={kind} aria-label={name} aria-pressed={kind === draft?.kind} data-building={kind}
+              onClick={event => { if (!event.detail) pickBuilding(kind) }}>
               {images[kind] && <img src={images[kind]} draggable="false" alt="" />}
-              <span>{item.name}</span>
+              <span>{shortLakeNames[kind] ?? name}</span>
             </button>
           )
         })}
       </div>
+      {open && !draft && (
+        <button className="palette-close jewel danger" aria-label="Stäng byggmenyn" aria-controls="build-options"
+          onClick={() => setPaletteOpen(false)}>
+          <Icon type="cancel" />
+        </button>
+      )}
     </section>
   )
 }
@@ -262,6 +297,11 @@ export function Toolbar() {
     return id ? s.world.zoraPlots?.find(p => p.id === id) : undefined
   })
   const lake = useGame(s => s.action.mode === 'zora' ? s.action : undefined)
+  const bridging = useGame(s => s.action.mode === 'span')
+  const span = useGame(s => {
+    const id = s.action.mode === 'explore' && s.action.zora
+    return id ? s.world.zoraSpans?.find(b => b.id === id) : undefined
+  })
   const selection = useGame((s) => s.selection)
   const mode = useGame((s) => s.action.mode)
   const tool = useGame((s) =>
@@ -316,6 +356,8 @@ export function Toolbar() {
       ? !ready
         ? 'Dra muren fritt'
         : 'Dra en ny del eller bekräfta muren'
+      : mode === 'span'
+        ? ready ? 'Dra en ny del eller bekräfta bron' : 'Dra bron fritt'
       : mode === 'road'
         ? !ready
           ? 'Dra vägen fritt'
@@ -349,13 +391,13 @@ export function Toolbar() {
         <Icon type="snap" />
         Fäst {snap ? 'på' : 'av'}
       </button>}
-      {(tool || lake) && (
+      {(tool || lake || bridging) && (
         <div className={problem && !partial ? 'hint jewel bad' : 'hint jewel'} role="status">
           {partial ? <Icon type="check" /> : placementBlocked ? <Icon type="cancel" /> : <GameIcon name={moving || (mode !== 'build' && !lake) || !ready ? 'hand' : 'build'} />}
           {hint}
         </div>
       )}
-      {(tool || lake) && !dragging && (
+      {(tool || lake || bridging) && !dragging && (
         <>
           <div className="edit left">
             {mode === 'build' || lake ? (
@@ -467,6 +509,12 @@ export function Toolbar() {
           <span>{zoraCatalog[plot.kind].name}</span>
           {plot.kind === 'crystalSpire' && <strong><GameIcon name="magic" /> Magi i byn</strong>}
           <RotateSelection />
+          <button className="remove" onClick={remove}><Icon type="remove" />Riv</button>
+          <button aria-label="Avmarkera" onClick={cancel}><Icon type="cancel" /></button>
+        </div>
+      ) : span ? (
+        <div className="management jewel" role="group" aria-label="Hantera markerat föremål">
+          <span>Bro</span>
           <button className="remove" onClick={remove}><Icon type="remove" />Riv</button>
           <button aria-label="Avmarkera" onClick={cancel}><Icon type="cancel" /></button>
         </div>

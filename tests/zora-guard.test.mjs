@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { distance, emptyWorld, entrance, zoraLanding } from '../src/build/planning.ts'
 import { readPlots } from '../src/build/zoraPlots.ts'
+import { bridgePose } from '../src/life/zoraGuard.ts'
 import { Raids } from '../src/life/raids.ts'
 import { zora } from '../src/world/field.ts'
 import { crossingHeight, ringRadius } from '../src/world/zoraModel.ts'
@@ -57,6 +58,32 @@ test('warriors rally, cross on the bridge deck, save an undefended cottage and r
   assert.ok(warriors.every(f => f.state === 'return'))
   advance(24)
   assert.ok(warriors.every(f => f.state === 'patrol' && f.hp === 1))
+})
+
+test('in Hyrule the warriors stay on the stone bridge all the way, without jumps', () => {
+  const { world, raids, advance } = village()
+  const { warriors } = raids.zora
+  advance(12)
+  raids.startNow(world)
+  const last = new Map(), states = new Set()
+  let shown = 0
+  for (let frame = 0; frame < 1600; frame++) {
+    advance(0.05)
+    for (const f of warriors) {
+      if (!f.hp) continue
+      states.add(f.state)
+      const p = bridgePose(f), before = last.get(f.id)
+      last.set(f.id, p)
+      if (!p) continue
+      shown++
+      // Nobody stands over open water beside the bridge.
+      if (p.x > 100) assert.ok(Math.abs(p.z) <= 1.25, f.state + ' ' + p.x + ' ' + p.z)
+      assert.ok(p.x < zora.x + 14)
+      if (before) assert.ok(Math.hypot(p.x - before.x, p.z - before.z) < 0.5, f.state)
+    }
+  }
+  assert.deepEqual([...states].sort(), ['defend', 'march', 'patrol', 'rally', 'return'])
+  assert.ok(shown > 1000)
 })
 
 test('cutting the road recalls the column and prevents another departure', () => {

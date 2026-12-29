@@ -4,8 +4,11 @@ import { useEffect, useMemo, useRef } from 'react'
 import { DoubleSide, type Group, type BufferGeometry } from 'three'
 import { useGame } from '../store'
 import { Batch, tau } from '../world/geometry'
-import { deckHeight, deckRadius, radial, type ZoraPlot } from './zoraPlots'
+import { deckHeight, deckRadius, hasGangway, radial, type ZoraPlot } from './zoraPlots'
 import { platform, zoraBuilding } from './zoraModels'
+import { spanModel } from '../world/zoraModel'
+import { lakeWalks, spanLine, type Walkways, type ZoraSpan } from '../world/zoraWalks'
+import { glow } from '../render/glow'
 
 function fishModel() {
   const b = new Batch()
@@ -41,7 +44,7 @@ function Fish({ geometry, reduced }: { geometry: BufferGeometry; reduced: boolea
   )
 }
 
-function CrystalGlint({ phase }: { phase: number }) {
+function CrystalGlint({ phase, y }: { phase: number; y: number }) {
   const glint = useRef<Group>(null!)
   useFrame(({ clock }) => {
     const t = clock.elapsedTime + phase
@@ -49,7 +52,7 @@ function CrystalGlint({ phase }: { phase: number }) {
     glint.current.rotation.y = t
   })
   return (
-    <group ref={glint} position-y={7.38}>
+    <group ref={glint} position-y={y}>
       {[[0.14, 0.8, 0.14], [0.62, 0.1, 0.1], [0.1, 0.1, 0.62]].map(([x, y, z], i) => (
         <mesh key={i} scale={[x, y, z]}>
           <octahedronGeometry />
@@ -82,12 +85,13 @@ function SpringSignal({ reduced }: { reduced: boolean }) {
   )
 }
 
-function LakeBuilding({ plot, preview, selected, blocked }: {
-  plot: ZoraPlot; preview?: boolean; selected?: boolean; blocked?: boolean
+function LakeBuilding({ plot, walks, preview, selected, blocked }: {
+  plot: ZoraPlot; walks: Walkways; preview?: boolean; selected?: boolean; blocked?: boolean
 }) {
-  const { x, z, distance, facing } = radial(plot)
+  const site = radial(plot, walks), { x, z, distance, facing } = site
+  const gangway = hasGangway(site)
   const reduced = useMemo(() => matchMedia('(prefers-reduced-motion: reduce)').matches, [])
-  const deck = useMemo(() => platform(distance), [distance])
+  const deck = useMemo(() => platform(distance, gangway), [distance, gangway])
   const building = useMemo(() => zoraBuilding(plot.kind), [plot.kind])
   const fish = useMemo(() => plot.kind === 'fishPool' ? fishModel() : null, [plot.kind])
   useEffect(() => () => deck.dispose(), [deck])
@@ -115,22 +119,53 @@ function LakeBuilding({ plot, preview, selected, blocked }: {
         </mesh>
         {calling && <SpringSignal reduced={reduced} />}
         {fish && <Fish geometry={fish} reduced={reduced} />}
-        {plot.kind === 'crystalSpire' && !preview && !reduced &&
-          <CrystalGlint phase={facing} />}
+        {(plot.kind === 'crystalSpire' || plot.kind === 'lakeTower') && !preview && !reduced &&
+          <CrystalGlint phase={facing} y={plot.kind === 'lakeTower' ? 9.3 : 7.38} />}
       </group>
     </group>
   )
 }
 
+function DrawnBridge({ span, walks, preview, selected, blocked }: {
+  span: Omit<ZoraSpan, 'kind'>; walks: Walkways; preview?: boolean; selected?: boolean; blocked?: boolean
+}) {
+  const { id, points } = span
+  const model = useMemo(() => {
+    const course = walks.course(id)
+    return course ? spanModel(course.line, course.meets, course.gap) : spanModel(spanLine(points))
+  }, [id, points, walks])
+  useEffect(() => () => {
+    model.city.dispose()
+    model.lights.dispose()
+  }, [model])
+  const tint = preview ? blocked ? '#9a1209' : '#085536' : selected ? '#6b4a00' : '#000000'
+  // The pale stone hides a faint glow, so dye the whole bridge.
+  const dye = preview ? blocked ? '#ff6a58' : '#6fe39a' : selected ? '#ffd76a' : '#ffffff'
+  return <>
+    <mesh geometry={model.city} userData={preview ? {} : { zoraSite: id }} receiveShadow castShadow={!preview}>
+      <surfaceMaterial polish={0.55} vertexColors color={dye} side={DoubleSide} emissive={tint} />
+    </mesh>
+    <mesh geometry={model.lights}>
+      <meshBasicMaterial vertexColors color={glow.crystal} side={DoubleSide} />
+    </mesh>
+  </>
+}
+
 export function ZoraPlatforms() {
+  const spans = useGame(s => s.world.zoraSpans)
+  const draft = useGame(s => s.action.mode === 'span' ? s.action : undefined)
+  const walks = lakeWalks(spans)
   const plots = useGame(s => s.world.zoraPlots)
   const selected = useGame(s => s.action.mode === 'explore' && s.action.zora)
   const lake = useGame(s => s.action.mode === 'zora' ? s.action : undefined)
   return (
     <>
       {plots?.map(plot => plot.id !== lake?.moving &&
-        <LakeBuilding key={plot.id} plot={plot} selected={selected === plot.id} />)}
-      {lake?.preview && <LakeBuilding plot={lake.preview} preview blocked={!!lake.problem} />}
+        <LakeBuilding key={plot.id} plot={plot} walks={walks} selected={selected === plot.id} />)}
+      {lake?.preview && <LakeBuilding plot={lake.preview} walks={walks} preview blocked={!!lake.problem} />}
+      {spans?.map(span => <DrawnBridge key={span.id} span={span} walks={walks} selected={selected === span.id} />)}
+      {draft?.parts.map((part, i) => part.points.length > 1 &&
+        <DrawnBridge key={i} span={{ id: '', points: part.points }} walks={walks} preview blocked={!part.valid} />)}
     </>
   )
 }

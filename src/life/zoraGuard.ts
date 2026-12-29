@@ -48,6 +48,21 @@ function goHome(f: Guard) {
   f.retry = 0
 }
 
+// Hyrule shows only the stone bridge and a distant palace, not the ring. Unroll
+// the ring along that bridge there, so a patrol walks out from the palace and the
+// distance to the entrance stays the same. Out of sight inside the palace beyond that.
+const palaceDoor = 36
+export function bridgePose(f: Pick<Guard, 'state' | 'angle' | 'x' | 'y' | 'z' | 'heading'>) {
+  if (f.state !== 'patrol' && f.state !== 'rally') return { x: f.x, y: f.y, z: f.z, heading: f.heading }
+  const away = Math.abs(f.angle) * ringRadius
+  if (away > palaceDoor) return
+  const side = Math.sign(f.angle)
+  return {
+    x: zora.x - ringRadius + away, y: ringHeight, z: zora.z + side * Math.min(0.6, away * 0.3),
+    heading: f.state === 'patrol' && f.angle >= 0 ? Math.PI / 2 : -Math.PI / 2,
+  }
+}
+
 export class ZoraGuard {
   warriors: Guard[] = []
   private plots?: ZoraPlot[]

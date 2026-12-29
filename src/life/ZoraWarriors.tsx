@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { DoubleSide, Object3D, type InstancedMesh } from 'three'
 import { useGame } from '../store'
-import { guardsPerSpring } from './zoraGuard'
+import { bridgePose, guardsPerSpring } from './zoraGuard'
 import { residents, spear } from './zoraFigures'
 import { ActorLod, drawLod, instanceFade } from './actorLod'
 import type { Raids } from './raids'
@@ -31,21 +31,23 @@ function Squad({ raids, capacity }: { raids: Raids; capacity: number }) {
     bodies.current.count = far.current.count = 0
     let count = 0
     for (const f of raids.zora.warriors) {
-      if (!f.hp || count >= capacity || (game.activeMap === 'hyrule' && f.state === 'patrol')) continue
+      if (!f.hp || count >= capacity) continue
+      const p = game.activeMap === 'hyrule' ? bridgePose(f) : f
+      if (!p) continue
       const beat = f.walking ? Math.sin(f.stride * 2.4) : 0
       const jab = Math.sin(Math.PI * f.swing / 0.32)
       const ready = f.state === 'defend'
       const bob = f.walking ? 0.055 * Math.abs(beat) : 0.018 * Math.sin(clock.elapsedTime * 3 + count)
-      root.position.set(f.x, f.y + 0.73 + bob, f.z)
+      root.position.set(p.x, p.y + 0.73 + bob, p.z)
       // Round off sharp road corners without changing the combat direction.
-      const previous = headings.get(f) ?? f.heading
-      const delta = f.heading - previous
+      const previous = headings.get(f) ?? p.heading
+      const delta = p.heading - previous
       const heading = previous + Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - Math.exp(-14 * dt))
       headings.set(f, heading)
       root.rotation.set(0.045 + 0.16 * jab, heading, 0, 'YXZ')
       root.scale.setScalar(1.17)
       root.updateMatrix()
-      const fade = lod.detail(f, f.x, f.y + 1, f.z, 2)
+      const fade = lod.detail(f, p.x, p.y + 1, p.z, 2)
       drawLod(bodies.current, far.current, fade, root.matrix)
       const grip = -1.02 - jab * 0.65
       for (let j = 0; j < 2; j++) {

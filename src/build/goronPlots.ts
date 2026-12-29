@@ -129,8 +129,13 @@ export function readGoronPlots(data: unknown): GoronPlots | undefined {
   const legacy: Point[] = [...homes.map(h => h.door), [-7.4, goron.upper, -16.45],
     [29, goron.middle, bridgeZ - 2.25], forge, [22, goron.middle, bridgeZ]]
   const old = data.length === legacy.length && data.every(k => k === null || typeof k === 'string')
-  const plots: GoronPlot[] = []
+  const plots: GoronPlot[] = [], strays: GoronKind[] = []
   for (const [i, item] of data.entries()) {
+    // Only the trial version of Goron, with open ground outside the town, let a building turn.
+    if (typeof item === 'object' && item && 'rotation' in item) {
+      if (typeof item.kind === 'string' && isGoronKind(item.kind)) strays.push(item.kind)
+      continue
+    }
     if (old && (item === null || (i === 9 && item === 'mineRail'))) continue
     const plot = old ? { kind: item, x: legacy[i][0], z: legacy[i][2] } : item
     if (!plot || typeof plot.kind !== 'string' || !isGoronKind(plot.kind) || goronProblem(plots, plot)) return
@@ -141,6 +146,11 @@ export function readGoronPlots(data: unknown): GoronPlots | undefined {
   for (const [i, plot] of plots.entries()) {
     const next = goronPlacement(plots, plot, i)
     if (!next.problem) plots[i] = next.preview
+  }
+  // Bring those buildings home for as long as there are free spots in the town.
+  for (const kind of strays) {
+    const next = goronPlacement(plots, { kind, x: 0, z: 4 }, undefined, true)
+    if (!next.problem) plots.push(next.preview)
   }
   return plots
 }

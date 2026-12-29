@@ -1,4 +1,5 @@
 import { isGoronKind, starterPlots, terraceAt, type GoronKind } from './build/goronPlots.ts'
+import { lakeWalks } from './world/zoraWalks.ts'
 import { deckHeight, isZoraKind, lakeStart, type ZoraKind } from './build/zoraPlots.ts'
 import { PerspectiveCamera, Raycaster, Scene, Vector2, Vector3 } from 'three'
 import { clamp, height, lookout, goron, SOUTH } from './world/field.ts'
@@ -74,7 +75,7 @@ export function pickBuilding(kind: Model | ZoraKind | GoronKind) {
   if ((game.action.mode === 'build' || game.action.mode === 'zora' || game.action.mode === 'goron') && game.action.kind === kind) return game.cancel()
   game.choose(kind)
   if (isGoronKind(kind)) return
-  game.position(isZoraKind(kind) ? lakeStart(game.world.zoraPlots, target) : target)
+  game.position(isZoraKind(kind) ? lakeStart(game.world.zoraPlots, target, lakeWalks(game.world.zoraSpans)) : target)
 }
 
 // Ignore tiny changes in the other two axes during a deliberate gesture.
@@ -253,10 +254,10 @@ function interact(
     }
     return
   }
-  if (state.action.mode === 'zora') {
+  if (state.action.mode === 'zora' || state.action.mode === 'span') {
     if (ray.ray.direction.y >= -0.01 || ray.ray.origin.y <= deckHeight) return
     const point = ray.ray.at((deckHeight - ray.ray.origin.y) / ray.ray.direction.y, new Vector3())
-    state.position({ x: point.x, z: point.z })
+    state.position({ x: point.x, z: point.z }, drag)
     return true
   }
   if (state.action.mode !== 'explore') {

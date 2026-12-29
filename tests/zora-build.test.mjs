@@ -1,12 +1,14 @@
 import { test, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { emptyWorld, inspect } from '../src/build/planning.ts'
-import { deckHeight, deckRadius, lakeProblem, lakeStart, radial, readPlots, zoraCatalog, zoraKinds } from '../src/build/zoraPlots.ts'
+import { deckHeight, deckRadius, lakeProblem, lakeStart, radial, readPlots, zoraCatalog, zoraCategories, zoraKinds } from '../src/build/zoraPlots.ts'
+import { planBridge } from '../src/build/zoraSpans.ts'
+import { zoraLake } from '../src/world/zoraLake.ts'
 import { zoraBuilding } from '../src/build/zoraModels.ts'
 import { commute } from '../src/life/zoraTrip.ts'
-import { along, nearestWalkway, promenade, promenadeLength, ringRadius, walkwayRoute, walkways } from '../src/world/zoraWalks.ts'
+import { along, islands, islets, lagoons, nearestWalkway, ringRadius, seaZ, walkwayRoute, walkways, waterfalls } from '../src/world/zoraWalks.ts'
 import { newForest } from '../src/life/forestry.ts'
-import { LIMIT, zora } from '../src/world/field.ts'
+import { LIMIT, seaDistance, zora, zoraSea } from '../src/world/field.ts'
 import { home, viewPose } from '../src/view.ts'
 import { flushSave, travel, onConstruction, onDemolition, useGame } from '../src/store.ts'
 import { readSave } from '../src/save.ts'
@@ -112,14 +114,15 @@ test('tapping previews open water, allows rotation, moving, demolition and undo'
   assert.deepEqual(game().world.zoraPlots, [plot])
 })
 
-test('all four lake buildings are available without a sawmill', () => {
+test('all lake buildings are available without a sawmill', () => {
   open()
-  const positions = [-0.88, -0.33, 0.33, 0.88]
+  const positions = [-1.4, -0.88, -0.33, 0.33, 0.88, 1.4, -1.95, 1.95]
+  assert.deepEqual(zoraCategories.flatMap(group => group.items).sort(), [...zoraKinds].sort())
   zoraKinds.forEach((kind, i) => place(point(positions[i]), kind))
   assert.deepEqual(game().world.zoraPlots.map(b => b.kind), zoraKinds)
   assert.equal(game().world.forestry, undefined)
   assert.equal('zoraStock' in game().world, false)
-  assert.equal(game().zoraHistory.length, 4)
+  assert.equal(game().zoraHistory.length, 8)
 })
 
 test('building, moving, removing and undoing Zora plots leave sawmill logs intact', () => {
@@ -169,7 +172,7 @@ test('legacy saves migrate occupied sites and undo snapshots without retaining e
   place(point(-0.52))
   flushSave()
   const data = JSON.parse(saved)
-  data.world.zoraPlots = [...zoraKinds,'spring','fishPool']
+  data.world.zoraPlots = [...zoraKinds.slice(0, 4),'spring','fishPool']
   data.version = 2
   data.history = [{ ...data.world, zoraPlots: [null,null,null,null,null,'fishPool'] }]
   saved = JSON.stringify(data)
@@ -257,7 +260,7 @@ test('construction and demolition effects fire once, but not for moves, rotation
   assert.equal(removed.length, 1)
 })
 
-test('the crescent makes room for at least 45 platforms that survive a save', () => {
+test('taps find room for 80 platforms on the open lake, and they survive a save', () => {
   open()
   const plots = []
   while (plots.length < 80) {
@@ -265,8 +268,7 @@ test('the crescent makes room for at least 45 platforms that survive a save', ()
     if (lakeProblem(plots, p)) break
     plots.push({ ...p, id: 'p' + plots.length, kind: zoraKinds[plots.length % 4], rotation: 0 })
   }
-  assert.ok(plots.length >= 45)
-  assert.ok(plots.some(p => p.x > zora.x + 50))
+  assert.equal(plots.length, 80)
   assert.deepEqual(readPlots(plots), plots)
 })
 
@@ -295,7 +297,7 @@ test('every site and tightly packed city from the smaller lake stays valid with 
   }
 })
 
-test('routes and the promenade stay continuous across every junction', () => {
+test('routes stay continuous across every junction', () => {
   const places = walkways.flatMap((length, edge) => [0.1, 0.5, 0.9].map(t => ({ edge, s: t * length })))
   for (const a of places) for (const b of places) {
     const { legs, length } = walkwayRoute(a, b)
@@ -309,9 +311,71 @@ test('routes and the promenade stay continuous across every junction', () => {
     const end = along(b.edge, b.s)
     assert.ok(Math.hypot(end.x - last.x, end.z - last.z) < 1e-6)
   }
-  for (let d = -5; d < promenadeLength + 5; d += 0.5) {
-    const p = promenade(d), q = promenade(d + 0.5)
-    assert.ok(Math.hypot(p.x - q.x, p.z - q.z) < 0.501)
-    assert.ok(nearestWalkway(p.x, p.z).distance < 1e-6)
+})
+
+test('only the ring around the palace stands from the start', () => {
+  assert.ok(Math.abs(walkways.reduce((a, b) => a + b) - 2 * Math.PI * ringRadius) < 1e-6)
+  for (let a = 0; a < 6.28; a += 0.1)
+    assert.ok(Math.abs(nearestWalkway(50 * Math.sin(a), 50 * Math.cos(a)).distance - (50 - ringRadius)) < 1e-6)
+  // The water behind the palace, where the outer districts stood, is free to build on.
+  for (const [x, z] of [[0, -40], [0, -58], [30, -35], [-34, -20], [0, -106]])
+    assert.equal(lakeProblem([], { x: zora.x - z, z: x }), '')
+  for (const { x, z } of islands) assert.equal(lakeProblem([], { x: zora.x - z, z: x }), 'Lämna plats för ön')
+  assert.equal(lakeProblem([], { x: zoraSea.x + 60, z: 60 }), 'Placera på öppet vatten i Zora Domain')
+})
+
+test('lagoons take no building land, and islets keep clear of the open bays', () => {
+  const at = ({ x, z }) => ({ x: zora.x - z, z: x })
+  for (const l of lagoons) for (const r of [0, 0.5, 1]) for (let a = 0; a < 6.2; a += 0.4) {
+    const p = at({ x: l.x + r * l.radius * Math.sin(a), z: l.z + r * l.radius * Math.cos(a) })
+    // Only a real neighbour may refuse a site above the reef.
+    assert.ok(['', 'Lämna plats för ön', 'Placera på öppet vatten i Zora Domain'].includes(lakeProblem([], p)))
+    if (!r) assert.equal(lakeProblem([], p), '')
   }
+  for (const i of islets) {
+    assert.equal(lakeProblem([], at(i)), 'Lämna plats för ön')
+    assert.ok(seaDistance(...Object.values(at(i))) > 76)
+    // A bridge can still land in the middle.
+    const inward = { x: i.x * 0.6, z: seaZ + (i.z - seaZ) * 0.6 }
+    assert.equal(planBridge([], [at(inward), at(i)]).problem, '')
+  }
+})
+
+test('crystals grow from the banks and never in front of a waterfall', () => {
+  const lake = zoraLake()
+  const pos = lake.crystals.getAttribute('position')
+  assert.ok(pos.count > 1000 && pos.array.every(Number.isFinite))
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), z = pos.getZ(i) - seaZ, a = Math.atan2(x, z)
+    if (Math.hypot(x, z) < 80) continue
+    for (const f of waterfalls) if (Math.cos(a - f.angle) > 0)
+      assert.ok(Math.abs(Math.sin(a - f.angle)) * Math.hypot(x, z) > f.width / 2)
+  }
+  for (const mesh of Object.values(lake)) mesh.dispose()
+})
+
+test('platforms built before the lake grew load in place, even where the rules have changed', () => {
+  // The rules of the previous lake, with a crescent, towers and waterfalls behind the palace.
+  const lakeZ = -22, crescent = 36
+  const towers = [-2.35, -1.3, 1.3, 2.35].map(a => ({ x: 40.3 * Math.sin(a), z: lakeZ + 40.3 * Math.cos(a) }))
+  const falls = [2.76, 2.3, 1.92, 1.5].flatMap((a, i) => [a, -a].map(angle => ({ angle, width: [9, 3.6, 5.4, 4.2][i] })))
+  function open(x, z) {
+    const r = Math.hypot(x, z - lakeZ), radius = Math.hypot(x, z), a = Math.atan2(x, z - lakeZ)
+    if (r > 46 || (z > 17 && Math.abs(x) < 5.8) || Math.abs(radius - ringRadius) < 5.2) return false
+    if (Math.abs(r - crescent) < 5.2 || (z < 0 && Math.abs(x) < 5.2) || radius < ringRadius) return false
+    if (towers.some(t => Math.hypot(t.x - x, t.z - z) < 3.4 + deckRadius + 0.3)) return false
+    return !(r > crescent + 5.4 && falls.some(f => Math.cos(a - f.angle) > 0 &&
+      Math.abs(Math.sin(a - f.angle)) * r < f.width * 0.7 + deckRadius + 1))
+  }
+  let checked = 0
+  for (let x = -46; x <= 46; x += 0.7) for (let z = -68; z <= 24; z += 0.7) {
+    if (!open(x, z)) continue
+    const plot = { x: zora.x - z, z: x, id: 'old', kind: 'spring', rotation: 1 }
+    assert.deepEqual(readPlots([plot]), [plot])
+    assert.equal(lakeProblem([], plot), '')
+    checked++
+  }
+  assert.ok(checked > 1000)
+  assert.equal(readPlots([{ id: 'dry', kind: 'spring', rotation: 0, x: zoraSea.x + zoraSea.radius + 1, z: 0 }]), undefined)
+  assert.ok(seaDistance(zora.x, 0) < zoraSea.radius)
 })

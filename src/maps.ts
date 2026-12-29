@@ -1,5 +1,5 @@
 import { home, type View } from './view.ts'
-import { clamp, eastLimit, fortress, goron, LIMIT, SOUTH, northLimit, zora, zoraBasin } from './world/field.ts'
+import { clamp, eastLimit, fortress, goron, LIMIT, SOUTH, northLimit, zora, zoraSea } from './world/field.ts'
 
 export const maps = ['hyrule', 'zora', 'goron'] as const
 export type MapId = typeof maps[number]
@@ -22,9 +22,11 @@ export function arrival(map: MapId, aspect = 1): View {
 // the boundary at the neighbouring town, bridge or mountain pass.
 export function focusOnMap(map: MapId, x: number, z: number) {
   if (map === 'zora') {
-    const dx = x - zoraBasin.x, dz = z - zoraBasin.z
-    const scale = Math.min(1, (zoraBasin.radius - 1) / Math.hypot(dx, dz))
-    return { x: Math.min(eastLimit, zoraBasin.x + dx * scale), z: zoraBasin.z + dz * scale }
+    const dx = x - zoraSea.x, dz = z - zoraSea.z
+    // Leave a point already on the rim alone, so that clamping twice changes nothing.
+    const edge = zoraSea.radius - 1, d = Math.hypot(dx, dz)
+    const scale = d > edge + 1e-6 ? edge / d : 1
+    return { x: Math.min(eastLimit, zoraSea.x + dx * scale), z: zoraSea.z + dz * scale }
   }
   if (map === 'goron') {
     x = clamp(x, goron.x - 28, goron.x + 32)

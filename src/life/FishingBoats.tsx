@@ -21,16 +21,19 @@ import { sample } from './routines'
 // villagers ashore: the waist is the pivot, the arms hang from the shoulders.
 const SEAT = { y: 0.33, z: -0.55 }
 
-function createFleetMeshes(capacity: number) {
+const village = () => ({
+  ...boatGeometry(), body: figure('fisher'), far: distantFigure('fisher')!, arm: figure('arm'),
+})
+// The lake fishers bring their own boat and figures to the same animation.
+export function createFleetMeshes(capacity: number, parts: ReturnType<typeof village> = village()) {
   const paint = new SurfaceMaterial({ kind: 'craft', vertexColors: true, side: DoubleSide })
-  const boat = boatGeometry()
   const figurePaint = new SurfaceMaterial({ kind: 'craft', vertexColors: true, side: DoubleSide, onBeforeCompile: instanceFade })
-  const hull = new InstancedMesh(boat.hull, paint, capacity)
-  const tackle = new InstancedMesh(boat.tackle, paint, capacity)
-  const body = new InstancedMesh(figure('fisher'), figurePaint, capacity)
-  const far = new InstancedMesh(distantFigure('fisher')!, figurePaint, capacity)
+  const hull = new InstancedMesh(parts.hull, paint, capacity)
+  const tackle = new InstancedMesh(parts.tackle, paint, capacity)
+  const body = new InstancedMesh(parts.body, figurePaint, capacity)
+  const far = new InstancedMesh(parts.far, figurePaint, capacity)
   const lod = new ActorLod()
-  const arms = new InstancedMesh(figure('arm'), paint, capacity * 2)
+  const arms = new InstancedMesh(parts.arm, paint, capacity * 2)
   // The sun's shadow map is cached between edits. Keep moving hulls out of it.
   const shadow = new InstancedMesh(
     new CircleGeometry(1, 16).rotateX(-Math.PI / 2),
@@ -95,11 +98,7 @@ function createFleetMeshes(capacity: number) {
       }
     },
     dispose() {
-      boat.hull.dispose()
-      boat.tackle.dispose()
-      body.geometry.dispose()
-      far.geometry.dispose()
-      arms.geometry.dispose()
+      for (const part of Object.values(parts)) part.dispose()
       shadow.geometry.dispose()
       shadow.material.dispose()
       for (const mesh of meshes) mesh.dispose()

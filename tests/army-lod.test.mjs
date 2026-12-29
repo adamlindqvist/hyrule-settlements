@@ -17,14 +17,14 @@ test('LOD follows projected height with separate hysteresis for each fighter', (
   const lod = new ActorLod(), a = {}, b = {}
   lod.setView(camera.projectionMatrix, camera.matrixWorldInverse, 900)
   const near = (actor, depth, height = 2) => lod.detailed(actor, 30-depth, 2, 0, height)
-  assert.equal(near(a, 10), true)
-  assert.equal(near(a, 12), true)
-  assert.equal(near(b, 12), false)
+  assert.equal(near(a, 12), true)  // 75 px
+  assert.equal(near(a, 15), true)  // 60 px, keep the previous detail level
+  assert.equal(near(b, 15), false)
+  assert.equal(near(a, 18), false) // 50 px
   assert.equal(near(a, 15), false)
-  assert.equal(near(a, 12), false)
-  assert.equal(near(b, 15, 4), true)
+  assert.equal(near(b, 18, 4), true)
   lod.setView(camera.projectionMatrix, camera.matrixWorldInverse, 450)
-  assert.equal(near(b, 15, 4), false)
+  assert.equal(near(b, 18, 4), false)
 })
 
 function parts(kind, near) {

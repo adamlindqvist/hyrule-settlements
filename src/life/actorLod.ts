@@ -16,8 +16,8 @@ export class ActorLod {
     const [a, b, c, d] = this.depth
     const depth = a*x + b*y + c*z + d
     const pixels = this.focal * height / Math.max(0.1, depth)
-    if (pixels > 86) this.near.add(actor)
-    else if (pixels < 66) this.near.delete(actor)
+    if (pixels > 72) this.near.add(actor)
+    else if (pixels < 55) this.near.delete(actor)
     return this.near.has(actor)
   }
 }

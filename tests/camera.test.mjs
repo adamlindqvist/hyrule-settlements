@@ -77,7 +77,7 @@ test('camera stays inside its limits and reset takes the short route to north', 
   pan(5000, 5000)
   zoom(200)
   orbit(2 * Math.PI + 0.2, 10)
-  assert.equal(target.x, eastLimit)
+  assert.equal(target.x, LIMIT)
   assert.equal(target.z, -LIMIT)
   assert.equal(target.pitch, Math.PI / 2)
   assert.equal(target.distance, limits.distance[1])
@@ -371,7 +371,7 @@ test('lake thumbnails use the same drag, drop and cancellation gestures as villa
   const game = useGame.getState
   const original = camera.clone()
   const house = new Mesh(new BoxGeometry(4, 4, 4), new MeshBasicMaterial())
-  useGame.setState({ world: { ...emptyWorld(), zoraBridge: true }, inZora: true })
+  visitZora()
   camera.position.set(119, 40, -14)
   camera.rotation.set(-Math.PI / 2, 0, 0)
   camera.updateMatrixWorld()
@@ -389,7 +389,7 @@ test('lake thumbnails use the same drag, drop and cancellation gestures as villa
       assert.ok(game().action.problem)
       pointer(event, 1, 590, y)
       assert.equal(game().action.mode, 'explore')
-      assert.equal(game().history.length, 1)
+      assert.equal(game().zoraHistory.length, 1)
     }
     const built = game().world.zoraPlots[0]
     house.userData.zoraSite = built.id
@@ -616,7 +616,7 @@ test('Zora Domain is reachable and saved in both orientations without expanding 
       window.localStorage = { getItem: () => JSON.stringify(save) }
       assert.deepEqual(readSave().camera, target)
       assert.ok(inspect(world, { kind: 'cottage', x: target.x, z: target.z, rotation: 0, id: 'outside' }))
-      reset()
+      useGame.getState().resetWorld()
       assert.equal(target.x, home.x)
       assert.equal(target.z, home.z)
       assert.equal(Math.cos(target.heading), 1)

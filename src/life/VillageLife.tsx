@@ -360,7 +360,7 @@ export function VillageLife({ raids }: { raids: Raids }) {
   // Deliveries change the stock without changing roads or the resident cast.
   const village = useMemo(() => world, [world.buildings, world.roads, world.removed, world.seed])
   const caravan = useMemo(() => caravanRoute(world),
-    [world.zoraBridge, world.zoraBridgeBroken, world.buildings, world.roads])
+    [world.buildings, world.roads])
   const people = useMemo(() => population(world), [village])
   const jobs = world.forestry?.jobs ?? []
   const gates = useMemo(
@@ -384,7 +384,6 @@ export function VillageLife({ raids }: { raids: Raids }) {
     raids.sizeRoll = raidRoll
     raids.wins = wins
     if (!useGame.getState().choosingRaid) raids.tick(world, people, clock.elapsedTime, Math.min(dt, 0.15))
-    if (raids.bridgeFell || world.zoraBridgeBroken) useGame.getState().syncBridge(raids)
     const magicWeapons = raids.magicWeapons
     if (raids.wins !== wins) useGame.setState({ raidWins: raids.wins })
     if (raids.eruption.rest !== volcanoRest) useGame.setState({ volcanoRest: raids.eruption.rest })

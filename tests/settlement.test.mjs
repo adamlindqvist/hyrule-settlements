@@ -368,7 +368,7 @@ test('versioned local save keeps world, history and camera, excluding pending ed
   Object.assign(target, { x: LIMIT, z: -LIMIT, heading: 1.5 })
   flushSave()
   const restored = readSave()
-  assert.equal(restored.version, 2)
+  assert.equal(restored.version, 3)
   assert.deepEqual(restored.world, game().world)
   assert.equal(restored.world.buildings.length, 1)
   assert.deepEqual(restored.camera, target)
@@ -401,7 +401,7 @@ test('old camera saves keep their settlement and convert the scenic view into re
     },
   }
   const saved = readSave()
-  assert.equal(saved.version, 2)
+  assert.equal(saved.version, 3)
   assert.equal(saved.camera.heading, 1.6)
   assert.ok(Math.abs(saved.camera.distance - home.distance) < 0.1)
   assert.ok(Math.abs(saved.camera.pitch - home.pitch) < 0.001)

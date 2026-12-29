@@ -35,6 +35,8 @@ test('the pass extends the camera only at Goron and saves its view', () => {
     save.camera.x = 0
     assert.deepEqual(readSave().camera, home)
     reset()
+    assert.equal(target.z, save.camera.z)
+    useGame.getState().resetWorld()
     assert.equal(target.z, home.z)
   } finally {
     delete globalThis.window
@@ -207,6 +209,7 @@ test('Goron smoke fires once per build or demolition and never on previews, move
   t.after(game.resetWorld)
   for (const kind of goronKinds) {
     game.resetWorld()
+    visitGoron()
     events.length = 0
     removals.length = 0
     game.choose(kind)
@@ -239,6 +242,7 @@ test('magnetic placement preserves the preview, rejects obstacles and supports m
   const game = useGame.getState()
   const current = () => useGame.getState().world.goronPlots ?? starterPlots
   game.resetWorld()
+  visitGoron()
   try {
     assert.deepEqual(current().map(b => b.kind), ['rockHouse'])
     const count = goronResidents(current()).length
@@ -247,7 +251,7 @@ test('magnetic placement preserves the preview, rejects obstacles and supports m
       game.position({ x: goron.x + x, z: goron.z + z })
       assert.ok(useGame.getState().action.problem)
       game.confirm()
-      assert.equal(useGame.getState().history.length, 0)
+      assert.equal(useGame.getState().goronHistory.length, 0)
     }
     game.position({ x: goron.x - 18.241, z: goron.z + 3.728 })
     game.confirm()
@@ -281,6 +285,7 @@ test('all six tools snap on different levels and leave the parked cart alone', (
     assert.equal(goronKinds.length, 6)
     assert.ok(!goronKinds.includes('mineRail'))
     game.resetWorld()
+    visitGoron()
     for (const [i, kind] of goronKinds.entries()) {
       const { x, z } = full[i + 1]
       assert.equal(goronProblem([], { ...full[3], kind }), '')
@@ -321,7 +326,6 @@ test('dragging a home between levels keeps the original grip and cancelling pres
     delete globalThis.window
   })
   visitGoron(1.5)
-  useGame.setState({ inGoron: true })
   function pointer(type, site) {
     const { x, z } = full[site], y = terraceAt(full[site])
     const p = new Vector3(x + goron.x, y + 1.4, z + goron.z).project(camera)
@@ -376,8 +380,8 @@ test('all terrace models are finite and Goron saves include the plots and undo s
   try {
     const loaded = readSave()
     assert.deepEqual(loaded.world.goronPlots, full)
-    assert.deepEqual(loaded.history[1].goronPlots, starterPlots)
-    assert.equal(loaded.history[0].goronPlots, undefined)
+    assert.deepEqual(loaded.goronHistory[1], starterPlots)
+    assert.equal(loaded.goronHistory[0], null)
     save.world.goronPlots = legacy
     assert.deepEqual(readSave().world.goronPlots, full)
     save.world.goronPlots = [...full, full[0]]

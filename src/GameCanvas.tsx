@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useState, Fragment } from 'react'
 import { PCFShadowMap } from 'three'
 import { Settlement } from './build/Settlement'
 import { ZoraWarriors } from './life/ZoraWarriors'
@@ -17,7 +17,11 @@ import { Terrain, Water } from './world/Terrain'
 import { ZoraDomain } from './world/ZoraDomain'
 import { GoronCity } from './world/GoronCity'
 import { Fortress } from './world/Fortress'
-import type { PreparedWorld } from './world/prepare'
+import { prepareWorld, type PreparedWorld } from './world/prepare'
+import { ConstructionEffect } from './build/ConstructionEffect'
+import { Hud } from './Hud'
+import { mapNames, type MapId } from './maps'
+import { mounted, nextPaint, showProgress } from './splash'
 import { landscapeSurface } from './world/surface'
 import { Ganondorf } from './life/Ganondorf'
 import { editGround, ground } from './world/landscapeGeometry'
@@ -69,16 +73,75 @@ function Landscape({ terrain, surface, raids }: {
   )
 }
 
-export function GameCanvas({ prepared }: { prepared: PreparedWorld }) {
-  const raids = useMemo(() => new Raids(), [])
+function Hyrule({ prepared, raids }: {
+  prepared: Extract<PreparedWorld, { map: 'hyrule' }>
+  raids: Raids
+}) {
   const water = useGame(s => s.world.water)
-  const { landmarks, city, keep, domain } = prepared
-  // The loading screen built the ground for the saved lakes. Painting new ones replaces it.
-  const saved = useRef(water)
-  const terrain = useMemo(() => water === saved.current ? prepared.terrain : ground(), [water, prepared])
-  const surface = useMemo(() => terrain === prepared.terrain
-    ? prepared.surface : landscapeSurface(terrain, landmarks, keep.rock, domain, city), [terrain, prepared, landmarks, keep, domain, city])
-  return (
+  const { landmarks, keep, skyline } = prepared
+  const terrain = useMemo(() => ground(), [water])
+  const surface = useMemo(() => landscapeSurface(terrain, landmarks, keep.rock, skyline),
+    [terrain, landmarks, keep, skyline])
+  return <>
+    <CameraController surface={surface} eruption={raids.eruption} />
+    <Landscape raids={raids} terrain={terrain} surface={surface} />
+    <Landmarks {...landmarks} eruption={raids.eruption} />
+    <ZoraDomain model={skyline} />
+    <Fortress raids={raids} model={keep} />
+    <Ganondorf raids={raids} />
+    <Settlement raids={raids} />
+    <VillageLife raids={raids} />
+    <ZoraWarriors raids={raids} />
+    <ForestLife raids={raids} />
+    <RaidOverlay raids={raids} />
+  </>
+}
+
+function WorldScene({ prepared, raids }: { prepared: PreparedWorld; raids: Raids }) {
+  return <>
+    <Lighting raids={raids} />
+    <Sky />
+    {prepared.map === 'hyrule' ? <Hyrule prepared={prepared} raids={raids} /> : <>
+      <CameraController surface={prepared.surface} eruption={raids.eruption} />
+      {prepared.map === 'zora' ? <>
+        <mesh geometry={prepared.terrain} receiveShadow>
+          <surfaceMaterial kind="natural" vertexColors />
+        </mesh>
+        <ZoraDomain model={prepared.domain} />
+        <ZoraWarriors raids={raids} />
+      </> : <>
+        <Landmarks {...prepared.landmarks} eruption={raids.eruption} />
+        <GoronCity model={prepared.city} eruption={raids.eruption} />
+      </>}
+      <ConstructionEffect />
+    </>}
+  </>
+}
+
+export function GameCanvas() {
+  const map = useGame(s => s.activeMap)
+  // Simulations pause when their scene unmounts. They contain no GPU assets.
+  const simulations = useMemo(() => new Map<MapId, Raids>(), [])
+  const raids = useMemo(() => {
+    if (!simulations.has(map)) simulations.set(map, new Raids())
+    return simulations.get(map)!
+  }, [simulations, map])
+  const [prepared, setPrepared] = useState<PreparedWorld>()
+  const [ready, setReady] = useState<MapId>()
+  // Remove the old scene before building the destination. Retain the WebGL
+  // context, so repeated trips never exhaust the browser's context limit.
+  useEffect(() => {
+    let cancelled = false
+    setPrepared(undefined)
+    setReady(undefined)
+    nextPaint().then(() => {
+      if (cancelled) return
+      showProgress(mounted, 1800)
+      setPrepared(prepareWorld(map))
+    })
+    return () => { cancelled = true }
+  }, [map])
+  return <>
     <Canvas
       flat
       shadows={{ type: PCFShadowMap }}
@@ -86,21 +149,16 @@ export function GameCanvas({ prepared }: { prepared: PreparedWorld }) {
       dpr={[1, budget.dpr]}
       camera={{ fov: 55, near: 0.25, far: 640 }}
     >
-      <CameraController surface={surface} eruption={raids.eruption} />
-      <Lighting raids={raids} />
-      <Sky />
-      <Landscape raids={raids} terrain={terrain} surface={surface} />
-      <Landmarks {...landmarks} eruption={raids.eruption} />
-      <GoronCity model={city} eruption={raids.eruption} />
-      <ZoraDomain model={domain} />
-      <Fortress raids={raids} model={keep} />
-      <Ganondorf raids={raids} />
-      <Settlement raids={raids} />
-      <VillageLife raids={raids} />
-      <ZoraWarriors raids={raids} />
-      <ForestLife raids={raids} />
-      <RaidOverlay raids={raids} />
-      <PostProcessing />
+      {prepared?.map === map && <Fragment key={map}>
+        <WorldScene prepared={prepared} raids={raids} />
+        <PostProcessing onReady={() => setReady(map)} />
+      </Fragment>}
     </Canvas>
-  )
+    {ready === map ? <Hud /> : (
+      <div className="map-loading" role="status" data-map={map}>
+        <img src={import.meta.env.BASE_URL + 'crest.svg'} alt="" width="68" />
+        Laddar {mapNames[map]}…
+      </div>
+    )}
+  </>
 }

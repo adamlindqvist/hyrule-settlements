@@ -2,7 +2,7 @@ import type { GoronPlots } from './goronPlots.ts'
 import type { ZoraPlot } from './zoraPlots.ts'
 import type { Forestry } from '../life/forestry.ts'
 import { CatmullRomCurve3, Vector3 } from 'three'
-import { bank, channel, clamp, height, landscape, LIMIT, riverBank, terrainRevision, waterPoint, waterSize, WORLD_SEED, zora, type Feature } from '../world/field.ts'
+import { bank, channel, clamp, height, landscape, LIMIT, SOUTH, fieldEdge, riverBank, terrainRevision, waterPoint, waterSize, WORLD_SEED, zora, type Feature } from '../world/field.ts'
 
 export type Point = { x: number; z: number }
 export type Model =
@@ -48,9 +48,6 @@ export type World = {
   roads: Road[]
   removed: number[]
   clearedCamps?: string[]
-  zoraBridge?: boolean
-  // The permanent city unlock survives a raid on the crossing.
-  zoraBridgeBroken?: boolean
   zoraPlots?: ZoraPlot[]
   goronPlots?: GoronPlots
   forestry?: Forestry
@@ -102,7 +99,7 @@ export const spells: Partial<Record<Model, string>> = {
 }
 export function canEnchant(w: World, b: Structure) {
   return !!spells[b.kind] && (b.enchanted !== undefined ||
-    (w.zoraBridge && w.zoraPlots?.some(p => p.kind === 'crystalSpire')))
+    w.zoraPlots?.some(p => p.kind === 'crystalSpire'))
 }
 export const halfPath = 0.57
 export const roadRadius = (width: RoadWidth = 1) => halfPath * width
@@ -165,7 +162,7 @@ export function footing(b: Structure) {
       top = Math.max(top, y)
       bottom = Math.min(bottom, y)
       wet ||= bank(x, z) < 0.28
-      outside ||= Math.max(Math.abs(x), Math.abs(z)) > LIMIT
+      outside ||= fieldEdge(x, z) > 0
     }
   return { top, bottom, wet, outside }
 }
@@ -324,7 +321,7 @@ export function mooring(b: Structure, i = 0) {
 function berthClear(b: Structure, i: number) {
   return [-1.4, 0, 1.6].every((d) => {
     const p = transform(mooring(b, i), b.rotation, 0, -d)
-    return bank(p.x, p.z) < -0.7 && Math.max(Math.abs(p.x), Math.abs(p.z)) < LIMIT - 1
+    return bank(p.x, p.z) < -0.7 && fieldEdge(p.x, p.z) < -1
   })
 }
 export function berths(b: Structure) {
@@ -338,7 +335,7 @@ function piers(w: World, except = '') {
 function checkPier(w: World, b: Structure) {
   const jetty = pier(b)
   const tip = jetty.at(-1)!
-  if (jetty.some((p) => Math.max(Math.abs(p.x), Math.abs(p.z)) > LIMIT - 1))
+  if (jetty.some((p) => fieldEdge(p.x, p.z) > -1))
     return 'Utanför byggområdet'
   if (bank(tip.x, tip.z) > -1.1 || !berthClear(b, 0) || !berthClear(b, 1))
     return 'Vänd bryggan mot djupt vatten'
@@ -429,7 +426,7 @@ export function roadFeedback(w: World, points: Point[], width?: RoadWidth, repla
 }
 
 function roadObstacle(w: World, p: Section, replacing = false) {
-  if (Math.max(Math.abs(p.x), Math.abs(p.z)) + p.radius > LIMIT) return 'Utanför byggområdet'
+  if (fieldEdge(p.x, p.z) + p.radius > 0) return 'Utanför byggområdet'
   if (w.buildings.some((b) => blocksRoad(b, p)))
     return replacing ? 'En byggnad är i vägen' : 'Dra vägen runt byggnaden'
   if (p.deck !== null && bridgeSections(w).some((q) => distance(p, q) < p.radius + q.radius))
@@ -746,7 +743,7 @@ function harborSites(water: number[] = []) {
     )
     sites.push({ ...transform({ x, z }, rotation, 0, catalog.harbor.depth / 2), rotation })
   }
-  for (let z = -LIMIT; z <= LIMIT; z += 0.25) {
+  for (let z = -LIMIT; z <= SOUTH; z += 0.25) {
     const center = channel(z)
     for (const side of [-1, 1]) {
       let low = 0, high = 8
@@ -791,7 +788,7 @@ function shore(w: World, b: Structure) {
 // Short outdoor walks use the same obstacle index as plot validation.
 export function walkable(w: World, p: Point, owner: string) {
   return (
-    Math.max(Math.abs(p.x), Math.abs(p.z)) <= LIMIT &&
+    fieldEdge(p.x, p.z) <= 0 &&
     bank(p.x, p.z) > 0.5 &&
     !w.buildings.some((b) => b.id !== owner && blocksPassage(b, p, 0.28)) &&
     !nearby(w, p).some((f) => distance(f, p) < radius(f) + 0.24)
@@ -1011,7 +1008,7 @@ export function planWall(w: World, points: Point[]) {
       const issue = wallProblem(w, wall, accepted)
       const resolution = issue === steepTerrain ? wallSpan : 0.12
       const beyond = Math.min(from.x, to.x) >= LIMIT || Math.max(from.x, to.x) <= -LIMIT ||
-        Math.min(from.z, to.z) >= LIMIT || Math.max(from.z, to.z) <= -LIMIT
+        Math.min(from.z, to.z) >= SOUTH || Math.max(from.z, to.z) <= -LIMIT
       if (issue && !beyond && wall.length! > resolution) {
         const mid = { x: wall.x, z: wall.z }
         scan(from, mid)

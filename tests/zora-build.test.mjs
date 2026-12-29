@@ -8,7 +8,7 @@ import { along, nearestWalkway, promenade, promenadeLength, ringRadius, walkwayR
 import { newForest } from '../src/life/forestry.ts'
 import { LIMIT, zora } from '../src/world/field.ts'
 import { home, viewPose } from '../src/view.ts'
-import { flushSave, onConstruction, onDemolition, useGame } from '../src/store.ts'
+import { flushSave, travel, onConstruction, onDemolition, useGame } from '../src/store.ts'
 import { readSave } from '../src/save.ts'
 import { pickBuilding, visitZora, target } from '../src/input.ts'
 import { focusHeight } from '../src/world/field.ts'
@@ -24,7 +24,6 @@ beforeEach(() => {
 
 const point = (angle, r = 29) => ({ x: zora.x - Math.cos(angle) * r, z: Math.sin(angle) * r })
 function open() {
-  useGame.setState({ world: { ...emptyWorld(), zoraBridge: true } })
   visitZora()
 }
 function place(p, kind = 'shellHouse') {
@@ -33,7 +32,7 @@ function place(p, kind = 'shellHouse') {
   game().confirm()
 }
 
-test('the road must restore the bridge before building and undo locks it again', () => {
+test('undoing a road keeps the open Zora map and its independent building history', () => {
   game().choose('spring')
   assert.equal(game().action.mode, 'explore')
   game().choose('cottage')
@@ -44,15 +43,19 @@ test('the road must restore the bridge before building and undo locks it again',
   game().position({ x: LIMIT, z: 0 })
   game().finishStroke()
   game().confirm()
+  visitZora()
   place(point(0.47))
+  travel('hyrule')
   game().select(game().world.roads[0])
   game().remove()
   assert.equal(game().world.zoraPlots[0].kind, 'shellHouse')
   game().undo()
   game().undo()
-  assert.equal(game().world.zoraPlots, undefined)
+  assert.equal(game().world.roads.length, 0)
+  visitZora()
+  assert.equal(game().world.zoraPlots.length, 1)
   game().undo()
-  assert.ok(!game().world.zoraBridge)
+  assert.equal(game().world.zoraPlots, undefined)
 })
 
 test('free placement extends beyond six platforms and keeps village construction separate', () => {
@@ -65,7 +68,7 @@ test('free placement extends beyond six platforms and keeps village construction
   assert.ok(inspect(game().world, { ...points[0], kind:'cottage', rotation:0, id:'outside' }))
   flushSave()
   assert.deepEqual(readSave().world.zoraPlots, game().world.zoraPlots)
-  assert.equal(readSave().history.at(-1).zoraPlots.length, 7)
+  assert.equal(readSave().zoraHistory.at(-1).length, 7)
   game().resetWorld()
   assert.equal(game().world.zoraPlots, undefined)
 })
@@ -116,11 +119,12 @@ test('all four lake buildings are available without a sawmill', () => {
   assert.deepEqual(game().world.zoraPlots.map(b => b.kind), zoraKinds)
   assert.equal(game().world.forestry, undefined)
   assert.equal('zoraStock' in game().world, false)
-  assert.equal(game().history.length, 4)
+  assert.equal(game().zoraHistory.length, 4)
 })
 
 test('building, moving, removing and undoing Zora plots leave sawmill logs intact', () => {
-  useGame.setState({ world: { ...emptyWorld(), zoraBridge: true, forestry: { ...newForest(), logs: 6 } } })
+  useGame.setState({ world: { ...emptyWorld(), forestry: { ...newForest(), logs: 6 } } })
+  visitZora()
   place(point(0.33), 'spring')
   const plot = game().world.zoraPlots[0]
   assert.equal(game().world.forestry.logs, 6)
@@ -137,20 +141,23 @@ test('building, moving, removing and undoing Zora plots leave sawmill logs intac
 })
 
 test('retired production data is dropped without losing buildings, sawmill logs or undo history', () => {
-  useGame.setState({ world: { ...emptyWorld(), zoraBridge: true, forestry: { ...newForest(), logs: 2 } } })
+  useGame.setState({ world: { ...emptyWorld(), forestry: { ...newForest(), logs: 2 } } })
+  visitZora()
   place(point(-0.5), 'fishPool')
   place(point(0.5), 'crystalSpire')
   flushSave()
   const old = JSON.parse(saved)
+  old.version = 2
+  old.history = old.zoraHistory.map(plots => ({ ...old.world, zoraPlots: plots ?? undefined }))
   old.world.zoraStock = { fish: 12, crystals: 7, timers: [{ workplace: old.world.zoraPlots[0].id, progress: 5 }] }
   old.history[1].zoraStock = { fish: 4, crystals: 0, jobs: [] }
   saved = JSON.stringify(old)
   const next = readSave()
   assert.deepEqual(next.world.zoraPlots, old.world.zoraPlots)
   assert.equal(next.world.forestry.logs, 2)
-  assert.equal(next.history.length, 2)
+  assert.equal(next.zoraHistory.length, 2)
   for (const world of [next.world, ...next.history]) assert.equal('zoraStock' in world, false)
-  useGame.setState({ world: next.world, history: next.history })
+  useGame.setState({ world: next.world, zoraHistory: next.zoraHistory })
   game().undo()
   assert.deepEqual(game().world.zoraPlots, old.world.zoraPlots.slice(0, 1))
   flushSave()
@@ -163,10 +170,11 @@ test('legacy saves migrate occupied sites and undo snapshots without retaining e
   flushSave()
   const data = JSON.parse(saved)
   data.world.zoraPlots = [...zoraKinds,'spring','fishPool']
-  data.history[0].zoraPlots = [null,null,null,null,null,'fishPool']
+  data.version = 2
+  data.history = [{ ...data.world, zoraPlots: [null,null,null,null,null,'fishPool'] }]
   saved = JSON.stringify(data)
   const next = readSave()
-  assert.equal(next.history[0].zoraPlots.length,1)
+  assert.equal(next.zoraHistory[0].length,1)
   assert.deepEqual(readPlots(next.world.zoraPlots),next.world.zoraPlots)
   for (const bad of [[null], ['cottage'], {}, [{ ...next.world.zoraPlots[0], x: 0 }]]) {
     data.world.zoraPlots = bad
@@ -195,6 +203,7 @@ test('models fit their decks and the low camera clears the tallest building', ()
 test('the overview frames the buildable lake on phones and desktop', () => {
   open()
   for (const [width, height] of [[1440,900],[430,932],[375,812]]) {
+    game().resetWorld()
     visitZora(width / height)
     const pose = viewPose(target, focusHeight(target.x, target.z), game().world)
     const camera = new PerspectiveCamera(target.fov, width / height)

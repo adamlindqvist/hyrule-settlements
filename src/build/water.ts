@@ -1,4 +1,4 @@
-import { LIMIT, waterPoint, waterSize } from '../world/field.ts'
+import { LIMIT, waterPoint, waterSize, waterRows, waterCells } from '../world/field.ts'
 import { contains, footprint, pier, roadProfile, type Point, type World } from './planning.ts'
 
 export type WaterMode = 'brush' | 'erase'
@@ -8,8 +8,8 @@ function capsule(a: Point, b: Point, radius: number, visit: (key: number) => voi
   const dx = b.x - a.x, dz = b.z - a.z
   const lengthSq = dx * dx + dz * dz
   const first = (v: number) => Math.max(4, Math.ceil((LIMIT + v - radius) * 2))
-  const last = (v: number) => Math.min(waterSize - 5, Math.floor((LIMIT + v + radius) * 2))
-  const x1 = last(Math.max(a.x, b.x)), z1 = last(Math.max(a.z, b.z))
+  const last = (v: number, size: number) => Math.min(size - 5, Math.floor((LIMIT + v + radius) * 2))
+  const x1 = last(Math.max(a.x, b.x), waterSize), z1 = last(Math.max(a.z, b.z), waterRows)
   const x0 = first(Math.min(a.x, b.x))
   for (let z = first(Math.min(a.z, b.z)); z <= z1; z++) {
     for (let x = x0; x <= x1; x++) {
@@ -24,7 +24,7 @@ const protection = new WeakMap<World, Uint8Array>()
 function protectedCells(world: World) {
   const cached = protection.get(world)
   if (cached) return cached
-  const mask = new Uint8Array(waterSize ** 2)
+  const mask = new Uint8Array(waterCells)
   const protect = (i: number) => { mask[i] = 1 }
   for (const b of world.buildings) {
     const { width, depth } = footprint(b)

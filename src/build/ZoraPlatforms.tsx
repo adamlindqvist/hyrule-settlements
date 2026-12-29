@@ -94,7 +94,7 @@ function LakeBuilding({ plot, preview, selected, blocked }: {
   useEffect(() => () => building.dispose(), [building])
   useEffect(() => () => fish?.dispose(), [fish])
   const data = preview ? {} : { zoraSite: plot.id }
-  const alarm = useGame(s => s.raidStatus?.phase === 'warning')
+  const alarm = useGame(s => s.activeMap === 'hyrule' && s.raidStatus?.phase === 'warning')
   const calling = !preview && plot.kind === 'spring' && alarm
   const tint = preview ? blocked ? '#9a1209' : '#085536' : '#000000'
   return (

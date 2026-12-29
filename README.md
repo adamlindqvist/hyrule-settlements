@@ -41,7 +41,7 @@ Loggers carry logs back to the sawmill rack and replant felled trees. Saplings m
 
 ## Build a village
 
-The building area spans 200 × 200 world units. A gold and orange line marks its edge on land and water while the build menu or a tool is open. The ground outside is shaded red. When drawing a road, a red cross marks the first change between green and red. Confirm to build all green stretches in one undoable step. Red stretches are skipped, including incomplete crossings. Widening an existing road still requires the whole road to fit. Keep the entire footprint of a building, wall or road inside the line.
+The building area spans 200 × 250 world units. Choose **Spelkontroller → Visa södra ängarna** to look south across the river and the new clearings. A gold and orange line marks its edge on land and water while the build menu or a tool is open. The ground outside is shaded red. When drawing a road, a red cross marks the first change between green and red. Confirm to build all green stretches in one undoable step. Red stretches are skipped, including incomplete crossings. Widening an existing road still requires the whole road to fit. Keep the entire footprint of a building, wall or road inside the line.
 
 Choose **Bostäder**, **Byliv**, **Vägar & Vatten** or **Försvar** in the bottom toolbar. Tap the map, tap the same category again or press Escape to close it. Panning keeps it open. The toolbar fades out while you drag a building and returns to the same category after you release it.
 
@@ -113,37 +113,37 @@ When a settlement gets too close, the fire goes out and the residents relocate t
 
 [View the eastern forest camp](docs/forest-camp.png)
 
+## Travel between maps
+
+Choose **Gå till Zora** or **Gå till Goron** in Hyrule Field. The arrows point to distant landmarks and move to the edge of the screen when you turn away. Choose **Gå till Hyrule Field** to return, or travel directly between maps from **Spelkontroller**. All three are available from the start. The circular arrow and **R** reset the view on the current map.
+
+Travel saves confirmed changes and loads a separate scene. The village raid clock and forestry pause while you are away. The game remembers the last map and keeps a camera and up to 24 undo steps per map in one local save. Older saves migrate automatically. **Återställ världen** resets all three maps.
+
 ## Zora Domain
 
-Open **Spelkontroller → Visa Zora Domain** or pan east beyond the meadow. The palace, fountain, waterfalls and ring bridge are visible from the start in both modes. Use the circular arrow or **R** to return to the meadow.
+The stone bridge is permanent. Connect its eastern landing in Hyrule Field to a building entrance by road to bring visitors into the village. Any road width works. Removing the road stops visits. Travel and construction remain available.
 
-Tap the broken bridge or the **!** above it. Choose **Bygg väg** to focus the camera on the landing and start drawing. Connect the marked end at the eastern building boundary to a village building's entrance. Any road width works, in either direction. You can use existing roads, intersections and river crossings. Walls, gates, and watchtowers do not count as village destinations.
+Drag a building onto open water and release to build its platform and walkway. You can also tap its thumbnail, drag the preview, rotate it and confirm with **✓**. Green indicates a clear placement and red a blocked one. **Fäst på** aligns nearby platforms with the bridges. Switch it off for precise placement.
 
-Confirm the last stretch to lift the stones out of the lake. Two residents cross into the village and follow the connected roads. Removing the road stops visits but leaves the bridge standing. Undoing the original connection also undoes the repair. Older villages with an existing connection open with the bridge restored. The building boundary stays the same.
-
-Once the bridge is complete, choose **Besök staden**. The building tray switches automatically when you enter the lake. Drag a building onto open water and release to build its platform and walkway. You can also tap its thumbnail, drag the preview, rotate it and confirm with **✓**. Green indicates a clear placement and red a blocked one. **Fäst på** aligns nearby platforms with the bridges. Switch it off for precise placement.
-
-Drag a finished building to move it, or select it to rotate or demolish it. Moves are free. The lake opens out behind the palace, where a wide crescent bridge and an avenue lead to building sites below the waterfalls. There is room for around 50 platforms. Older saves keep their existing buildings. Pan back to the village for the regular building menu.
+Drag a finished building to move it, or select it to rotate or demolish it. Moves are free. The lake opens out behind the palace, where a wide crescent bridge and an avenue lead to building sites below the waterfalls. There is room for around 50 platforms. Older saves keep their existing buildings. Choose **Gå till Hyrule Field** for the village building menu.
 
 All four lake buildings are free in both game modes. **Zora-bostad** adds a resident who walks along the bridges and visits the buildings. Fish jump in **Fiskodling** pools and the gem atop each **Kristalltorn** sparkles. **Helig källa** adds a flower fountain. The platforms stay built if you remove the connecting road.
 
-Each **Helig källa** brings three spear warriors who patrol the ring bridge. When a raid starts, the spring lights up and the warriors follow the connecting road to defend the village. Without a continuous road they stay in Zora Domain. After the battle they return home and recover for the next raid.
+Each **Helig källa** brings three spear warriors who patrol the ring bridge. When a raid starts, the warriors follow the connecting road to defend the village. Without a continuous road they stay in Zora Domain. After the battle they return home and recover for the next raid.
 
 Build a **Kristalltorn** in the lake, then select a village building and tap **Magi**. Tap the spell name to switch its appearance and effects off or on. [Magic upgrades](docs/zora-magic.png) are free in both modes. Towers shoot stronger arrows, walls resist damage, wells heal nearby defenders, forges empower melee weapons and the castle gains a shield each raid. Removing the last crystal spire leaves existing upgrades intact.
 
 Connect the bridge by road to the entrance of a **Marknadstorg**. Two Zora merchants push carts of fish and crystals to the market and return with logs. These trips are purely visual in both modes and never change village stock.
 
-In raids led by Ganondorf, defeat him before his third spell hits the bridge. A collapse stops visitors, caravans and new reinforcements. The city stays open. The bridge rebuilds automatically for free after the battle in both modes.
-
-[View the warriors crossing the bridge](docs/zora-guard.png) · [View the lake](docs/zora-work.png) · [View the broken bridge](docs/zora-crossing.png) · [View Zora Domain](docs/zora-domain.png) · [View the building menu](docs/zora-build.png) · [Development plan in Swedish](docs/zora-plan.md)
+[View the warriors crossing the bridge](docs/zora-guard.png) · [View the lake](docs/zora-work.png) · [View Zora Domain](docs/zora-domain.png) · [View the building menu](docs/zora-build.png)
 
 ## Goron
 
-Follow the mountain pass northeast of the meadow or choose **Spelkontroller → Visa Goron**. The town starts with one home, nine residents, a great hall and a fire in the square. A mine cart stands on the track beside the footpath across the lava bridge.
+Choose **Gå till Goron** to load the mountain map. The town starts with one home, nine residents, a great hall and a fire in the square. A mine cart stands on the track beside the footpath across the lava bridge.
 
 Drag a home, stone mine, iron mine, lava forge, training hall or hot spring from the toolbar onto a terrace. Golden rings show the available locations where the chosen building fits. Drag close to a ring to snap the preview into place. Release on green to build. A red preview explains why the location is blocked. Entrances face the square automatically. Drag a finished building to move it, or select it and use **Riv** to demolish it. You can also tap a tool, drag the preview and confirm with the check mark.
 
-Residents move with their buildings. Watch them walk home, carry ore, hammer hot metal, practise with a hammer or take a bath. Construction is free in both modes. Changes are saved and can be undone. Mining, smithing and training animate the town without affecting the meadow's inventory or combat. Press **R** or use the circular arrow to return to the meadow.
+Residents move with their buildings. Watch them walk home, carry ore, hammer hot metal, practise with a hammer or take a bath. Construction is free in both modes. Changes are saved and can be undone. Mining, smithing and training animate the town without affecting the meadow's inventory or combat. Choose **Gå till Hyrule Field** to return to the meadow.
 
 [View Goron on the volcano](docs/goron.png)
 
@@ -161,9 +161,9 @@ From 12 buildings, a magic bridge lights up stone by stone during the warning, a
 
 In every other spell of peace, roughly halfway through, Ganondorf raises his arms at the fortress and hurls dark energy at the volcano. Smoke thickens, the ground trembles and lava bursts from the crater for about 20 seconds. The first spell of peace in a new village is calm. An eruption never overlaps a raid. Tap the notice to turn the camera to the mountain. While Ganondorf casts the spell, the camera rides along with it instead.
 
-Visit Ganondorf's fortress or Goron and press **Väck vulkanen!** to start one yourself. The camera follows the spell to the crater. Touch the screen, scroll or press a key to skip the ride. Reduced motion leaves it out. The button is disabled during raids and in the last minute before one. **Välj anfall** is disabled during an eruption.
+Visit Ganondorf's fortress and press **Väck vulkanen!** to start an eruption in Hyrule Field. The camera follows the spell to the crater. Touch the screen, scroll or press a key to skip the ride. Reduced motion leaves it out. The button is disabled during raids and in the last minute before one. **Välj anfall** is disabled during an eruption.
 
-From 12 buildings, three lava bombs strike the village. Red rings show where they will land. One hit in three is a direct one, with a larger bomb, and destroys the building. The others take 25% of its health. The buildings mend themselves once the last bomb has landed. The other bombs land harmlessly in the woods, as they all do in smaller villages. Five more bombs fall on Goron and level up to two buildings there. The Gorons curl up like boulders, cinders rain over the terraces, and the town rebuilds itself for free before the eruption is over. Reduced motion turns the trembling off.
+From 12 buildings, three lava bombs strike the village. Red rings show where they will land. One hit in three is a direct one, with a larger bomb, and destroys the building. The others take 25% of its health. The buildings mend themselves once the last bomb has landed. The other bombs land harmlessly in the woods, as they all do in smaller villages. In Goron, **Väck vulkanen!** triggers a separate eruption. Up to five bombs fall on the terraces and level up to two buildings there. The Gorons curl up like boulders, cinders rain over the terraces, and the town rebuilds itself for free before the eruption is over. Reduced motion turns the trembling off.
 
 ## Monster raids
 

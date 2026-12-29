@@ -1,7 +1,7 @@
 import { contains, distance, features, footprint, roadProfile, type Point, type World } from '../build/planning.ts'
 import { localPoint, terraceAt, type GoronPlot, type GoronPlots } from '../build/goronPlots.ts'
 import { ring } from '../world/goronLayout.ts'
-import { bank, goron, height, LIMIT, lookout, smooth, volcano } from '../world/field.ts'
+import { bank, goron, height, fieldEdge, lookout, smooth, volcano } from '../world/field.ts'
 import { bossThreshold, villageSize } from './waves.ts'
 
 // Seconds into the eruption at which each stage ends.
@@ -86,7 +86,7 @@ export function planBombs(w: World, ruined: (id: string) => boolean, rand: () =>
     const tree = trees[Math.floor(rand() * trees.length)]
     const angle = rand() * Math.PI * 2
     const p = { x: tree.x + 3 * Math.sin(angle), z: tree.z + 3 * Math.cos(angle) }
-    if (Math.max(Math.abs(p.x), Math.abs(p.z)) > LIMIT - 5 || bank(p.x, p.z) < 2.5 ||
+    if (fieldEdge(p.x, p.z) > -5 || bank(p.x, p.z) < 2.5 ||
       w.buildings.some(b => contains(b, p, 10)) || roads.some(r => distance(r, p) < 5) ||
       spots.some(s => distance(s, p) < 12)) continue
     spots.push({ ...p, radius: 2.6 })

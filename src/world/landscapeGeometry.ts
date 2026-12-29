@@ -1,10 +1,11 @@
 import { BufferGeometry, Color, Float32BufferAttribute } from 'three'
 import { Batch, outer, tau, type Point } from './geometry.ts'
-import { bank, basinDistance, beacon, fortress, northBluff, desert, height, LIMIT, random, riverBank, smooth, waterSize, zoraBasin, volcano as crater, goron } from './field.ts'
+import { bank, basinDistance, beacon, fortress, northBluff, desert, height, LIMIT, SOUTH, fieldEdge, random, riverBank, smooth, waterSize, zoraBasin, volcano as crater, goron } from './field.ts'
 
 const lime = new Color('#b5d752'),
   lawn = new Color('#91c440'),
   deep = new Color('#57ac52')
+const hay = new Color('#dfd45a')
 const dune = new Color('#f4ba61')
 const sand = new Color('#efd387'),
   edge = new Color('#dfefae')
@@ -19,15 +20,20 @@ function groundColor(paint: Color, x: number, z: number, y: number, d: number) {
     .copy(lawn)
     .lerp(lime, light * 0.87)
     .lerp(deep, smooth(1, 8, y) * 0.76 + 0.18 * smooth(20, 65, Math.hypot(x, z)))
+    .lerp(hay, smooth(98, 120, z) * (0.32 + 0.34 * light))
     .lerp(sand, 1 - smooth(0.5, 1.42, d))
     .lerp(edge, 1 - smooth(-0.32, 0.19, d))
     .lerp(dune, desert(x, z))
 }
 
+const fine = (LIMIT + 2) * 2
+const extent = fine + 46
+export const terrainStride = extent * 2 + 1
+export const terrainMargin = (terrainStride - waterSize) / 2
+
 export function editGround(geometry: BufferGeometry, keys: number[], lake: (x: number, z: number) => number) {
   const pos = geometry.getAttribute('position'), color = geometry.getAttribute('color')
-  const stride = Math.sqrt(pos.count)
-  const margin = (stride - waterSize) / 2
+  const stride = terrainStride, margin = terrainMargin
   const indices = new Set<number>()
   for (const key of keys) {
     const center = (Math.floor(key / waterSize) + margin) * stride + key % waterSize + margin
@@ -76,20 +82,19 @@ export function ground() {
     index: number[] = []
   const rand = random(1498),
     paint = new Color()
-  const axis: number[] = []
-  // Match painted half-unit samples and retain the outer scenery's extent.
-  const fine = (LIMIT + 2) * 2
-  const extent = fine + 46
-  for (let i = -extent; i <= extent; i++) {
-    const u = Math.abs(i)
-    axis.push(Math.sign(i) * (u <= fine ? u * 0.5 : fine * 0.5 + (u - fine) * 3.4))
+  // The added half-unit rows share the original grid's origin and stride.
+  const extra = (SOUTH - LIMIT) * 2
+  function coordinate(i: number, extension: number) {
+    if (i < -fine) return -fine * 0.5 + (i + fine) * 3.4
+    const end = fine + extension
+    return i > end ? end * 0.5 + (i - end) * 3.4 : i * 0.5
   }
-  const len = axis.length
-  for (let j = 0; j < len; j++)
+  const len = terrainStride
+  for (let j = 0; j < len + extra; j++)
     for (let i = 0; i < len; i++) {
-      const jitter = Math.max(Math.abs(axis[i]), Math.abs(axis[j])) <= LIMIT + 2 ? 0 : 0.34
-      const x = axis[i] + (rand() - 0.5) * jitter,
-        z = axis[j] + (rand() - 0.5) * jitter
+      const u = coordinate(i - extent, 0), v = coordinate(j - extent, extra)
+      const jitter = fieldEdge(u, v) <= 2 ? 0 : 0.34
+      const x = u + (rand() - 0.5) * jitter, z = v + (rand() - 0.5) * jitter
       const y = height(x, z),
         d = x > LIMIT ? basinDistance(x, z) - zoraBasin.radius - 1 : bank(x, z)
       groundColor(paint, x, z, y, d).multiplyScalar(0.976 + rand() * 0.048)
@@ -108,8 +113,7 @@ export function ground() {
 
 export function landscapeArt() {
   const b = new Batch(),
-    light = new Batch(),
-    volcano = new Batch()
+    light = new Batch()
   let rand = random(6234)
   // Layer irregular rock shelves and ridges, sharing edges between successive rings.
   function hill(x: number, z: number, n: number, layers: [number, number, string][], rough = 0.14) {
@@ -135,6 +139,8 @@ export function landscapeArt() {
       const x = d * Math.sin(a),
         z = d * Math.cos(a)
       // Even the roughest part of a ridge must clear the corners of the field.
+      // Move the southern horizon out with the field, tapering at the sides.
+      const shift = (SOUTH - LIMIT) * smooth(0, 95, z)
       const gap = Math.hypot(Math.max(0, Math.abs(x) - LIMIT), Math.max(0, Math.abs(z) - LIMIT))
       let r = Math.min(28 + rand() * 36, gap / 1.44)
       const h = (j ? 10 : 17) + rand() * (j ? 10 : 20)
@@ -154,7 +160,7 @@ export function landscapeArt() {
       }
       hill(
         reach * Math.sin(a),
-        reach * Math.cos(a),
+        reach * Math.cos(a) + shift,
         9,
         [
           [r, -4, ''],
@@ -224,6 +230,39 @@ export function landscapeArt() {
   for (let i = 0; i < 8; i++)
     b.column(...outer(tx, 22.8, tz, 2.38, (i * tau) / 8), 0.23, 0.06, 1.37, 5, '#755335')
 
+  // A distant gate cut into the volcanic bowl. The playable city is
+  // generated separately, so only this approach belongs to the field.
+  const gate = goron.z + 5
+  for (let i = 0; i < 21; i++) {
+    const t = i / 20
+    const x = goron.x + 1.4 * Math.sin(t * Math.PI)
+    const z = gate + 19 - i * 0.9
+    const y = 16.4 - 9 * (1 - t) ** 2
+    b.box(x, y - 2, z, 5.2, 4, 1, i % 2 ? '#c5754e' : '#dd945e')
+    if (i % 5 === 0) for (const side of [-1, 1]) {
+      b.column(x + side * 2.7, y - 4, z, 0.8, 0.56, 5, 6, '#593941')
+      light.column(x + side * 2.7, y + 1, z, 0.47, 0, 1.1, 6, '#ffb535')
+    }
+  }
+  for (const side of [-1, 1]) {
+    const x = goron.x + side * 5
+    b.column(x, 12, gate, 3.8, 2.65, 12, 8, '#934635')
+    b.column(x, 24, gate, 3.1, 2.6, 1.1, 8, '#d98145')
+    b.column(x, 25, gate, 2.7, 0.8, 2.8, 7, '#5c3941')
+    b.box(x, 20, gate + 3.1, 2.4, 5.3, 0.16, '#ae291d')
+    light.box(x, 20.7, gate + 3.24, 1, 1, 0.1, '#ffbb37', Math.PI / 4)
+    for (let i = 0; i < 6; i++)
+      b.column(x + side * (3 + 2.5 * i), 10, gate - 2 + i * 1.3, 4.1, 2.6, 10 + Math.sin(i * 3.7) * 2, 7, '#974b40')
+  }
+  b.box(goron.x, 23.6, gate, 12, 2.2, 4.2, '#623b3e')
+  b.box(goron.x, 20, gate - 1, 6.6, 8, 0.5, '#311f2b')
+  light.box(goron.x, 24.5, gate + 2.3, 2.45, 2.45, 0.8, '#ffad28', Math.PI / 4)
+  return mountain(b, light, rand)
+}
+
+// The mountain is visible from both maps. The surrounding terrain is unique.
+export function mountain(b: Batch, light = new Batch(), rand = random(3817)) {
+  const volcano = new Batch()
   // Shared jagged rings keep each glowing lava stream on the face of the cone.
   const { x: vx, z: vz } = crater
   let last: Point[] = []

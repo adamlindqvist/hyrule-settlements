@@ -27,7 +27,7 @@ import {
   TextureLoader,
   Vector3,
 } from 'three'
-import { height, bank, riverBank, desert, LIMIT, random, smooth, type Feature } from './field'
+import { height, bank, riverBank, desert, LIMIT, SOUTH, fieldEdge, random, smooth, type Feature } from './field'
 import { Batch, tau } from './geometry'
 import { splitIntoTiles } from './tiles'
 import { Turf } from './Turf'
@@ -178,7 +178,7 @@ function grove(features: Feature[], surface: LandscapeSurface, flooded: Set<numb
     const y = flooded.has(f.id) ? height(f.x, f.z, Infinity) : surface.treeBase(f.x, f.z)
     if (y === undefined) continue
     roots.set(f.id, y)
-    const far = Math.max(Math.abs(f.x), Math.abs(f.z)) > LIMIT + 2
+    const far = fieldEdge(f.x, f.z) > 2
     const key = f.kind + (far ? 'far' : 'near') + (f.id % (f.kind === 'Oak' ? 4 : 2))
     if (!groups.has(key)) groups.set(key, [])
     groups.get(key)!.push(f)
@@ -246,9 +246,10 @@ function meadow() {
   const b = new Batch(),
     rand = random(74653)
   const span = 2 * (LIMIT + 10)
-  for (let i = 0; i < span * span * 0.35; i++) {
+  const depth = span + SOUTH - LIMIT
+  for (let i = 0; i < span * depth * 0.35; i++) {
     const x = (rand() - 0.5) * span,
-      z = (rand() - 0.5) * span
+      z = rand() * depth - span / 2
     // Keep the seeded distribution stable when individual blades are flooded.
     const shore = riverBank(x, z)
     if (shore < 0.68 || desert(x, z) > 0.12) continue

@@ -9,7 +9,7 @@ import {
   type Structure,
   type World,
 } from '../build/planning.ts'
-import { bank, LIMIT, random } from '../world/field.ts'
+import { bank, fieldEdge, random } from '../world/field.ts'
 import { routine, type Routine } from './routines.ts'
 
 export const WATERLINE = 0.03
@@ -35,7 +35,7 @@ function voyage(w: World, b: Structure, i: number, spots: Point[]): Routine<'boa
       pier(o).map(p => ({ ...p, clearance: o.id === b.id ? 1.25 : 2 }))),
   ].filter(p => distance(p, berth) <= reach + 6)
   function navigable(p: Point, clearance: number) {
-    return Math.max(Math.abs(p.x), Math.abs(p.z)) <= LIMIT - 1.5 &&
+    return fieldEdge(p.x, p.z) <= -1.5 &&
       bank(p.x, p.z) <= -clearance && !obstacles.some(q => distance(p, q) < q.clearance)
   }
   function clear(a: Point, end: Point) {

@@ -1,14 +1,13 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef } from 'react'
 import { Matrix4, PerspectiveCamera, Quaternion, Vector3 } from 'three'
-import { zoraLanding } from './build/planning'
-import { focusHeight, height, lerp, smooth, volcano, zora } from './world/field'
+import { clamp, focusHeight, goron, height, lerp, smooth, volcano, skylineOffset, zora } from './world/field'
 import type { LandscapeSurface } from './world/surface'
 import { viewPose, roof, treeMarker } from './view'
 import { bindInput, home, orbit, pan, target } from './input'
 import { quake, type Eruption } from './life/eruption'
 import { ride, rideEnd, rideFov, ridePose, rideRelease } from './spellRide'
-import { useGame, connectStorage, scheduleSave } from './store'
+import { useGame, scheduleSave } from './store'
 
 const viewKeys = Object.keys(home) as (keyof typeof home)[]
 
@@ -17,6 +16,32 @@ const up = new Vector3(0, 1, 0)
 const cutDistance = 75
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+
+// Pin the arrow above the skyline when visible. Outside the view, dock it
+// at the edge facing the destination, leaving room for the toolbars.
+function placeArrow(id: string, point: Vector3, camera: PerspectiveCamera, width: number, height: number, row: number, other?: { left: number; cy: number }) {
+  const button = document.getElementById(id)
+  if (!button) return
+  point.applyMatrix4(camera.matrixWorldInverse)
+  const side = Math.sign(point.x) || 1
+  const behind = point.z >= -camera.near
+  point.applyMatrix4(camera.projectionMatrix)
+  const margin = id === 'travel-hyrule' ? 114 : 92
+  const top = Math.min(height * 0.37, width < 600 ? 210 : 160)
+  const bottom = Math.max(top, height - (width < 981 ? 200 : 148))
+  const x = behind ? width / 2 + side * width : (1 + point.x) * width / 2
+  const y = (1 - point.y) * height / 2
+  const left = clamp(x, margin, width - margin)
+  const docked = behind || left !== x || !Number.isFinite(y)
+  let cy = docked ? (top + bottom) / 2 + row * 28 : clamp(y - 38, top, bottom)
+  if (other && Math.abs(other.left - left) < 160 && Math.abs(cy - other.cy) < 52)
+    cy = other.cy + (other.cy <= (top + bottom) / 2 ? 54 : -54)
+  const angle = docked ? (side > 0 ? 0 : Math.PI) : (y >= cy ? Math.PI / 2 : -Math.PI / 2)
+  button.style.translate = `${Math.round(left)}px ${Math.round(cy)}px`
+  button.style.setProperty('--direction', `${angle}rad`)
+  button.style.visibility = 'visible'
+  return { left, cy }
+}
 
 export function CameraController({ surface, eruption }: { surface: LandscapeSurface; eruption: Eruption }) {
   const camera = useThree((s) => s.camera) as PerspectiveCamera
@@ -32,7 +57,6 @@ export function CameraController({ surface, eruption }: { surface: LandscapeSurf
     running: false, time: 0, cut: false, stopped: 0, offset: 0, fov: 0,
     from: new Vector3(), turn: new Quaternion(), eye: new Vector3(), look: new Vector3(), facing: new Quaternion(), matrix: new Matrix4(),
   })
-  useEffect(connectStorage, [])
   useEffect(() => {
     const stop = () => { ride.active = false }
     const events = ['pointerdown', 'wheel', 'keydown'] as const
@@ -73,7 +97,7 @@ export function CameraController({ surface, eruption }: { surface: LandscapeSurf
       s.time = s.stopped = 0
       s.running = true
     }
-    const pose = viewPose(v, elevation.current, useGame.getState().world, surface)
+    const pose = viewPose(v, elevation.current, useGame.getState().world, surface, useGame.getState().activeMap)
     camera.position.set(pose.x, pose.y, pose.z)
     // The ground trembles, more so close to the volcano.
     const near = 1 - 0.55 * smooth(40, 220, Math.hypot(pose.x - volcano.x, pose.z - volcano.z))
@@ -117,15 +141,12 @@ export function CameraController({ surface, eruption }: { surface: LandscapeSurf
       const rotation = 'rotate(' + heading + 'rad)'
       if (compass.style.transform !== rotation) compass.style.transform = rotation
     }
-    const { selection, world, action } = useGame.getState()
-    const bridge = document.getElementById('zora-marker')
-    if (bridge) {
-      const road = action.mode === 'road'
-      const point = road ? zoraLanding(action.width) : { x: zora.x - 31, z: zora.z }
-      const p = markerPoint.current.set(point.x, road ? 1.7 : 5, point.z).project(camera)
-      const visible = x > 45 && Math.abs(p.x) < 0.97 && Math.abs(p.y) < 0.98 && Math.abs(p.z) < 1
-      bridge.style.visibility = visible ? 'visible' : 'hidden'
-      bridge.style.transform = `translate(${(1 + p.x) * size.width / 2}px, ${(1 - p.y) * size.height / 2}px) translate(-50%, -100%)`
+    const { selection, world, action, activeMap } = useGame.getState()
+    if (activeMap === 'hyrule') {
+      const first = placeArrow('travel-goron', markerPoint.current.set(goron.x, goron.upper + 7, goron.z), camera, size.width, size.height, -1)
+      placeArrow('travel-zora', markerPoint.current.set(zora.x + skylineOffset, 19, zora.z), camera, size.width, size.height, 1, first)
+    } else {
+      placeArrow('travel-hyrule', markerPoint.current.set(activeMap === 'zora' ? 33 : goron.x, 25, activeMap === 'zora' ? 0 : goron.z + 133), camera, size.width, size.height, 0)
     }
     const blocked = 'blocked' in action && action.blocked
     if (blocked) {

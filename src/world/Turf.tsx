@@ -3,10 +3,9 @@ import { useFrame } from '@react-three/fiber'
 import { DoubleSide, Float32BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, Sphere, Vector3 } from 'three'
 import { SurfaceMaterial } from '../render/SurfaceMaterial'
 import { shared } from '../render/shared'
-import { bank, desert, height, LIMIT, random } from './field'
+import { bank, desert, height, LIMIT, SOUTH, fieldEdge, random } from './field'
 
 const span = 20
-const edge = LIMIT - 1
 const density = 3.4
 const reach = 62
 type Mask = (x: number, z: number) => boolean
@@ -71,11 +70,11 @@ export function Turf({ occupied, water }: { occupied: Mask; water: unknown }) {
     const blade = tuft(), rand = random(90817)
     const result: Patch[] = []
     for (let x = -LIMIT; x < LIMIT; x += span)
-      for (let z = -LIMIT; z < LIMIT; z += span) {
+      for (let z = -LIMIT; z < SOUTH; z += span) {
         const seeds: number[] = []
         for (let i = 0; i < span * span * density; i++) {
           const u = x + rand() * span, v = z + rand() * span, size = rand(), turn = rand() * 6.283, tint = rand()
-          if (Math.max(Math.abs(u), Math.abs(v)) > edge) continue
+          if (fieldEdge(u, v) > -1) continue
           if (bank(u, v) < 1.3 || desert(u, v) > 0.1) continue
           seeds.push(u, height(u, v) - 0.03, v, 0.17 + 0.2 * size * size, turn, tint)
         }

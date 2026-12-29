@@ -3,7 +3,6 @@ import '../render/SurfaceMaterial'
 import { GoronBuildings } from '../build/GoronBuildings'
 import { facing, starterPlots, terraceAt } from '../build/goronPlots'
 import { useGame } from '../store'
-import { target } from '../save'
 import { GoronLife } from '../life/GoronLife'
 import { fireModel } from '../life/campModel'
 import { goron } from './field'
@@ -15,7 +14,7 @@ import { anvil, hammerTempo, hearth } from './goronLayout'
 import { tau } from './geometry'
 import { lavaFog, volcanoFog } from './volcanoFog'
 import { magmaGLSL } from './lava'
-import { heat, type Eruption } from '../life/eruption'
+import { heat, planTownBombs, type Eruption } from '../life/eruption'
 
 function PlazaFire() {
   const fire = useMemo(fireModel, [])
@@ -97,15 +96,19 @@ export function GoronCity({ model, eruption }: { model: ReturnType<typeof goronM
   const plots = useGame(s => s.world.goronPlots ?? starterPlots)
   const time = useRef({ value: 0 })
   const surge = useRef({ value: 0 })
+  useEffect(() => {
+    useGame.setState({ startEruption: () => {
+      if (eruption.active) return false
+      eruption.begin(planTownBombs(useGame.getState().world.goronPlots ?? starterPlots, Math.random))
+      return true
+    } })
+    return () => useGame.setState({ startEruption: null, eruption: null })
+  }, [eruption])
   useFrame((_, dt) => {
+    eruption.tick(Math.min(dt, 0.15))
+    if (useGame.getState().eruption !== eruption.stage) useGame.setState({ eruption: eruption.stage })
     surge.current.value = heat(eruption.age)
     time.current.value += Math.min(dt, 0.1) * (1 + 1.4 * surge.current.value)
-    const game = useGame.getState()
-    const nearby = Math.hypot(target.x - goron.x, target.z - goron.z) < 33
-    if (nearby !== game.inGoron) {
-      if (game.action.mode === 'goron' || (game.action.mode === 'explore' && (nearby || game.action.goron !== undefined))) game.cancel()
-      useGame.setState({ inGoron: nearby, paletteOpen: false })
-    }
   })
   useEffect(
     () => () => {

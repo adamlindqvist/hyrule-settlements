@@ -11,7 +11,7 @@ function village(n = 1) {
     id: String(i), kind: 'cottage', rotation: Math.PI / 2, x: 61 - 6 * (i % 4), z: 6 * Math.floor(i / 4),
   }))
   const roads = [{ id: 'road', kind: 'road', points: [entrance(buildings[0], 0.64), zoraLanding()] }]
-  const world = { ...emptyWorld(), buildings, roads, zoraBridge: true,
+  const world = { ...emptyWorld(), buildings, roads,
     zoraPlots: readPlots(['spring', null, null, null, null, null]) }
   const raids = new Raids(() => 0.5)
   let time = 0

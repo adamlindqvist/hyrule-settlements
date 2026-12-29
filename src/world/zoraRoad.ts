@@ -12,14 +12,6 @@ function landingIndex(road: Road) {
     Math.hypot(LIMIT - p.x, Math.max(0, Math.abs(p.z - zora.z) - 1.65)) <= reach)
 }
 
-export function zoraHint(world: World, draft: Road[]) {
-  if (world.zoraBridge || draft.length <= world.roads.length) return ''
-  if (zoraRoute({ roads: draft, buildings: world.buildings })) return 'Tryck på den gröna bocken för att laga bron!'
-  if (draft.slice(world.roads.length).some(road => landingIndex(road) >= 0))
-    return 'Dra vägen ända fram till en dörr i byn.'
-  return ''
-}
-
 function trace(links: Map<Road, Link>, last: Stop) {
   const route: Stop[] = []
   let end: Stop | undefined = last
@@ -83,9 +75,4 @@ export function zoraRoute({ roads, buildings }: Pick<World, 'roads' | 'buildings
       }
     }
   }
-}
-
-export function restoreZora(world: World): World {
-  if (world.zoraBridge || !zoraRoute(world)) return world
-  return { ...world, zoraBridge: true }
 }

@@ -1,13 +1,11 @@
 import { Batch, outer, tau, type Point } from './geometry.ts'
-import { clamp, lerp, LIMIT, random, zora } from './field.ts'
+import { clamp, lerp, LIMIT, skylineOffset, zora } from './field.ts'
 import { crescentEnd, crescentFork, crescentRadius, lakeZ, ringFork, ringHeight, ringRadius, towerRadius, towers } from './zoraWalks.ts'
 
 const pearl = '#fff9df', ice = '#c9f4f4', stone = '#73b5d4', cobalt = '#235997'
 const gold = '#ffc759', teal = '#069fac', navy = '#193c74', aqua = '#52fff9'
 export { ringRadius, ringHeight }
 export const landingZ = zora.x - LIMIT - 0.01
-export const gapStart = 26.5, gapEnd = 35.5, stones = 6
-export const stoneLength = (gapEnd - gapStart) / stones
 export function crossingHeight(z: number) {
   return lerp(ringHeight, 1.66, clamp((z - 24.15) / (landingZ - 24.15), 0, 1))
 }
@@ -17,7 +15,7 @@ const sides = [-1, 1]
 
 // Local +Z points west along the approach. The beaded edges of the bridges
 // and fluted roofs follow the same curves as the stone surfaces.
-export function zoraModel() {
+export function zoraModel(detail: 'city' | 'skyline' = 'city') {
   const b = new Batch(), glow = new Batch()
   function jewel(x: number, y: number, z: number, r: number) {
     b.column(x, y, z, r * 1.15, r * 0.6, r * 0.6, 8, gold)
@@ -117,6 +115,50 @@ export function zoraModel() {
     canopy(x, y + h, z, r * 1.14, r * 1.24, 6)
   }
 
+  span(0, ringHeight, 24.15, 0, crossingHeight(landingZ), landingZ, 1.82)
+  for (const z of [26, 36]) {
+    const y = crossingHeight(z)
+    pier(0, y, z, 1.24)
+    for (const s of sides) jewel(s * 1.68, y + 0.14, z, 0.29)
+  }
+  for (const s of sides) {
+    b.column(2.2 * s, 0.45, 39.5, 0.72, 0.48, 2.3, 8, cobalt)
+    b.column(2.2 * s, 2.75, 39.5, 0.48, 0.67, 0.38, 8, pearl)
+    jewel(2.2 * s, 3.13, 39.5, 0.49)
+  }
+
+  const finish = () => ({ city: b.geometry(), lights: glow.geometry() })
+  if (detail === 'skyline') {
+    // Only the crossing and a distant silhouette belong to Hyrule.
+    // A long causeway puts the skyline on the far side of the water.
+    span(0, ringHeight, -skylineOffset, 0, ringHeight, 24.15, 1.8)
+    for (const z of [-14, -4, 6, 16]) pier(0, ringHeight, z, 1.2)
+    const stoneStart = b.positions.length, glowStart = glow.positions.length
+    b.column(0, -2, 0, 14, 11, 6, 12, cobalt)
+    b.column(0, 4, 0, 11, 12.8, 0.9, 12, stone)
+    b.column(0, 4.9, 0, 12.8, 12.8, 0.18, 12, gold)
+    b.column(0, 5.08, 0, 12.8, 12.6, 0.3, 12, pearl)
+    pavilion(0, ringHeight, 0, 7, 7)
+    for (const side of sides) {
+      pavilion(10 * side, ringHeight, 3, 3, 4)
+      for (let i = 0; i < 5; i++) {
+        const x = (7 + i * 6) * side, z = -23 + i * 3
+        const h = [12, 17, 13, 9, 5][i] + side * Math.sin(i * 3.7)
+        b.column(x, -2, z, 8, 5, h + 2, 7, i % 2 ? '#43778b' : '#5797ab')
+        b.column(x, h, z, 5.1, 4.9, 0.6, 7, '#80caa3')
+        if (i % 2) {
+          glow.column(x, 0, z + 9, 2.6, 1.6, h + 0.6, 7, '#63e5ff', 0, -4.4)
+          b.column(x, 0.05, z + 9, 3.1, 2.8, 0.36, 9, pearl)
+        } else {
+          b.column(x, h + 0.6, z, 1.45, 0, 4, 7, '#217d78')
+        }
+      }
+    }
+    for (let i = stoneStart + 2; i < b.positions.length; i += 3) b.positions[i] -= skylineOffset
+    for (let i = glowStart + 2; i < glow.positions.length; i += 3) glow.positions[i] -= skylineOffset
+    return finish()
+  }
+
   for (let i = 0; i < 16; i++) {
     const a = i * tau / 16
     bridge((t, s, h) => outer(0, ringHeight + h, 0, ringRadius + s, a + t * tau / 16), 10, 1.45, true)
@@ -198,49 +240,6 @@ export function zoraModel() {
     pier(s * 15, 6.7, -7.82, 1)
   }
   span(0, ringHeight, 21.9, 0, ringHeight + 0.08, 17.4, 1.54)
-  // Leave two solid abutments. The six missing stones share one sloping mesh.
-  span(0, ringHeight, 24.15, 0, crossingHeight(gapStart), gapStart, 1.82)
-  span(0, crossingHeight(gapEnd), gapEnd, 0, crossingHeight(landingZ), landingZ, 1.82)
-  for (const z of [gapStart - 0.45, gapEnd + 0.45]) {
-    const y = crossingHeight(z)
-    pier(0, y, z, 1.24)
-    for (const s of sides) jewel(s * 1.68, y + 0.14, z, 0.29)
-  }
-  const block = new Batch(), ruins = new Batch(), rand = random(829)
-  const half = stoneLength / 2
-  const slab = (x: number, y: number, z: number): Point => [x, y + crossingHeight(31 + z) - crossingHeight(31), z]
-  const band = (x: number, h: number, u: number, k: number, color: string) =>
-    block.quad(slab(x, h, -half), slab(x, h, half), slab(u, k, half), slab(u, k, -half), color)
-  band(-1.45, 0, 1.45, 0, pearl)
-  band(-1.82, -0.63, 1.82, -0.63, stone)
-  for (const s of sides) {
-    band(s * 1.45, 0, s * 1.57, 0.15, teal)
-    band(s * 1.57, 0.15, s * 1.91, 0.15, pearl)
-    band(s * 1.91, 0.15, s * 1.91, -0.32, cobalt)
-    band(s * 1.91, -0.32, s * 1.82, -0.42, gold)
-    band(s * 1.82, -0.42, s * 1.82, -0.63, stone)
-    const z = s * half
-    block.quad(slab(-1.82, 0, z), slab(1.82, 0, z), slab(1.82, -0.63, z), slab(-1.82, -0.63, z), stone)
-    block.quad(slab(-1.45, 0.008, z), slab(1.45, 0.008, z), slab(1.45, 0.008, z * 0.93), slab(-1.45, 0.008, z * 0.93), ice)
-    const lip = s < 0 ? gapEnd : gapStart
-    ruins.box(0, crossingHeight(lip) - 0.33, lip, 3.64, 0.62, 0.1, stone)
-    for (let i = 0; i < 7; i++) {
-      const x = (i - 3) * 0.51
-      ruins.box(x, crossingHeight(lip) - 0.29, lip + s * rand() * 0.45,
-        0.5, 0.54, 0.58, i % 2 ? ice : stone, rand() * 0.25, rand() * 0.35)
-    }
-  }
-  ruins.column(0, -0.5, 31, 1.55, 1.05, 1.65, 8, cobalt)
-  for (let i = 0; i < 17; i++) {
-    const [x, , z] = outer(0, 0, 31, 0.5 + rand() * 3.25, rand() * tau)
-    ruins.box(x, Math.abs(x) + Math.abs(z - 31) < 1.4 ? 1.14 : 0.04, z,
-      0.46 + rand(), 0.26 + rand() * 0.47, 0.72, [stone, pearl, cobalt][i % 3], rand() * 1.2, rand() * tau)
-  }
-  for (const s of sides) {
-    b.column(2.2 * s, 0.45, 39.5, 0.72, 0.48, 2.3, 8, cobalt)
-    b.column(2.2 * s, 2.75, 39.5, 0.48, 0.67, 0.38, 8, pearl)
-    jewel(2.2 * s, 3.13, 39.5, 0.49)
-  }
   dais(0, ringHeight + 0.1, 17.6, 2.48)
   dais(0, ringHeight + 0.1, 3.45, 2.48)
   dais(0, 2.2, 10.5, 4.15)
@@ -309,5 +308,5 @@ export function zoraModel() {
     }
   }
   jewel(0, 11.4, -2.04, 0.44)
-  return { city: b.geometry(), lights: glow.geometry(), block: block.geometry(), ruins: ruins.geometry() }
+  return finish()
 }

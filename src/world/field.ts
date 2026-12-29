@@ -2,7 +2,13 @@ import { MathUtils } from 'three'
 
 export const WORLD_SEED = 12763
 export const LIMIT = 100
+export const SOUTH = 150
+// Negative inside. The old northern and western origins also anchor save keys.
+export function fieldEdge(x: number, z: number) {
+  return Math.max(Math.abs(x) - LIMIT, -z - LIMIT, z - SOUTH)
+}
 export const SEA = 0
+export const skylineOffset = 28
 export const zora = { x: 144, z: 0 }
 // The palace stands near the western shore. The lake opens out behind it.
 export const zoraBasin = { x: 166, z: 0, radius: 56 }
@@ -99,7 +105,10 @@ export function riverBank(x: number, z: number) {
   return Math.abs(x - channel(z)) - width + 0.32 * Math.cos(x * 1.12 + z * 0.8)
 }
 
+// Append rows only. Existing painted ponds keep their exact cell numbers.
 export const waterSize = LIMIT * 4 + 1
+export const waterRows = (LIMIT + SOUTH) * 2 + 1
+export const waterCells = waterSize * waterRows
 export const waterPoint = (key: number) => ({
   x: (key % waterSize) / 2 - LIMIT,
   z: Math.floor(key / waterSize) / 2 - LIMIT,
@@ -109,14 +118,14 @@ const dry = () => Infinity
 export function waterDistance(keys?: number[]): (x: number, z: number) => number {
   if (!keys?.length) return dry
   const n = waterSize
-  const wet = new Uint8Array(n * n)
+  const wet = new Uint8Array(waterCells)
   for (const key of keys) wet[key] = 1
   const d = new Float32Array(wet.length).fill(n)
   function relax(i: number, j: number, step: number) {
     d[i] = Math.min(d[i], wet[i] === wet[j] ? d[j] + step : step / 2)
   }
   for (const dir of [1, -1]) {
-    for (let z = 1; z < n - 1; z++) {
+    for (let z = 1; z < waterRows - 1; z++) {
       for (let x = 1; x < n - 1; x++) {
         const k = z * n + x
         const i = dir === 1 ? k : wet.length - 1 - k
@@ -129,7 +138,7 @@ export function waterDistance(keys?: number[]): (x: number, z: number) => number
   }
   for (const i of keys) d[i] *= -1
   return (x, z) => {
-    if (Math.max(Math.abs(x), Math.abs(z)) >= LIMIT - 0.5) return Infinity
+    if (fieldEdge(x, z) >= -0.5) return Infinity
     const u = (x + LIMIT) * 2, v = (z + LIMIT) * 2
     const i = Math.floor(v) * n + Math.floor(u)
     return lerp(lerp(d[i], d[i + 1], u % 1), lerp(d[i + n], d[i + n + 1], u % 1), v % 1)
@@ -181,8 +190,14 @@ export function height(x: number, z: number, lake = painted(x, z)) {
   // Soften building plots before adding the distant ridges and shaping the riverbank.
   h = lerp(baseHeight, h, 0.17)
   h +=
-    smooth(LIMIT, 125, Math.max(Math.abs(x), Math.abs(z))) *
+    smooth(0, 25, fieldEdge(x, z)) *
     (6 + 3.2 * Math.cos(z * 0.105 + x * 0.064) + 2.7 * Math.sin(x * 0.12 - z * 0.11))
+  // Low grassy rises frame two broad, nearly level riverbank clearings.
+  if (z > LIMIT) {
+    const rise = smooth(LIMIT, LIMIT + 18, z)
+    h += rise * (1.45 * Math.exp(-(((x + 73) / 17) ** 2 + ((z - 132) / 14) ** 2)) +
+      1.15 * Math.exp(-(((x - 76) / 18) ** 2 + ((z - 115) / 16) ** 2)))
+  }
   if (x > LIMIT) {
     // Carve only the outer hills. Painted lakes and village plots retain their original heights.
     h = lerp(-2, h, smooth(zoraBasin.radius - 1, zoraBasin.radius + 7, basinDistance(x, z)))
@@ -320,6 +335,18 @@ export function landscape(seed: number) {
     if (Math.hypot(x, z) < 15 && riverBank(x, z) > 1) continue
     for (let j = 0; j < 3; j++)
       add(x + rand() * 2, z + rand() * 1.2, (j === 0 ? 0.52 : 0.16) + rand() * 0.6, 'Boulder')
+  }
+  // Append groves after all original IDs, including the river boulders.
+  for (const [cx, cz, spread] of [[-78, 130, 12], [-52, 150, 9], [74, 115, 11], [58, 148, 10], [92, 142, 9]]) {
+    for (let i = 0; i < 29; i++) {
+      const a = rand() * 2 * Math.PI, r = spread * Math.sqrt(rand())
+      add(cx + Math.sin(a) * r, cz + Math.cos(a) * r, 0.9 + rand() * 0.84, rand() < 0.45 ? 'Pine' : 'Oak')
+    }
+  }
+  for (let i = 0; i < 46; i++) {
+    const z = 105 + rand() * (SOUTH - 105)
+    const x = channel(z) + (i % 2 ? 1 : -1) * (4 + rand() * 2)
+    add(x, z, 0.26 + rand() * 0.72, 'Boulder')
   }
   // Filter after assigning IDs so old saves still refer to the same trees.
   return items.filter((f) => desert(f.x, f.z) < 0.12)

@@ -1,7 +1,6 @@
 import { goronCatalog, goronKinds, starterPlots } from './goronPlots'
 import { goronResidents } from '../life/goronRoutines'
 import { zoraCatalog, zoraKinds } from './zoraPlots'
-import { zoraHint } from '../world/zoraRoad'
 import { GameIcon } from '../GameIcon'
 import { reachable } from '../life/forestry'
 import { memo, useMemo, useState } from 'react'
@@ -256,10 +255,8 @@ function RotateSelection() {
 }
 
 export function Toolbar() {
-  const goron = useGame(s => s.action.mode === 'goron' ||
-    (s.action.mode === 'explore' && s.inGoron && !s.selection))
-  const zora = useGame(s => s.world.zoraBridge && (s.action.mode === 'zora' ||
-    (s.action.mode === 'explore' && s.inZora && !s.selection)))
+  const goron = useGame(s => s.activeMap === 'goron')
+  const zora = useGame(s => s.activeMap === 'zora')
   const plot = useGame(s => {
     const id = s.action.mode === 'explore' && s.action.zora
     return id ? s.world.zoraPlots?.find(p => p.id === id) : undefined
@@ -290,12 +287,11 @@ export function Toolbar() {
   const snap = useGame((s) => s.snap)
   const dragging = useGame((s) => (s.action.mode === 'build' || s.action.mode === 'zora') && s.action.dragging)
   const moving = useGame((s) => (s.action.mode === 'build' || s.action.mode === 'zora') && !!s.action.moving)
-  const canUndo = useGame((s) => s.history.length > 0)
+  const canUndo = useGame(s => (s.activeMap === 'goron' ? s.goronHistory :
+    s.activeMap === 'zora' ? s.zoraHistory : s.history).length > 0)
   const failed = useGame((s) => s.saveFailed)
   const { rotate, cancel, confirm, undo, toggleSnap, remove, setBoats, prioritize } = useGame.getState()
   const world = useGame(s => s.world)
-  const draftRoads = useGame(s => s.action.mode === 'road' && !s.action.pointer ? s.action.draft.roads : null)
-  const connection = useMemo(() => draftRoads ? zoraHint(world, draftRoads) : '', [world, draftRoads])
   const building = world.buildings.find(b => b.id === selection?.id)
   const forest = world.forestry
   const tree = selection?.kind === 'Oak' || selection?.kind === 'Pine' ? selection.id : undefined
@@ -314,7 +310,7 @@ export function Toolbar() {
     ? ready ? 'Blockerade områden lämnas orörda' : 'Området är blockerat'
     : ready ? 'Fortsätt dra eller bekräfta'
     : waterTool === 'erase' ? 'Dra för att återställa marken' : 'Dra för att skapa vatten'
-  const hint = waterTool ? waterHint : connection ||
+  const hint = waterTool ? waterHint :
     (partial && 'Bygg den gröna delen') || problem ||
     (mode === 'wall'
       ? !ready

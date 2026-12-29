@@ -1,8 +1,9 @@
 import { isGoronKind, starterPlots, terraceAt, type GoronKind } from './build/goronPlots.ts'
 import { deckHeight, isZoraKind, lakeStart, type ZoraKind } from './build/zoraPlots.ts'
 import { PerspectiveCamera, Raycaster, Scene, Vector2, Vector3 } from 'three'
-import { clamp, LIMIT, height, fortress, lookout, eastLimit, zora, goron, northLimit } from './world/field.ts'
-import { useGame } from './store.ts'
+import { clamp, height, lookout, goron, SOUTH } from './world/field.ts'
+import { arrival, focusOnMap } from './maps.ts'
+import { travel, useGame } from './store.ts'
 
 import { isTower, footprint, type Model, type Point, type Road, type World } from './build/planning.ts'
 import { home, target } from './save.ts'
@@ -11,11 +12,20 @@ import { ride } from './spellRide.ts'
 import { taps, type CastleToy } from './life/castleFun.ts'
 export { home, target }
 export function reset() {
-  // Always take the shorter arc back to north.
-  Object.assign(target, home, { heading: Math.round(target.heading / (2 * Math.PI)) * Math.PI * 2 })
-  useGame.getState().select(null)
+  const map = useGame.getState().activeMap
+  const view = arrival(map, typeof window === 'undefined' ? 1 : window.innerWidth / window.innerHeight || 1)
+  const turn = view.heading - target.heading
+  Object.assign(target, view, { heading: view.heading + Math.round(-turn / (2 * Math.PI)) * 2 * Math.PI })
+  useGame.getState().cancel()
+}
+export function visitMeadow() {
+  const turn = Math.PI - target.heading
+  Object.assign(target, { x: -14, z: SOUTH - 32, distance: 56, pitch: 0.55, fov: 55,
+    heading: target.heading + Math.atan2(Math.sin(turn), Math.cos(turn)) })
+  useGame.getState().cancel()
 }
 export function visitFortress(aspect = 1) {
+  travel('hyrule')
   const turn = Math.PI / 2 - target.heading
   Object.assign(target, {
     x: lookout.x, z: lookout.z, distance: clamp(84 / aspect, 78, limits.distance[1]),
@@ -25,18 +35,11 @@ export function visitFortress(aspect = 1) {
   useGame.getState().select(null)
 }
 export function visitGoron(aspect = 1) {
-  const turn = 0.065 - target.heading
-  Object.assign(target, {
-    x: goron.x + 2, z: goron.z + (aspect < 0.9 ? 6 : 1.9), distance: clamp(48 / aspect, 41, limits.distance[1]),
-    pitch: aspect < 0.9 ? 0.55 : 0.36, fov: clamp(50 / aspect, 48, 64),
-    heading: target.heading + Math.atan2(Math.sin(turn), Math.cos(turn)),
-  })
-  const game = useGame.getState()
-  game.cancel()
-  game.setPaletteOpen(false)
+  travel('goron', aspect)
 }
 // Look up at the whole mountain from the meadow, with room for the fountain.
 export function visitVolcano(aspect = 1) {
+  travel('hyrule')
   const turn = -0.62 - target.heading
   Object.assign(target, {
     x: 52, z: -62, distance: 88, pitch: 0.15, fov: clamp(58 / aspect, 55, 72),
@@ -50,23 +53,7 @@ export function followSpell(aspect = 1) {
   ride.active = !matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 export function visitZora(aspect = 1) {
-  const turn = -Math.PI / 2 - target.heading
-  const open = useGame.getState().world.zoraBridge
-  Object.assign(target, {
-    x: zora.x - (open ? 18 : 23), z: zora.z, distance: clamp(54 / aspect, open ? 65 : 67, limits.distance[1]),
-    pitch: Math.PI * (open ? 0.222 : 0.215), fov: clamp(56 / aspect, 53, 65),
-    heading: target.heading + Math.atan2(Math.sin(turn), Math.cos(turn)),
-  })
-  useGame.getState().select(null)
-}
-export function visitZoraBridge() {
-  const turn = -Math.PI / 6 - target.heading
-  const x = useGame.getState().world.zoraBridge ? zora.x - 32 : LIMIT - 2
-  Object.assign(target, {
-    x, z: zora.z, distance: 36, pitch: Math.PI / 3, fov: 55,
-    heading: target.heading + Math.atan2(Math.sin(turn), Math.cos(turn)),
-  })
-  useGame.getState().select(null)
+  travel('zora', aspect)
 }
 export function zoom(by: number) {
   target.distance = clamp(target.distance * by, ...limits.distance)
@@ -74,8 +61,8 @@ export function zoom(by: number) {
 export function pan(side: number, forward: number) {
   const c = Math.cos(target.heading),
     s = Math.sin(target.heading)
-  target.x = clamp(target.x + side * c - forward * s, fortress.x, eastLimit)
-  target.z = clamp(target.z - side * s - forward * c, northLimit(target.x), LIMIT)
+  Object.assign(target, focusOnMap(useGame.getState().activeMap,
+    target.x + side * c - forward * s, target.z - side * s - forward * c))
 }
 export function orbit(horizontal: number, vertical: number) {
   target.heading += horizontal
@@ -213,7 +200,7 @@ function worldHit(scene: Scene, selected?: Road) {
   const roots: Scene['children'] = []
   scene.traverseVisible((m) => {
     if (m.userData.features || m.userData.item || m.userData.zoraSite !== undefined || m.userData.goronSite !== undefined || m.userData.goronPreview || m.userData.castle ||
-      m.name === 'terrain' || m.name === 'zora-bridge') roots.push(m)
+      m.name === 'terrain') roots.push(m)
   })
   const hits = ray.intersectObjects(roots, false)
   // Axe markers draw above overlapping tree crowns and take the same priority on tap.
@@ -305,8 +292,12 @@ function interact(
   }
   if (state.paletteOpen) state.setPaletteOpen(false)
   const hit = worldHit(scene, state.selection?.kind === 'road' ? state.selection : undefined)
-  if (state.inGoron) {
+  if (state.activeMap === 'goron') {
     state.selectGoron(hit?.object.userData.goronSite)
+    return
+  }
+  if (state.activeMap === 'zora') {
+    state.selectPlot(hit?.object.userData.zoraSite)
     return
   }
   const toy = hit?.object.userData.castle as CastleToy | undefined
@@ -315,17 +306,6 @@ function interact(
     state.select(null)
     if (state.inFortress) taps[toy]++
     else visitFortress(canvas.clientWidth / canvas.clientHeight)
-    return
-  }
-  const site = hit?.object.userData.zoraSite
-  if (site !== undefined && state.world.zoraBridge) {
-    if (!state.inZora) visitZora(canvas.clientWidth / canvas.clientHeight)
-    state.selectPlot(site)
-    return
-  }
-  if (hit?.object.name === 'zora-bridge') {
-    state.select(null)
-    if (!state.world.zoraBridgeBroken) state.showHelp('zora')
     return
   }
   state.select(hit?.object.userData.item ?? hit?.object.userData.features?.[hit.instanceId!] ?? null)
@@ -415,7 +395,7 @@ export function bindInput(
   function beginDrag(p: Finger) {
     const game = useGame.getState()
     if (p.source) game.choose(p.source.kind)
-    else if (game.inGoron && (game.action.mode === 'explore' || game.action.mode === 'goron')) {
+    else if (game.activeMap === 'goron' && (game.action.mode === 'explore' || game.action.mode === 'goron')) {
       aim({ clientX: p.startX, clientY: p.startY }, canvas, camera)
       const hit = worldHit(scene)
       if (!hit) return
@@ -430,8 +410,8 @@ export function bindInput(
       // Pick at the original contact, even if the first move is a long swipe.
       aim({ clientX: p.startX, clientY: p.startY }, canvas, camera)
       const hit = worldHit(scene)
-      const plot = hit && game.world.zoraPlots?.find(b => b.id === hit.object.userData.zoraSite)
-      const item = plot ?? hit?.object.userData.item
+      const plot = game.activeMap === 'zora' && hit ? game.world.zoraPlots?.find(b => b.id === hit.object.userData.zoraSite) : undefined
+      const item = game.activeMap === 'zora' ? plot : hit?.object.userData.item
       if (!item || !('rotation' in item) || ray.ray.direction.y >= -0.01) return
       p.grip = { x: item.x - hit.point.x, y: hit.point.y, z: item.z - hit.point.z }
       if (plot) game.movePlot(plot)
@@ -479,8 +459,8 @@ export function bindInput(
   function dragGround(x0: number, y0: number, x: number, y: number, fromX: number, fromZ: number) {
     project(previous, x0, y0)
     project(direction, x, y)
-    target.x = clamp(fromX + previous.x - direction.x, fortress.x, eastLimit)
-    target.z = clamp(fromZ + previous.z - direction.z, northLimit(target.x), LIMIT)
+    Object.assign(target, focusOnMap(useGame.getState().activeMap,
+      fromX + previous.x - direction.x, fromZ + previous.z - direction.z))
   }
   function move(e: PointerEvent) {
     const p = pointers.get(e.pointerId)
@@ -603,9 +583,9 @@ export function bindInput(
   )
   window.addEventListener('keyup', (e) => keys.delete(e.code), opts)
   window.addEventListener('blur', clear, opts)
-  const unsubscribe = useGame.subscribe(({ help, action }) => {
+  const unsubscribe = useGame.subscribe(({ help, action, activeMap }, previous) => {
     if (beforeStroke && action.mode !== beforeStroke.mode) beforeStroke = undefined
-    if (help) clear()
+    if (help || previous.activeMap !== activeMap) clear()
   })
   return () => {
     unsubscribe()

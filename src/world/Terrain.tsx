@@ -2,7 +2,7 @@ import { SurfaceMaterial } from '../render/SurfaceMaterial'
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { BufferGeometry, Color, Float32BufferAttribute } from 'three'
-import { bank, riverBank, random, smooth, LIMIT, SEA } from './field'
+import { bank, riverBank, random, smooth, LIMIT, SOUTH, SEA } from './field'
 import { splitIntoTiles } from './tiles'
 import { useGame } from '../store'
 import { foothillFog } from './volcanoFog'
@@ -36,8 +36,10 @@ function useFieldMaterial(kind: 'ground' | 'water') {
         #include <fog_fragment>
         if (boundary > 0.) {
           vec2 p = abs(field);
-          float edge = max(p.x, p.y) - ${LIMIT.toFixed(1)};
-          float along = min(p.x, p.y);
+          float side = p.x - ${LIMIT.toFixed(1)};
+          float end = max(-field.y - ${LIMIT.toFixed(1)}, field.y - ${SOUTH.toFixed(1)});
+          float edge = max(side, end);
+          float along = side > end ? p.y : p.x;
           // Keep the outline legible in screen pixels, including on Retina displays.
           float pixel = max(length(vec2(dFdx(edge), dFdy(edge))), .001);
           float unit = pixel * density;

@@ -3,8 +3,7 @@ import { contactTime, giantContact, recoveryEnd, type Strike } from './stoneGian
 import { Catapults, impactRadius } from './catapults.ts'
 import { blastRadius, flight, recharge, type Power } from './powers.ts'
 import { ZoraGuard } from './zoraGuard.ts'
-import { bombedLoss, Eruption, eruptionMargin, planBombs, planTownBombs, type Bomb } from './eruption.ts'
-import { starterPlots } from '../build/goronPlots.ts'
+import { bombedLoss, Eruption, eruptionMargin, planBombs, type Bomb } from './eruption.ts'
 import { fullRepairSeconds, repairSeconds } from './repairs.ts'
 import { deckAt, route } from './walking.ts'
 import {
@@ -21,8 +20,7 @@ import {
   type World,
 } from '../build/planning.ts'
 import { chosenWave, type RaidChoice, planWave, raiderTypes, villageSize, type RaiderType } from './waves.ts'
-import { bank, channel, height, LIMIT, lookout, smooth, stairs, stairHeight, zora } from '../world/field.ts'
-import { crossingHeight } from '../world/zoraModel.ts'
+import { bank, channel, height, LIMIT, lookout, smooth, stairs, stairHeight } from '../world/field.ts'
 import { sample, type Routine } from './routines.ts'
 
 export const retreatDuration = 15
@@ -74,7 +72,7 @@ type Effect = Spot & { age: number } & (
   | { kind: 'hit' | 'smoke' | 'bolt' | 'magic' | 'heal' | 'healPulse' | 'shield' | 'impact'; from?: Spot }
   | { kind: 'lightning' }
   | { kind: 'fireball'; target: Raider; landed?: boolean }
-  | { kind: 'orb'; from: Spot; target: Fighter | string | null }
+  | { kind: 'orb'; from: Spot; target: Fighter | string }
 )
 const giantReach = 3.05
 
@@ -153,7 +151,6 @@ function nearest(list: Fighter[], p: Point, range: number) {
 }
 
 export type RaidStatus = {
-  bridgeHits: number
   phase: Raids['phase']
   seconds: number
   duration: number
@@ -204,7 +201,7 @@ export class Raids {
       lightning: Math.ceil(this.cooldowns.lightning * 10) / 10,
       fireball: Math.ceil(this.cooldowns.fireball * 10) / 10,
       repairing: phase === 'repair' && this.damage.size > 0,
-      phase, duration, seconds: Math.max(0, Math.ceil(remaining)), bridgeHits: this.bridgeHits,
+      phase, duration, seconds: Math.max(0, Math.ceil(remaining)),
       alive: this.trolls.filter(t => t.hp > 0).length,
       boss: !!this.boss, victory, bonus: bossDefeated || !!this.banner,
     }
@@ -213,9 +210,6 @@ export class Raids {
   phase: 'quiet' | 'warning' | 'battle' | 'triumph' | 'march' | 'repair' = 'quiet'
   remaining: number
   trolls: Raider[] = []
-  bridgeFell = false
-  private bridgeHits = 0
-  private bridgeCountdown = 6
   readonly zora = new ZoraGuard(p => fighter('zora', p, 0))
   readonly eruption = new Eruption()
   private healingIn = 0
@@ -446,10 +440,7 @@ export class Raids {
 
   erupt(w: World) {
     if (!this.canErupt) return false
-    this.eruption.begin([
-      ...planBombs(w, id => this.ruins.has(id), this.rand),
-      ...planTownBombs(w.goronPlots ?? starterPlots, this.rand),
-    ])
+    this.eruption.begin(planBombs(w, id => this.ruins.has(id), this.rand))
     return true
   }
 
@@ -608,8 +599,6 @@ export class Raids {
     }
     if (party.length === types.length && party.length) {
       this.trolls = party
-      this.bridgeHits = 0
-      this.bridgeCountdown = 6
       this.cooldowns = { lightning: 0, fireball: 0 }
       this.phase = 'warning'
       this.remaining = warningDuration
@@ -676,7 +665,6 @@ export class Raids {
   }
 
   private tickRaid(w: World, people: Routine[], time: number, dt: number) {
-    this.bridgeFell = false
     this.poses.clear()
     // Deliveries and nonfatal hits do not change navigation.
     const changed = this.world?.buildings !== w.buildings ||
@@ -701,7 +689,6 @@ export class Raids {
           this.ruins.delete(id)
         }
       if (!this.size) {
-        this.bridgeHits = 0
         this.shields.clear()
         this.damage.clear()
         this.ruins.clear()
@@ -874,27 +861,9 @@ export class Raids {
       }
     }
     let collapsed = false
-    // Ganondorf calls down a separate spell on the crossing every six
-    // seconds. A null target is the span, independent of village plot IDs.
-    const caster = this.boss
-    if (caster?.hp && !caster.frozen && w.zoraBridge && !w.zoraBridgeBroken && this.bridgeHits < 3) {
-      this.bridgeCountdown -= dt
-      if (this.bridgeCountdown <= 0) {
-        this.bridgeCountdown = 6
-        const point = { x: zora.x - 31, y: crossingHeight(31), z: zora.z }
-        this.effects.push({ ...point, age: 0, kind: 'orb', target: null, from: { ...point, y: 20 } })
-      }
-    }
     for (const e of this.effects) {
       if (e.kind !== 'orb') continue
       const victim = e.target
-      if (victim === null) {
-        if (e.age < orbDuration || !caster?.hp || !w.zoraBridge || w.zoraBridgeBroken) continue
-        this.bridgeHits++
-        this.bridgeFell = this.bridgeHits === 3
-        this.effects.push({ x: e.x, y: e.y, z: e.z, age: 0, kind: this.bridgeFell ? 'smoke' : 'hit' })
-        continue
-      }
       if (typeof victim !== 'string') {
         e.x = victim.x
         e.y = victim.y
@@ -1014,7 +983,6 @@ export class Raids {
       this.effects = this.effects.filter((e) => e.kind !== 'orb')
       this.ice.reset()
       for (const t of this.trolls) t.frozen = 0
-      this.bridgeHits = 0
       this.shields.clear()
       this.healingIn = 0
       this.defenders.clear()

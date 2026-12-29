@@ -1,5 +1,5 @@
 import { Ray, Vector3, type BufferGeometry } from 'three'
-import { bank, basinDistance, fortress, goron, height, LIMIT, riverBank, SEA, zora, zoraBasin } from './field.ts'
+import { bank, basinDistance, fortress, goron, height, fieldEdge, LIMIT, riverBank, SEA, zora, zoraBasin } from './field.ts'
 import type { goronModel } from './goronModel.ts'
 import type { landscapeArt } from './landscapeGeometry.ts'
 
@@ -50,15 +50,15 @@ export function landscapeSurface(
   terrain: BufferGeometry,
   landmarks: ReturnType<typeof landscapeArt>,
   desertRock: BufferGeometry,
-  domain: { city: BufferGeometry; cliffs: BufferGeometry; falls: BufferGeometry; lights: BufferGeometry },
-  city: ReturnType<typeof goronModel>,
+  domain: { city: BufferGeometry; cliffs?: BufferGeometry; falls?: BufferGeometry; lights: BufferGeometry },
+  city?: ReturnType<typeof goronModel>,
 ) {
   const ground = sampler(terrain), hills = sampler(landmarks.stone)
   // The lava strips fill gaps between the rocky faces of the volcano.
   const cone = sampler(landmarks.volcano), lava = sampler(landmarks.glow)
   const cliffs = sampler(desertRock, true)
-  const northern = Object.values(city).map(g => sampler(g, true))
-  const eastern = [domain.cliffs, domain.city, domain.falls, domain.lights].map(g => sampler(g, true))
+  const northern = city ? Object.values(city).map(g => sampler(g, true)) : []
+  const eastern = [domain.cliffs, domain.city, domain.falls, domain.lights].flatMap(g => g ? [sampler(g, true)] : [])
   function rock(x: number, z: number) {
     // The keep and lake face the meadow. Goron uses the world axes.
     let y = Math.max(hills(x, z), cone(x, z), lava(x, z), fortress.y + cliffs(fortress.z - z, x - fortress.x))
@@ -78,7 +78,7 @@ export function landscapeSurface(
       // Preserve the original river rocks, but hide newly flooded features.
       const d = bank(x, z)
       if (d < 0.5 && d < riverBank(x, z)) return undefined
-      if (Math.max(Math.abs(x), Math.abs(z)) <= LIMIT) return height(x, z)
+      if (fieldEdge(x, z) <= 0) return height(x, z)
       if (x > LIMIT && basinDistance(x, z) < zoraBasin.radius + 3) return undefined
       if (z < -LIMIT && Math.abs(x - goron.x) < (z < -120 ? 32 : 10)) return undefined
       const y = base(x, z)
@@ -88,3 +88,20 @@ export function landscapeSurface(
 }
 
 export type LandscapeSurface = ReturnType<typeof landscapeSurface>
+
+// Local maps have no meadow, trees, village roofs or user-painted water.
+export function townSurface(map: 'goron' | 'zora', terrain: BufferGeometry[], models: BufferGeometry[]): LandscapeSurface {
+  const ground = terrain.map(g => sampler(g, true))
+  const town = models.map(g => sampler(g, true))
+  return {
+    treeBase: () => undefined,
+    top(x, z) {
+      let y = 0
+      for (const sample of ground) y = Math.max(y, sample(x, z))
+      const u = map === 'goron' ? x - goron.x : z - zora.z
+      const v = map === 'goron' ? z - goron.z : zora.x - x
+      for (const sample of town) y = Math.max(y, sample(u, v))
+      return y
+    },
+  }
+}

@@ -2,7 +2,7 @@ import { test, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { contains, distance, emptyWorld, path, walkable } from '../src/build/planning.ts'
 import { camps, clearBuiltCamps } from '../src/world/camps.ts'
-import { LIMIT } from '../src/world/field.ts'
+import { LIMIT, SOUTH } from '../src/world/field.ts'
 import { forestLife, buffer } from '../src/life/trolls.ts'
 import { raiderTypes } from '../src/life/waves.ts'
 import { sample } from '../src/life/routines.ts'
@@ -155,7 +155,7 @@ test('moving an existing building onto a site clears it only when confirmed', ()
 
 test('when the village covers every forest route no party moves into town', () => {
   const w = emptyWorld()
-  for (const z of [-70, 0, 70]) {
+  for (const z of [-70, 0, 70, SOUTH - 17]) {
     w.roads.push({
       id: String(z),
       kind: 'road',

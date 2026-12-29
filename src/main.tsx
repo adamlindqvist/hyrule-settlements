@@ -1,29 +1,18 @@
-import { Hud } from './Hud'
+import { connectStorage } from './store'
 import { createRoot } from 'react-dom/client'
 import { GameCanvas } from './GameCanvas'
 import { loadSurfaceMaps } from './render/surfaceMaps'
-import { mounted, nextPaint, showProgress } from './splash'
-import { prepareWorld } from './world/prepare'
+import { showProgress } from './splash'
 import './style.css'
 
 // Downloading fills the first tenth of the bar, building and mounting
 // the world half, and preparing the graphics the rest. PostProcessing takes over from here.
 async function start() {
-  const surfaces = loadSurfaceMaps()
-  const prepared = await prepareWorld((progress) => {
-    showProgress(0.1 + 0.2 * progress, 350)
-    return nextPaint()
-  })
-  await surfaces
-  // Mounting the scene blocks for longest, so let the bar glide through it.
-  showProgress(mounted, 1800)
-  await nextPaint()
-  createRoot(document.getElementById('root')!).render(
-    <>
-      <GameCanvas prepared={prepared} />
-      <Hud />
-    </>,
-  )
+  const disconnect = connectStorage()
+  import.meta.hot?.dispose(disconnect)
+  showProgress(0.24, 450)
+  await loadSurfaceMaps()
+  createRoot(document.getElementById('root')!).render(<GameCanvas />)
 }
 start()
 

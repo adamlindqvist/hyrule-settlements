@@ -1,10 +1,10 @@
-import { ZoraQuest } from './ZoraQuest'
 import { CameraPanel } from './CameraPanel'
 import { Toolbar } from './build/Toolbar'
 import { itemName } from './build/planning'
 import { useEffect, useRef, useState } from 'react'
-import { followSpell, orbit, reset, target, visitFortress, visitGoron, visitVolcano, visitZora, visitZoraBridge, zoom } from './input'
-import { useGame } from './store'
+import { followSpell, orbit, reset, target, visitFortress, visitMeadow, visitVolcano, zoom } from './input'
+import { mapNames, maps, type MapId } from './maps'
+import { travel, useGame } from './store'
 import { Powers } from './Powers'
 import { RaidPanel } from './RaidPanel'
 import { GameIcon } from './GameIcon'
@@ -132,53 +132,13 @@ const touch = [
   ['Hantera', 'Tryck på en byggnad, en väg, ett träd eller en sten'],
   ['Återställ vy', 'Tryck på återställningsknappen'],
 ]
-function ZoraNotice() {
-  const restored = useGame(s => !!s.world.zoraBridge)
-  const broken = useGame(s => !!s.world.zoraBridgeBroken)
-  const danger = useGame(s => !!s.raidStatus?.bridgeHits)
-  const mode = useGame(s => s.action.mode)
-  const inZora = useGame(s => s.inZora)
-  const previous = useRef(restored)
-  const [celebrate, setCelebrate] = useState(false)
-  useEffect(() => {
-    const opened = restored && !previous.current
-    previous.current = restored
-    setCelebrate(opened)
-    if (!opened) return
-    const timer = setTimeout(() => setCelebrate(false), 8000)
-    return () => clearTimeout(timer)
-  }, [restored])
-  if (mode === 'road' && !restored)
-    return <div id="zora-marker" className="zora-target">! Zora Domain</div>
-  if (mode !== 'explore') return null
-  if (restored && (broken || danger)) {
-    return (
-      <button className="zora-success jewel" onClick={visitZoraBridge}>
-        <GameIcon name="shield" />
-        {broken ? 'Zora-bron är trasig!' : 'Zora-bron anfalls!'}
-      </button>
-    )
-  }
-  if (!restored)
-    return <button id="zora-marker" className="zora-quest jewel" aria-label="Bron till Zora Domain"
-      onClick={() => useGame.getState().showHelp('zora')}>!</button>
-  if (celebrate && !inZora) return (
-    <button className="zora-success jewel" onClick={() => {
-      visitZora(window.innerWidth / window.innerHeight)
-      setCelebrate(false)
-    }}>
-      <GameIcon name="brush" /> Vägen till Zora Domain är klar! <small>Besök staden</small>
-    </button>
-  )
-  return null
-}
-
 function VolcanoNotice() {
+  const goron = useGame(s => s.activeMap === 'goron')
   const stage = useGame(s => s.eruption)
   const start = useGame(s => s.startEruption)
-  const visiting = useGame(s => s.inGoron || s.inFortress)
+  const visiting = useGame(s => s.inFortress) || goron
   const idle = useGame(s => s.action.mode === 'explore' && !s.selection && s.action.goron === undefined && !s.action.zora)
-  if (!idle) return null
+  if (!idle || (goron && stage)) return null
   if (stage && stage !== 'fade') return (
     <button className="volcano-notice jewel" onClick={() => (stage === 'cast' ? followSpell : visitVolcano)(window.innerWidth / window.innerHeight)}>
       <span className="raid-portrait"><img src={import.meta.env.BASE_URL + 'ganondorf.png'} alt="" /></span>
@@ -189,15 +149,35 @@ function VolcanoNotice() {
   if (stage || !visiting) return null
   return (
     <button className="volcano-notice volcano-start jewel" disabled={!start} onClick={() => {
-      if (start?.()) followSpell(window.innerWidth / window.innerHeight)
+      if (start?.() && !goron) followSpell(window.innerWidth / window.innerHeight)
     }}>
       <GameIcon name="volcano" />Väck vulkanen!
     </button>
   )
 }
 
+function go(map: MapId) {
+  travel(map, window.innerWidth / window.innerHeight)
+}
+
+function TravelArrows() {
+  const map = useGame(s => s.activeMap)
+  const idle = useGame(s => !s.help && !s.paletteOpen && !s.selection && !s.aimPower && !s.choosingRaid &&
+    s.action.mode === 'explore' && !s.action.zora && s.action.goron === undefined)
+  if (!idle) return null
+  const destinations: MapId[] = map === 'hyrule' ? ['goron', 'zora'] : ['hyrule']
+  return <div role="group" aria-label="Res mellan kartor">
+    {destinations.map(id => (
+      <button key={id} id={`travel-${id}`} className="travel jewel" onClick={() => go(id)}>
+        Gå till {mapNames[id]}
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7" /></svg>
+      </button>
+    ))}
+  </div>
+}
+
 function Controls() {
-  const quest = useGame(s => s.help === 'zora')
+  const map = useGame(s => s.activeMap)
   const show = useGame((s) => s.showHelp)
   const ref = useRef<HTMLDialogElement>(null)
   const [page, setPage] = useState<'help' | 'parents' | 'reset'>('help')
@@ -220,18 +200,11 @@ function Controls() {
         <button className="close" aria-label="Stäng menyn" onClick={() => show(false)}>
           ×
         </button>
-        {!quest && <img src={`${import.meta.env.BASE_URL}crest.svg`} alt="" width="58" />}
-        {quest ? (
-          <ZoraQuest start={() => {
-            show(false)
-            visitZoraBridge()
-            useGame.getState().setPaletteOpen(false)
-            useGame.getState().choose('road')
-          }} />
-        ) : page === 'reset' ? (
+        <img src={`${import.meta.env.BASE_URL}crest.svg`} alt="" width="58" />
+        {page === 'reset' ? (
           <>
             <h2 id="help-title">Återställ världen?</h2>
-            <p>Alla byggnader och vägar tas bort. Träd och stenar återställs. Ångrahistoriken och alla segrar nollställs.</p>
+            <p>Alla tre kartorna återställs. Alla byggnader och vägar tas bort. Träd och stenar återställs. Ångrahistoriken och alla segrar nollställs.</p>
             <div className="choices">
               <button onClick={() => setPage('parents')}>Avbryt</button>
               <button className="danger jewel" onClick={resetWorld}>
@@ -252,18 +225,20 @@ function Controls() {
           <>
             <h2 id="help-title">Spelkontroller</h2>
             <button className="menu-link jewel" onClick={() => setPage('parents')}>Föräldrameny</button>
+            {map === 'hyrule' && <button className="menu-link jewel" onClick={() => {
+              visitMeadow()
+              show(false)
+            }}>Visa södra ängarna</button>}
             <button className="menu-link jewel" onClick={() => {
               visitFortress(window.innerWidth / window.innerHeight)
               show(false)
             }}><GameIcon name="castle" />Visa Ganondorfs borg</button>
-            <button className="menu-link jewel" onClick={() => {
-              visitZora(window.innerWidth / window.innerHeight)
-              show(false)
-            }}><GameIcon name="brush" />Visa Zora Domain</button>
-            <button className="menu-link jewel" onClick={() => {
-              visitGoron(window.innerWidth / window.innerHeight)
-              show(false)
-            }}><GameIcon name="volcano" />Visa Goron</button>
+            {maps.filter(id => id !== map).map(id => (
+              <button key={id} className="menu-link jewel" onClick={() => go(id)}>
+                <GameIcon name={id === 'goron' ? 'volcano' : id === 'hyrule' ? 'castle' : 'brush'} />
+                Gå till {mapNames[id]}
+              </button>
+            ))}
             <dl>
               {(matchMedia('(pointer:coarse)').matches ? touch : desktop).map(([name, value]) => (
                 <div key={name}>
@@ -288,8 +263,9 @@ export function Hud() {
       return itemName({ ...selection, width: action.width })
     return itemName(selection)
   })
+  const map = useGame(s => s.activeMap)
   const magic = useGame(s => s.raidStatus?.phase === 'battle' && !s.paletteOpen && !s.selection &&
-    !s.inGoron && !s.inZora && s.action.mode === 'explore')
+    s.activeMap === 'hyrule' && s.action.mode === 'explore')
   const editing = useGame((s) => s.action.mode !== 'explore')
   return (
     <>
@@ -308,9 +284,9 @@ export function Hud() {
           </svg>
         </button>
       </div>
-      <ZoraNotice />
-      <VolcanoNotice />
-      <RaidPanel />
+      <TravelArrows />
+      {map !== 'zora' && <VolcanoNotice />}
+      {map === 'hyrule' && <RaidPanel />}
       {magic && <Powers />}
       <Toolbar />
       {!editing && (

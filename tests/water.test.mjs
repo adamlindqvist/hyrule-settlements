@@ -2,10 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { emptyWorld, footing, hasBridge } from '../src/build/planning.ts'
 import { previewWater } from '../src/build/water.ts'
-import { bank, height, landscape, setWater, waterDistance } from '../src/world/field.ts'
+import { bank, height, landscape, LIMIT, setWater, waterDistance } from '../src/world/field.ts'
 import { useGame, flushSave } from '../src/store.ts'
 import { readSave } from '../src/save.ts'
-import { ground, editGround } from '../src/world/landscapeGeometry.ts'
+import { ground, editGround, terrainMargin, terrainStride } from '../src/world/landscapeGeometry.ts'
 
 const center = { x: -40, z: 0 }
 const across = [{ x: -55, z: 0 }, { x: -25, z: 0 }]
@@ -53,8 +53,8 @@ test('live painting lowers the mesh without changing the saved world and cancel 
   game.waterMove({ x: -37, z: 0 })
   const { preview } = useGame.getState().action
   const restore = editGround(terrain, preview.allowed, waterDistance(preview.water))
-  const n = Math.sqrt(position.count)
-  assert.ok(position.getY((position.count - 1) / 2 + center.x * 2 + center.z * 2 * n) < 0)
+  const origin = terrainMargin + LIMIT * 2
+  assert.ok(position.getY((origin + center.z * 2) * terrainStride + origin + center.x * 2) < 0)
   assert.equal(useGame.getState().world, game.world)
   game.cancel()
   restore()

@@ -9,7 +9,7 @@ import { dismissSplash, mounted, showProgress } from '../splash'
 const settlingFrames = 4
 
 // A positive priority hands rendering over from the canvas to the pipeline.
-export function PostProcessing() {
+export function PostProcessing({ onReady }: { onReady: () => void }) {
   const pipeline = useMemo(() => new Pipeline(), [])
   useEffect(() => () => pipeline.dispose(), [pipeline])
   const frames = useRef(0)
@@ -21,6 +21,7 @@ export function PostProcessing() {
     if (++frames.current === settlingFrames) {
       showProgress(1, 150)
       dismissSplash()
+      onReady()
     }
   }, 1)
   return showFrameStats ? <FrameStats pipeline={pipeline} /> : null

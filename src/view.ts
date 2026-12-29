@@ -1,3 +1,4 @@
+import type { MapId } from './maps.ts'
 import { facing, starterPlots, terraceAt } from './build/goronPlots.ts'
 import { deckHeight, deckRadius, zoraCatalog } from './build/zoraPlots.ts'
 import {
@@ -53,20 +54,21 @@ const tops = new WeakMap<Structure, number>()
 
 // Only correct height at the eye. A ridge near the focus must never
 // change the horizontal distance travelled by a pan.
-export function viewPose(view: View, focusY: number, world: World, surface?: LandscapeSurface) {
+export function viewPose(view: View, focusY: number, world: World, surface?: LandscapeSurface, map?: MapId) {
   const { pitch, heading, distance } = view
   const radius = distance * Math.cos(pitch)
   const x = view.x + Math.sin(heading) * radius
   const z = view.z + Math.cos(heading) * radius
-  let base = cameraFloor(x, z)
-  if (surface && Math.max(Math.abs(x), Math.abs(z)) > LIMIT) {
+  const local = map === 'goron' || map === 'zora'
+  let base = local ? 0.9 : cameraFloor(x, z)
+  if (surface && (local || Math.max(Math.abs(x), Math.abs(z)) > LIMIT)) {
     // The near plane can touch a steep face before the eye does.
     base = Math.max(base, surface.top(x, z) + 0.9)
     for (const dx of [-0.65, 0.65]) {
       for (const dz of [-0.65, 0.65]) base = Math.max(base, surface.top(x + dx, z + dz) + 0.9)
     }
   }
-  if (z < -LIMIT) {
+  if (z < -LIMIT && (!map || map === 'goron')) {
     // The dynamic plots sit outside the static terrain sampler. Keep the
     // camera above their roofs, including the overhang in front of the door.
     const plots = world.goronPlots ?? starterPlots
@@ -82,7 +84,7 @@ export function viewPose(view: View, focusY: number, world: World, surface?: Lan
       base = Math.max(base, (terraceAt(plot) + roof + 1) * (1 - smooth(0, 2, gap)))
     }
   }
-  if (world.zoraBridge && x > LIMIT) {
+  if (x > LIMIT && (!map || map === 'zora')) {
     for (const plot of world.zoraPlots ?? []) {
       const d = Math.hypot(plot.x - x, plot.z - z)
       const top = deckHeight + zoraCatalog[plot.kind].height
@@ -90,7 +92,7 @@ export function viewPose(view: View, focusY: number, world: World, surface?: Lan
     }
   }
   let y = Math.max(base, focusY + distance * Math.sin(pitch))
-  if (y < 4.2) {
+  if (!local && y < 4.2) {
     for (const p of bridgeSections(world)) {
       const reach = p.radius + 2.26
       if (Math.abs(p.x - x) > reach || Math.abs(p.z - z) > reach) continue
@@ -98,7 +100,7 @@ export function viewPose(view: View, focusY: number, world: World, surface?: Lan
       y = Math.max(y, base + (p.deck + 1.98 - base) * (1 - smooth(p.radius + 0.36, reach, d)))
     }
   }
-  if (y < base + roof.castle + 2) {
+  if (!local && y < base + roof.castle + 2) {
     for (const b of world.buildings) {
       const plot = footprint(b)
       const range = Math.hypot(plot.width / 2 + 3, plot.depth / 2 + 3)

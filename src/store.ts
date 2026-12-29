@@ -4,7 +4,6 @@ import {
   advanceForestry, newForest, reconcileForest,
 } from './life/forestry.ts'
 import { create } from 'zustand'
-import { restoreZora } from './world/zoraRoad.ts'
 import { clearBuiltCamps } from './world/camps.ts'
 import { goron, setWater, waterDistance } from './world/field.ts'
 import { previewWater, type WaterMode, type WaterPreview } from './build/water.ts'
@@ -42,6 +41,7 @@ import {
   type Tool,
   type Structure,
 } from './build/planning.ts'
+import { arrival, type MapId, type Views } from './maps.ts'
 import { home, initial, SAVE_KEY, target, type Save } from './save.ts'
 
 type DrawnPart = StrokePart & { stroke: number }
@@ -151,18 +151,20 @@ type State = {
   prioritize: () => void
   history: World[]
   selection: Item | null
-  inGoron: boolean
+  activeMap: MapId
+  views: Views
+  zoraHistory: Save['zoraHistory']
+  goronHistory: Save['goronHistory']
   inFortress: boolean
   selectGoron: (site: number | undefined) => void
   moveGoron: (site: number) => void
-  inZora: boolean
   selectPlot: (id: string) => void
   movePlot: (plot: ZoraPlot) => void
   paletteOpen: boolean
   setPaletteOpen: (open: boolean) => void
   action: Interaction
   snap: boolean
-  help: boolean | 'zora'
+  help: boolean
   raidWins: number
   raidRoll: number
   raidStatus: import('./life/raids').RaidStatus | null
@@ -175,7 +177,7 @@ type State = {
   startEruption: (() => boolean) | null
   saveFailed: boolean
   select: (item: Item | null) => void
-  showHelp: (help: boolean | 'zora') => void
+  showHelp: (help: boolean) => void
   choose: (tool: Tool | ZoraKind | GoronKind) => void
   startWater: (tool?: WaterMode, radius?: number) => void
   waterDown: (p: Point) => void
@@ -190,7 +192,6 @@ type State = {
   move: (building?: Structure) => void
   turnSelected: () => string
   remove: () => void
-  syncBridge: (raid: Pick<import('./life/raids').Raids, 'phase' | 'bridgeFell'>) => void
   setBoats: (count: number) => void
   enchant: () => void
   setRoadWidth: (width: RoadWidth) => void
@@ -221,19 +222,18 @@ export const useGame = create<State>((set, get) => {
       history = [...history.slice(-23), snapshot(world)]
       const patch = step(world)
       world = reconcileForest(clearBuiltCamps({ ...world, ...patch }))
-      if (patch.roads || patch.buildings) world = restoreZora(world)
     }
     set({ world, history, selection: null, action: explore })
   }
   function commit(patch: Partial<World>) {
-    commitSteps([() => patch])
-  }
-  function setBridgeBroken(broken: boolean) {
-    const { world, history } = get()
-    if (!world.zoraBridge || !!world.zoraBridgeBroken === broken) return
-    // Undoing a building edit must not reverse a siege or a repair.
-    const apply = (w: World) => w.zoraBridge ? { ...w, zoraBridgeBroken: broken } : w
-    set({ world: apply(world), history: history.map(apply) })
+    const { world, activeMap, zoraHistory, goronHistory } = get()
+    if (activeMap === 'zora' && patch.zoraPlots) {
+      set({ world: { ...world, ...patch }, action: explore, selection: null,
+        zoraHistory: [...zoraHistory.slice(-23), world.zoraPlots ?? null] })
+    } else if (activeMap === 'goron' && patch.goronPlots) {
+      set({ world: { ...world, ...patch }, action: explore, selection: null,
+        goronHistory: [...goronHistory.slice(-23), world.goronPlots ?? null] })
+    } else if (activeMap === 'hyrule') commitSteps([() => patch])
   }
   function placeBuilding(b: Structure, moving: boolean) {
     const { world } = get()
@@ -309,9 +309,13 @@ export const useGame = create<State>((set, get) => {
     },
     history: initial?.history ?? [],
     selection: null,
-    inGoron: false,
+    activeMap: initial?.activeMap ?? 'hyrule',
+    views: initial?.views ?? {},
+    zoraHistory: initial?.zoraHistory ?? [],
+    goronHistory: initial?.goronHistory ?? [],
     inFortress: false,
     selectGoron: site => {
+      if (get().activeMap !== 'goron') return
       const { action, world } = get()
       const plots = world.goronPlots ?? starterPlots
       if (action.mode === 'explore') {
@@ -319,17 +323,20 @@ export const useGame = create<State>((set, get) => {
       }
     },
     moveGoron: moving => {
+      if (get().activeMap !== 'goron') return
       const plots = get().world.goronPlots ?? starterPlots
       const preview = plots[moving]
       if (!preview) return
       set({ selection: null, action: { mode: 'goron', kind: preview.kind, moving, ...goronPlacement(plots, preview, moving) } })
     },
-    inZora: false,
     selectPlot: id => {
+      if (get().activeMap !== 'zora') return
+      if (!id) return get().cancel()
       if (get().world.zoraPlots?.some(p => p.id === id))
         set({ action: { mode: 'explore', zora: id }, selection: null, paletteOpen: false })
     },
     movePlot: plot => {
+      if (get().activeMap !== 'zora') return
       if (!get().world.zoraPlots?.includes(plot)) return
       set({ selection: null, action: { mode: 'zora', moving: plot.id, kind: plot.kind,
         angle: plot.rotation, raw: plot, preview: plot, problem: '', snapped: false } })
@@ -358,6 +365,8 @@ export const useGame = create<State>((set, get) => {
     },
     showHelp: (help) => set({ help }),
     choose: (kind) => {
+      const map = isGoronKind(kind) ? 'goron' : isZoraKind(kind) ? 'zora' : 'hyrule'
+      if (get().activeMap !== map) return
       if (isGoronKind(kind)) {
         const plots = get().world.goronPlots ?? starterPlots
         const placement = goronPlacement(plots, { kind, x: target.x - goron.x, z: target.z - goron.z }, undefined, true)
@@ -365,7 +374,7 @@ export const useGame = create<State>((set, get) => {
         return
       }
       if (isZoraKind(kind)) {
-        if (get().world.zoraBridge) set({ selection: null, action: { mode: 'zora', kind,
+        set({ selection: null, action: { mode: 'zora', kind,
           angle: 0, raw: null, preview: null, problem: '', snapped: false } })
         return
       }
@@ -386,6 +395,7 @@ export const useGame = create<State>((set, get) => {
       })
     },
     startWater: (tool, radius) => {
+      if (get().activeMap !== 'hyrule') return
       const { world, action } = get()
       const current = action.mode === 'water' ? action : undefined
       const completed = current?.completed ?? []
@@ -490,7 +500,7 @@ export const useGame = create<State>((set, get) => {
       if (action.mode === 'zora') {
         const { preview, moving } = action
         const plots = world.zoraPlots ?? []
-        if (!world.zoraBridge || !preview || lakeProblem(plots, preview, moving)) return
+        if (!preview || lakeProblem(plots, preview, moving)) return
         const zoraPlots = moving ? plots.map(b => b.id === moving ? preview : b) : [...plots, { ...preview, id: id() }]
         commit({ zoraPlots })
         return
@@ -553,6 +563,7 @@ export const useGame = create<State>((set, get) => {
       return ''
     },
     move: (building) => {
+      if (get().activeMap !== 'hyrule') return
       const b = building ?? get().selection
       if (!b || !('rotation' in b)) return
       set({
@@ -598,10 +609,6 @@ export const useGame = create<State>((set, get) => {
         commit({ removed: [...world.removed, b.id] })
       }
     },
-    syncBridge: ({ phase, bridgeFell }) => {
-      if (phase === 'repair' || phase === 'quiet') setBridgeBroken(false)
-      else if (bridgeFell) setBridgeBroken(true)
-    },
     enchant: () => {
       const { selection, world } = get()
       const b = world.buildings.find(o => o.id === selection?.id)
@@ -630,10 +637,21 @@ export const useGame = create<State>((set, get) => {
         const kept = action.points.length ? action.completed : action.completed.slice(0, -1)
         set({ action: drawing(world, action.mode, kept, action.width) })
       } else if (action.mode !== 'explore') get().cancel()
-      else if (history.length) {
+      else if (get().activeMap === 'zora') {
+        const { zoraHistory } = get()
+        if (zoraHistory.length) set({ world: { ...world, zoraPlots: zoraHistory.at(-1) ?? undefined },
+          action: explore, zoraHistory: zoraHistory.slice(0, -1) })
+      } else if (get().activeMap === 'goron') {
+        const { goronHistory } = get()
+        if (goronHistory.length) set({ world: { ...world, goronPlots: goronHistory.at(-1) ?? undefined },
+          action: explore, goronHistory: goronHistory.slice(0, -1) })
+      } else if (history.length) {
         const previous = history.at(-1)!
         forestTime = previous.forestry?.time ?? 0
-        set({ world: restoreZora(previous), action: explore, history: history.slice(0, -1), selection: null })
+        const village = previous.zoraPlots === world.zoraPlots && previous.goronPlots === world.goronPlots
+          ? previous : { ...previous, zoraPlots: world.zoraPlots, goronPlots: world.goronPlots }
+        set({ world: village,
+          action: explore, history: history.slice(0, -1), selection: null })
       }
     },
     resetWorld: () => {
@@ -641,8 +659,11 @@ export const useGame = create<State>((set, get) => {
       Object.assign(target, home)
       set({
         world: emptyWorld(),
-        inZora: false,
-        inGoron: false,
+        activeMap: 'hyrule',
+        views: {},
+        zoraHistory: [],
+        goronHistory: [],
+        inFortress: false,
         raidWins: 0,
         raidRoll: Math.random(),
         volcanoRest: 1,
@@ -706,10 +727,26 @@ export function onConstruction(emit: (building: Structure | GoronPlot | ZoraPlot
 }
 
 let timer: ReturnType<typeof setTimeout> | undefined
+export function travel(destination: MapId, aspect = 1) {
+  const { activeMap, views } = useGame.getState()
+  if (destination === activeMap) return
+  const next = { ...views, [activeMap]: { ...target } }
+  Object.assign(target, next[destination] ?? arrival(destination, aspect))
+  delete next[destination]
+  useGame.setState({
+    activeMap: destination, views: next, inFortress: false, help: false, aimPower: null,
+    action: explore, paletteOpen: false, selection: null,
+  })
+  if (typeof window !== 'undefined') flushSave()
+}
+
 export function flushSave() {
   clearTimeout(timer)
-  const { world, history, snap, raidWins, raidRoll, volcanoRest } = useGame.getState()
-  const save: Save = { version: 2, world: snapshot(world), history, camera: target, snap, raidWins, raidRoll, volcanoRest }
+  const { activeMap, views, world, history, zoraHistory, goronHistory, snap, raidWins, raidRoll, volcanoRest } = useGame.getState()
+  // Don't duplicate the towns in every village snapshot on disk.
+  const villageHistory = history.map(({ zoraPlots, goronPlots, ...village }) => village)
+  const save: Save = { version: 3, activeMap, views, world: snapshot(world), history: villageHistory, zoraHistory, goronHistory,
+    camera: target, snap, raidWins, raidRoll, volcanoRest }
   try {
     // When storage is nearly full, preserve the current village first.
     // The full undo stack stays available in memory for the current session.
@@ -721,10 +758,12 @@ export function flushSave() {
         if (
           !(error instanceof DOMException) ||
           error.name !== 'QuotaExceededError' ||
-          !save.history.length
+          !(save.history.length || save.zoraHistory.length || save.goronHistory.length)
         )
           throw error
         save.history = save.history.slice(Math.ceil(save.history.length / 2))
+        save.zoraHistory = save.zoraHistory.slice(Math.ceil(save.zoraHistory.length / 2))
+        save.goronHistory = save.goronHistory.slice(Math.ceil(save.goronHistory.length / 2))
       }
     }
     if (useGame.getState().saveFailed) useGame.setState({ saveFailed: false })

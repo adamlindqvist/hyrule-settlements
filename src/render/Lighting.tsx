@@ -6,7 +6,7 @@ import type { Raids } from '../life/raids'
 import { target } from '../save'
 import { useGame } from '../store'
 import { bloodMoonIntensity } from '../world/bloodMoon'
-import { focusHeight, fortress, goron, LIMIT, lookout, zora } from '../world/field'
+import { focusHeight, fortress, goron, LIMIT, SOUTH, lookout, zora } from '../world/field'
 import { stormShade } from '../world/storm'
 import { shared, sunOffset } from './shared'
 import { budget } from './quality'
@@ -19,7 +19,7 @@ const resolution = budget.shadow
 // Redrawing the shadow map takes longer than a whole frame on a tablet, so each
 // district has a fixed one. Panning within a district never redraws it.
 const districts = {
-  meadow: { x: 0, z: 0, extent: 142 },
+  meadow: { x: 0, z: (SOUTH - LIMIT) / 2, extent: 164 },
   zora: { x: zora.x + 12, z: zora.z, extent: 96 },
   goron: { x: goron.x, z: goron.z, extent: 92 },
   fortress: { x: fortress.x + 16, z: fortress.z, extent: 84 },
@@ -108,11 +108,11 @@ export function Lighting({ raids }: { raids: Raids }) {
   const moving = useGame(s => (s.action.mode === 'build' ? s.action.moving : null))
   // Only what casts a shadow matters here. Delivered wood and raid progress
   // also replace the world, several times a minute.
-  const { buildings, roads, removed, water, floodedTrees, clearedCamps, zoraPlots, zoraBridge, zoraBridgeBroken, goronPlots } = world
+  const { buildings, roads, removed, water, floodedTrees, clearedCamps, zoraPlots, goronPlots } = world
   const saplings = world.forestry?.planted.length
   useLayoutEffect(() => {
     sun.current.shadow.needsUpdate = true
-  }, [buildings, roads, removed, water, floodedTrees, clearedCamps, zoraPlots, zoraBridge, zoraBridgeBroken, goronPlots,
+  }, [buildings, roads, removed, water, floodedTrees, clearedCamps, zoraPlots, goronPlots,
     saplings, moving, draft])
   return (
     <>

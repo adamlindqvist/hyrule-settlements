@@ -1,18 +1,68 @@
+import { arrival, focusOnMap, maps, type MapId, type Views } from './maps.ts'
 import { readGoronPlots } from './build/goronPlots.ts'
 import { readPlots } from './build/zoraPlots.ts'
 import { reconcileForest } from './life/forestry.ts'
 import { installBuilding, catalog, features, spells, type Structure, MAX_BOATS, roadWidths, type Point, type World } from './build/planning.ts'
-import { LIMIT, fortress, eastLimit, northLimit, waterSize } from './world/field.ts'
-import { restoreZora } from './world/zoraRoad.ts'
+import { LIMIT, fortress, eastLimit, northLimit, SOUTH, fieldEdge, waterCells } from './world/field.ts'
 import { clearBuiltCamps } from './world/camps.ts'
 
-import { home, legacyView, limits } from './view.ts'
+import { home, legacyView, limits, type View } from './view.ts'
 export { home }
 export const SAVE_KEY = 'hyrule-settlements'
-export type Save = { version: 2; raidWins?: number; raidRoll?: number; volcanoRest?: number; world: World; history: World[]; camera: typeof home; snap: boolean }
+export type Save = {
+  version: 3
+  activeMap: MapId
+  views: Views
+  camera: View
+  world: World
+  history: World[]
+  zoraHistory: (World['zoraPlots'] | null)[]
+  goronHistory: (World['goronPlots'] | null)[]
+  snap: boolean
+  raidWins?: number
+  raidRoll?: number
+  volcanoRest?: number
+}
+
+function validCamera(c: View | undefined): c is View {
+  return !!c && Number.isFinite(c.x) && c.x >= fortress.x && c.x <= eastLimit &&
+    Number.isFinite(c.z) && c.z >= northLimit(c.x) && c.z <= SOUTH && Number.isFinite(c.heading) &&
+    (['pitch', 'distance', 'fov'] as const).every(k =>
+      Number.isFinite(c[k]) && c[k] >= limits[k][0] && c[k] <= limits[k][1])
+}
+
+function localView(map: MapId, c: View) {
+  return { ...c, ...focusOnMap(map, c.x, c.z) }
+}
+
+function readStack<T>(data: unknown, read: (value: unknown) => T | undefined): (T | null)[] {
+  if (!Array.isArray(data)) return []
+  const result: (T | null)[] = []
+  for (const entry of data.slice(-24)) {
+    const plots = entry === null ? null : read(entry)
+    if (plots === undefined) return []
+    result.push(plots)
+  }
+  return result
+}
+
+// Older saves interleaved all three towns in one undo stack. Each edit
+// affected one town. Keep only the relevant part of each previous state.
+function splitHistory(versions: World[]) {
+  const history: World[] = [], zoraHistory: Save['zoraHistory'] = [], goronHistory: Save['goronHistory'] = []
+  for (let i = 1; i < versions.length; i++) {
+    const before = versions[i - 1], after = versions[i]
+    if (JSON.stringify(before.zoraPlots) !== JSON.stringify(after.zoraPlots))
+      zoraHistory.push(before.zoraPlots ?? null)
+    else if (JSON.stringify(before.goronPlots) !== JSON.stringify(after.goronPlots))
+      goronHistory.push(before.goronPlots ?? null)
+    else history.push(before)
+  }
+  return { history, zoraHistory, goronHistory }
+}
 
 function validPoint(p: Point) {
-  return Number.isFinite(p.x) && Number.isFinite(p.z) && Math.max(Math.abs(p.x), Math.abs(p.z)) <= LIMIT
+  return Number.isFinite(p.x) && Number.isFinite(p.z) && fieldEdge(p.x, p.z) <= 0
 }
 function validBuilding(b: Structure) {
   // Older saves and undo snapshots may still have the princess's former home.
@@ -42,6 +92,8 @@ function validForestry(w: World) {
 }
 // Finish paid building sites once, including those in undo history.
 function freeVillage(world: World) {
+  if ('zoraBridge' in world) delete world.zoraBridge
+  if ('zoraBridgeBroken' in world) delete world.zoraBridgeBroken
   if ('zoraStock' in world) delete world.zoraStock
   if ('damage' in world) delete world.damage
   if ('repairs' in world) delete world.repairs
@@ -68,15 +120,13 @@ function validWorld(w: World) {
   }
   if (w.zoraPlots !== undefined) {
     const plots = readPlots(w.zoraPlots)
-    if (!w.zoraBridge || !plots) return false
+    if (!plots) return false
     w.zoraPlots = plots
   }
   return (
     Number.isInteger(w.seed) &&
-    (w.zoraBridge === undefined || typeof w.zoraBridge === 'boolean') &&
-    (w.zoraBridgeBroken === undefined || (w.zoraBridge && typeof w.zoraBridgeBroken === 'boolean')) &&
-    (w.water === undefined || (Array.isArray(w.water) && w.water.length <= waterSize ** 2 &&
-      w.water.every(i => Number.isInteger(i) && i >= 0 && i < waterSize ** 2))) &&
+    (w.water === undefined || (Array.isArray(w.water) && w.water.length <= waterCells &&
+      w.water.every(i => Number.isInteger(i) && i >= 0 && i < waterCells))) &&
     (w.floodedTrees === undefined || (Array.isArray(w.floodedTrees) && w.floodedTrees.every(Number.isInteger))) &&
     Array.isArray(w.removed) &&
     w.removed.every(Number.isInteger) &&
@@ -102,8 +152,8 @@ export function readSave(): Save | undefined {
     if (typeof window === 'undefined') return
     const raw = window.localStorage.getItem(SAVE_KEY)
     if (!raw) return
-    const s: Save | (Omit<Save, 'version'> & { version: 1 }) = JSON.parse(raw)
-    if (s.version !== 1 && s.version !== 2) return
+    const s: Omit<Save, 'version'> & { version: 1 | 2 | 3 } = JSON.parse(raw)
+    if (s.version !== 1 && s.version !== 2 && s.version !== 3) return
     if (
       validWorld(s.world) &&
       typeof s.snap === 'boolean' &&
@@ -128,23 +178,27 @@ export function readSave(): Save | undefined {
       }
       // Keep the entire village even if a camera preference is unsupported.
       const c = s.version === 1 && s.camera ? legacyView(s.camera) : s.camera
-      const valid =
-        c &&
-        Number.isFinite(c.x) && c.x >= fortress.x && c.x <= eastLimit &&
-        Number.isFinite(c.z) && c.z >= northLimit(c.x) && c.z <= LIMIT &&
-        Number.isFinite(c.heading) &&
-        (['pitch', 'distance', 'fov'] as const).every(
-          (k) => Number.isFinite(c[k]) && c[k] >= limits[k][0] && c[k] <= limits[k][1],
-        )
+      const activeMap = s.version === 3 && maps.includes(s.activeMap) ? s.activeMap :
+        validCamera(c) && c.z < -LIMIT ? 'goron' : validCamera(c) && c.x > LIMIT ? 'zora' : 'hyrule'
+      const views: Views = {}
+      for (const map of maps) {
+        const view = s.version === 3 ? s.views?.[map] : undefined
+        if (map !== activeMap && validCamera(view)) views[map] = localView(map, view)
+      }
+      const stacks = s.version === 3 ? {
+        history: s.history,
+        zoraHistory: readStack(s.zoraHistory, readPlots),
+        goronHistory: readStack(s.goronHistory, readGoronPlots),
+      } : splitHistory(versions)
       return {
-        ...s,
-        version: 2,
+        version: 3, activeMap, views, snap: s.snap,
+        zoraHistory: stacks.zoraHistory, goronHistory: stacks.goronHistory,
         raidRoll: typeof s.raidRoll === 'number' && s.raidRoll >= 0 && s.raidRoll < 1 ? s.raidRoll : undefined,
         raidWins: Number.isSafeInteger(s.raidWins) && s.raidWins! >= 0 ? s.raidWins : 0,
         volcanoRest: Number.isSafeInteger(s.volcanoRest) && s.volcanoRest! >= 0 ? s.volcanoRest : 1,
-        world: restoreZora(clearBuiltCamps(s.world)),
-        history: s.history.map(clearBuiltCamps),
-        camera: valid ? c : { ...home },
+        world: clearBuiltCamps(s.world),
+        history: stacks.history.map(clearBuiltCamps),
+        camera: validCamera(c) ? localView(activeMap, c) : arrival(activeMap),
       }
     }
   } catch {

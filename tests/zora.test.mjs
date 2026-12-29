@@ -4,9 +4,9 @@ import { checkRoad, emptyWorld, entrance, hasBridge, roadRadius, snapWaypoint, z
 import { flushSave, useGame } from '../src/store.ts'
 import { readSave } from '../src/save.ts'
 import { LIMIT, zora } from '../src/world/field.ts'
-import { restoreZora, zoraHint, zoraRoute } from '../src/world/zoraRoad.ts'
+import { zoraRoute } from '../src/world/zoraRoad.ts'
 import { zoraTrip } from '../src/life/zoraTrip.ts'
-import { crossingHeight, gapEnd, gapStart, stoneLength, stones } from '../src/world/zoraModel.ts'
+import { crossingHeight } from '../src/world/zoraModel.ts'
 
 const game = useGame.getState
 const point = (x, z = 0) => ({ x, z })
@@ -34,13 +34,12 @@ test('the stone landing snaps inside the field for each width and follows previe
   game().position(point(LIMIT))
   game().finishStroke()
   game().setRoadWidth(2)
-  assert.match(zoraHint(game().world, game().action.draft.roads), /dörr i byn/)
   game().confirm()
   assert.deepEqual(game().world.roads[0].points.at(-1), zoraLanding(2))
-  assert.ok(!game().world.zoraBridge)
+  assert.ok(!zoraRoute(game().world))
 })
 
-test('a disconnected road, a wall, a blueprint or a road behind the house cannot restore the bridge', () => {
+test('a disconnected road, a wall, a blueprint or a road behind the house cannot bring visitors into the village', () => {
   const approach = road(landing, point(76))
   assert.ok(!zoraRoute(world(approach, road(door, point(74)))))
   assert.ok(!zoraRoute(world(road(door, point(97)))))
@@ -58,49 +57,50 @@ test('junctions in either direction and overlapping edges join a continuous rout
   const route = zoraRoute(w)
   assert.deepEqual([...new Set(route.map(p => p.road))], [...w.roads].reverse())
   assert.ok(route[0].x > 99 && route.at(-1).x < 65)
-  assert.ok(restoreZora(world(road(door, point(80)), road(point(81), landing))).zoraBridge)
+  assert.ok(zoraRoute(world(road(door, point(80)), road(point(81), landing))))
 })
 
-test('restoration waits for confirmation, survives saves and demolition, and undoes with the final stroke', () => {
+test('visits depend only on confirmed roads and track demolition, saves and undo', () => {
   useGame.setState({ world: world(road(door, point(80))) })
   game().choose('road')
   game().position(point(79))
   game().position(point(102))
   game().finishStroke()
-  assert.match(zoraHint(game().world, game().action.draft.roads), /gröna bocken/)
-  assert.ok(!game().world.zoraBridge)
+  assert.ok(!zoraRoute(game().world))
   game().confirm()
-  assert.equal(game().world.zoraBridge, true)
+  assert.ok(zoraRoute(game().world))
   game().select(game().world.roads[0])
   game().remove()
-  assert.equal(game().world.zoraBridge, true)
   assert.ok(!zoraTrip(game().world))
   flushSave()
-  assert.equal(readSave().world.zoraBridge, true)
+  assert.ok(!zoraTrip(readSave().world))
   game().undo()
-  assert.equal(game().world.zoraBridge, true)
+  assert.ok(zoraRoute(game().world))
   game().undo()
-  assert.ok(!game().world.zoraBridge)
+  assert.ok(!zoraRoute(game().world))
   assert.equal(game().world.roads.length, 1)
   useGame.setState({ world: readSave().world })
   game().resetWorld()
-  assert.ok(!game().world.zoraBridge)
+  assert.ok(!zoraRoute(game().world))
 })
 
-test('building at an existing road and loading a connected legacy village both open the crossing', () => {
+test('visitors use existing roads even if a legacy save reported a broken crossing', () => {
   useGame.setState({ world: { ...emptyWorld(), roads: [road(point(64), landing)] } })
   game().choose('cottage')
   game().position(point(70, -2.6))
   game().confirm()
-  assert.equal(game().world.zoraBridge, true)
+  assert.ok(zoraRoute(game().world))
   flushSave()
   const legacy = JSON.parse(saved)
-  delete legacy.world.zoraBridge
+  legacy.version = 2
+  legacy.world.zoraBridge = true
+  legacy.world.zoraBridgeBroken = true
   saved = JSON.stringify(legacy)
-  assert.equal(readSave().world.zoraBridge, true)
+  assert.ok(zoraTrip(readSave().world))
+  assert.ok(!('zoraBridgeBroken' in readSave().world))
 })
 
-test('visitors walk across the restored stones and the timber river bridge at deck height', () => {
+test('visitors walk across the stone crossing and the timber river bridge at deck height', () => {
   const cottage = { ...house, x: -5 }
   const route = road(entrance(cottage, 0.64), landing)
   assert.ok(hasBridge(route.points))
@@ -108,11 +108,10 @@ test('visitors walk across the restored stones and the timber river bridge at de
   assert.ok(trip.steps.some(s => s.to.z > zora.x && Math.abs(s.to.x) < 1e-8))
   assert.ok(trip.steps.some(s => Math.abs(zora.x - s.to.z - 18) < 1 && s.to.y > 0.8))
   assert.equal(trip.steps[1].from.y, crossingHeight(24.15) + 0.06)
-  assert.equal(gapStart + stoneLength * stones, gapEnd)
   assert.deepEqual(trip.steps[0].from, trip.steps.at(-1).to)
 })
 
-test('unsnapped strokes overshooting the border restore only through their connected green stretches', () => {
+test('unsnapped strokes overshooting the border connect only through their connected green stretches', () => {
   for (const width of [0.6, 1, 2]) {
     game().resetWorld()
     game().toggleSnap()
@@ -124,7 +123,7 @@ test('unsnapped strokes overshooting the border restore only through their conne
     game().finishStroke()
     assert.ok(game().action.parts.some(part => !part.valid))
     game().confirm()
-    assert.equal(game().world.zoraBridge, true)
+    assert.ok(zoraRoute(game().world))
     assert.ok(game().world.roads[0].points.at(-1).x + roadRadius(width) <= LIMIT)
   }
   game().resetWorld()
@@ -136,5 +135,5 @@ test('unsnapped strokes overshooting the border restore only through their conne
   game().finishStroke()
   game().confirm()
   assert.equal(game().world.roads.length, 2)
-  assert.ok(!game().world.zoraBridge)
+  assert.ok(!zoraRoute(game().world))
 })

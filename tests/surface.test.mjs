@@ -2,7 +2,7 @@ import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { emptyWorld, features } from '../src/build/planning.ts'
 import { degree, home, limits, viewPose } from '../src/view.ts'
-import { cameraFloor, focusHeight, goron, height, LIMIT, northBluff, zora } from '../src/world/field.ts'
+import { cameraFloor, focusHeight, goron, height, LIMIT, SOUTH, fieldEdge, northBluff, zora } from '../src/world/field.ts'
 import { fortressModel } from '../src/world/fortressModel.ts'
 import { goronModel } from '../src/world/goronModel.ts'
 import { ground, landscapeArt } from '../src/world/landscapeGeometry.ts'
@@ -29,7 +29,7 @@ test('the northern bluff has an open summit below the camera', () => {
 })
 
 test('a low orbit lifts above the southern ridge without changing zoom', () => {
-  const view = { ...home, x: 10.42, z: 71.656, pitch: 5 * degree, heading: 0.45, distance: 96 }
+  const view = { ...home, x: 10.42, z: 71.656 + SOUTH - LIMIT, pitch: 5 * degree, heading: 0.45, distance: 96 }
   const focus = focusHeight(view.x, view.z)
   const radius = view.distance * Math.cos(view.pitch)
   const x = view.x + Math.sin(view.heading) * radius
@@ -64,7 +64,7 @@ test('small forward steps towards the fortress move the eye by the same amount',
 })
 
 test('wide orbits stay above the rendered ground, volcano and outer cliffs', () => {
-  for (const [x, z] of [[100, 100], [-100, 100], [zora.x, zora.z], [88, -90], [-57, -100], [-131, 10]]) {
+  for (const [x, z] of [[100, SOUTH], [-100, SOUTH], [100, 100], [-100, 100], [zora.x, zora.z], [88, -90], [-57, -100], [-131, 10]]) {
     for (const pitch of [5, 10, 22.5, 45, 90]) {
       for (let angle = 0; angle < 360; angle += 10) {
         const view = { ...home, x, z, pitch: pitch * degree, heading: angle * degree, distance: limits.distance[1] }
@@ -82,7 +82,7 @@ test('outer trees use the visible ground or are omitted under rock, without chan
     if (tree.kind === 'Boulder') continue
     const { x, z } = tree
     const root = surface.treeBase(x, z)
-    if (Math.max(Math.abs(x), Math.abs(z)) <= LIMIT) assert.equal(root, height(x, z))
+    if (fieldEdge(x, z) <= 0) assert.equal(root, height(x, z))
     else if (root === undefined) buried++
     else {
       assert.equal(root, surface.top(x, z))

@@ -12,12 +12,12 @@ const house = { id: 'h', kind: 'cottage', x: 88, z: -2.54, rotation: 0 }
 const road = (id, ...points) => ({ id, kind: 'road', points })
 const approach = road('a', zoraLanding(), { x: 74, z: 0 })
 const branch = road('b', entrance(market, 0.6), { x: 80, z: 8 }, { x: 80, z: 0 })
-const world = { ...emptyWorld(), zoraBridge: true, roads: [approach, branch], buildings: [house, market],
+const world = { ...emptyWorld(), roads: [approach, branch], buildings: [house, market],
   forestry: { ...newForest(), wood: 12 } }
 
-test('caravans need a restored bridge and a continuous road to a standing market', () => {
+test('caravans need a continuous road to a standing market', () => {
   assert.ok(caravanRoute(world))
-  assert.equal(caravanRoute({ ...world, zoraBridge: false }), undefined)
+  assert.equal(caravanRoute({ ...world, roads: [] }), undefined)
   assert.equal(caravanRoute({ ...world, roads: [approach] }), undefined)
   assert.equal(caravanRoute({ ...world, buildings: [house] }), undefined)
 })

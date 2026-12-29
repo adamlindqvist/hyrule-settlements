@@ -2,7 +2,7 @@ import {
   bridgeSections, distance, entrance, features, footprint, transform, walkable,
   type Point, type Structure, type World,
 } from '../build/planning.ts'
-import { channel, height, LIMIT, type Feature } from '../world/field.ts'
+import { channel, height, fieldEdge, type Feature } from '../world/field.ts'
 import { routine } from './routines.ts'
 import { deckAt, route } from './walking.ts'
 
@@ -108,7 +108,7 @@ function assign(w: World, f: Forestry, now: number) {
   const busy = new Set([...w.removed, ...f.planted.map(p => p.tree), ...f.jobs.map(j => j.tree)])
   const wanted = f.priority
   const available = features(w.seed).filter(t => t.kind !== 'Boulder' && !busy.has(t.id) &&
-    (wanted.includes(t.id) || Math.max(Math.abs(t.x), Math.abs(t.z)) < LIMIT))
+    (wanted.includes(t.id) || fieldEdge(t.x, t.z) < 0))
   const jobs = [...f.jobs]
   for (const mill of mills) {
     let count = jobs.filter(j => j.mill === mill.id).length

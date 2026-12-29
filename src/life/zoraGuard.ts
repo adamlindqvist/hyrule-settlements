@@ -127,7 +127,7 @@ export class ZoraGuard {
   }
 
   update(w: World, alarm: boolean, dt: number) {
-    const plots = w.zoraBridge ? w.zoraPlots : undefined
+    const plots = w.zoraPlots
     if (plots !== this.plots) this.recruit(plots)
     if (!this.warriors.length) return
     if (w.roads !== this.roads || w.buildings !== this.buildings) {
@@ -136,13 +136,11 @@ export class ZoraGuard {
       // The visitor route is local to the rotated palace. Combat uses world coordinates.
       this.crossing = crossingStops(w)?.map(p => ({ x: zora.x - p.z, y: p.y, z: zora.z + p.x }))
     }
-    const road = alarm && !w.zoraBridgeBroken ? this.crossing : undefined
+    const road = alarm ? this.crossing : undefined
     for (const f of this.warriors) {
       f.walking = false
-      // Troops already in the village finish the battle. Regroup at home
-      // afterwards without retracing a path across the missing span.
-      if (alarm && (!f.hp || (w.zoraBridgeBroken && f.state === 'defend'))) continue
-      if (!f.hp || (w.zoraBridgeBroken && f.state !== 'patrol')) {
+      if (alarm && !f.hp) continue
+      if (!f.hp) {
         f.hp = 1
         f.state = 'patrol'
         f.angle = this.freeAngle(f.angle, f)

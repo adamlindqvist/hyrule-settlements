@@ -25,11 +25,13 @@ function Squad({ raids, capacity }: { raids: Raids; capacity: number }) {
   const root = useMemo(() => new Object3D(), []), part = useMemo(() => new Object3D(), [])
   const headings = useMemo(() => new WeakMap<object, number>(), [])
   useFrame(({ clock, camera, size }, dt) => {
+    const game = useGame.getState()
+    if (game.activeMap === 'zora') raids.zora.update(game.world, false, Math.min(dt, 0.15))
     lod.setView(camera.projectionMatrix, camera.matrixWorldInverse, size.height, dt)
     bodies.current.count = far.current.count = 0
     let count = 0
     for (const f of raids.zora.warriors) {
-      if (!f.hp || count >= capacity) continue
+      if (!f.hp || count >= capacity || (game.activeMap === 'hyrule' && f.state === 'patrol')) continue
       const beat = f.walking ? Math.sin(f.stride * 2.4) : 0
       const jab = Math.sin(Math.PI * f.swing / 0.32)
       const ready = f.state === 'defend'

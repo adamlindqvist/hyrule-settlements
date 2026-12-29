@@ -17,8 +17,8 @@ const walkers = 12, swimmers = 5
 const strollers = 16, divers = 7, outside = strollers + divers
 const locals = walkers + swimmers + outside
 
-export function ZoraLife({ connected }: { connected: boolean }) {
-  const plots = useGame(s => s.world.zoraPlots)
+export function ZoraLife({ visitorsOnly }: { visitorsOnly: boolean }) {
+  const plots = useGame(s => visitorsOnly ? undefined : s.world.zoraPlots)
   const routes = useMemo(() => {
     const destinations = plots?.filter(b => b.kind === 'fishPool' || b.kind === 'crystalSpire') ?? []
     return (plots ?? []).filter(b => b.kind === 'shellHouse').map((home, i) => {
@@ -27,10 +27,10 @@ export function ZoraLife({ connected }: { connected: boolean }) {
     })
   }, [plots])
   const homes = routes.length
-  const count = locals + homes, capacity = count + 2
+  const count = visitorsOnly ? 0 : locals + homes, capacity = count + 2
   const roads = useGame(s => s.world.roads)
   const buildings = useGame(s => s.world.buildings)
-  const trip = useMemo(() => connected ? zoraTrip({ roads, buildings }) : undefined, [connected, roads, buildings])
+  const trip = useMemo(() => visitorsOnly ? zoraTrip({ roads, buildings }) : undefined, [visitorsOnly, roads, buildings])
   const travel = useRef(0)
   const model = useMemo(residents, [capacity])
   const body = useRef<InstancedMesh>(null!), arms = useRef<InstancedMesh>(null!)
@@ -47,6 +47,7 @@ export function ZoraLife({ connected }: { connected: boolean }) {
     const t = clock.elapsedTime
     travel.current = trip ? travel.current + dt : 0
     const total = trip ? count + (travel.current > 2.1 ? 2 : 1) : count
+    wakes.current.visible = !visitorsOnly
     body.current.count = far.current.count = 0
     arms.current.count = legs.current.count = total * 2
     for (let i = 0; i < total; i++) {

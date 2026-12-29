@@ -5,7 +5,7 @@ import { DoubleSide, Object3D, type InstancedMesh } from 'three'
 import { useGame } from '../store'
 import { guardsPerSpring } from './zoraGuard'
 import { residents, spear } from './zoraFigures'
-import { ActorLod } from './actorLod'
+import { ActorLod, drawLod, instanceFade } from './actorLod'
 import type { Raids } from './raids'
 
 export function ZoraWarriors({ raids }: { raids: Raids }) {
@@ -14,7 +14,7 @@ export function ZoraWarriors({ raids }: { raids: Raids }) {
 }
 
 function Squad({ raids, capacity }: { raids: Raids; capacity: number }) {
-  const model = useMemo(() => ({ ...residents(true), spear: spear() }), [])
+  const model = useMemo(() => ({ ...residents(true), spear: spear() }), [capacity])
   useEffect(() => () => {
     for (const geometry of Object.values(model)) geometry.dispose()
   }, [model])
@@ -25,7 +25,7 @@ function Squad({ raids, capacity }: { raids: Raids; capacity: number }) {
   const root = useMemo(() => new Object3D(), []), part = useMemo(() => new Object3D(), [])
   const headings = useMemo(() => new WeakMap<object, number>(), [])
   useFrame(({ clock, camera, size }, dt) => {
-    lod.setView(camera.projectionMatrix, camera.matrixWorldInverse, size.height)
+    lod.setView(camera.projectionMatrix, camera.matrixWorldInverse, size.height, dt)
     bodies.current.count = far.current.count = 0
     let count = 0
     for (const f of raids.zora.warriors) {
@@ -43,8 +43,8 @@ function Squad({ raids, capacity }: { raids: Raids; capacity: number }) {
       root.rotation.set(0.045 + 0.16 * jab, heading, 0, 'YXZ')
       root.scale.setScalar(1.17)
       root.updateMatrix()
-      const mesh = lod.detailed(f, f.x, f.y + 1, f.z, 2) ? bodies.current : far.current
-      mesh.setMatrixAt(mesh.count++, root.matrix)
+      const fade = lod.detail(f, f.x, f.y + 1, f.z, 2)
+      drawLod(bodies.current, far.current, fade, root.matrix)
       const grip = -1.02 - jab * 0.65
       for (let j = 0; j < 2; j++) {
         const side = j ? 1 : -1
@@ -70,10 +70,10 @@ function Squad({ raids, capacity }: { raids: Raids; capacity: number }) {
   })
   return <>
     <instancedMesh ref={far} args={[model.distant, undefined, capacity]} frustumCulled={false}>
-      <surfaceMaterial kind="cloth" vertexColors side={DoubleSide} />
+      <surfaceMaterial onBeforeCompile={instanceFade} kind="cloth" vertexColors side={DoubleSide} />
     </instancedMesh>
     <instancedMesh ref={bodies} args={[model.body, undefined, capacity]} frustumCulled={false}>
-      <surfaceMaterial kind="cloth" vertexColors side={DoubleSide} />
+      <surfaceMaterial onBeforeCompile={instanceFade} kind="cloth" vertexColors side={DoubleSide} />
     </instancedMesh>
     <instancedMesh ref={legs} args={[model.leg, undefined, capacity * 2]} frustumCulled={false}>
       <surfaceMaterial kind="cloth" vertexColors />

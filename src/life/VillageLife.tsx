@@ -20,7 +20,7 @@ import { distance, footing, transform, type Structure } from '../build/planning'
 import { smooth } from '../world/field'
 import { advanceGate } from './gates'
 import { figure, distantFigure, type Part } from './figures'
-import { ActorLod } from './actorLod'
+import { ActorLod, drawLod, instanceFade } from './actorLod'
 import { battlePose, type Raids } from './raids'
 import { population, sample, Shelter, type Routine } from './routines'
 
@@ -72,6 +72,7 @@ const sides = [-1, 1]
 // composed in local space so a tool follows its hand through the entire swing.
 function createCast(capacity: number) {
   const paint = new SurfaceMaterial({ kind: 'cloth', vertexColors: true, side: DoubleSide })
+  const figurePaint = new SurfaceMaterial({ kind: 'cloth', vertexColors: true, side: DoubleSide, onBeforeCompile: instanceFade })
   const shade = new MeshBasicMaterial({
     transparent: true,
     opacity: 0.29,
@@ -81,7 +82,7 @@ function createCast(capacity: number) {
   const meshes = new Map<Part | 'shadow' | 'door', InstancedMesh>()
   const lod = new ActorLod()
   const distant = new Map<Part, InstancedMesh>()
-  let near = false
+  let fade = 0
   const door = new InstancedMesh(doorGeometry(), paint, capacity)
   meshes.set('door', door)
   const open = new Map<string, number>()
@@ -93,9 +94,9 @@ function createCast(capacity: number) {
           name === 'linkArm' || name === 'zeldaArm' || name === 'linkBoot' || name === 'royalSleeve'
           ? 2
           : 1
-    meshes.set(name, new InstancedMesh(figure(name), paint, capacity * count))
     const simple = distantFigure(name)
-    if (simple) distant.set(name, new InstancedMesh(simple, paint, capacity * count))
+    meshes.set(name, new InstancedMesh(figure(name), simple ? figurePaint : paint, capacity * count))
+    if (simple) distant.set(name, new InstancedMesh(simple, figurePaint, capacity * count))
   }
   meshes.set(
     'shadow',
@@ -104,7 +105,7 @@ function createCast(capacity: number) {
   const all = [...meshes.values(), ...distant.values()]
   for (const mesh of all) {
     mesh.frustumCulled = false
-    mesh.receiveShadow = mesh.material === paint
+    mesh.receiveShadow = mesh.material !== shade
     mesh.count = 0
   }
   const pose = new Object3D(),
@@ -127,8 +128,10 @@ function createCast(capacity: number) {
     pose.scale.setScalar(1)
     pose.updateMatrix()
     pose.matrix.premultiply(parent)
-    const mesh = (near ? undefined : distant.get(key)) ?? meshes.get(key)!
-    mesh.setMatrixAt(mesh.count++, pose.matrix)
+    const mesh = meshes.get(key)!
+    const far = distant.get(key)
+    if (far) drawLod(mesh, far, fade, pose.matrix)
+    else mesh.setMatrixAt(mesh.count++, pose.matrix)
     return pose.matrix
   }
   function draw(
@@ -150,7 +153,7 @@ function createCast(capacity: number) {
     const { role, scale } = person
     const animal = role === 'dog' || role === 'hen' || role === 'sheep'
     const height = scale * (role === 'hen' ? .72 : animal ? 1.06 : 1.65)
-    near = lod.detailed(person, p.x, p.y + height / 2, p.z, height)
+    fade = lod.detail(person, p.x, p.y + height / 2, p.z, height)
     const t = time + person.phase
     const walking = p.activity === 'walk'
     const moving = walking ? 1 : 0
@@ -290,6 +293,7 @@ function createCast(capacity: number) {
         mesh.geometry.dispose()
         mesh.dispose()
       }
+      figurePaint.dispose()
       paint.dispose()
       shade.dispose()
     },
@@ -371,7 +375,7 @@ export function VillageLife({ raids }: { raids: Raids }) {
   const cast = useMemo(() => createCast(capacity), [capacity])
   useEffect(() => () => cast.dispose(), [cast])
   useFrame(({ clock, camera, size }, dt) => {
-    cast.lod.setView(camera.projectionMatrix, camera.matrixWorldInverse, size.height)
+    cast.lod.setView(camera.projectionMatrix, camera.matrixWorldInverse, size.height, dt)
     tickForestry(Math.min(dt, 0.25))
     const { raidWins: wins, raidRoll, volcanoRest } = useGame.getState()
     raids.eruption.rest = volcanoRest

@@ -1,7 +1,7 @@
 import { SurfaceMaterial } from '../render/SurfaceMaterial'
 import { useFrame } from '@react-three/fiber'
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { ActorLod } from './actorLod'
+import { useEffect, useMemo, useRef } from 'react'
+import { ActorLod, uniformFade } from './actorLod'
 import { AdditiveBlending, CylinderGeometry, DoubleSide, ShaderMaterial, type Group, type Mesh } from 'three'
 import { shared } from '../render/shared'
 import { bossMove, moveDuration, taps } from './castleFun'
@@ -14,10 +14,11 @@ import { capeLength, elbowY, ganondorfModel, stance } from './ganondorfModel'
 const towardsCrater = Math.atan2(crater.x - lookout.x, crater.z - lookout.z)
 
 // Cloth that lags behind his steps. The shoulders stay fixed.
-function capeMaterial(flow: { value: number }) {
+function capeMaterial(flow: { value: number }, weight: { value: number }) {
   return new SurfaceMaterial({
     kind: 'cloth', vertexColors: true, side: DoubleSide,
     onBeforeCompile: (shader) => {
+      uniformFade(weight)(shader)
       shader.uniforms.flow = flow
       shader.uniforms.seconds = shared.seconds
       shader.vertexShader = 'uniform float flow, seconds;\n' + shader.vertexShader.replace('#include <project_vertex>', `
@@ -65,32 +66,43 @@ function auraMaterial() {
 
 export function Ganondorf({ raids }: { raids: Raids }) {
   const lod = useMemo(() => new ActorLod(), [])
-  const models = useMemo(() => [ganondorfModel(false), ganondorfModel(true)], [])
-  const [near, setNear] = useState(false)
-  const model = models[Number(near)]
-  const { flow, cloak, aura, wisps } = useMemo(() => {
+  const { flow, levels, aura, wisps } = useMemo(() => {
     const flow = { value: 0 }
-    return { flow, cloak: capeMaterial(flow), aura: auraMaterial(), wisps: new CylinderGeometry(0.5, 0.72, 1.7, 24, 1, true) }
+    const levels = [false, true].map(near => {
+      const weight = { value: 0 }
+      const paint = new SurfaceMaterial({ kind: 'cloth', roughness: .75, vertexColors: true, side: DoubleSide, onBeforeCompile: uniformFade(weight) })
+      return { model: ganondorfModel(near), paint, cloak: capeMaterial(flow, weight), weight }
+    })
+    return { flow, levels, aura: auraMaterial(), wisps: new CylinderGeometry(0.5, 0.72, 1.7, 24, 1, true) }
   }, [])
+  function part(key: keyof ReturnType<typeof ganondorfModel>) {
+    return levels.map(({ model, paint, cloak }) => (
+      <mesh key={model[key].uuid} geometry={model[key]} material={key === 'cape' ? cloak : paint} receiveShadow />
+    ))
+  }
   const wave = useRef<Mesh>(null!)
   const poke = useRef({ count: taps.boss, move: 0, at: -Infinity })
-  const paint = useMemo(() => new SurfaceMaterial({ kind: 'cloth', roughness: .75, vertexColors: true, side: DoubleSide }), [])
   const root = useRef<Group>(null!)
   const airborne = useRef<Group>(null!)
   const walk = useRef(0)
   const legs = useRef<Group>(null!)
   const chest = useRef<Group>(null!)
-  const head = useRef<Mesh>(null!)
-  const left = useRef<Mesh>(null!)
-  const right = useRef<Mesh>(null!)
-  const elbow = useRef<Mesh>(null!)
+  const head = useRef<Group>(null!)
+  const left = useRef<Group>(null!)
+  const right = useRef<Group>(null!)
+  const elbow = useRef<Group>(null!)
   const raised = useRef(1)
   useEffect(
     () => () => {
-      for (const level of models) for (const part of Object.values(level)) part.dispose()
-      for (const part of [paint, cloak, aura, wisps]) part.dispose()
+      for (const { model, paint, cloak } of levels) {
+        for (const geometry of Object.values(model)) geometry.dispose()
+        paint.dispose()
+        cloak.dispose()
+      }
+      aura.dispose()
+      wisps.dispose()
     },
-    [models, paint, cloak, aura, wisps],
+    [levels, aura, wisps],
   )
   useFrame(({ clock, camera, size }, dt) => {
     const t = clock.elapsedTime
@@ -98,10 +110,14 @@ export function Ganondorf({ raids }: { raids: Raids }) {
     const runner = raids.returningBoss
     const actor = runner ?? boss
     const p = actor ?? lookout
-    lod.setView(camera.projectionMatrix, camera.matrixWorldInverse, size.height)
+    lod.setView(camera.projectionMatrix, camera.matrixWorldInverse, size.height, dt)
     const scale = raiderTypes.ganondorf.scale
-    const detailed = lod.detailed(root.current, p.x, p.y + scale, p.z, 1.83 * scale)
-    if (near !== detailed) setNear(detailed)
+    const fade = lod.detail(root.current, p.x, p.y + scale, p.z, 1.83 * scale)
+    const [far, near] = levels
+    near.weight.value = fade
+    far.weight.value = fade - 1
+    near.paint.visible = near.cloak.visible = fade > 0
+    far.paint.visible = far.cloak.visible = fade < 1
     const figure = root.current
     figure.position.set(p.x, p.y, p.z)
     // He turns to the volcano and raises both arms to wake it.
@@ -167,45 +183,43 @@ export function Ganondorf({ raids }: { raids: Raids }) {
     <group ref={root} rotation-y={Math.PI / 2} scale={raiderTypes.ganondorf.scale}>
       <group ref={airborne}>
         <group ref={chest} position-y={0.79}>
-          <mesh geometry={model.torso} material={paint} receiveShadow />
-          <mesh geometry={model.cape} material={cloak} position={[0, 0.56, -0.135]} receiveShadow />
-          <mesh ref={head} geometry={model.head} material={paint} position={[0, 0.795, 0.066]} receiveShadow />
+          {part('torso')}
+          <group position={[0, 0.56, -0.135]}>{part('cape')}</group>
+          <group ref={head} position={[0, 0.795, 0.066]}>{part('head')}</group>
           {[-1, 1].map((s) => (
-            <mesh
+            <group
               key={s}
               ref={s < 0 ? left : right}
-              geometry={model.sleeve}
-              material={paint}
               position={[s * 0.424, 0.476, 0]}
               rotation-z={s * 0.16}
-              receiveShadow
             >
+              {part('sleeve')}
               {s > 0 ? (
-                <mesh ref={elbow} geometry={model.hand} position-y={elbowY} material={paint} receiveShadow />
+                <group ref={elbow} position-y={elbowY}>{part('hand')}</group>
               ) : (
-                <mesh geometry={model.fist} position-y={elbowY} material={paint} receiveShadow>
+                <group position-y={elbowY}>
+                  {part('fist')}
                   <group position={[0, -0.35, 0.04]} rotation-x={0.42}>
-                    <mesh geometry={model.hilt} material={paint} />
-                    <mesh geometry={model.blade}>
+                    {part('hilt')}
+                    <mesh geometry={levels[0].model.blade}>
                       <meshBasicMaterial color={[2, 1.5, 2.6]} vertexColors side={DoubleSide} fog={false} />
                     </mesh>
                   </group>
-                </mesh>
+                </group>
               )}
-            </mesh>
+            </group>
           ))}
         </group>
         <group ref={legs}>
           {[-1, 1].map((s) => (
-            <mesh
+            <group
               key={s}
-              geometry={model.leg}
-              material={paint}
               position={[s * 0.157, 0.79, 0]}
               scale-x={s}
               rotation={[0, s * 0.17, s * stance]}
-              receiveShadow
-            />
+            >
+              {part('leg')}
+            </group>
           ))}
         </group>
         <mesh geometry={wisps} material={aura} position-y={0.86} raycast={() => null} />

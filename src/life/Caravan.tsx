@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { DoubleSide, MeshBasicMaterial, type Group, type Mesh } from 'three'
 import { caravanModels } from './caravanModels'
-import { ActorLod } from './actorLod'
+import { ActorLod, uniformFade } from './actorLod'
 import type { caravanRoute } from './caravanRoute'
 import type { advanceGate } from './gates'
 
@@ -13,25 +13,31 @@ type Visitors = Parameters<typeof advanceGate>[3]
 export function Caravan({ route, visitors }: { route: Route; visitors: Visitors }) {
   const model = useMemo(caravanModels, [])
   const paint = useMemo(() => new SurfaceMaterial({ kind: 'craft', vertexColors: true, side: DoubleSide }), [])
+  const traders = useMemo(() => [0, 1].map(() => [model.distant, model.body].map(geometry => {
+    const weight = { value: 0 }
+    const material = new SurfaceMaterial({ kind: 'craft', vertexColors: true, side: DoubleSide, onBeforeCompile: uniformFade(weight) })
+    return { geometry, material, weight }
+  })), [model])
   // The sun's cached shadow map would leave silhouettes behind on the bridge.
   const shade = useMemo(() => new MeshBasicMaterial({
     color: '#20243c', vertexColors: true, transparent: true, opacity: 0.48, depthWrite: false,
   }), [])
   useEffect(() => () => {
     for (const geo of Object.values(model)) geo.dispose()
+    for (const levels of traders) for (const level of levels) level.material.dispose()
     paint.dispose()
     shade.dispose()
-  }, [model, paint, shade])
+  }, [model, paint, shade, traders])
   const carts = useRef<Group>(null!)
   const wheels = useRef<Mesh[]>([]), legs = useRef<Mesh[]>([]), cargo = useRef<Mesh[]>([])
   const merchants = useRef<Group[]>([]), arms = useRef<Mesh[]>([])
-  const bodies = useRef<Mesh[]>([])
+  const bodies = useRef<Group[]>([])
   const lod = useMemo(() => new ActorLod(), [])
   const merchantShadows = useRef<Mesh[]>([])
   const elapsed = useRef(4.85)
   // VillageLife clears the visitor list at -1. Add the carts before doors animate at 0.
   useFrame(({ camera, size }, dt) => {
-    lod.setView(camera.projectionMatrix, camera.matrixWorldInverse, size.height)
+    lod.setView(camera.projectionMatrix, camera.matrixWorldInverse, size.height, dt)
     elapsed.current += dt
     carts.current.children.forEach((cart, i) => {
       const p = route.pose(elapsed.current, i)
@@ -46,8 +52,12 @@ export function Caravan({ route, visitors }: { route: Route; visitors: Visitors 
       merchants.current[i].rotation.y = m.heading
       cart.updateMatrixWorld()
       const world = bodies.current[i].matrixWorld.elements
-      bodies.current[i].geometry = lod.detailed(cart, world[12], world[13]+.27, world[14], 1.78)
-        ? model.body : model.distant
+      const fade = lod.detail(cart, world[12], world[13]+.27, world[14], 1.78)
+      const [far, near] = traders[i]
+      near.weight.value = fade
+      far.weight.value = fade - 1
+      near.material.visible = fade > 0
+      far.material.visible = fade < 1
       for (let j = 0; j < 2; j++) {
         const k = 2 * i + j
         wheels.current[k].rotation.x = p.stride / 0.43
@@ -68,7 +78,11 @@ export function Caravan({ route, visitors }: { route: Route; visitors: Visitors 
             ref={m => { if (m) merchantShadows.current[i] = m }} />
           <mesh geometry={model.wagon} material={paint} />
           <group ref={g => { if (g) merchants.current[i] = g }}>
-            <mesh ref={m => { if (m) bodies.current[i] = m }} geometry={model.body} material={paint} position={[0, 0.62, 0]} rotation-x={0.12} />
+            <group ref={m => { if (m) bodies.current[i] = m }} position={[0, 0.62, 0]} rotation-x={0.12}>
+              {traders[i].map(({ geometry, material }) => (
+                <mesh key={geometry.uuid} geometry={geometry} material={material} />
+              ))}
+            </group>
             {[-1, 1].map((s, j) => (
               <group key={s}>
                 <mesh geometry={model.leg} material={paint} position={[s * 0.116, 0.62, 0]}

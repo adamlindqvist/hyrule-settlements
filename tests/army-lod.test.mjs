@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { PerspectiveCamera } from 'three'
+import { InstancedMesh, Matrix4, PerspectiveCamera } from 'three'
 import { armyMotion } from '../src/life/armyMotion.ts'
-import { ActorLod } from '../src/life/actorLod.ts'
+import { ActorLod, drawLod } from '../src/life/actorLod.ts'
 import { trollHead, trollBody, trollLimb, trollWeapon } from '../src/life/trollModels.ts'
 import { giantPortrait } from '../src/life/stoneGiant.ts'
 import { hinoxHead, hinoxParts } from '../src/life/hinox.ts'
@@ -15,16 +15,37 @@ test('LOD follows projected height with separate hysteresis for each fighter', (
   camera.lookAt(0, 2, 0)
   camera.updateMatrixWorld()
   const lod = new ActorLod(), a = {}, b = {}
-  lod.setView(camera.projectionMatrix, camera.matrixWorldInverse, 900)
-  const near = (actor, depth, height = 2) => lod.detailed(actor, 30-depth, 2, 0, height)
-  assert.equal(near(a, 12), true)  // 75 px
-  assert.equal(near(a, 15), true)  // 60 px, keep the previous detail level
-  assert.equal(near(b, 15), false)
-  assert.equal(near(a, 18), false) // 50 px
-  assert.equal(near(a, 15), false)
-  assert.equal(near(b, 18, 4), true)
-  lod.setView(camera.projectionMatrix, camera.matrixWorldInverse, 450)
-  assert.equal(near(b, 18, 4), false)
+  const frame = (dt, height = 900) => lod.setView(camera.projectionMatrix, camera.matrixWorldInverse, height, dt)
+  const detail = (actor, depth, height = 2) => lod.detail(actor, 30-depth, 2, 0, height)
+  frame(.016)
+  assert.equal(detail(a, 12), 1) // 75 px, start fully detailed
+  assert.equal(detail(b, 15), 0) // 60 px
+  frame(.125)
+  assert.equal(detail(a, 15), 1)
+  assert.equal(detail(b, 12), .5)
+  frame(.0625)
+  assert.equal(detail(a, 18), .75) // 50 px
+  assert.equal(detail(b, 15), .75) // keep fading inside the hysteresis band
+  frame(.0625)
+  assert.equal(detail(a, 12), 1) // reverse an unfinished transition
+  assert.equal(detail(b, 18, 4), 1)
+  frame(.25, 450)
+  assert.equal(detail(b, 18, 4), 0)
+})
+
+test('only transitioning actors occupy both batches, with matching poses', () => {
+  const high = new InstancedMesh(undefined, undefined, 2)
+  const low = new InstancedMesh(undefined, undefined, 2)
+  high.count = low.count = 0
+  const pose = new Matrix4()
+  drawLod(high, low, 0, pose)
+  drawLod(high, low, .25, pose.makeTranslation(1, 2, 3))
+  drawLod(high, low, 1, pose.identity())
+  assert.equal(high.count, 2)
+  assert.equal(low.count, 2)
+  assert.deepEqual([...high.geometry.getAttribute('detailWeight').array], [.25, 1])
+  assert.deepEqual([...low.geometry.getAttribute('detailWeight').array], [-1, -.75])
+  assert.deepEqual(high.instanceMatrix.array.slice(0, 16), low.instanceMatrix.array.slice(16))
 })
 
 function parts(kind, near) {

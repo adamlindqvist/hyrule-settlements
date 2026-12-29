@@ -28,7 +28,7 @@ import { giantPose, giantParts, hipHeight, shoulderWidth } from './stoneGiant'
 import { trollBody, trollEyes, trollHead, trollLimb, trollWeapon } from './trollModels'
 import { armyHead, armLength } from './armyModels'
 import { armyMotion } from './armyMotion'
-import { ActorLod } from './actorLod'
+import { ActorLod, drawLod, instanceFade } from './actorLod'
 
 function seated(activity: string) {
   return activity === 'nap' || activity === 'eat' || activity === 'warm'
@@ -57,6 +57,7 @@ const dozer = ((): Troll => {
 
 function createTrolls(capacity: number) {
   const paint = new SurfaceMaterial({ kind: 'cloth', vertexColors: true, side: DoubleSide })
+  const figurePaint = new SurfaceMaterial({ kind: 'cloth', vertexColors: true, side: DoubleSide, onBeforeCompile: instanceFade })
   const shade = new MeshBasicMaterial({
     color: '#371e15',
     transparent: true,
@@ -67,7 +68,7 @@ function createTrolls(capacity: number) {
   function batch(
     geometry: BufferGeometry,
     count = capacity,
-    material: SurfaceMaterial | MeshBasicMaterial = paint,
+    material: SurfaceMaterial | MeshBasicMaterial = figurePaint,
   ) {
     const mesh = new InstancedMesh(geometry, material, count)
     mesh.frustumCulled = false
@@ -76,7 +77,7 @@ function createTrolls(capacity: number) {
     meshes.push(mesh)
     return mesh
   }
-  const granite = new SurfaceMaterial({ kind: 'rock', vertexColors: true, side: DoubleSide })
+  const granite = new SurfaceMaterial({ kind: 'rock', onBeforeCompile: instanceFade, vertexColors: true, side: DoubleSide })
   const lod = new ActorLod()
   function models(near: boolean) {
     const stone = giantParts(near), hinox = hinoxParts(near)
@@ -96,8 +97,8 @@ function createTrolls(capacity: number) {
   }
   const near = models(true), far = models(false)
   const hinoxShadow = new Vector3(1.7, 1, 1.4)
-  const eyes = batch(trollEyes())
-  const snack = batch(trollLimb('snack'))
+  const eyes = batch(trollEyes(), capacity, paint)
+  const snack = batch(trollLimb('snack'), capacity, paint)
   const shadowScale = new Vector3(2.6, 1, 1.75)
   const shadow = batch(new CircleGeometry(0.39, 12).rotateX(-Math.PI / 2), capacity, shade)
   const pose = new Object3D(),
@@ -165,16 +166,16 @@ function createTrolls(capacity: number) {
     const lean = v === 4 ? .49 : v === 5 ? .13 : .25
     upper.copy(local(root, 0, hip, 0, lean + 0.13 * nap + 0.035 * breath + (motion?.pitch ?? 0),
       look * 0.25 + (motion?.twist ?? 0), motion?.roll ?? 0.07 * wave))
-    const set = lod.detailed(fighter ?? person, p.x, y + .8*scale, p.z, 1.65*scale) ? near : far
-    const { arms, legs, body, head, weapon } = set.trolls[person.variant]
-    body.setMatrixAt(body.count++, upper)
+    const fade = lod.detail(fighter ?? person, p.x, y + .8*scale, p.z, 1.65*scale)
+    const high = near.trolls[v], low = far.trolls[v]
+    drawLod(high.body, low.body, fade, upper)
     const face = local(upper, 0, v === 6 ? .73 : .663, v === 6 || v === 5 ? .275 : .097, -lean + nap * 0.68 + bite * 0.17 + (motion?.nod ?? 0), look - (motion?.twist ?? 0) * .55, 0.2 * nap)
-    const portrait = v === raiderTypes.regular.variant && nap >= .55 ? set.sleepingBokoblin : head
-    portrait.setMatrixAt(portrait.count++, face)
+    if (v === raiderTypes.regular.variant && nap >= .55)
+      drawLod(near.sleepingBokoblin, far.sleepingBokoblin, fade, face)
+    else drawLod(high.head, low.head, fade, face)
     if (v < 3 && nap < 0.55) eyes.setMatrixAt(eyes.count++, face)
     for (const s of [-1, 1]) {
-      legs.setMatrixAt(
-        legs.count++,
+      drawLod(high.legs, low.legs, fade,
         local(root, s * (v === 5 ? .263 : .148), hip, 0, s * (motion?.leg ?? wave * 0.57) - sit * 1.41, s * sit * 0.34, s * 0.13),
       )
       const reach = 0.46 + s * (motion?.pump ?? wave * 0.51) + sit * 0.57 + warm * (0.55 + 0.1 * breath)
@@ -189,10 +190,10 @@ function createTrolls(capacity: number) {
         s === 1 && motion ? motion.yaw : -s * (0.11 * warm + 0.27 * eat + 0.5 * salute),
         s * (fighter ? .32 : .16),
       )
-      arms.setMatrixAt(arms.count++, arm)
-      if (motion && weapon && s === 1) {
+      drawLod(high.arms, low.arms, fade, arm)
+      if (motion && high.weapon && low.weapon && s === 1) {
         hand.copy(arm)
-        weapon.setMatrixAt(weapon.count++, local(hand, 0, -armLength(v), .045, motion.wrist))
+        drawLod(high.weapon, low.weapon, fade, local(hand, 0, -armLength(v), .045, motion.wrist))
       }
       if (s === 1 && eat > 0.2) {
         hand.copy(arm)
@@ -203,7 +204,7 @@ function createTrolls(capacity: number) {
   return {
     meshes,
     drawHinox(f: Raider, time: number) {
-      const { torso, cyclops, hands, boots } = lod.detailed(f, f.x, f.y + 2, f.z, 1.85 * raiderTypes.hinox.scale) ? near : far
+      const fade = lod.detail(f, f.x, f.y + 2, f.z, 1.85 * raiderTypes.hinox.scale)
       pose.position.set(f.x, f.y, f.z)
       pose.rotation.set(0, f.heading, 0)
       pose.scale.setScalar(raiderTypes.hinox.scale)
@@ -215,19 +216,19 @@ function createTrolls(capacity: number) {
       shadow.setMatrixAt(shadow.count++, local(root, 0, .01, 0).scale(hinoxShadow))
       upper.copy(local(root, 0, .464 + .039 * Math.abs(step) + .009 * breath, 0,
         .07 + .12 * strike, .105 * step - .29 * strike, .055 * step))
-      torso.setMatrixAt(torso.count++, upper)
-      cyclops.setMatrixAt(cyclops.count++, local(upper, 0, .966, .41, -.32 + .035 * breath, -.12 * step))
+      drawLod(near.torso, far.torso, fade, upper)
+      drawLod(near.cyclops, far.cyclops, fade, local(upper, 0, .966, .41, -.32 + .035 * breath, -.12 * step))
       for (const side of [-1, 1]) {
         const swing = side * step
-        boots.setMatrixAt(boots.count++, local(root, side * .257, .468 + .093 * Math.max(0, swing),
+        drawLod(near.boots, far.boots, fade, local(root, side * .257, .468 + .093 * Math.max(0, swing),
           .219 * swing, 0, side * .17))
-        hands.setMatrixAt(hands.count++, local(upper, side * shoulder, .884, 0,
+        drawLod(near.hands, far.hands, fade, local(upper, side * shoulder, .884, 0,
           -.084 - swing * .31 - (side === 1 ? 1.44 : -.32) * strike, 0, side * (.248 + .021 * breath)))
       }
     },
     drawGiant(f: Raider) {
       const scale = raiderTypes.stone.scale
-      const { slab, feet, fists } = lod.detailed(f, f.x, f.y + scale, f.z, 1.82 * scale) ? near : far
+      const fade = lod.detail(f, f.x, f.y + scale, f.z, 1.82 * scale)
       pose.position.set(f.x, f.y, f.z)
       pose.rotation.set(0, f.heading, 0)
       pose.scale.setScalar(scale)
@@ -237,16 +238,16 @@ function createTrolls(capacity: number) {
       const body = giantPose(step, f.strike)
       shadow.setMatrixAt(shadow.count++, local(root, 0, .01, 0).scale(shadowScale))
       upper.copy(local(root, 0, body.y, 0, 0, body.yaw, body.roll))
-      slab.setMatrixAt(slab.count++, upper)
+      drawLod(near.slab, far.slab, fade, upper)
       for (const side of [-1, 1]) {
         const swing = side * step
-        feet.setMatrixAt(feet.count++, local(root, side * .32, hipHeight + .1 * Math.max(0, swing), .21 * swing))
+        drawLod(near.feet, far.feet, fade, local(root, side * .32, hipHeight + .1 * Math.max(0, swing), .21 * swing))
         const arm = body.arm(side)
-        fists.setMatrixAt(fists.count++, local(upper, side * shoulderWidth, -.08, 0, arm.pitch, 0, arm.roll))
+        drawLod(near.fists, far.fists, fade, local(upper, side * shoulderWidth, -.08, 0, arm.pitch, 0, arm.roll))
       }
     },
-    setView(projection: Matrix4, inverse: Matrix4, height: number) {
-      lod.setView(projection, inverse, height)
+    setView(projection: Matrix4, inverse: Matrix4, height: number, dt: number) {
+      lod.setView(projection, inverse, height, dt)
       view.setFromProjectionMatrix(root.multiplyMatrices(projection, inverse))
     },
     draw,
@@ -256,6 +257,7 @@ function createTrolls(capacity: number) {
         mesh.dispose()
       }
       granite.dispose()
+      figurePaint.dispose()
       paint.dispose()
       shade.dispose()
     },
@@ -268,8 +270,8 @@ export function ForestLife({ raids }: { raids: Raids }) {
   const cast = useMemo(() => createTrolls(people.length + guards.length + 1 + maxRaidSize), [people.length])
   useEffect(() => () => cast.dispose(), [cast])
   const poke = useRef({ count: taps.guard, at: -Infinity })
-  useFrame(({ clock, camera, size }) => {
-    cast.setView(camera.projectionMatrix, camera.matrixWorldInverse, size.height)
+  useFrame(({ clock, camera, size }, dt) => {
+    cast.setView(camera.projectionMatrix, camera.matrixWorldInverse, size.height, dt)
     for (const mesh of cast.meshes) mesh.count = 0
     people.forEach((person, i) => cast.draw(person, clock.elapsedTime, i))
     guards.forEach((guard, i) => cast.draw(guard, clock.elapsedTime, i))

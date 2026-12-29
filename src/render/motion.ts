@@ -44,7 +44,7 @@ export class MotionVectors {
     root.traverseVisible((object) => {
       if (!(object instanceof Mesh)) return
       const material = object.material as Material | Material[]
-      if (Array.isArray(material) || material.transparent || !material.depthWrite) return
+      if (Array.isArray(material) || !material.visible || material.transparent || !material.depthWrite) return
       const crowd = object instanceof InstancedMesh ? object : null
       if (crowd && (crowd.instanceMatrix.count > largestCrowd || !crowd.count)) return
       const count = crowd ? crowd.count : 1

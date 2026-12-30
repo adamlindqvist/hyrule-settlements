@@ -1,8 +1,8 @@
 import type { MapId } from './maps.ts'
-import { deckHeight, deckRadius, zoraCatalog } from './build/zoraPlots.ts'
 import {
   bridgeSections,
   footprint,
+  floorAt,
   footing,
   nearby,
   transform,
@@ -10,7 +10,6 @@ import {
   type World,
 } from './build/planning.ts'
 import { cameraFloor, height, LIMIT, smooth } from './world/field.ts'
-import { lakeWalks, ringHeight, toLake } from './world/zoraWalks.ts'
 import type { LandscapeSurface } from './world/surface.ts'
 
 export const degree = Math.PI / 180
@@ -51,6 +50,7 @@ export const roof = {
   harbor: 3.4,
   rockHouse: 4.7, caveHome: 5.6, chiefHall: 7.6, hotSpring: 3.2, stoneMine: 4.8, ironMine: 4.8,
   lavaForge: 5.8, oreMill: 5.6, guardHall: 5.4, cannonTower: 7.4,
+  shellHouse: 5.3, villa: 7.6, fishPool: 3.2, fishMarket: 4.4, boatHouse: 4.7, crystalSpire: 7.5, spring: 5.8, lakeTower: 13,
 }
 const tops = new WeakMap<Structure, number>()
 
@@ -70,21 +70,9 @@ export function viewPose(view: View, focusY: number, world: World, surface?: Lan
       for (const dz of [-0.65, 0.65]) base = Math.max(base, surface.top(x + dx, z + dz) + 0.9)
     }
   }
-  if (x > LIMIT && (!map || map === 'zora')) {
-    for (const plot of world.zoraPlots ?? []) {
-      const d = Math.hypot(plot.x - x, plot.z - z)
-      const top = deckHeight + zoraCatalog[plot.kind].height
-      base = Math.max(base, (top + 1) * (1 - smooth(deckRadius, deckRadius + 2.5, d)))
-    }
-    // The lamps on a drawn bridge reach about a unit above its deck.
-    if (world.zoraSpans?.length) {
-      const p = toLake({ x, z })
-      base = Math.max(base, (ringHeight + 2.4) * (1 - smooth(2.6, 5, lakeWalks(world.zoraSpans).drawnGap(p.x, p.z))))
-    }
-  }
   let y = Math.max(base, focusY + distance * Math.sin(pitch))
-  // Goron's bridges reach from rim to rim, higher up than those over the river.
-  if (map === 'goron' ? y < 9 : !local && y < 4.2) {
+  // Goron's bridges reach from rim to rim, higher up than those over water.
+  if (y < (map === 'goron' ? 9 : 4.2)) {
     for (const p of bridgeSections(world)) {
       const reach = p.radius + 2.26
       if (Math.abs(p.x - x) > reach || Math.abs(p.z - z) > reach) continue
@@ -92,7 +80,7 @@ export function viewPose(view: View, focusY: number, world: World, surface?: Lan
       y = Math.max(y, base + (p.deck + 1.98 - base) * (1 - smooth(p.radius + 0.36, reach, d)))
     }
   }
-  if (map !== 'zora' && y < base + roof.castle + 2) {
+  if (y < base + roof.castle + 2) {
     for (const b of world.buildings) {
       const plot = footprint(b)
       const range = Math.hypot(plot.width / 2 + 3, plot.depth / 2 + 3)
@@ -101,7 +89,7 @@ export function viewPose(view: View, focusY: number, world: World, surface?: Lan
       const gap = Math.max(Math.abs(local.x) - plot.width / 2, Math.abs(local.z) - plot.depth / 2)
       if (gap > 3) continue
       if (b.kind === 'wall') {
-        y = Math.max(y, base + (roof.wall - 0.4) * (1 - smooth(0.35, 3, gap)))
+        y = Math.max(y, base + Math.max(roof.wall - 0.4, floorAt(x, z) + roof.wall + 0.5 - base) * (1 - smooth(0.35, 3, gap)))
         continue
       }
       if (!tops.has(b)) tops.set(b, footing(b).top + roof[b.kind] + 0.4)

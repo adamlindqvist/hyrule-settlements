@@ -363,7 +363,7 @@ nav {
 }
 .palette:has(#build-options > button:last-child:nth-child(6)) { --row-width: 550px; }
 .palette:has(#build-options > button:last-child:nth-child(4)) { --row-width: 380px; }
-.palette:is(.goron-palette, :has(.lake-categories)):has(#build-options > button:last-child:nth-child(5)) { --row-width: 540px; }
+.palette.goron-palette:has(#build-options > button:last-child:nth-child(5)) { --row-width: 540px; }
 .palette:has(#build-options > button:last-child:nth-child(3)) { --row-width: 306px; }
 .categories {
   grid-template-columns: 1fr .85fr 1.45fr 1fr;
@@ -371,8 +371,8 @@ nav {
 .goron-palette .categories {
   grid-template-columns: .8fr 1.45fr .8fr .8fr;
 }
-.lake-categories {
-  grid-template-columns: 1.2fr 1.2fr .8fr;
+.zora-palette .categories {
+  grid-template-columns: 1.25fr .8fr .8fr 1.15fr;
 }
 .options {
   height: var(--options-h);

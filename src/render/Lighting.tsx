@@ -6,7 +6,7 @@ import type { Raids } from '../life/raids'
 import { target } from '../save'
 import { siteOf, useGame } from '../store'
 import { bloodMoonIntensity } from '../world/bloodMoon'
-import { focusHeight, fortress, goron, LIMIT, SOUTH, lookout, zoraSea } from '../world/field'
+import { focusHeight, fortress, goron, LIMIT, SOUTH, lookout } from '../world/field'
 import { stormShade } from '../world/storm'
 import { shared, sunOffset } from './shared'
 import { budget } from './quality'
@@ -21,14 +21,12 @@ const resolution = budget.shadow
 // district has a fixed one. Panning within a district never redraws it.
 const districts = {
   meadow: { x: 0, z: (SOUTH - LIMIT) / 2, extent: 164 },
-  zora: { x: zoraSea.x - 8, z: zoraSea.z, extent: 104 },
   goron: { x: goron.x, z: goron.z, extent: 92 },
   fortress: { x: fortress.x + 16, z: fortress.z, extent: 84 },
 }
 // Keep the current district until the focus is clearly past the border.
 const slack = 5
 function districtAt(x: number, z: number, current: keyof typeof districts | null) {
-  if (x > LIMIT + (current === 'zora' ? -slack : slack)) return 'zora'
   if (z < -LIMIT - (current === 'goron' ? -slack : slack)) return 'goron'
   if (x < -LIMIT - (current === 'fortress' ? -slack : slack)) return 'fortress'
   return 'meadow'
@@ -64,13 +62,13 @@ export function Lighting({ raids }: { raids: Raids }) {
     shared.eruption.value = ash
     // Dusk falls only for those who visit the castle. The blood moon and the ash
     // already darken the sky, so the storm yields to them.
-    const near = useGame.getState().activeMap === 'goron' ? 0 : stormShade(Math.hypot(target.x - lookout.x, target.z - lookout.z))
+    const near = useGame.getState().activeMap !== 'hyrule' ? 0 : stormShade(Math.hypot(target.x - lookout.x, target.z - lookout.z))
     storm.current += (near - storm.current) * (1 - Math.exp(-2.2 * Math.min(delta, 0.1)))
     if (Math.abs(near - storm.current) < 0.002) storm.current = near
     const dusk = storm.current * (1 - Math.max(t, ash))
     shared.storm.value = dusk
-    // The far shore of the lake lies beyond the haze that softens the meadow's horizon.
-    fog.current.far = useGame.getState().activeMap === 'zora' ? 350 : useGame.getState().activeMap === 'goron' ? 400 : 236
+    // The volcano and the falls lie beyond the haze that softens the meadow's horizon.
+    fog.current.far = useGame.getState().activeMap === 'hyrule' ? 236 : 400
     fog.current.color.lerpColors(useGame.getState().activeMap === 'goron' ? dustHaze : blueHaze, redHaze, t).lerp(ashHaze, 0.8 * ash).lerp(stormHaze, 0.85 * dusk)
     sun.current.color.lerpColors(daylight, moonlight, t).lerp(ashlight, 0.7 * ash).lerp(stormlight, 0.75 * dusk)
     sun.current.intensity = 5.4 - 1.7 * t - 2.1 * ash - 2.2 * dusk
@@ -112,11 +110,11 @@ export function Lighting({ raids }: { raids: Raids }) {
   const moving = useGame(s => (s.action.mode === 'build' ? s.action.moving : null))
   // Only what casts a shadow matters here. Delivered wood and raid progress
   // also replace the world, several times a minute.
-  const { buildings, roads, removed, water, floodedTrees, clearedCamps, zoraPlots, zoraSpans } = world
+  const { buildings, roads, removed, water, floodedTrees, clearedCamps } = world
   const saplings = world.forestry?.planted.length
   useLayoutEffect(() => {
     sun.current.shadow.needsUpdate = true
-  }, [buildings, roads, removed, water, floodedTrees, clearedCamps, zoraPlots, zoraSpans,
+  }, [buildings, roads, removed, water, floodedTrees, clearedCamps,
     saplings, moving, draft])
   return (
     <>

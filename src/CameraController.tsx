@@ -1,16 +1,17 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef } from 'react'
 import { Matrix4, PerspectiveCamera, Quaternion, Vector3 } from 'three'
-import { clamp, focusHeight, goron, height, lerp, smooth, volcano, skylineOffset, zora } from './world/field'
-import { landHeight } from './world/goronLand'
+import { currentGround, focusHeight, height, lerp, smooth, volcano } from './world/field'
+import { destinations, travelLabel } from './world/travel'
 import type { LandscapeSurface } from './world/surface'
 import { viewPose, roof, treeMarker } from './view'
 import { bindInput, home, orbit, pan, target } from './input'
 import { quake, type Eruption } from './life/eruption'
 import { ride, rideEnd, rideFov, ridePose, rideRelease } from './spellRide'
 import { siteOf, useGame, scheduleSave } from './store'
+import { floorAt } from './build/planning'
 
-const focus = (x: number, z: number) => useGame.getState().activeMap === 'goron' ? Math.max(1, landHeight(x, z)) : focusHeight(x, z)
+const focus = (x: number, z: number) => currentGround() ? Math.max(1, height(x, z)) : focusHeight(x, z)
 const viewKeys = Object.keys(home) as (keyof typeof home)[]
 
 const up = new Vector3(0, 1, 0)
@@ -19,30 +20,15 @@ const cutDistance = 75
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 
-// Pin the arrow above the skyline when visible. Outside the view, dock it
-// at the edge facing the destination, leaving room for the toolbars.
-function placeArrow(id: string, point: Vector3, camera: PerspectiveCamera, width: number, height: number, row: number, other?: { left: number; cy: number }) {
+function placeArrow(id: string, point: Vector3, camera: PerspectiveCamera, width: number, height: number) {
   const button = document.getElementById(id)
   if (!button) return
-  point.applyMatrix4(camera.matrixWorldInverse)
-  const side = Math.sign(point.x) || 1
-  const behind = point.z >= -camera.near
-  point.applyMatrix4(camera.projectionMatrix)
-  const margin = id === 'travel-hyrule' ? 114 : 92
-  const top = Math.min(height * 0.37, width < 600 ? 210 : 160)
-  const bottom = Math.max(top, height - (width < 981 ? 200 : 148))
-  const x = behind ? width / 2 + side * width : (1 + point.x) * width / 2
-  const y = (1 - point.y) * height / 2
-  const left = clamp(x, margin, width - margin)
-  const docked = behind || left !== x || !Number.isFinite(y)
-  let cy = docked ? (top + bottom) / 2 + row * 28 : clamp(y - 38, top, bottom)
-  if (other && Math.abs(other.left - left) < 160 && Math.abs(cy - other.cy) < 52)
-    cy = other.cy + (other.cy <= (top + bottom) / 2 ? 54 : -54)
-  const angle = docked ? (side > 0 ? 0 : Math.PI) : (y >= cy ? Math.PI / 2 : -Math.PI / 2)
-  button.style.translate = `${Math.round(left)}px ${Math.round(cy)}px`
-  button.style.setProperty('--direction', `${angle}rad`)
-  button.style.visibility = 'visible'
-  return { left, cy }
+  const raid = document.getElementById('raid-panel')?.getBoundingClientRect()
+  const label = travelLabel(point.project(camera), width, height, id === 'travel-hyrule' ? 114 : 92, raid)
+  button.style.visibility = label ? 'visible' : 'hidden'
+  if (!label) return
+  button.style.translate = `${Math.round(label.left)}px ${Math.round(label.cy)}px`
+  button.style.setProperty('--direction', `${label.angle}rad`)
 }
 
 export function CameraController({ surface, eruption }: { surface: LandscapeSurface; eruption: Eruption }) {
@@ -145,17 +131,18 @@ export function CameraController({ surface, eruption }: { surface: LandscapeSurf
     }
     const { selection, world, action, activeMap } = useGame.getState()
     if (activeMap === 'hyrule') {
-      const first = placeArrow('travel-goron', markerPoint.current.set(goron.x, goron.upper + 7, goron.z), camera, size.width, size.height, -1)
-      placeArrow('travel-zora', markerPoint.current.set(zora.x + skylineOffset, 19, zora.z), camera, size.width, size.height, 1, first)
+      placeArrow('travel-goron', markerPoint.current.set(...destinations.goron), camera, size.width, size.height)
+      placeArrow('travel-zora', markerPoint.current.set(...destinations.zora), camera, size.width, size.height)
     } else {
-      placeArrow('travel-hyrule', markerPoint.current.set(activeMap === 'zora' ? 33 : 38, 25, activeMap === 'zora' ? 0 : 240), camera, size.width, size.height, 0)
+      const field = activeMap === 'zora' ? destinations.fromZora : destinations.fromGoron
+      placeArrow('travel-hyrule', markerPoint.current.set(...field), camera, size.width, size.height)
     }
     const blocked = 'blocked' in action && action.blocked
     if (blocked) {
       const pin = document.getElementById('placement-blocked')
       if (pin) {
         const { x, z, deck } = blocked
-        const y = action.mode === 'wall' ? height(x, z) + 2.8 : deck ?? Math.max(0, height(x, z))
+        const y = action.mode === 'wall' ? floorAt(x, z) + 2.8 : deck ?? Math.max(0, height(x, z))
         const p = markerPoint.current.set(x, y, z).project(camera)
         pin.style.visibility = Math.abs(p.z) > 1 ? 'hidden' : 'visible'
         pin.style.transform = `translate(${(1 + p.x) * size.width / 2}px, ${(1 - p.y) * size.height / 2}px) translate(-50%,-50%)`
@@ -172,7 +159,7 @@ export function CameraController({ surface, eruption }: { surface: LandscapeSurf
           : selection.kind === 'road'
             ? 0.4
             : roof[selection.kind] + (selection.enchanted ? 2 : 0)
-      const p = markerPoint.current.set(sx, height(sx, sz) + lift, sz).project(camera)
+      const p = markerPoint.current.set(sx, floorAt(sx, sz) + lift, sz).project(camera)
       marker.style.visibility = p.z > 1 || p.z < 0 ? 'hidden' : 'visible'
       marker.style.transform =
         'translate(' +

@@ -15,6 +15,7 @@ const village = { ...emptyWorld(), buildings,
 
 test('a siege targets defenders and buildings, keeping the trade route open', () => {
   const raids = new Raids(() => 0.5)
+  raids.zora.springs = ['a']
   raids.tick(village, [], 0, 0)
   assert.ok(raids.startNow(village))
   let marched = false

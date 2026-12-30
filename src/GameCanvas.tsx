@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useMemo, useState, Fragment } from 'react'
 import { PCFShadowMap } from 'three'
 import { Settlement } from './build/Settlement'
 import { ZoraWarriors } from './life/ZoraWarriors'
-import { LakeFishers } from './life/LakeFishers'
 import { VillageLife } from './life/VillageLife'
 import { Raids } from './life/raids'
 import { RaidOverlay } from './life/RaidOverlay'
@@ -21,6 +20,11 @@ import { Raiders } from './life/Raiders'
 import { OreCarts } from './life/OreCarts'
 import { GoronLife } from './life/GoronLife'
 import { VolcanicLand } from './world/VolcanicLand'
+import { LakeLand } from './world/LakeLand'
+import { LakeTown } from './build/LakeTown'
+import { LakeFolk } from './life/LakeFolk'
+import { Rafts } from './life/Rafts'
+import { LakeFishers } from './life/LakeFishers'
 import { Fortress } from './world/Fortress'
 import { prepareWorld, type PreparedWorld } from './world/prepare'
 import { renderCatalog, useThumbnails } from './build/thumbnails'
@@ -31,6 +35,7 @@ import { mounted, nextPaint, showProgress } from './splash'
 import { landscapeSurface } from './world/surface'
 import { Ganondorf } from './life/Ganondorf'
 import { editGround, ground } from './world/landscapeGeometry'
+import { TravelScenery } from './world/TravelScenery'
 import { Landmarks } from './world/Landmarks'
 import { Vegetation } from './world/Vegetation'
 import { height, waterDistance, waterPoint } from './world/field'
@@ -86,8 +91,8 @@ function Hyrule({ prepared, raids }: {
   const water = useGame(s => s.world.water)
   const { landmarks, keep, skyline } = prepared
   const terrain = useMemo(() => ground(), [water])
-  const surface = useMemo(() => landscapeSurface(terrain, landmarks, keep.rock, skyline),
-    [terrain, landmarks, keep, skyline])
+  const surface = useMemo(() => landscapeSurface(terrain, landmarks, keep.rock, skyline, prepared.distant),
+    [terrain, landmarks, keep, skyline, prepared.distant])
   return <>
     <CameraController surface={surface} eruption={raids.eruption} />
     <Landscape raids={raids} terrain={terrain} surface={surface} />
@@ -117,16 +122,18 @@ function WorldScene({ prepared, raids }: { prepared: PreparedWorld; raids: Raids
   return <>
     <Lighting raids={raids} />
     <Sky />
+    <TravelScenery parts={prepared.parts} />
     {prepared.map === 'hyrule' ? <Hyrule prepared={prepared} raids={raids} /> : <>
       <TownCatalog />
       <CameraController surface={prepared.surface} eruption={raids.eruption} />
       {prepared.map === 'zora' ? <>
-        <mesh geometry={prepared.terrain} receiveShadow>
-          <surfaceMaterial kind="natural" vertexColors />
-        </mesh>
-        <ZoraDomain model={prepared.domain} />
+        <LakeLand model={prepared.lakes} />
+        <LakeTown raids={raids} />
+        <LakeFolk raids={raids} />
         <LakeFishers />
-        <ZoraWarriors raids={raids} />
+        <Raiders raids={raids} />
+        <Rafts raids={raids} />
+        <RaidOverlay raids={raids} />
       </> : <>
         <VolcanicLand model={prepared.land} eruption={raids.eruption} />
         <GoronVillage raids={raids} />
@@ -145,7 +152,7 @@ export function GameCanvas() {
   // Simulations pause when their scene unmounts. They contain no GPU assets.
   const simulations = useMemo(() => new Map<MapId, Raids>(), [])
   const raids = useMemo(() => {
-    if (!simulations.has(map)) simulations.set(map, new Raids(Math.random, map === 'goron'))
+    if (!simulations.has(map)) simulations.set(map, new Raids(Math.random, map === 'goron', map === 'zora'))
     return simulations.get(map)!
   }, [simulations, map])
   const [prepared, setPrepared] = useState<PreparedWorld>()
@@ -159,7 +166,7 @@ export function GameCanvas() {
     nextPaint().then(() => {
       if (cancelled) return
       showProgress(mounted, 1800)
-      setPrepared(prepareWorld(map))
+      setPrepared(prepareWorld(map, useGame.getState()))
     })
     return () => { cancelled = true }
   }, [map])

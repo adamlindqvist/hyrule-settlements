@@ -1,5 +1,4 @@
 import { distance, type Point, type World } from '../build/planning.ts'
-import { radial, type ZoraPlot } from '../build/zoraPlots.ts'
 import { deckAt, route } from './walking.ts'
 import { height, LIMIT, zora } from '../world/field.ts'
 import { ringHeight, ringRadius } from '../world/zoraModel.ts'
@@ -65,7 +64,9 @@ export function bridgePose(f: Pick<Guard, 'state' | 'angle' | 'x' | 'y' | 'z' | 
 
 export class ZoraGuard {
   warriors: Guard[] = []
-  private plots?: ZoraPlot[]
+  // The holy springs that stand in Zora right now.
+  springs: string[] = []
+  private known?: string[]
   private roads?: World['roads']
   private buildings?: World['buildings']
   private crossing?: Spot[]
@@ -87,21 +88,19 @@ export class ZoraGuard {
     return start
   }
 
-  private recruit(plots?: ZoraPlot[]) {
+  private recruit() {
     const old = new Map(this.warriors.map(f => [f.id, f]))
-    this.plots = plots
+    this.known = this.springs
     this.warriors = []
-    for (const spring of plots ?? []) {
-      if (spring.kind !== 'spring') continue
-      const { x, z } = radial(spring)
+    for (const [place, spring] of this.springs.entries()) {
       for (let i = 0; i < guardsPerSpring; i++) {
-        const id = 'zora:' + spring.id + ':' + i
+        const id = 'zora:' + spring + ':' + i
         const existing = old.get(id)
         if (existing) {
           this.warriors.push(existing)
           continue
         }
-        const angle = this.freeAngle(Math.atan2(x, z) + (i - 1) * 0.095)
+        const angle = this.freeAngle(0.5 + place * 1.9 + (i - 1) * 0.095)
         this.warriors.push({
           ...this.create(ring(angle)), id, angle, y: ringHeight, progress: 0,
           state: 'patrol', next: 0, trail: [], road: [],
@@ -142,8 +141,7 @@ export class ZoraGuard {
   }
 
   update(w: World, alarm: boolean, dt: number) {
-    const plots = w.zoraPlots
-    if (plots !== this.plots) this.recruit(plots)
+    if (this.springs !== this.known) this.recruit()
     if (!this.warriors.length) return
     if (w.roads !== this.roads || w.buildings !== this.buildings) {
       this.roads = w.roads

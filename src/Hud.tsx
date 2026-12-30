@@ -112,7 +112,7 @@ const desktop = [
   ['Väg och mur', 'Dra fritt. Dra tillbaka längs linjen för att sudda. Fäst på ger exakta anslutningar. Ångra tar bort senaste draget.'],
   ['Väg', 'Välj bredd och dra. Dra mellan stränder för en bro. Markera en väg för att ändra bredd.'],
   ['Korsningar', 'Överlappande vägar bildar en gemensam yta. Tryck igen för att välja nästa väg.'],
-  ['Broar i Zora', 'Välj Bro och dra fritt över sjön. Husen kan stå var som helst på öppet vatten.'],
+  ['Bygga i Zora', 'Hus och vägar går att bygga både på land och på vatten. En väg blir en bro när den når vattnet.'],
   ['Mur', 'Dra för att måla en mur och bekräfta. Dra ut en port eller ett vakttorn på muren.'],
   ['Hantera', 'Klicka på en byggnad, en väg, ett träd eller en sten'],
   ['Ångra', '⌘ Z eller Ctrl Z'],
@@ -129,7 +129,7 @@ const touch = [
   ['Väg och mur', 'Dra fritt. Dra tillbaka längs linjen för att sudda. Fäst på ger exakta anslutningar. Ångra tar bort senaste draget.'],
   ['Väg', 'Välj bredd och dra. Dra mellan stränder för en bro. Markera en väg för att ändra bredd.'],
   ['Korsningar', 'Överlappande vägar bildar en gemensam yta. Tryck igen för att välja nästa väg.'],
-  ['Broar i Zora', 'Välj Bro och dra fritt över sjön. Husen kan stå var som helst på öppet vatten.'],
+  ['Bygga i Zora', 'Hus och vägar går att bygga både på land och på vatten. En väg blir en bro när den når vattnet.'],
   ['Mur', 'Dra för att måla en mur och bekräfta. Dra ut en port eller ett vakttorn på muren.'],
   ['Hantera', 'Tryck på en byggnad, en väg, ett träd eller en sten'],
   ['Återställ vy', 'Tryck på återställningsknappen'],
@@ -139,7 +139,7 @@ function VolcanoNotice() {
   const stage = useGame(s => s.eruption)
   const start = useGame(s => s.startEruption)
   const visiting = useGame(s => s.inFortress)
-  const idle = useGame(s => s.action.mode === 'explore' && !s.selection && !s.action.zora)
+  const idle = useGame(s => s.action.mode === 'explore' && !s.selection)
   // The new landscape has its own volcano, which only smokes so far.
   if (!idle || goron) return null
   if (stage && stage !== 'fade') return (
@@ -166,7 +166,7 @@ function go(map: MapId) {
 function TravelArrows() {
   const map = useGame(s => s.activeMap)
   const idle = useGame(s => !s.help && !s.paletteOpen && !s.selection && !s.aimPower && !s.choosingRaid &&
-    s.action.mode === 'explore' && !s.action.zora)
+    s.action.mode === 'explore')
   if (!idle) return null
   const destinations: MapId[] = map === 'hyrule' ? ['goron', 'zora'] : ['hyrule']
   return <div role="group" aria-label="Res mellan kartor">
@@ -289,7 +289,7 @@ export function Hud() {
       </div>
       <TravelArrows />
       {map !== 'zora' && <VolcanoNotice />}
-      {map !== 'zora' && <RaidPanel />}
+      <RaidPanel />
       {magic && <Powers />}
       <Toolbar />
       {!editing && (

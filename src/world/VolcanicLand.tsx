@@ -7,6 +7,7 @@ import { fireModel } from '../life/campModel'
 import { glow } from '../render/glow'
 import { buildingClearing } from '../build/planning'
 import { useGame } from '../store'
+import { farHaze } from './farHaze'
 import { random, volcano as oldVolcano, type Feature } from './field'
 import { tau } from './geometry'
 import { crater, hearthPlace, landFeatures, landHeight, lavaGap, springLevel, springs, streams, type Rock } from './goronLand'
@@ -15,11 +16,6 @@ import { splitIntoTiles } from './tiles'
 import { VolcanoSmoke } from './VolcanoSmoke'
 
 type Shader = { vertexShader: string; fragmentShader: string; uniforms: Record<string, { value: unknown }> }
-// Let the distant volcano and mountains stay visible through the haze.
-function farHaze(shader: Shader) {
-  shader.fragmentShader = shader.fragmentShader.replace('#include <fog_fragment>',
-    '#ifdef USE_FOG\ngl_FragColor.rgb = mix(gl_FragColor.rgb, aerialColor(), .74 * smoothstep(30., 520., vFogDepth));\n#endif')
-}
 
 // Plates of cooling crust drift along on the melt, with bright seams between them.
 function molten(shader: Shader, time: { value: number }) {

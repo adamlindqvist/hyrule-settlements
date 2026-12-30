@@ -1,6 +1,8 @@
+import { volcanoModel } from './goronLandModel.ts'
+import { projectGeometry, toMountain } from './travel.ts'
 import { BufferGeometry, Color, Float32BufferAttribute } from 'three'
 import { Batch, outer, tau, type Point } from './geometry.ts'
-import { bank, basinDistance, beacon, fortress, northBluff, desert, height, LIMIT, SOUTH, fieldEdge, random, riverBank, smooth, waterSize, zoraBasin, volcano as crater, goron } from './field.ts'
+import { bank, basinDistance, beacon, fortress, northBluff, meadowDesert, height, LIMIT, SOUTH, fieldEdge, random, riverBank, smooth, waterSize, zoraBasin, volcano as crater } from './field.ts'
 
 const lime = new Color('#b5d752'),
   lawn = new Color('#91c440'),
@@ -10,7 +12,7 @@ const dune = new Color('#f4ba61')
 const sand = new Color('#efd387'),
   edge = new Color('#dfefae')
 
-function groundColor(paint: Color, x: number, z: number, y: number, d: number) {
+export function groundColor(paint: Color, x: number, z: number, y: number, d: number) {
   const light =
     0.5 +
     0.24 * Math.cos(x * 0.18 + z * 0.135) +
@@ -23,7 +25,7 @@ function groundColor(paint: Color, x: number, z: number, y: number, d: number) {
     .lerp(hay, smooth(98, 120, z) * (0.32 + 0.34 * light))
     .lerp(sand, 1 - smooth(0.5, 1.42, d))
     .lerp(edge, 1 - smooth(-0.32, 0.19, d))
-    .lerp(dune, desert(x, z))
+    .lerp(dune, meadowDesert(x, z))
 }
 
 const fine = (LIMIT + 2) * 2
@@ -150,6 +152,9 @@ export function landscapeArt() {
       const middle = zoraBasin.x * Math.sin(a) + zoraBasin.z * Math.cos(a)
       const chord = clear ** 2 - zoraBasin.x ** 2 - zoraBasin.z ** 2 + middle ** 2
       let reach = basinDistance(x, z) < clear ? middle + Math.sqrt(chord) : d
+      // Keep the lava valley and its summit clear of the old ridges.
+      if (x > 18 && z < -100 && Math.abs(x - crater.x) < 47 + r)
+        reach = Math.max(reach, 236 + r)
       const mesa = x < -106 && Math.abs(z - 10) < 96
       // Leave open desert around the floating island as well.
       if (Math.hypot(x - fortress.x, z - fortress.z) < r * 1.44 + 30) {
@@ -230,108 +235,33 @@ export function landscapeArt() {
   for (let i = 0; i < 8; i++)
     b.column(...outer(tx, 22.8, tz, 2.38, (i * tau) / 8), 0.23, 0.06, 1.37, 5, '#755335')
 
-  // A distant gate cut into the volcanic bowl. The playable city is
-  // generated separately, so only this approach belongs to the field.
-  const gate = goron.z + 5
-  for (let i = 0; i < 21; i++) {
-    const t = i / 20
-    const x = goron.x + 1.4 * Math.sin(t * Math.PI)
-    const z = gate + 19 - i * 0.9
-    const y = 16.4 - 9 * (1 - t) ** 2
-    b.box(x, y - 2, z, 5.2, 4, 1, i % 2 ? '#c5754e' : '#dd945e')
-    if (i % 5 === 0) for (const side of [-1, 1]) {
-      b.column(x + side * 2.7, y - 4, z, 0.8, 0.56, 5, 6, '#593941')
-      light.column(x + side * 2.7, y + 1, z, 0.47, 0, 1.1, 6, '#ffb535')
-    }
+  // Keep the summit at the spell's target. The temporary streams ride on
+  // the same rings as the miniature of Goron's volcano.
+  let layers: Point[][] = []
+  const { cone, glow, fall } = volcanoModel(rings => {
+    layers = rings.map(ring => ring.map(p => toMountain(...p)))
+  })
+  // Just the warm centre of the lava stream shows through the mist.
+  const depth = fall.getAttribute('depth'), position = fall.getAttribute('position')
+  const colors = new Float32BufferAttribute(new Float32Array(depth.count * 3), 3)
+  const rock = new Color('#684b4c'), ember = new Color('#ff8038'), paint = new Color()
+  for (let i = 0; i < depth.count; i++) {
+    const heat = smooth(0, 2.8, depth.getX(i)) * smooth(9, 50, position.getY(i))
+    paint.copy(rock).lerp(ember, heat)
+    colors.setXYZ(i, paint.r, paint.g, paint.b)
   }
-  for (const side of [-1, 1]) {
-    const x = goron.x + side * 5
-    b.column(x, 12, gate, 3.8, 2.65, 12, 8, '#934635')
-    b.column(x, 24, gate, 3.1, 2.6, 1.1, 8, '#d98145')
-    b.column(x, 25, gate, 2.7, 0.8, 2.8, 7, '#5c3941')
-    b.box(x, 20, gate + 3.1, 2.4, 5.3, 0.16, '#ae291d')
-    light.box(x, 20.7, gate + 3.24, 1, 1, 0.1, '#ffbb37', Math.PI / 4)
-    for (let i = 0; i < 6; i++)
-      b.column(x + side * (3 + 2.5 * i), 10, gate - 2 + i * 1.3, 4.1, 2.6, 10 + Math.sin(i * 3.7) * 2, 7, '#974b40')
+  fall.setAttribute('color', colors)
+  projectGeometry(glow, toMountain)
+  light.positions.push(...glow.getAttribute('position').array)
+  light.colors.push(...glow.getAttribute('color').array)
+  glow.dispose()
+  return {
+    stone: b.geometry(), glow: light.geometry(), volcano: projectGeometry(cone, toMountain),
+    fall: projectGeometry(fall, toMountain), flood: flood(layers),
   }
-  b.box(goron.x, 23.6, gate, 12, 2.2, 4.2, '#623b3e')
-  b.box(goron.x, 20, gate - 1, 6.6, 8, 0.5, '#311f2b')
-  light.box(goron.x, 24.5, gate + 2.3, 2.45, 2.45, 0.8, '#ffad28', Math.PI / 4)
-  return mountain(b, light, rand)
 }
 
-// The mountain is visible from both maps. The surrounding terrain is unique.
-export function mountain(b: Batch, light = new Batch(), rand = random(3817)) {
-  const volcano = new Batch()
-  // Shared jagged rings keep each glowing lava stream on the face of the cone.
-  const { x: vx, z: vz } = crater
-  let last: Point[] = []
-  const layers: Point[][] = []
-  const n = 48
-  const offsets = Array.from({ length: n }, () => 0.89 + rand() * 0.21)
-  const flows = Array.from({ length: n }, (_, i) => (i % 4 === 0 ? 2 + Math.floor(rand() * 6) : 0))
-  // Broaden the shoulders above the inhabited face. Carve the same
-  // horseshoe as the terraces, keeping a continuous slope outside the rim.
-  const rings = [
-    [11, 42], [13, 40.5], [16, 38], [20, 35], [24, 32], [27, 29.5], [30, 27],
-    [33, 25], [36, 23], [39, 21], [42, 19], [46, 16], [50, 13], [54, 10], [59, 6], [65, -2],
-  ]
-  for (const [j, [radius, y]] of rings.entries()) {
-    const layer = offsets.map((o, i) => {
-      const bend = Math.sin(i * 3.35 + j * 2.7) * 0.029
-      const point = outer(vx, y + (rand() - 0.5) * 2, vz, radius * o, (i * tau) / n + bend)
-      const width = 1 + 0.64 * smooth(10, 28, radius) * (1 - smooth(34, 64, radius))
-      point[0] = vx + (point[0] - vx) * width
-      const x = point[0] - goron.x, z = point[2] - goron.z
-      const r = Math.hypot(x, (z - 4) / 0.86)
-      const bowl = 15 + 3.4 * smooth(14, 17, r) + 3.5 * smooth(20, 23, r)
-      const channel = 1 - smooth(5.2, 9, Math.abs(x - 22))
-      const crown = 1 - smooth(11, 15, radius)
-      const bank = bowl + (point[1] - bowl) * Math.max(crown, smooth(26.75, 35, r))
-      const chute = 12 - 11 * smooth(4, 21, z) + 27 * smooth(6, 23, -z)
-      // Set the crater lip back from the hall, especially on the steep
-      // southeast side where a single face could otherwise cross the doorway.
-      const hall = 21.2 + 22 * Math.max(smooth(18.5, 22, -z), smooth(5, 11, Math.abs(x - 1)))
-      point[1] = Math.min(point[1], bank, point[1] + (chute - point[1]) * channel, hall)
-      return point
-    })
-    for (let i = 0; i < n; i++) {
-      const k = (i + 1) % n
-      const a = layer[i],
-        d = layer[k]
-      if (!j) {
-        light.tri(a, d, [vx, 42.1, vz], '#ffb266')
-        light.quad(a, d, [d[0], d[1] - 0.45, d[2]], [a[0], a[1] - 0.45, a[2]], '#ff8b20')
-        continue
-      }
-      const c = last[k],
-        p = last[i]
-      const rock = (j < 5 ? ['#5d4352', '#493844', '#574452', '#634552'] :
-        j < 10 ? ['#79474a', '#593f4b', '#74474a', '#67404a'] :
-        ['#93534d', '#7c4845', '#814447', '#71454b'])[(i + Math.floor(j / 3)) % 4]
-      const lava = j === 1 ? '#ff9651' : '#ff6953'
-      const flow = i < 7 || i > n - 6 ? 0 : flows[i] || (j === 1 && rand() < 0.52 ? 1 : 0)
-      if (j <= flow) {
-        const width = 1 - j / flow
-        const l: Point = [
-          a[0] + (d[0] - a[0]) * width,
-          a[1] + (d[1] - a[1]) * width,
-          a[2] + (d[2] - a[2]) * width,
-        ]
-        const w = 1 - (j - 1) / flow
-        const r: Point = [p[0] + (c[0] - p[0]) * w, p[1] + (c[1] - p[1]) * w, p[2] + (c[2] - p[2]) * w]
-        light.quad(a, l, r, p, lava)
-        volcano.quad(l, d, c, r, rock)
-      } else volcano.quad(a, d, c, p, rock)
-    }
-    last = layer
-    layers.push(layer)
-  }
-  return { stone: b.geometry(), glow: light.geometry(), volcano: volcano.geometry(), flood: flood(layers) }
-}
-
-// Streams that only run during an eruption. Row counts the rings below the
-// crater, and column the ribs around it. The town keeps to columns 43 to 6.
+// Eruption paths are authored in 48 angular divisions around the summit.
 const streams = [
   { column: 45.4, rows: 2.3, width: 1.1, bend: 0.2 },
   { column: 43.2, rows: 4.2, width: 1.5, bend: 0.4 },
@@ -351,9 +281,9 @@ function flood(layers: Point[][]) {
   // The same two triangles as the rock, so the lava never sinks into a facet.
   function face(row: number, column: number): Point {
     const j = Math.min(layers.length - 2, Math.floor(row)), i = Math.floor(column), n = layers[0].length
-    const upper = layers[j], lower = layers[j + 1], k = (i + 1) % n
+    const upper = layers[j], lower = layers[j + 1], start = (i + n) % n, k = (start + 1) % n
     const s = column - i, t = row - j
-    const [p, c, a, d] = [upper[i % n], upper[k], lower[i % n], lower[k]]
+    const [p, c, a, d] = [upper[start], upper[k], lower[start], lower[k]]
     const add = (o: Point, u: Point, v: Point): Point => [o[0] + u[0] - v[0], o[1] + u[1] - v[1], o[2] + u[2] - v[2]]
     return t >= s ? mix(p, add(p, d, a), a, s, t) : mix(p, c, add(p, d, c), s, t)
   }
@@ -365,12 +295,12 @@ function flood(layers: Point[][]) {
     const count = Math.ceil(rows * steps)
     for (let j = 0; j <= count; j++) {
       const row = rows * j / count
-      const middle = column + bend * (Math.sin(row * 1.15 + column) - Math.sin(column))
+      const middle = (column + bend * (Math.sin(row * 1.15 + column) - Math.sin(column))) * layers[0].length / 48
       const center = face(row, middle)
       if (before) run += Math.hypot(center[0] - before[0], center[1] - before[1], center[2] - before[2])
       before = center
       const radius = Math.hypot(center[0] - crater.x, center[2] - crater.z)
-      const half = width * (0.8 + 0.2 * Math.sin(row * 2.1 + column * 3)) * (1 - 0.65 * smooth(0.6, 1, j / count)) / (radius * tau / 48)
+      const half = width * (0.8 + 0.2 * Math.sin(row * 2.1 + column * 3)) * (1 - 0.65 * smooth(0.6, 1, j / count)) / (radius * tau / layers[0].length)
       for (let lane = 0; lane <= lanes; lane++) {
         const across = lane / lanes * 2 - 1
         const [x, y, z] = face(row, middle + across * half)

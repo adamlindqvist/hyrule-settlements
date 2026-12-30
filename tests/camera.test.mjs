@@ -2,9 +2,9 @@ import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { BoxGeometry, DoubleSide, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene } from 'three'
 import { modelGeometry } from '../src/build/models.ts'
-import { emptyWorld, footing, inspect, overlap } from '../src/build/planning.ts'
+import { emptyWorld, footing, overlap, overWater } from '../src/build/planning.ts'
 import { bindInput, home, orbit, pan, reset, target, visitZora, zoom } from '../src/input.ts'
-import { beacon, cameraFloor, northBluff, height, LIMIT, eastLimit, landscape, WORLD_SEED } from '../src/world/field.ts'
+import { beacon, cameraFloor, northBluff, height, LIMIT, landscape, WORLD_SEED } from '../src/world/field.ts'
 import { readSave } from '../src/save.ts'
 import { useGame } from '../src/store.ts'
 import { degree, limits, viewPose } from '../src/view.ts'
@@ -367,50 +367,49 @@ test('drag from a thumbnail previews while held and builds on release', () => {
   assert.equal(game().world.buildings.length, 2)
   assert.deepEqual(game().world.buildings[1], { ...well, id: game().world.buildings[1].id })
 })
-test('lake thumbnails use the same drag, drop and cancellation gestures as village buildings', () => {
+test('houses in Zora are dragged out over the water, moved and dropped like those in the village', () => {
   const game = useGame.getState
   const original = camera.clone()
   const house = new Mesh(new BoxGeometry(4, 4, 4), new MeshBasicMaterial())
   visitZora()
-  camera.position.set(119, 40, -14)
+  camera.position.set(36, 40, 18)
   camera.rotation.set(-Math.PI / 2, 0, 0)
   camera.updateMatrixWorld()
+  const before = game().zora.buildings.length
   try {
     grabThumbnail('shellHouse')
     pointer('move', 1, 590, 410)
     assert.equal(game().action.preview.kind, 'shellHouse')
-    assert.equal(game().world.zoraPlots, undefined)
+    assert.equal(game().action.problem, '')
+    assert.ok(overWater(game().action.preview))
     pointer('up', 1, 590, 410)
-    assert.equal(game().world.zoraPlots.length, 1)
+    assert.equal(game().zora.buildings.length, before + 1)
     assert.equal(game().action.mode, 'explore')
-    for (const [event, y] of [['up', 410], ['up', 750], ['cancel', 320]]) {
-      grabThumbnail('fishPool')
-      pointer('move', 1, 590, 410)
-      assert.ok(game().action.problem)
-      pointer(event, 1, 590, y)
-      assert.equal(game().action.mode, 'explore')
-      assert.equal(game().zoraHistory.length, 1)
-    }
-    const built = game().world.zoraPlots[0]
-    house.userData.zoraSite = built.id
-    house.position.set(built.x, 7.5, built.z)
+    grabThumbnail('fishPool')
+    pointer('move', 1, 590, 410)
+    pointer('cancel', 1, 590, 320)
+    assert.equal(game().action.mode, 'explore')
+    assert.equal(game().zoraHistory.length, 1)
+    const built = game().zora.buildings.at(-1)
+    house.userData.item = built
+    house.position.set(built.x, 3.7, built.z)
     house.updateMatrixWorld()
     scene.add(house)
     pointer('down', 1, 590, 410)
-    pointer('move', 1, 980, 410)
+    pointer('move', 1, 700, 410)
     assert.equal(game().action.moving, built.id)
-    pointer('up', 1, 980, 410)
-    assert.equal(game().world.zoraPlots.length, 1)
-    assert.equal(game().world.zoraPlots[0].id, built.id)
-    assert.ok(game().world.zoraPlots[0].x > built.x + 5)
+    pointer('up', 1, 700, 410)
+    assert.equal(game().zora.buildings.length, before + 1)
+    assert.ok(game().zora.buildings.at(-1).x > built.x + 2)
   } finally {
     scene.remove(house)
     house.geometry.dispose()
     house.material.dispose()
     camera.copy(original)
-    camera.updateMatrixWorld()
+    useGame.getState().resetWorld()
   }
 })
+
 test('dropping on the palette, in the sky or losing touch cancels the draft', () => {
   const game = useGame.getState
   for (const [event, y] of [
@@ -610,12 +609,15 @@ test('Zora Domain is reachable and saved in both orientations without expanding 
   try {
     for (const aspect of [430 / 932, 1440 / 900]) {
       visitZora(aspect)
-      assert.ok(target.x > LIMIT && target.x <= eastLimit)
-      assert.ok(Math.abs(Math.sin(target.heading) + 1) < 1e-8)
-      const save = { version: 2, world, history: [], camera: target, snap: true }
+      assert.ok(Math.abs(target.x) < LIMIT && Math.abs(target.z) < LIMIT)
+      const save = { version: 3, activeMap: 'zora', world, history: [], camera: target, snap: true }
       window.localStorage = { getItem: () => JSON.stringify(save) }
       assert.deepEqual(readSave().camera, target)
-      assert.ok(inspect(world, { kind: 'cottage', x: target.x, z: target.z, rotation: 0, id: 'outside' }))
+      // A view of the old lake, east of the meadow, opens the new landscape instead.
+      const old = { ...save, version: 2, camera: { ...target, x: 126, z: 0 } }
+      window.localStorage = { getItem: () => JSON.stringify(old) }
+      assert.equal(readSave().activeMap, 'zora')
+      assert.ok(Math.abs(readSave().camera.x) < LIMIT)
       useGame.getState().resetWorld()
       assert.equal(target.x, home.x)
       assert.equal(target.z, home.z)

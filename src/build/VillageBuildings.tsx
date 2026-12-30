@@ -32,16 +32,17 @@ function Steam() {
   </group>
 }
 
-function useModel(make: () => ReturnType<typeof goronStructure>, keys: unknown[]) {
+export function useModel(make: () => ReturnType<typeof goronStructure>, keys: unknown[]) {
   const model = useMemo(make, keys)
   useEffect(() => () => { model.shell.dispose(); model.glow?.dispose() }, [model])
   return model
 }
 
-function Model({ item, shell, glow, selected }: { item: Structure; shell: BufferGeometry; glow: BufferGeometry | null; selected: boolean }) {
+type Look = 'natural' | 'auto'
+export function Model({ item, shell, glow, selected, look = 'natural' }: { item: Structure; shell: BufferGeometry; glow: BufferGeometry | null; selected: boolean; look?: Look }) {
   return <>
     <mesh geometry={shell} userData={{ item }} castShadow receiveShadow>
-      <surfaceMaterial kind="natural" vertexColors side={DoubleSide} emissive={selected ? '#744700' : 'black'} />
+      <surfaceMaterial kind={look} vertexColors side={DoubleSide} emissive={selected ? '#744700' : 'black'} />
     </mesh>
     {glow && <mesh geometry={glow} userData={{ item }}>
       <meshBasicMaterial vertexColors color={fierce.window} side={DoubleSide} />
@@ -50,12 +51,12 @@ function Model({ item, shell, glow, selected }: { item: Structure; shell: Buffer
 }
 
 // Iron bars close the gate, and rise in good time for anyone on their way through.
-function Grille({ gate }: { gate: Structure }) {
-  const geometry = useMemo(fortGrille, []), bars = useRef<Mesh>(null!)
+export function Grille({ gate, make = fortGrille, visitors = crowd }: { gate: Structure; make?: () => BufferGeometry; visitors?: typeof crowd }) {
+  const geometry = useMemo(make, []), bars = useRef<Mesh>(null!)
   useEffect(() => () => geometry.dispose(), [geometry])
   const motion = useRef({ progress: 0, hold: 0 }), floor = useMemo(() => plotHeight(gate), [gate])
   useFrame((_, dt) => {
-    const lift = advanceGate(motion.current, gate, floor, crowd, Math.min(dt, 0.1)) / (Math.PI / 2)
+    const lift = advanceGate(motion.current, gate, floor, visitors, Math.min(dt, 0.1)) / (Math.PI / 2)
     bars.current.position.y = grilleTravel * lift
     // The bars hang inside the slabs when they are up.
     bars.current.scale.y = 1 - 0.62 * lift
@@ -99,18 +100,19 @@ const Building = memo(function Building({ item, variant, selected, raids }: { it
   </group>
 })
 
-const Wall = memo(function Wall({ item, selected }: { item: Structure; selected: boolean }) {
-  const model = useModel(() => fortWall(item), [item.x, item.z, item.rotation, item.length])
-  return <group position={[item.x, 0, item.z]} rotation-y={item.rotation}><Model item={item} {...model} selected={selected} /></group>
+type Masonry = { make?: (wall: Structure) => ReturnType<typeof fortWall>; look?: Look }
+const Wall = memo(function Wall({ item, selected, make = fortWall, look }: Masonry & { item: Structure; selected: boolean }) {
+  const model = useModel(() => make(item), [item.x, item.z, item.rotation, item.length])
+  return <group position={[item.x, 0, item.z]} rotation-y={item.rotation}><Model item={item} {...model} selected={selected} look={look} /></group>
 })
 
-function Walls({ walls, moving, raids, rubble }: { walls: Structure[]; moving?: string | null; raids: Raids; rubble: BufferGeometry }) {
+export function Walls({ walls, moving, raids, rubble, ...style }: Masonry & { walls: Structure[]; moving?: string | null; raids: Raids; rubble: BufferGeometry }) {
   const selected = useGame(s => walls.find(wall => wall.id === s.selection?.id))
   // Open the wall already while a tower or a gate is held over it.
   const insert = useGame(s => s.action.mode === 'build' && !s.action.problem && (s.action.kind === 'tower' || s.action.kind === 'gate') ? s.action.preview : null)
   return walls.map(wall => wall.id !== moving && <Plot key={wall.id} item={wall} raids={raids} rubble={rubble}>
     {(insert && splitWall(wall, insert) || [wall]).map(piece =>
-      <Wall key={piece.id} item={piece} selected={!!selected && sameWallStroke(wall, selected)} />)}
+      <Wall key={piece.id} item={piece} selected={!!selected && sameWallStroke(wall, selected)} {...style} />)}
   </Plot>)
 }
 

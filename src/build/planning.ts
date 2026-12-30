@@ -1,10 +1,10 @@
 import type { GoronPlots } from './goronPlots.ts'
-import type { ZoraPlot } from './zoraPlots.ts'
-import type { ZoraSpan } from '../world/zoraWalks.ts'
+import type { ZoraKind, ZoraPlot, ZoraSpan } from './zoraPlots.ts'
 import type { Forestry } from '../life/forestry.ts'
 import { CatmullRomCurve3, Vector3 } from 'three'
 import { GORON_SEED, landFeatures } from '../world/goronLand.ts'
-import { bank, channel, clamp, currentGround, height, landscape, LIMIT, SOUTH, fieldEdge, riverBank, terrainRevision, waterPoint, waterSize, WORLD_SEED, zora, type Feature } from '../world/field.ts'
+import * as lakes from '../world/zoraLand.ts'
+import { bank, channel, clamp, currentGround, height, landscape, lerp, smooth, LIMIT, SOUTH, fieldEdge, riverBank, terrainRevision, waterPoint, waterSize, WORLD_SEED, zora, type Feature } from '../world/field.ts'
 
 export type Point = { x: number; z: number }
 export type Model =
@@ -25,6 +25,7 @@ export type Model =
   | 'iceTower'
   | 'gate'
   | GoronModel
+  | ZoraKind
 export type GoronModel = 'rockHouse' | 'caveHome' | 'chiefHall' | 'hotSpring' | 'stoneMine' | 'ironMine' | 'lavaForge' | 'oreMill' | 'guardHall' | 'cannonTower'
 export type Tool = Model | 'road' | 'rail'
 export type Structure = Point & {
@@ -90,6 +91,15 @@ export const catalog = {
   oreMill: definition('oreMill', 'Malmkross', 6.7, 5.7, 3),
   guardHall: definition('guardHall', 'Krigarhall', 6.7, 5.5, 3),
   cannonTower: definition('cannonTower', 'Kanontorn', 4.8, 4.8, 3),
+  // The Zora build on round platforms, on piles in the water or on a base of stone.
+  shellHouse: definition('shellHouse', 'Zora-bostad', 6, 6, 3),
+  villa: definition('villa', 'Zora-villa', 6.8, 6.8, 3),
+  fishPool: definition('fishPool', 'Fiskodling', 6.2, 6.2, 3),
+  fishMarket: definition('fishMarket', 'Fiskmarknad', 6.8, 6.8, 3),
+  boatHouse: definition('boatHouse', 'Båthus', 6.6, 6.6, 3),
+  crystalSpire: definition('crystalSpire', 'Kristalltorn', 5.8, 5.8, 3),
+  spring: definition('spring', 'Helig källa', 6.2, 6.2, 3),
+  lakeTower: definition('lakeTower', 'Fyrtorn', 5.8, 5.8, 3),
 }
 // These follow the same rules on both maps, but look different on each.
 type FortTool = 'road' | 'rail' | 'wall' | 'tower' | 'gate'
@@ -102,6 +112,14 @@ export const goronCategories: { name: string; icon: Tool; items: (GoronModel | F
 ]
 export const goronModels = goronCategories.flatMap(c => c.items).filter((kind): kind is GoronModel => kind !== 'road' && kind !== 'rail' && !isFort(kind))
 export const isGoronModel = (kind: string): kind is GoronModel => goronModels.includes(kind as GoronModel)
+export const zoraCategories: { name: string; icon: Tool; items: (ZoraKind | Exclude<FortTool, 'rail'>)[] }[] = [
+  { name: 'Hem & fiske', icon: 'shellHouse', items: ['shellHouse', 'villa', 'fishPool', 'fishMarket', 'boatHouse'] },
+  { name: 'Magi', icon: 'crystalSpire', items: ['crystalSpire', 'spring'] },
+  { name: 'Borg', icon: 'tower', items: ['wall', 'tower', 'gate', 'lakeTower'] },
+  { name: 'Väg & bro', icon: 'road', items: ['road'] },
+]
+export const zoraKinds = zoraCategories.flatMap(c => c.items).filter((kind): kind is ZoraKind => kind !== 'road' && !isFort(kind))
+export const isZoraKind = (kind: string): kind is ZoraKind => zoraKinds.includes(kind as ZoraKind)
 export const categories = [
   { name: 'Bostäder', icon: 'cottage', items: ['cottage', 'manor', 'linkHouse', 'castle'] },
   { name: 'Byliv', icon: 'farm', items: ['farm', 'well', 'forge', 'market', 'sawmill'] },
@@ -126,9 +144,10 @@ export const spells: Partial<Record<Model, string>> = {
   forge: 'Magiska vapen',
   castle: 'Skyddsbarriär',
 }
-export function canEnchant(w: World, b: Structure) {
-  return !!spells[b.kind] && (b.enchanted !== undefined ||
-    w.zoraPlots?.some(p => p.kind === 'crystalSpire'))
+// A crystal spire in Zora unlocks magic in Hyrule.
+export const hasMagic = (zora: World) => zora.buildings.some(b => b.kind === 'crystalSpire')
+export function canEnchant(b: Structure, magic: boolean) {
+  return !!spells[b.kind] && (b.enchanted !== undefined || magic)
 }
 export const halfPath = 0.57
 export const roadRadius = (width: RoadWidth = 1) => halfPath * width
@@ -176,6 +195,19 @@ export function plotHeight(b: Structure) {
   return Math.max(0, footing(b).top) - 0.1
 }
 
+// How high a bridge or a floor lies in a town that builds on the water. It depends on the
+// place alone, so that everything meets at the same level: up at the pier over open
+// water, and down on the ground where the beach begins.
+export const landing = 1.45
+export function pierLevel(x: number, z: number, gap = bank(x, z)) {
+  const pier = currentGround()?.pier
+  if (pier === undefined || gap >= landing) return
+  return lerp(Math.max(0.3, height(x, z)) + 0.05, pier, 1 - smooth(-1.4, landing, gap))
+}
+export const floorAt = (x: number, z: number) => pierLevel(x, z) ?? height(x, z)
+// Whether a building stands on piles.
+export const overWater = (b: Structure) => currentGround()?.pier !== undefined && footing(b).wet
+
 export function footing(b: Structure) {
   const { width: w, depth: d } = footprint(b)
   let top = -Infinity,
@@ -193,6 +225,8 @@ export function footing(b: Structure) {
       wet ||= bank(x, z) < 0.28
       outside ||= fieldEdge(x, z) > 0
     }
+  const { pier } = currentGround() ?? {}
+  if (pier !== undefined && wet) top = Math.max(top, pier + 0.1)
   return { top, bottom, wet, outside }
 }
 
@@ -253,7 +287,8 @@ export function roadProfile(points: Point[], width: RoadWidth = 1) {
     for (let j = first; j <= last; j++) {
       const t = (j - first) / (last - first)
       sections[j].radius = bridgeRadius(width)
-      sections[j].deck = start + (end - start) * t + 4 * arch * t * (1 - t)
+      sections[j].deck = currentGround()?.pier === undefined ? start + (end - start) * t + 4 * arch * t * (1 - t)
+        : pierLevel(sections[j].x, sections[j].z, shore[j]) ?? height(sections[j].x, sections[j].z) + 0.05
     }
   }
   variants.set(width, sections)
@@ -286,7 +321,7 @@ export function itemName(item: Item) {
 
 const seedCache = new Map<number, Feature[]>()
 export function features(seed: number) {
-  if (!seedCache.has(seed)) seedCache.set(seed, seed === GORON_SEED ? landFeatures() : landscape(seed))
+  if (!seedCache.has(seed)) seedCache.set(seed, seed === GORON_SEED ? landFeatures() : seed === lakes.ZORA_SEED ? lakes.landFeatures() : landscape(seed))
   return seedCache.get(seed)!
 }
 // Keyed by what has been cleared, which copies of the same village share.
@@ -392,7 +427,11 @@ function inspectTerrain(b: Structure) {
     const front = [-1, 0, 1].map((s) => transform(b, b.rotation, s * 1.9, catalog.harbor.depth / 2))
     if (front.some((p) => bank(p.x, p.z) < 0.35) || bank(b.x, b.z) < 0.6)
       return 'Ställ boden på stranden'
-  } else if (wet) return 'Välj fast mark'
+  } else if (currentGround()?.pier !== undefined && wet && b.kind !== 'wall') {
+    // Piles reach any depth, but the floor must clear the land beside the water.
+    if (top - currentGround()!.pier! > 1.6) return steepTerrain
+    return ''
+  } else if (wet && currentGround()?.pier === undefined) return 'Välj fast mark'
   if (b.kind === 'wall') {
     const width = footprint(b).width
     const n = Math.ceil(width / wallSpan)
@@ -400,7 +439,8 @@ function inspectTerrain(b: Structure) {
     for (let i = 0; i < n; i++) {
       const center = transform(b, b.rotation, (i + 0.5 - n / 2) * length, 0)
       const span = footing({ ...b, ...center, length })
-      if (span.top - span.bottom > catalog.wall.relief) return steepTerrain
+      // Over water the wall is level. Only the ground beside it can be too high.
+      if (span.wet && currentGround()?.pier !== undefined ? span.top - currentGround()!.pier! > 1.2 : span.top - span.bottom > catalog.wall.relief) return steepTerrain
     }
   // Towers and gates in Goron have footings as deep as the houses.
   } else if (top - Math.max(bottom, b.kind === 'harbor' ? 0 : -Infinity) > (currentGround() && isFort(b.kind) ? 2.4 : catalog[b.kind].relief))
@@ -409,6 +449,12 @@ function inspectTerrain(b: Structure) {
 }
 
 function blocksRoad(b: Structure, p: Section) {
+  // Bridges in a town on the water lead right up to the doors. A wide avenue narrows
+  // between the pillars of a gate, so that it does not have to be drawn to the inch.
+  if (currentGround()?.pier !== undefined) {
+    const pad = p.radius - (p.deck === null ? 0.05 : 0.42)
+    return blocksPassage(b, p, b.kind === 'gate' ? Math.min(pad, 0.55) : pad)
+  }
   return p.deck === null ? blocksPassage(b, p, p.radius - 0.05) : contains(b, p, p.radius)
 }
 
@@ -446,9 +492,10 @@ export function roadFeedback(w: World, points: Point[], width?: RoadWidth, repla
   if (!sections.length) return { problem: '' }
   const first = sections[0], last = sections.at(-1)!
   const minBank = bankClearance(width)
-  if (bank(first.x, first.z) < minBank)
+  const afloat = currentGround()?.pier !== undefined
+  if (!afloat && bank(first.x, first.z) < minBank)
     return { problem: replacing ? 'Vägen behöver mer plats på land' : 'Börja på fast mark', blocked: first }
-  if (bank(last.x, last.z) < minBank)
+  if (!afloat && bank(last.x, last.z) < minBank)
     return { problem: replacing ? 'Vägen behöver mer plats på land' : 'Fortsätt till fast mark', blocked: last }
   // An existing bridge can expand into its own footprint.
   const others = replacing ? { ...w, roads: w.roads.filter((r) => r.id !== replacing) } : w
@@ -465,6 +512,7 @@ function roadObstacle(w: World, p: Section, replacing = false) {
   if (fixture) return fixture.problem
   if (w.buildings.some((b) => blocksRoad(b, p)))
     return replacing ? 'En byggnad är i vägen' : 'Dra vägen runt byggnaden'
+  if (currentGround()?.pier !== undefined) return ''
   if (p.deck !== null && bridgeSections(w).some((q) => distance(p, q) < p.radius + q.radius))
     return 'En annan bro är i vägen'
   if (p.deck !== null && piers(w).some((q) => distance(p, q) < p.radius + 1.3))
@@ -484,7 +532,7 @@ export function planRoad(w: World, points: Point[], width?: RoadWidth) {
 
   const sections = roadProfile(points, width)
   const blocked = sections.map(p => !!roadObstacle(w, p))
-  const wet = (p: Point) => bank(p.x, p.z) < bankClearance(width)
+  const wet = (p: Point) => currentGround()?.pier === undefined && bank(p.x, p.z) < bankClearance(width)
   for (let i = 0; i < sections.length; i++) {
     if (sections[i].deck === null) continue
     const start = i
@@ -548,7 +596,8 @@ function nearestRoad(w: World, p: Point, range: number) {
     if (road.rail) continue
     const line = roadProfile(road.points, road.width)
     for (let i = 1; i < line.length; i++) {
-      if (line[i - 1].deck !== null && line[i].deck !== null) continue
+      // Only a town on the water has houses along its bridges.
+      if (line[i - 1].deck !== null && line[i].deck !== null && currentGround()?.pier === undefined) continue
       const a = line[i - 1],
         b = line[i],
         dx = b.x - a.x,

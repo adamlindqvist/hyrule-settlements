@@ -1,6 +1,6 @@
 import '../render/SurfaceMaterial'
 import { useFrame } from '@react-three/fiber'
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { DoubleSide, Object3D, type InstancedMesh } from 'three'
 import { useGame } from '../store'
 import { bridgePose, guardsPerSpring } from './zoraGuard'
@@ -9,8 +9,10 @@ import { ActorLod, drawLod, instanceFade } from './actorLod'
 import type { Raids } from './raids'
 
 export function ZoraWarriors({ raids }: { raids: Raids }) {
-  const springs = useGame(s => s.world.zoraPlots?.filter(b => b.kind === 'spring').length ?? 0)
-  return springs ? <Squad raids={raids} capacity={springs * guardsPerSpring} /> : null
+  const buildings = useGame(s => s.zora.buildings)
+  const springs = useMemo(() => buildings.filter(b => b.kind === 'spring').map(b => b.id), [buildings])
+  useLayoutEffect(() => { raids.zora.springs = springs }, [raids, springs])
+  return springs.length ? <Squad raids={raids} capacity={springs.length * guardsPerSpring} /> : null
 }
 
 function Squad({ raids, capacity }: { raids: Raids; capacity: number }) {
@@ -25,14 +27,12 @@ function Squad({ raids, capacity }: { raids: Raids; capacity: number }) {
   const root = useMemo(() => new Object3D(), []), part = useMemo(() => new Object3D(), [])
   const headings = useMemo(() => new WeakMap<object, number>(), [])
   useFrame(({ clock, camera, size }, dt) => {
-    const game = useGame.getState()
-    if (game.activeMap === 'zora') raids.zora.update(game.world, false, Math.min(dt, 0.15))
     lod.setView(camera.projectionMatrix, camera.matrixWorldInverse, size.height, dt)
     bodies.current.count = far.current.count = 0
     let count = 0
     for (const f of raids.zora.warriors) {
       if (!f.hp || count >= capacity) continue
-      const p = game.activeMap === 'hyrule' ? bridgePose(f) : f
+      const p = bridgePose(f)
       if (!p) continue
       const beat = f.walking ? Math.sin(f.stride * 2.4) : 0
       const jab = Math.sin(Math.PI * f.swing / 0.32)

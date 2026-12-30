@@ -1,4 +1,4 @@
-import { fortress, fortressPeaks, height, random } from './field.ts'
+import { fortress, fortressPeaks, meadowHeight, random } from './field.ts'
 import { Batch, outer, tau, type Point } from './geometry.ts'
 
 const basalt = '#2b2438'
@@ -22,7 +22,7 @@ export function fortressModel() {
   const base = fortress.y
   const edge = fortress.radius
   // The ground under a local point, relative to the terrace.
-  const ground = (x: number, z: number) => height(fortress.x + z, fortress.z - x) - base
+  const ground = (x: number, z: number) => meadowHeight(fortress.x + z, fortress.z - x) - base
 
   function shard(x: number, y: number, z: number, r: number, h: number, dx = 0, dz = 0) {
     lights.column(x, y, z, r * 0.72, r, h * 0.3, 5, violet, dx * 0.3, dz * 0.3)

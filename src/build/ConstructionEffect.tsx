@@ -2,11 +2,9 @@ import { useFrame } from '@react-three/fiber'
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import { Color, InstancedMesh, MeshBasicMaterial, Object3D, Vector3 } from 'three'
 import { onConstruction, onDemolition, siteOf, useGame, type DemolitionItem } from '../store'
-import { height, random, smooth } from '../world/field'
+import { currentGround, height, random, smooth } from '../world/field'
 import { Batch, tau, type Point } from '../world/geometry'
-import { deckHeight, deckRadius, isZoraKind, type ZoraPlot } from './zoraPlots'
-import { ringHeight, spanLine, toWorld, type ZoraSpan } from '../world/zoraWalks'
-import { footprint, roadProfile, transform, type Road, type Structure } from './planning'
+import { footprint, hasBridge, overWater, plotHeight, roadProfile, transform, type Road, type Structure } from './planning'
 
 const puffs = 36
 const glints = 12
@@ -16,10 +14,8 @@ const earth = palette(['#ffe2ac', '#fff2d6', '#eac18a', '#fff7df'])
 // Building on the lake throws up foam instead of dust.
 const foam = palette(['#e9ffff', '#8fefff', '#ffffff', '#5fdcf0'])
 
-type Site = Structure | ZoraPlot
-function onLake(item: DemolitionItem): item is ZoraPlot {
-  return isZoraKind(item.kind)
-}
+const onLake = (item: DemolitionItem) => currentGround()?.pier !== undefined &&
+  (item.kind === 'road' ? hasBridge(item.points, item.width) : overWater(item))
 
 // A four-pointed gleam, with a bright centre and amber tips.
 function gleam() {
@@ -42,12 +38,11 @@ function gleam() {
   return shape.geometry()
 }
 
-function foundation(building: Site, demolishing: boolean) {
+function foundation(building: Structure, demolishing: boolean) {
   const lake = onLake(building)
   const { rotation } = building
-  const level = lake ? deckHeight : undefined
-  const { width, depth } = lake ? { width: deckRadius * 1.5, depth: deckRadius * 1.5 }
-    : footprint(building)
+  const level = lake ? plotHeight(building) : undefined
+  const { width, depth } = footprint(building)
   const origin = building
   const rand = random(Math.floor(building.x * 431 + building.z * 317))
   const size = Math.min(1.15, Math.sqrt(width * depth) / 4)
@@ -100,21 +95,7 @@ function roadDust(road: Road) {
   })
 }
 
-function spanFoam({ points }: ZoraSpan) {
-  const line = spanLine(points).map(toWorld), rand = random(line.length)
-  return Array.from({ length: Math.min(maxDust, line.length * 2) }, () => {
-    const i = 1 + Math.floor(rand() * (line.length - 1)), side = (rand() - 0.5) * 2.6
-    const a = line[i - 1], b = line[i], length = Math.hypot(b.x - a.x, b.z - a.z) || 1
-    const nx = (b.z - a.z) / length, nz = (a.x - b.x) / length
-    return {
-      x: b.x + nx * side, z: b.z + nz * side, y: ringHeight - 0.4,
-      dx: nx * side * 0.6, dz: nz * side * 0.6, rise: 0.4 + rand() * 0.9, radius: 0.5 + rand() * 0.4,
-      delay: rand() * 0.12, duration: 0.68 + rand() * 0.32, twist: rand() * tau,
-    }
-  })
-}
-
-function construction(building: Site) {
+function construction(building: Structure) {
   return {
     colors: onLake(building) ? foam : earth,
     building,
@@ -127,7 +108,6 @@ function construction(building: Site) {
 function demolition(items: DemolitionItem[]) {
   const particles = items.flatMap((item) => {
     if (item.kind === 'road') return roadDust(item)
-    if (item.kind === 'span') return spanFoam(item)
     const { particles, size } = foundation(item, true)
     for (const p of particles) p.radius *= size
     return particles
@@ -136,7 +116,7 @@ function demolition(items: DemolitionItem[]) {
   const stride = Math.max(1, particles.length / maxDust)
   return {
     building: null,
-    colors: items.some(item => onLake(item) || item.kind === 'span') ? foam : earth,
+    colors: items.some(onLake) ? foam : earth,
     world: siteOf(useGame.getState()),
     particles: stride === 1
       ? particles
@@ -181,9 +161,7 @@ export function ConstructionEffect() {
     const finished = t >= (reduced ? 0.25 : 1.15)
     const removed = !building
       ? world !== effect.world
-      : onLake(building)
-        ? !world.zoraPlots?.includes(building) || (action.mode === 'zora' && action.moving === building.id)
-        : !world.buildings.includes(building) || (action.mode === 'build' && action.moving === building.id)
+      : !world.buildings.includes(building) || (action.mode === 'build' && action.moving === building.id)
     if (finished || removed) {
       dust.current.visible = stars.current.visible = false
       active.current = null

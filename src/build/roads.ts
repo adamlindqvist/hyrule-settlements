@@ -1,6 +1,7 @@
 import { BufferGeometry, BufferAttribute, Color } from 'three'
 import { Batch, type Point as Vertex } from '../world/geometry.ts'
 import { currentGround, height } from '../world/field.ts'
+import { pearlBridge } from './zoraBridge.ts'
 import { roadRadius, roadProfile, type RoadWidth, type Section, type Point } from './planning.ts'
 
 function vertex(p: Section, side: number, up: number): Vertex {
@@ -102,7 +103,8 @@ export function bridge(batch: Batch, line: Section[], start: number, end: number
   }
 }
 
-export function roadMesh(points: Point[], width?: RoadWidth) {
+// `open` tells where other roads meet this one.
+export function roadMesh(points: Point[], width?: RoadWidth, open?: (x: number, z: number) => boolean) {
   const line = roadProfile(points, width)
   const radius = roadRadius(width)
   const wood = new Batch()
@@ -111,14 +113,16 @@ export function roadMesh(points: Point[], width?: RoadWidth) {
     color: number[] = []
   function add(x: number, z: number, edge: boolean, deck: number | null = null) {
     pos.push(x, deck ?? Math.max(0, height(x, z)) + 0.062, z)
-    color.push(...currentGround() ? edge ? [0.36, 0.2, 0.15] : [0.62, 0.38, 0.27] : edge ? [0.74, 0.47, 0.16] : [1, 0.675, 0.25])
+    color.push(...currentGround()?.pier !== undefined ? edge ? [0.5, 0.52, 0.42] : [0.82, 0.78, 0.62] : currentGround() ? edge ? [0.36, 0.2, 0.15] : [0.62, 0.38, 0.27] : edge ? [0.74, 0.47, 0.16] : [1, 0.675, 0.25])
   }
   for (let i = 0; i < line.length; i++) {
     const p = line[i]
     if (p.deck !== null && (i === 0 || line[i - 1].deck === null)) {
       let end = i
       while (end + 1 < line.length && line[end + 1].deck !== null) end++
-      bridge(wood, line, i, end)
+      // Crossing decks share their height. A hair between them stops the paving from flickering.
+      if (currentGround()?.pier === undefined) bridge(wood, line, i, end)
+      else pearlBridge(wood, line, i, end, open, Math.abs(points[0].x * 7 + points[0].z * 13) % 1 * 0.02)
     }
     const w = radius + 0.031 * Math.sin(p.x * 3 - p.z * 4)
     for (let j = 0; j < 5; j++) {

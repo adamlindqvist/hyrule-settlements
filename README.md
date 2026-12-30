@@ -115,29 +115,40 @@ When a settlement gets too close, the fire goes out and the residents relocate t
 
 ## Travel between maps
 
-Choose **Gå till Zora** or **Gå till Goron** in Hyrule Field. The arrows point to distant landmarks and move to the edge of the screen when you turn away. Choose **Gå till Hyrule Field** to return, or travel directly between maps from **Spelkontroller**. All three are available from the start. The circular arrow and **R** reset the view on the current map.
+Choose **Gå till Zora** or **Gå till Goron** in Hyrule Field. The buttons appear above miniature views of the other maps and disappear when you turn away. Look east for Zora and northeast for Goron. Hyrule Field lies west of Zora and south of Goron. Choose **Gå till Hyrule Field** to return, or travel directly between maps from **Spelkontroller**. All three are available from the start. The circular arrow and **R** reset the view on the current map.
 
 Travel saves confirmed changes and loads a separate scene. The village raid clock and forestry pause while you are away. The game remembers the last map and keeps a camera and up to 24 undo steps per map in one local save. Older saves migrate automatically. **Återställ världen** resets all three maps.
 
-## Zora Domain
+## Zora
 
-The stone bridge is permanent. Connect its eastern landing in Hyrule Field to a building entrance by road to bring visitors into the village. Any road width works. Removing the road stops visits. Travel and construction remain available.
+Choose **Gå till Zora** to load a land of lakes as large as Hyrule Field. You arrive by Stora sjön, with the pearl on its island and the palace below the great falls on the horizon. The palace is scenery. Explore the pools below the falls, the lily bay, the crystal hills, the rain forest, the coral lagoon and the drowned ruins. The name of the place in view is shown in the top corner.
 
-Open **Hem & fiske** or **Magi & vakt** in the bottom toolbar. Drag a building anywhere onto open water and release to build its platform. A walkway joins it to the city when a bridge is within 16 units. Further out it stands alone until you draw a bridge to it. You can also tap its thumbnail, drag the preview, rotate it and confirm with **✓**. Green indicates a clear placement and red a blocked one. **Fäst på** aligns nearby platforms with the bridges. Switch it off for precise placement.
+Build on land and on water with the same tools as in Hyrule Field. Open **Hem & fiske**, **Magi** or **Borg**, drag a building out and release it when it is green. It stands on piles over the water and on a base of stone on land. Trees and stones make way. Drag a finished building to move it, or select it to rotate or demolish it. Select a tree or a stone to remove it.
 
-Drag a finished building to move it, or select it to rotate or demolish it. Moves are free. The city starts with the palace, its fountain and a ring bridge. The rest of the lake is yours to build. Two wild islands lie below the great waterfalls and four smaller ones near the shore. A bridge can land in the middle of each. Crystals glow along the cliffs. Five lagoons with low reefs dot the bays, and you can build right above them. Buildings and bridges from older saves stay where they are, but the former outer bridges are gone. Draw new ones to reconnect them. Choose **Gå till Hyrule Field** for the village building menu.
+Choose **Väg & bro** to draw freely. A road turns into a bridge when it reaches the water. Bridges can cross, branch off and end out on the lake, and houses can stand along them. Everything is free, saved and included in undo.
 
-Bridges work like the roads in Hyrule Field. Choose **Bro** and draw freely across the lake, in curves if you like. Start anywhere, cross other bridges and draw several stretches before you confirm with **✓**. Green stretches are built and red ones are skipped. **Fäst på** joins the ends to nearby bridges and stops them at the edge of a building. Tap a finished bridge and choose **Riv** to remove it. Buildings beside it stay where they are. Bridges are free, saved and included in undo.
+Choose **Borg → Mur** and draw a wall of pearl stone, on land or straight across the lake, where it stands on arches. Drag a **Vakttorn** to a wall or a corner, and a **Port** to a wall or a bridge. A spear warrior keeps watch on every tower, and the gates open for those who walk through. Swimmers pass under the walls and boats go around.
 
-All lake buildings are free in both game modes. **Zora-bostad** adds a resident and **Zora-villa** two. They walk along the bridges to work or to visit a neighbour. If no bridge leads there they swim, and some prefer the water anyway. Swimmers go around islands and piers. Fish jump in **Fiskodling** pools and the gem atop each **Kristalltorn** sparkles. **Helig källa** adds a flower fountain. Every **Båthus** has a fisher who rows out to quiet spots, casts a line and returns. **Fiskmarknad** gives residents a place to work. **Vakttorn** is a lookout for show. These new buildings never affect Hyrule Field. The platforms stay built if you remove the connecting road.
+Monsters attack Zora too, mostly on rafts across the lake. Press **Välj anfall** to pick them yourself. A town with a **Vakttorn** is also attacked unasked. Residents hide until it is over, and damaged buildings are repaired afterwards. Victories are counted apart from the other maps.
 
-Each **Helig källa** brings three spear warriors who patrol the ring bridge. From Hyrule Field you can see them walk out from the palace along the stone bridge. When a raid starts, the warriors follow the connecting road to defend the village. Without a continuous road they stay in Zora Domain. After the battle they return home and recover for the next raid.
+- The lookout on a **Vakttorn** throws at anyone who comes close. A **Kristalltorn** in the town makes the throws twice as strong.
+- Each **Helig källa** sends out three spear warriors, who swim to meet the rafts. It also heals defenders nearby.
+- A **Mur** in the lake holds the rafts up. Bridges do not, since the monsters climb over them.
+- Giants wade. Ganondorf stays in Hyrule Field.
 
-Build a **Kristalltorn** in the lake, then select a village building and tap **Magi**. Tap the spell name to switch its appearance and effects off or on. [Magic upgrades](docs/zora-magic.png) are free in both modes. Towers shoot stronger arrows, walls resist damage, wells heal nearby defenders, forges empower melee weapons and the castle gains a shield each raid. Removing the last crystal spire leaves existing upgrades intact.
+A new town starts with a ring bridge around the pearl and two homes. In older saves, the houses and bridges from the former city move to the new lake and gather around the same ring. A house that no longer fits takes the closest free spot.
+
+**Zora-bostad** adds a resident and **Zora-villa** two. They follow roads and bridges to work or to a neighbour, or swim if no road leads there. Every **Båthus** by the water has a fisher who rows out to quiet spots, casts a line and returns. Fish jump in **Fiskodling** pools and the gem atop each **Kristalltorn** sparkles. **Fyrtorn** is a lighthouse for show.
+
+The stone bridge to Hyrule Field is permanent. Connect its landing there to a building entrance by road to bring visitors into the village. Any road width works. Removing the road stops visits.
+
+Each **Helig källa** has three spear warriors on guard and sends as many to Hyrule Field. When a raid starts there, they cross the stone bridge and follow the connecting road to defend the village. Without a continuous road they stay behind. After the battle they return home and recover for the next raid.
+
+Build a **Kristalltorn** in Zora, then select a village building and tap **Magi**. Tap the spell name to switch its appearance and effects off or on. [Magic upgrades](docs/zora-magic.png) are free in both modes. Towers shoot stronger arrows, walls resist damage, wells heal nearby defenders, forges empower melee weapons and the castle gains a shield each raid. Removing the last crystal spire leaves existing upgrades intact.
 
 Connect the bridge by road to the entrance of a **Marknadstorg**. Two Zora merchants push carts of fish and crystals to the market and return with logs. These trips are purely visual in both modes and never change village stock.
 
-[View the warriors crossing the bridge](docs/zora-guard.png) · [View the lake](docs/zora-work.png) · [View Zora Domain](docs/zora-domain.png) · [View the building menu](docs/zora-build.png)
+[View the warriors crossing the bridge](docs/zora-guard.png)
 
 ## Goron
 

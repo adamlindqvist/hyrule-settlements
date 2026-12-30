@@ -45,11 +45,11 @@ function crew() {
   return { hull: skiff(), tackle, body, far: distant, arm }
 }
 
-// Rowed out from every boat house. World coordinates, like the warriors.
+// Rowed out from every boat house.
 export function LakeFishers() {
-  const plots = useGame(s => s.world.zoraPlots), spans = useGame(s => s.world.zoraSpans)
-  const moving = useGame(s => s.action.mode === 'zora' ? s.action.moving : undefined)
-  const boats = useMemo(() => fishers(plots, spans), [plots, spans])
+  const town = useGame(s => s.zora)
+  const moving = useGame(s => s.action.mode === 'build' ? s.action.moving : undefined)
+  const boats = useMemo(() => fishers(town), [town])
   const capacity = 2 ** Math.ceil(Math.log2(Math.max(4, boats.length)))
   const cast = useMemo(() => createFleetMeshes(capacity, crew()), [capacity])
   useEffect(() => () => cast.dispose(), [cast])

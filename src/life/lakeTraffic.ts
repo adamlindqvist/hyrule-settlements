@@ -1,79 +1,57 @@
-import { hasGangway, radial, type ZoraPlot } from '../build/zoraPlots.ts'
-import { random, seaDistance, smooth, zoraSea } from '../world/field.ts'
-import { spanPiers } from '../world/zoraModel.ts'
-import {
-  islands, islandRadius, islets, lagoons, lakeWalks, ringRadius, seaZ, toLake, toWorld, type ZoraSpan,
-} from '../world/zoraWalks.ts'
+import { bridgeSections, contains, distance, footprint, isFort, overWater, pierLevel, plotHeight, roadProfile, transform, type Point, type Structure, type World } from '../build/planning.ts'
+import { fieldEdge, height, LIMIT, random, SOUTH } from '../world/field.ts'
+import { arch, columns, pearl, shoreGap, stacks } from '../world/zoraLand.ts'
+import { platform } from '../build/goronFort.ts'
+import { route } from './walking.ts'
 import { routine, type Routine } from './routines.ts'
-import { commute } from './zoraTrip.ts'
 
-type Point = { x: number; z: number }
-type Circle = Point & { radius: number }
 const tau = 2 * Math.PI
-const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z)
-
-// Everything that stands in the water, in the palace's coordinates.
-const fixed: Circle[] = [
-  { x: 0, z: -7.8, radius: 9 }, { x: 0, z: 10.5, radius: 8.6 },
-  ...[-1, 1].map(side => ({ x: side * 15, z: -7.8, radius: 1.5 })),
-  ...[26, 36].map(z => ({ x: 0, z, radius: 1.8 })),
-  ...Array.from({ length: 16 }, (_, i) => ({
-    x: ringRadius * Math.sin(i * tau / 16), z: ringRadius * Math.cos(i * tau / 16), radius: 1.8,
-  })),
-  ...islands.map(i => ({ x: i.x, z: i.z, radius: islandRadius * 1.32 })),
-  ...islets.map(i => ({ x: i.x, z: i.z, radius: i.radius * 1.32 })),
-  ...lagoons.map(l => ({ x: l.x, z: l.z, radius: l.radius * 1.12 })),
+type Circle = Point & { radius: number }
+type Spot = Point & { y: number }
+const landmarks: Circle[] = [
+  ...stacks.map(([x, z, , width]) => ({ x, z, radius: width * 1.3 })), ...columns.map(({ x, z }) => ({ x, z, radius: 1.1 })),
+  ...[-1, 1].map(side => ({ x: arch.x + side * arch.half, z: arch.z, radius: 4 })),
 ]
 
 // A chart of the open water for one swimmer or boat. `clearance` is half its width.
-const step = 2.5, columns = 80, rows = 80
-export function chart(plots: ZoraPlot[], spans: ZoraSpan[] | undefined, clearance: number) {
-  const walks = lakeWalks(spans)
-  const circles = [...fixed, ...plots.map(p => ({ ...toLake(p), radius: 1.9 })), ...(spans ?? []).flatMap(b => {
-    const { line, meets, gap } = walks.course(b.id)!
-    const { landings, lamps } = spanPiers(line, meets, gap)
-    return [...landings, ...lamps].map(({ x, z }) => ({ x, z, radius: 1.8 }))
-  })]
-  const open = (p: Point, skip?: Circle[]) => {
-    const w = toWorld(p)
-    return seaDistance(w.x, w.z) < zoraSea.radius - 7 - clearance &&
-      circles.every(c => skip?.includes(c) || distance(c, p) >= c.radius + clearance)
-  }
-  const at = (i: number): Point => ({ x: (i % columns - columns / 2) * step, z: seaZ + (Math.floor(i / columns) - rows / 2) * step })
-  const free = Array.from({ length: columns * rows }, (_, i) => open(at(i)))
-  function clear(a: Point, b: Point, skip: Circle[]) {
-    const dx = b.x - a.x, dz = b.z - a.z, square = dx * dx + dz * dz || 1
-    return circles.every(c => {
-      if (skip.includes(c)) return true
-      const t = Math.min(1, Math.max(0, ((c.x - a.x) * dx + (c.z - a.z) * dz) / square))
-      return Math.hypot(a.x + t * dx - c.x, a.z + t * dz - c.z) >= c.radius + clearance
-    })
+// Swimmers pass under the bridges, but a boat has to go around.
+const step = 2.5, across = 2 * LIMIT / step + 1, rows = (LIMIT + SOUTH) / step + 1
+export function chart(w: World, clearance: number, boat = false) {
+  const circles = [...landmarks, ...w.buildings.filter(b => b.kind !== 'wall' && overWater(b)).map(b => ({ x: b.x, z: b.z, radius: footprint(b).width * (boat ? 0.5 : 0.27) }))]
+  // Walls stand on arches, which only a boat is too tall for.
+  const walls = boat ? w.buildings.filter(b => b.kind === 'wall') : []
+  const decks = boat ? bridgeSections(w).filter((_, i) => i % 3 === 0) : []
+  const open = (p: Point) => fieldEdge(p.x, p.z) < -2 && shoreGap(p.x, p.z) < -0.7 - clearance &&
+    circles.every(c => distance(c, p) >= c.radius + clearance) && decks.every(d => distance(d, p) >= d.radius + clearance) &&
+    !walls.some(b => contains(b, p, clearance))
+  const at = (i: number): Point => ({ x: i % across * step - LIMIT, z: Math.floor(i / across) * step - LIMIT })
+  const free = Array.from({ length: across * rows }, (_, i) => open(at(i)))
+  function clear(a: Point, b: Point) {
+    const n = Math.ceil(distance(a, b) / 1.2)
+    for (let i = 1; i < n; i++) if (!open({ x: a.x + (b.x - a.x) * i / n, z: a.z + (b.z - a.z) * i / n })) return false
+    return true
   }
   function nearestFree(p: Point) {
-    let best = -1, gap = 20
+    let best = -1, gap = 12
     for (let i = 0; i < free.length; i++) if (free[i]) {
       const d = distance(at(i), p)
-      if (d < gap) {
-        gap = d
-        best = i
-      }
+      if (d < gap) [gap, best] = [d, i]
     }
     return best
   }
-  // The way around whatever lies between two places. Leave the circle a trip starts or ends in.
-  function route(from: Point, to: Point): Point[] | undefined {
-    const skip = circles.filter(c => Math.min(distance(c, from), distance(c, to)) < c.radius + clearance)
-    if (clear(from, to, skip)) return [from, to]
+  // The way around whatever lies between two places.
+  function course(from: Point, to: Point): Point[] | undefined {
+    if (clear(from, to)) return [from, to]
     const start = nearestFree(from), goal = nearestFree(to)
     if (start < 0 || goal < 0) return
     const parent = new Int32Array(free.length).fill(-1), queue = [goal]
     parent[goal] = goal
     for (let head = 0; head < queue.length && parent[start] < 0; head++) {
-      const i = queue[head], column = i % columns
+      const i = queue[head], column = i % across
       for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-        const j = i + dx + dz * columns
-        if (column + dx < 0 || column + dx >= columns || j < 0 || j >= free.length || !free[j] || parent[j] >= 0) continue
-        if (dx && dz && !(free[i + dx] && free[i + dz * columns])) continue
+        const j = i + dx + dz * across
+        if (column + dx < 0 || column + dx >= across || j < 0 || j >= free.length || !free[j] || parent[j] >= 0) continue
+        if (dx && dz && !(free[i + dx] && free[i + dz * across])) continue
         parent[j] = i
         queue.push(j)
       }
@@ -86,61 +64,54 @@ export function chart(plots: ZoraPlot[], spans: ZoraSpan[] | undefined, clearanc
     const path = [from]
     for (let i = -1; i < trail.length - 1;) {
       let next = i + 1
-      for (let j = trail.length - 1; j > next; j--) if (clear(path.at(-1)!, trail[j], skip)) next = j
+      for (let j = Math.min(trail.length - 1, i + 14); j > next; j--) if (clear(path.at(-1)!, trail[j])) next = j
       path.push(trail[i = next])
     }
     return path
   }
-  return { open, route }
+  return { open, course }
 }
 
-export type Trip = { duration: number; swim?: boolean; pose: (progress: number) => Point & { y: number; heading: number } }
+const stand = (x: number, z: number): Spot => ({ x, z, y: (pierLevel(x, z) ?? height(x, z)) + 0.04 })
+const front = (b: Structure, out = 0.9): Point => transform(b, b.rotation, 0, footprint(b).depth / 2 + out)
 
-const swimSpeed = 2.3
-// Swim between the submerged doors of two platforms. `progress` counts seconds
-// after arrival, as in commute. Swimmers dive at either end.
-export function swimTrip(path: Point[]): Trip {
-  const at = [0]
-  for (let i = 1; i < path.length; i++) at.push(at[i - 1] + distance(path[i - 1], path[i]))
-  const length = at.at(-1)!
-  const place = (d: number) => {
-    let i = 1
-    while (i < path.length - 1 && at[i] < d) i++
-    const t = Math.min(1, Math.max(0, (d - at[i - 1]) / (at[i] - at[i - 1] || 1)))
-    return { x: path[i - 1].x + t * (path[i].x - path[i - 1].x), z: path[i - 1].z + t * (path[i].z - path[i - 1].z) }
+// Every road and bridge as one net. Roads join wherever they touch.
+export function roadNet(w: World) {
+  const nodes: Point[] = [], links: number[][] = []
+  for (const r of w.roads) {
+    const line = roadProfile(r.points, r.width), first = nodes.length
+    for (let i = 0; i < line.length; i += 4) nodes.push(line[i])
+    if ((line.length - 1) % 4) nodes.push(line.at(-1)!)
+    for (let i = first; i < nodes.length; i++) links[i] = [i - 1, i + 1].filter(j => j >= first && j < nodes.length)
   }
-  const duration = length / swimSpeed
-  return { duration, swim: true, pose(progress) {
-    const d = Math.min(length, Math.max(0, duration + progress) * swimSpeed)
-    // Look a little ahead and behind to round off the corners.
-    const a = place(Math.max(0, d - 0.9)), b = place(Math.min(length, d + 0.9))
-    const depth = 1 - smooth(1.6, 3.8, Math.min(d, length - d))
-    return { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, y: -0.24 - 2.2 * depth, heading: Math.atan2(b.x - a.x, b.z - a.z) }
-  } }
-}
-
-const workplaces = ['fishPool', 'crystalSpire', 'fishMarket', 'boatHouse']
-const residents: Partial<Record<ZoraPlot['kind'], number>> = { shellHouse: 1, villa: 2 }
-export const isHome = (kind: ZoraPlot['kind']) => !!residents[kind]
-
-// Everyone with a home on the lake has somewhere to go. They walk if they can,
-// but one in three prefers the water, and so does whoever shares a villa.
-export function errands(plots: ZoraPlot[] = [], spans?: ZoraSpan[]) {
-  const homes = plots.flatMap(home => Array.from({ length: residents[home.kind] ?? 0 }, (_, i) => ({ home, second: i > 0 })))
-  if (!homes.length) return []
-  const walks = lakeWalks(spans), water = chart(plots, spans, 0.6)
-  const work = plots.filter(p => workplaces.includes(p.kind))
-  return homes.map(({ home, second }, i): { out: Trip; back: Trip } | undefined => {
-    const nearby = plots.filter(p => p !== home).sort((a, b) => distance(a, home) - distance(b, home))
-    const goal = work[i] ?? nearby[second ? 1 : 0] ?? nearby[0]
-    if (!goal) return
-    if (!second && i % 3 !== 2) {
-      const out: Trip = commute(home, goal, walks)
-      if (Number.isFinite(out.duration)) return { out, back: commute(goal, home, walks) }
+  const cells = new Map<string, number[]>(), key = (p: Point, i = 0, j = 0) => (Math.floor(p.x / 2) + i) + ',' + (Math.floor(p.z / 2) + j)
+  for (const [i, p] of nodes.entries()) cells.set(key(p), [...cells.get(key(p)) ?? [], i])
+  const around = (p: Point) => [-1, 0, 1].flatMap(i => [-1, 0, 1].flatMap(j => cells.get(key(p, i, j)) ?? []))
+  for (const [i, p] of nodes.entries()) for (const j of around(p)) if (j !== i && !links[i].includes(j) && distance(nodes[j], p) < 1.7) links[i].push(j)
+  const nearest = (p: Point) => around(p).filter(i => distance(nodes[i], p) < 2.4).sort((i, j) => distance(nodes[i], p) - distance(nodes[j], p))[0]
+  return (from: Point, to: Point): Point[] | undefined => {
+    const start = nearest(from), goal = nearest(to)
+    if (start === undefined || goal === undefined) return
+    const cost = new Map([[start, 0]]), came = new Map<number, number>(), open = new Set([start])
+    while (open.size) {
+      let i = -1, least = Infinity
+      for (const k of open) if (cost.get(k)! < least) [least, i] = [cost.get(k)!, k]
+      open.delete(i)
+      if (i === goal) break
+      for (const j of links[i]) {
+        const c = least + distance(nodes[i], nodes[j])
+        if (c < (cost.get(j) ?? Infinity)) {
+          cost.set(j, c)
+          came.set(j, i)
+          open.add(j)
+        }
+      }
     }
-    const path = water.route(toLake(home), toLake(goal))
-    return path && { out: swimTrip(path), back: swimTrip([...path].reverse()) }
-  })
+    if (!cost.has(goal)) return
+    const path = [to]
+    for (let i: number | undefined = goal; i !== undefined; i = came.get(i)) path.push(nodes[i])
+    return [...path, from].reverse()
+  }
 }
 
 function seed(id: string) {
@@ -149,42 +120,116 @@ function seed(id: string) {
   return hash
 }
 
-// One boat per boat house, in world coordinates. It visits two or three quiet
-// spots, casts a line at each and ties up at home in between.
-export function fishers(plots: ZoraPlot[] = [], spans?: ZoraSpan[]) {
-  const houses = plots.filter(p => p.kind === 'boatHouse')
+// Lookouts and spear warriors have the roles that the raids know them by.
+type Folk = Routine<'folk' | 'archer' | 'knight'> & { swim?: boolean; armed?: boolean }
+const workplaces = ['fishPool', 'crystalSpire', 'fishMarket', 'boatHouse']
+const households: Partial<Record<Structure['kind'], number>> = { shellHouse: 1, villa: 2 }
+
+// Everyone with a home has somewhere to go: to work, or else to a neighbour. They follow
+// the roads, cross open ground, or swim. A few people are always at the pearl.
+export function lakeFolk(w: World): Folk[] {
+  const folk: Folk[] = []
+  const court = (turn: number, r: number) => stand(pearl.x + r * Math.sin(turn), pearl.z + r * Math.cos(turn))
+  for (const [i, turn] of [0.6, 1.5, 3.9].entries()) {
+    const visitor = routine('pearl-' + i, 'folk', [court(turn, 5.2)], 1.2, i * 0.3)
+    visitor.wait(9, 'rest', turn + Math.PI)
+    for (let k = 1; k <= 8; k++) visitor.walk(court(turn + k * tau / 8, 5.2 + i * 0.9))
+    visitor.walk(court(turn, 5.2))
+    folk.push(visitor.finish())
+  }
+  const water = chart(w, 0.5), net = roadNet(w), swims: Folk[] = []
+  for (let i = 0; i < 4; i++) {
+    const at = (k: number): Point => ({ x: pearl.x + 28 * Math.sin(i * tau / 4 + k), z: pearl.z + 28 * Math.cos(i * tau / 4 + k) })
+    const lap = Array.from({ length: 25 }, (_, k) => at(k * tau / 24)).filter(water.open)
+    if (lap.length < 4) continue
+    // Swim along the arc of open water and back again.
+    const run = lap.slice(0, 1 + Math.max(3, lap.findIndex((p, k) => k > 0 && distance(p, lap[k - 1]) > 9) - 1))
+    if (run.some((p, k) => k > 0 && distance(p, run[k - 1]) > 9)) continue
+    const swimmer = routine('swimmer-' + i, 'folk', [{ ...run[0], y: 0 }], 2.1, i * 0.23)
+    for (const p of [...run.slice(1), ...run.slice(0, -1).reverse()]) swimmer.walk({ ...p, y: 0 })
+    swims.push({ ...swimmer.finish(), swim: true })
+  }
+  const work = w.buildings.filter(b => workplaces.includes(b.kind))
+  let worker = 0
+  for (const home of w.buildings) for (let i = 0; i < (households[home.kind] ?? 0); i++) {
+    const rand = random(seed(home.id + i)), door = front(home), near = w.buildings.filter(b => b !== home && !isFort(b.kind)).sort((a, b) => distance(a, home) - distance(b, home))
+    const goals = [...new Set([work[worker++ % Math.max(1, work.length)], near[i], ...near.slice(0, 3)])].filter(b => b && distance(b, home) < 110)
+    const wet = (p: Point) => shoreGap(p.x, p.z) < -0.4
+    let done = false
+    for (const goal of goals) {
+      const place = front(goal), byRoad = net(door, place) ?? (distance(door, place) < 45 && !wet(door) && !wet(place)
+        ? (path => path.length ? [door, ...path, place] : undefined)(route(w, door, place, false, 1.3)) : undefined)
+      const course = byRoad ? undefined : wet(door) && wet(place) ? water.course(door, place) : undefined
+      const path = byRoad ?? course
+      if (!path) continue
+      const spot = (p: Point) => course ? { ...p, y: 0 } : stand(p.x, p.z)
+      const trip = routine(home.id, 'folk', [spot(path[0])], course ? 2.2 : 1.7 + rand() * 0.4, rand())
+      trip.wait(5 + rand() * 6, course ? 'inside' : 'rest', home.rotation)
+      for (const p of path.slice(1)) trip.walk(spot(p))
+      trip.wait(9 + rand() * 6, course ? 'inside' : 'work', goal.rotation + Math.PI)
+      for (const p of path.slice(0, -1).reverse()) trip.walk(spot(p))
+      ;(course ? swims : folk).push({ ...trip.finish(), ...course && { swim: true } })
+      done = true
+      break
+    }
+    if (done) continue
+    // Nobody to visit yet. Enjoy the view from the doorstep.
+    const [x, z] = [-1.4 + i * 2.8, footprint(home).depth / 2 - 0.55], p = transform(home, home.rotation, x, z)
+    const rest = routine(home.id, 'folk', [{ ...p, y: plotHeight(home) + 0.04 }], 1, 0)
+    rest.wait(20, 'rest', home.rotation)
+    folk.push(rest.finish())
+  }
+  // A lookout on every tower turns from one side to the other.
+  for (const b of w.buildings) if (b.kind === 'tower') {
+    const post = transform(b, b.rotation, 0.3, 0.3)
+    const lookout = routine<Folk['role']>(b.id, 'archer', [{ ...post, y: plotHeight(b) + platform + 0.02 }], 1, seed(b.id) % 7 / 7)
+    for (const turn of [-1.1, 0, 1.1, 0]) lookout.wait(6, 'watch', b.rotation + turn)
+    folk.push({ ...lookout.finish(), armed: true })
+  }
+  // Three spear warriors stand guard around every holy spring.
+  for (const b of w.buildings) if (b.kind === 'spring') for (let i = 0; i < 3; i++) {
+    const r = footprint(b).width / 2 - 0.32, at = (k: number) => ({ x: b.x + r * Math.sin(k), z: b.z + r * Math.cos(k), y: plotHeight(b) + 0.04 })
+    const guard = routine<Folk['role']>(b.id, 'knight', [at(i * tau / 3)], 1.1, 0)
+    for (let k = 0; k < 24; k++) {
+      if (k % 8 === 0) guard.wait(5, 'watch', i * tau / 3 + k * tau / 24)
+      guard.walk(at(i * tau / 3 + (k + 1) * tau / 24))
+    }
+    folk.push({ ...guard.finish(), armed: true })
+  }
+  return [...folk, ...swims]
+}
+
+// One boat per boat house. It visits two or three quiet spots, casts a line at each and
+// ties up at home in between. A boat house far from the water has none.
+export function fishers(w: World) {
+  const houses = w.buildings.filter(b => b.kind === 'boatHouse')
   if (!houses.length) return []
-  const water = chart(plots, spans, 1.5), sites = plots.map(toLake), taken: Point[] = []
-  const boats: Routine<'boat'>[] = []
+  const water = chart(w, 1.4, true), taken: Point[] = [], boats: Routine<'boat'>[] = []
   for (const house of houses) {
-    const rand = random(seed(house.id)), site = radial(house, lakeWalks(spans))
-    const center = toLake(house)
-    // Moor on the side away from the gangway, just outside the deck.
-    const away = (hasGangway(site) ? site.facing : 0) + Math.PI
-    const berth = [0, 1, -1, 2, -2, 3, -3, 4].map(i => {
-      const a = away + i * Math.PI / 4
-      return { x: center.x + 5.1 * Math.sin(a), z: center.z + 5.1 * Math.cos(a), a }
-    }).find(p => water.open(p))
+    const rand = random(seed(house.id))
+    let berth: Point & { a: number } | undefined
+    // Moor beside the house, preferably on the side away from its door.
+    for (const reach of [5.4, 7, 9]) for (const i of [0, 1, -1, 2, -2, 3, -3, 4]) {
+      const a = house.rotation + Math.PI + i * Math.PI / 4, p = { x: house.x + reach * Math.sin(a), z: house.z + reach * Math.cos(a), a }
+      if (!berth && water.open(p)) berth = p
+    }
     if (!berth) continue
-    const stops: Point[] = [berth]
-    const legs: Point[][] = []
-    for (let i = 0; i < 60 && stops.length < 4; i++) {
-      const a = berth.a + (rand() - 0.5) * 4.4, r = 11 + rand() * 20
-      const spot = { x: center.x + r * Math.sin(a), z: center.z + r * Math.cos(a) }
-      if (!water.open(spot) || [...stops, ...taken].some(p => distance(p, spot) < 7) ||
-        sites.some(p => distance(p, spot) < 8.5)) continue
-      const leg = water.route(stops.at(-1)!, spot)
+    const stops: Point[] = [berth], legs: Point[][] = []
+    for (let i = 0; i < 90 && stops.length < 4; i++) {
+      const a = berth.a + (rand() - 0.5) * 5, r = 10 + rand() * 22
+      const spot = { x: house.x + r * Math.sin(a), z: house.z + r * Math.cos(a) }
+      if (!water.open(spot) || [...stops, ...taken].some(p => distance(p, spot) < 7)) continue
+      const leg = water.course(stops.at(-1)!, spot)
       if (!leg) continue
       legs.push(leg)
       stops.push(spot)
     }
-    const home = stops.length > 1 && water.route(stops.at(-1)!, berth)
+    const home = stops.length > 1 && water.course(stops.at(-1)!, berth)
     if (!home) continue
     taken.push(...stops)
-    const float = (p: Point) => ({ ...toWorld(p), y: 0 })
-    const moored = berth.a
+    const float = (p: Point) => ({ x: p.x, z: p.z, y: 0 })
     const loop = routine(house.id, 'boat', [float(berth)], 1.35 + rand() * 0.3, rand())
-    loop.wait(7 + rand() * 4, 'rest', moored)
+    loop.wait(7 + rand() * 4, 'rest', berth.a)
     for (const leg of legs) {
       for (const p of leg.slice(1)) loop.walk(float(p))
       loop.wait(9 + rand() * 7, 'work', rand() * tau)
@@ -194,4 +239,3 @@ export function fishers(plots: ZoraPlot[] = [], spans?: ZoraSpan[]) {
   }
   return boats
 }
-

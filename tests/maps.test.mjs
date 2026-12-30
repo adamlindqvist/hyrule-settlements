@@ -1,14 +1,19 @@
 import { beforeEach, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { emptyWorld } from '../src/build/planning.ts'
+import { emptyWorld, features } from '../src/build/planning.ts'
 import { starterPlots } from '../src/build/goronPlots.ts'
 import { starterVillage } from '../src/build/goronVillage.ts'
+import { starterTown } from '../src/build/zoraTown.ts'
 import { pan, pickBuilding, target, zoom } from '../src/input.ts'
 import { arrival, focusOnMap, maps } from '../src/maps.ts'
 import { readSave } from '../src/save.ts'
 import { flushSave, travel, useGame } from '../src/store.ts'
-import { LIMIT, SOUTH } from '../src/world/field.ts'
+import { beacon, channel, fortress, LIMIT, SOUTH } from '../src/world/field.ts'
+import { Mesh, PerspectiveCamera, Raycaster, Vector3 } from 'three'
+import { destinations, toField, travelLabel } from '../src/world/travel.ts'
 import { prepareWorld } from '../src/world/prepare.ts'
+import { fieldMiniature } from '../src/world/miniatureModels.ts'
+import { miniatureSurface } from '../src/world/surface.ts'
 
 const game = useGame.getState
 let raw
@@ -19,18 +24,91 @@ beforeEach(() => {
 })
 
 test('only the destination generates its playable terrain and buildings', () => {
-  const field = prepareWorld('hyrule')
+  const field = prepareWorld('hyrule', game())
   assert.ok(field.keep && field.skyline)
   assert.ok(!field.domain && !field.city && !field.skyline.water)
-  const lake = prepareWorld('zora')
-  assert.ok(lake.domain.water && lake.terrain && !lake.keep && !lake.city && !lake.landmarks)
-  assert.ok(lake.domain.city.attributes.position.count > field.skyline.city.attributes.position.count)
-  const mountain = prepareWorld('goron')
+  const saves = { ...game(), world: { ...emptyWorld(), buildings: [{ id: 'keep', kind: 'castle', x: 0, z: 0, rotation: 0 }] } }
+  const lake = prepareWorld('zora', saves)
+  assert.ok(lake.lakes.water && lake.lakes.ground && !lake.keep && !lake.landmarks && !lake.land)
+  assert.ok(lake.lakes.palace.city.attributes.position.count > field.skyline.city.attributes.position.count)
+  const mountain = prepareWorld('goron', saves)
   assert.ok(mountain.land.lava && mountain.land.volcano && !mountain.keep && !mountain.domain)
-  for (const { map, surface } of [lake, mountain]) {
+  for (const { parts } of [field, lake, mountain]) for (const { geometry } of parts) {
+    const pos = geometry.getAttribute('position')
+    assert.ok(pos.count && pos.array.every(Number.isFinite))
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), z = pos.getZ(i)
+      assert.ok(Math.abs(x) > LIMIT || z < -LIMIT || z > SOUTH)
+    }
+  }
+  assert.ok(field.parts.some(p => p.material === 'falls'))
+  assert.ok(field.parts.some(p => p.material === 'lava'))
+  assert.ok(field.landmarks.flood.getAttribute('position').array.every(Number.isFinite))
+  for (const { map, surface, lakes, land } of [lake, mountain]) {
+    const project = toField(map)
+    const [u, terrace, v] = project(fortress.x, fortress.y, fortress.z)
+    // Both valleys continue under the keep. Its terrace meets the local ground.
+    const terrain = new Mesh((lakes ?? land).ground)
+    const ray = new Raycaster(new Vector3(u, 100, v), new Vector3(0, -1, 0))
+    assert.ok(Math.abs(ray.intersectObject(terrain)[0]?.point.y - terrace) < 0.5)
+    assert.ok(surface.top(u, v) > terrace + 5)
+    // The return label centres on the field. The keep is out to one side.
+    const [mx, marker, mz] = map === 'zora' ? destinations.fromZora : destinations.fromGoron
+    assert.ok(Math.hypot(u - mx, v - mz) > 20)
+    assert.ok(marker > surface.top(mx, mz))
+    const [bx, hill, bz] = project(beacon.x, 0, beacon.z)
+    assert.ok(surface.top(bx, bz) > hill + 9)
+    // Follow two bends of the real river across the continuous valley mesh.
+    const { position, color } = terrain.geometry.attributes
+    for (const z of [0, 60]) {
+      const [rx, , rz] = project(channel(z), 0, z)
+      let i = 0
+      while (i < position.count && (Math.abs(position.getX(i) - rx) >= 0.3 || Math.abs(position.getZ(i) - rz) >= 0.3)) i++
+      assert.ok(i < position.count && color.getZ(i) > color.getY(i) && color.getY(i) > color.getX(i))
+    }
+    // A castle built in the meadow appears on both routes back home.
+    const [cx, ground, cz] = toField(map)(0, 0, 0)
+    assert.ok(surface.top(cx, cz) > ground + 7)
     const { x, z } = arrival(map)
     assert.ok(Number.isFinite(surface.top(x, z)))
   }
+})
+
+test('the distant meadow reflects a tree replaced by a cottage in the saved village', () => {
+  const world = emptyWorld()
+  const { x, z, id } = features(world.seed)[0]
+  for (const map of ['zora', 'goron']) {
+    const [u, ground, v] = toField(map)(x, 0, z)
+    const top = changes => miniatureSurface(fieldMiniature(map, { ...world, ...changes }))(u, v)
+    assert.ok(top({}) > ground + 3)
+    assert.equal(top({ removed: [id] }), -Infinity)
+    assert.ok(top({ removed: [id], buildings: [{ id: 'home', kind: 'cottage', x, z, rotation: 0 }] }) > ground + 1)
+  }
+})
+
+test('travel buttons follow the landmark and disappear outside the camera on all four routes', () => {
+  for (const [width, height] of [[1280, 720], [390, 844]]) {
+    const camera = new PerspectiveCamera(55, width / height, 0.25, 640)
+    for (const point of Object.values(destinations)) {
+      const anchor = new Vector3(...point)
+      const label = () => travelLabel(anchor.clone().project(camera), width, height, 92)
+      camera.lookAt(anchor)
+      camera.updateMatrixWorld()
+      assert.ok(Math.abs(label().left - width / 2) < 1e-6)
+      for (const angle of [1.4, -1.4, Math.PI]) {
+        camera.lookAt(anchor)
+        camera.rotateY(angle)
+        camera.updateMatrixWorld()
+        assert.equal(label(), undefined)
+      }
+    }
+  }
+  const raid = { left: 544, right: 736, bottom: 112 }
+  const label = travelLabel(new Vector3(0, 0.68, 0), 1280, 720, 114, raid)
+  assert.ok(label.left + 100 < raid.left)
+  const mobile = travelLabel(new Vector3(0, 0.65, 0), 390, 844, 114, { left: 99, right: 291, bottom: 230 })
+  assert.ok(mobile.cy - 22 > 230)
+  for (const y of [-1.01, 1.01, NaN]) assert.equal(travelLabel(new Vector3(0, y, 0), 800, 600, 92), undefined)
 })
 
 test('each map saves its own view and undo stack across a full round trip and reload', () => {
@@ -49,23 +127,23 @@ test('each map saves its own view and undo stack across a full round trip and re
   const saved = readSave()
   assert.equal(saved.activeMap, 'goron')
   const { camera, ...data } = saved
-  useGame.setState(data)
+  useGame.setState({ ...data, zoraHistory: data.zoraSteps })
   Object.assign(target, camera)
   const { world } = game()
   assert.equal(game().goron.buildings.length, 3)
-  assert.equal(world.zoraPlots.length, 1)
+  assert.equal(game().zora.buildings.length, 3)
   assert.equal(world.buildings.length, 1)
   for (const map of maps) {
     travel(map)
     assert.deepEqual(target, views[map])
     assert.equal(readSave().activeMap, map)
     game().undo()
-    if (map === 'hyrule') assert.equal(game().world.zoraPlots.length, 1)
+    if (map === 'hyrule') assert.equal(game().zora.buildings.length, 3)
     if (map !== 'goron') assert.equal(game().goron.buildings.length, 3)
   }
   assert.equal(game().world.buildings.length, 0)
   assert.deepEqual(game().goron, starterVillage())
-  assert.equal(game().world.zoraPlots, undefined)
+  assert.deepEqual(game().zora, starterTown())
 })
 
 test('travel cancels unfinished work and confines gestures and tools to one map', () => {
@@ -86,7 +164,7 @@ test('travel cancels unfinished work and confines gestures and tools to one map'
       pan(side, 999)
       const { x, z } = target
       assert.deepEqual(focusOnMap(map, x, z), { x, z })
-      assert.ok(map === 'zora' ? x > LIMIT : Math.abs(x) <= LIMIT && z >= -LIMIT && z <= SOUTH || map === 'hyrule')
+      assert.ok(Math.abs(x) <= LIMIT && z >= -LIMIT && z <= SOUTH || map === 'hyrule')
     }
   }
 })
@@ -95,11 +173,11 @@ test('mixed legacy history splits into local edits without dropping the other to
   const field = emptyWorld()
   const village = { ...field, buildings: [{ id: 'm', kind: 'market', x: 6, z: 4, rotation: 0 }] }
   const lake = { ...village, zoraPlots: ['spring', null, null, null, null, null], zoraBridge: true }
-  raw = JSON.stringify({ version: 2, snap: true, camera: arrival('zora'),
+  raw = JSON.stringify({ version: 2, snap: true, camera: { ...arrival('zora'), x: 126, z: 0 },
     world: { ...lake, goronPlots: starterPlots }, history: [field, village, lake] })
   const saved = readSave()
   assert.equal(saved.activeMap, 'zora')
-  assert.deepEqual(saved.zoraHistory, [null])
+  assert.deepEqual(saved.zoraSteps, [])
   assert.deepEqual(saved.goronHistory, [])
   assert.deepEqual(saved.history, [field])
   assert.equal(saved.world.zoraPlots[0].kind, 'spring')

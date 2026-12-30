@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { emptyWorld, installBuilding } from '../src/build/planning.ts'
-import { readPlots } from '../src/build/zoraPlots.ts'
+import { emptyTown } from '../src/build/zoraTown.ts'
 import { Raids } from '../src/life/raids.ts'
 import { routine } from '../src/life/routines.ts'
 import { readSave } from '../src/save.ts'
@@ -10,7 +10,7 @@ import { flushSave, travel, useGame } from '../src/store.ts'
 const game = useGame.getState
 const building = (kind, x = 0, id = kind) => ({ id, kind, x, z: -7, rotation: 0 })
 const enchanted = (...args) => ({ ...building(...args), enchanted: true })
-const spire = readPlots(['crystalSpire', null, null, null, null, null])
+const spire = { ...emptyTown(), buildings: [{ id: 'spire', kind: 'crystalSpire', x: 30, z: 20, rotation: 0 }] }
 let saved
 globalThis.window = { localStorage: { getItem: () => saved, setItem: (_, value) => saved = value } }
 
@@ -18,11 +18,11 @@ test('the village requires a spire for new magic, preserves upgrades and allows 
   const tower = building('tower')
   const house = building('cottage', 8)
   const world = { ...emptyWorld(), buildings: [tower, house] }
-  useGame.setState({ world, history: [] })
+  useGame.setState({ world, zora: emptyTown(), history: [] })
   game().select(tower)
   game().enchant()
   assert.equal(game().history.length, 0)
-  useGame.setState({ world: { ...world, zoraPlots: spire } })
+  useGame.setState({ zora: spire })
   game().select(house)
   game().enchant()
   assert.equal(game().history.length, 0)
@@ -31,9 +31,9 @@ test('the village requires a spire for new magic, preserves upgrades and allows 
   assert.equal(game().history.length, 1)
   assert.equal(game().selection.enchanted, true)
   travel('zora')
-  game().selectPlot(spire[0].id)
+  game().select(spire.buildings[0])
   game().remove()
-  assert.equal(game().world.zoraPlots.length, 0)
+  assert.equal(game().zora.buildings.length, 0)
   flushSave()
   const save = readSave()
   assert.equal(save.world.buildings[0].enchanted, true)
@@ -66,8 +66,8 @@ test('one tap reinforces a full stroke, including sections left after cutting a 
   const wall = { ...building('wall'), length: 14, strokeId: 'a' }
   const next = { ...wall, id: 'next', x: 14 }
   const other = { ...wall, id: 'other', x: 28, strokeId: 'b' }
-  const world = { ...emptyWorld(), buildings: [wall, next, other], zoraPlots: spire }
-  useGame.setState({ world, selection: wall, history: [] })
+  const world = { ...emptyWorld(), buildings: [wall, next, other] }
+  useGame.setState({ world, zora: spire, selection: wall, history: [] })
   game().enchant()
   const { buildings } = installBuilding(game().world, building('gate'))
   assert.equal(buildings.filter(b => b.enchanted).length, 3)

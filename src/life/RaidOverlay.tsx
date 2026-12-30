@@ -7,7 +7,7 @@ import { useEffect, useRef } from 'react'
 import { Vector3 } from 'three'
 import { siteOf, useGame } from '../store'
 import { roof } from '../view'
-import { height } from '../world/field'
+import { floorAt } from '../build/planning'
 import { raiderTypes } from './waves'
 import { orbDuration, type Raids } from './raids'
 
@@ -135,7 +135,7 @@ export function RaidOverlay({ raids }: { raids: Raids }) {
     for (const b of buildings) {
       const loss = damage.get(b.id)
       if (!loss || (raids.banner && !raids.healing)) continue
-      const p = project(b.x, height(b.x, b.z) + Math.max(1.4, roof[b.kind] * raids.buildingScale(b.id)), b.z)
+      const p = project(b.x, floorAt(b.x, b.z) + Math.max(1.4, roof[b.kind] * raids.buildingScale(b.id)), b.z)
       bar(p, 1 - loss, raids.healing ? '#89e98b' : '#ffc452', 48)
       if (p.behind || raids.healing || phase === 'repair') continue
       for (let i = 0; i < 5; i++) {

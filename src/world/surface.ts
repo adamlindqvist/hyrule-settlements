@@ -45,20 +45,31 @@ function sampler(geometry: BufferGeometry, local = false) {
   }
 }
 
+// Only wide, low orbits can reach the neighbouring landscapes.
+export function miniatureSurface(parts: { geometry: BufferGeometry }[]) {
+  const samples = parts.map(({ geometry }) => sampler(geometry))
+  return (x: number, z: number) => {
+    let y = -Infinity
+    if (fieldEdge(x, z) > 0) for (const sample of samples) y = Math.max(y, sample(x, z))
+    return y
+  }
+}
+
 export function landscapeSurface(
   terrain: BufferGeometry,
   landmarks: ReturnType<typeof landscapeArt>,
   desertRock: BufferGeometry,
-  domain: { city: BufferGeometry; cliffs?: BufferGeometry; falls?: BufferGeometry; lights: BufferGeometry },
+  domain: { city: BufferGeometry; lights: BufferGeometry },
+  distant: (x: number, z: number) => number,
 ) {
   const ground = sampler(terrain), hills = sampler(landmarks.stone)
   // The lava strips fill gaps between the rocky faces of the volcano.
   const cone = sampler(landmarks.volcano), lava = sampler(landmarks.glow)
   const cliffs = sampler(desertRock, true)
-  const eastern = [domain.cliffs, domain.city, domain.falls, domain.lights].flatMap(g => g ? [sampler(g, true)] : [])
+  const eastern = [domain.city, domain.lights].map(g => sampler(g, true))
   function rock(x: number, z: number) {
     // The keep and lake face the meadow. Goron uses the world axes.
-    let y = Math.max(hills(x, z), cone(x, z), lava(x, z), fortress.y + cliffs(fortress.z - z, x - fortress.x))
+    let y = Math.max(distant(x, z), hills(x, z), cone(x, z), lava(x, z), fortress.y + cliffs(fortress.z - z, x - fortress.x))
     if (x > LIMIT) for (const sample of eastern) y = Math.max(y, sample(z - zora.z, zora.x - x))
     return y
   }
@@ -84,18 +95,3 @@ export function landscapeSurface(
 }
 
 export type LandscapeSurface = ReturnType<typeof landscapeSurface>
-
-// The lake has no meadow, trees, village roofs or user-painted water.
-export function townSurface(terrain: BufferGeometry[], models: BufferGeometry[]): LandscapeSurface {
-  const ground = terrain.map(g => sampler(g, true))
-  const town = models.map(g => sampler(g, true))
-  return {
-    treeBase: () => undefined,
-    top(x, z) {
-      let y = 0
-      for (const sample of ground) y = Math.max(y, sample(x, z))
-      for (const sample of town) y = Math.max(y, sample(z - zora.z, zora.x - x))
-      return y
-    },
-  }
-}

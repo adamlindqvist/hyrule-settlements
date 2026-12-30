@@ -1,5 +1,5 @@
 import { bridgeSections, contains, distance, walkable, type Point, type World } from '../build/planning.ts'
-import { bank } from '../world/field.ts'
+import { bank, currentGround, fieldEdge } from '../world/field.ts'
 
 export function deckAt(w: World, p: Point) {
   let nearest = Infinity
@@ -14,15 +14,22 @@ export function deckAt(w: World, p: Point) {
   return deck
 }
 
-function passable(w: World, p: Point) {
-  return bank(p.x, p.z) <= 0.5 ? deckAt(w, p) !== undefined : walkable(w, p, '')
+function passable(w: World, p: Point, owner: string) {
+  return bank(p.x, p.z) <= 0.5 ? deckAt(w, p) !== undefined : walkable(w, p, owner)
+}
+// Those who swim or float go under the walls of a town on the water, but around its houses.
+function navigable(w: World, p: Point, owner: string) {
+  if (bank(p.x, p.z) > 0.5) return false
+  const ground = currentGround()
+  return !ground || (fieldEdge(p.x, p.z) < -1 && !ground.fixtures.some(f => distance(p, f) < f.road + 0.4) &&
+    !w.buildings.some(b => b.id !== owner && b.kind !== 'wall' && b.kind !== 'gate' && contains(b, p, 0.3)))
 }
 
 // Short, bounded searches on the same terrain and footprint checks as village walks.
 // Raiders stop at the first occupied plot. Only villagers can pass through gates.
 export function route(w: World, start: Point, goal: Point, raid: boolean, range = 1.15, ford = false,
-  occupied?: (p: Point) => boolean) {
-  const clear = (p: Point) => passable(w, p) || (ford && bank(p.x, p.z) <= 0.5)
+  occupied?: (p: Point) => boolean, owner = '') {
+  const clear = (p: Point) => passable(w, p, owner) || (ford && navigable(w, p, owner))
   type Node = Point & { previous?: Node; score: number }
   const open: Node[] = [{ x: start.x, z: start.z, score: 0 }]
   const seen = new Set<number>()

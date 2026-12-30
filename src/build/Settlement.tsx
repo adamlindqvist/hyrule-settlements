@@ -13,6 +13,8 @@ import { harborGeometry, modelGeometry, sawmillGeometry, wallGeometry } from './
 import {
   catalog,
   isTower,
+  floorAt,
+  overWater,
   DECK,
   wallBetween,
   sameWallStroke,
@@ -59,14 +61,16 @@ type DamageProps = { raids: Raids; rubble: BufferGeometry }
 export function Plot({ item, raids, rubble, children }: DamageProps & { item: Structure; children: ReactNode }) {
   const structure = useRef<Group>(null!)
   const debris = useRef<Mesh>(null!)
-  const floor = useMemo(() => item.kind === 'wall' ? height(item.x, item.z) : plotHeight(item), [item])
+  const floor = useMemo(() => item.kind === 'wall' ? floorAt(item.x, item.z) : plotHeight(item), [item])
+  // What stands on piles sinks into the water.
+  const base = useMemo(() => overWater(item) ? -0.35 : floor, [item, floor])
   const { width, depth } = footprint(item)
   useFrame(() => {
     const scale = raids.buildingScale(item.id)
     if (structure.current.scale.y === scale) return
     structure.current.visible = scale > 0
     structure.current.scale.y = scale
-    structure.current.position.y = floor * (1 - scale)
+    structure.current.position.y = base * (1 - scale)
     debris.current.visible = scale < 1
     debris.current.scale.y = 1 - scale
   })
@@ -80,7 +84,7 @@ export function Plot({ item, raids, rubble, children }: DamageProps & { item: St
         ref={debris}
         visible={false}
         geometry={rubble}
-        position={[item.x, floor, item.z]}
+        position={[item.x, base, item.z]}
         rotation-y={item.rotation}
         scale={[width * 0.88, 1, depth * 0.88]}
         userData={{ item }}
@@ -257,7 +261,7 @@ function StrokeGuide({ points, width, invalid, wall }: {
     return Array.from({ length: steps + 1 }, (_, i) => {
       const x = a.x + (b.x - a.x) * i / steps
       const z = a.z + (b.z - a.z) * i / steps
-      return [x, height(x, z) + 2.8, z]
+      return [x, floorAt(x, z) + 2.8, z]
     })
   }, [points, width, wall])
   return <Line points={line} renderOrder={4} lineWidth={5} color={invalid ? '#ff5140' : '#a7f060'}
@@ -270,14 +274,16 @@ export const RoadStrip = memo(function RoadStrip({
   item,
   selected,
   problem,
+  open,
 }: {
   points: Point[]
   width?: RoadWidth
   item?: Road
   selected?: boolean
   problem?: string
+  open?: (x: number, z: number) => boolean
 }) {
-  const geometry = useMemo(() => roadMesh(points, width), [points, width])
+  const geometry = useMemo(() => roadMesh(points, width, open), [points, width, open])
   useEffect(() => () => geometry.dispose(), [geometry])
   return (
     <mesh

@@ -9,7 +9,8 @@ import { EruptionEffects } from './EruptionEffects'
 import type { landscapeArt } from './landscapeGeometry'
 import { glow } from '../render/glow'
 import { VolcanoSmoke } from './VolcanoSmoke'
-import { foothillFog, lavaFog, volcanoFog } from './volcanoFog'
+import { travelHaze } from './farHaze'
+import { foothillFog, lavaFog } from './volcanoFog'
 
 type Props = ReturnType<typeof landscapeArt> & { eruption: Eruption }
 export function Landmarks({ stone, glow: light, volcano, flood, eruption }: Props) {
@@ -49,15 +50,9 @@ export function Landmarks({ stone, glow: light, volcano, flood, eruption }: Prop
         />
       </mesh>
       <mesh geometry={volcano}>
-        <surfaceMaterial
-          kind="rock"
-          vertexColors
-          flatShading
-          side={DoubleSide}
-          onBeforeCompile={volcanoFog}
-        />
+        <meshLambertMaterial vertexColors side={DoubleSide} onBeforeCompile={travelHaze} />
       </mesh>
-      <VolcanoSmoke eruption={eruption} />
+      <VolcanoSmoke eruption={eruption} haze={travelHaze} />
       <EruptionEffects eruption={eruption} />
       <mesh geometry={light}>
         <meshBasicMaterial
@@ -70,7 +65,7 @@ export function Landmarks({ stone, glow: light, volcano, flood, eruption }: Prop
             // The beacon to the west shares this mesh, and stays as it is.
             shader.fragmentShader = 'uniform float heat;\n' + shader.fragmentShader.replace(
               '#include <color_fragment>',
-              '#include <color_fragment>\ndiffuseColor.rgb *= 1. + 1.1 * heat * step(0., mountainXY.x);',
+              '#include <color_fragment>\ndiffuseColor.rgb *= mix(1., .32 + 1.78 * heat, step(0., mountainXY.x));',
             )
           }}
         />

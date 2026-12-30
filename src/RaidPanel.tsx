@@ -8,7 +8,7 @@ import { siteOf, useGame } from './store'
 export function RaidPanel() {
   const hasVillage = useGame(s => villageSize(siteOf(s)) > 0)
   const status = useGame(s => s.raidStatus)
-  const wins = useGame(s => s.activeMap === 'goron' ? s.goronWins : s.raidWins)
+  const wins = useGame(s => s.activeMap === 'goron' ? s.goronWins : s.activeMap === 'zora' ? s.zoraWins : s.raidWins)
   const start = useGame(s => s.startRaid)
   const [open, setOpen] = useState(false)
   if (!hasVillage || !status) return null

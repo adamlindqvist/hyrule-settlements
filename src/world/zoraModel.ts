@@ -1,10 +1,10 @@
 import { Batch, outer, tau, type Point } from './geometry.ts'
-import { clamp, lerp, LIMIT, skylineOffset, zora } from './field.ts'
-import { deckHalf, islandBearing, islands, ringHeight, ringRadius } from './zoraWalks.ts'
+import { clamp, lerp, LIMIT, zora } from './field.ts'
 
 const pearl = '#fff9df', ice = '#c9f4f4', stone = '#73b5d4', cobalt = '#235997'
 const gold = '#ffc759', teal = '#069fac', navy = '#193c74', aqua = '#52fff9'
-export { ringRadius, ringHeight }
+// The ring bridge around the palace.
+export const ringRadius = 23, ringHeight = 5.4
 export const landingZ = zora.x - LIMIT - 0.01
 export function crossingHeight(z: number) {
   return lerp(ringHeight, 1.66, clamp((z - 24.15) / (landingZ - 24.15), 0, 1))
@@ -13,7 +13,7 @@ export function crossingHeight(z: number) {
 const balcony = 8.4
 const sides = [-1, 1]
 
-// The stonework shared by the city and the bridges drawn by the player. The beaded
+// The stonework of the palace. The beaded
 // edges and fluted roofs follow the same curves as the stone surfaces.
 function masonry(b: Batch, glow: Batch) {
   function jewel(x: number, y: number, z: number, r: number) {
@@ -117,100 +117,31 @@ function masonry(b: Batch, glow: Batch) {
   return { jewel, pier, dais, bridge, span, canopy, pavilion }
 }
 
-type Spot = { x: number; z: number }
-// Where a drawn bridge stands in the water: a landing at each junction and loose
-// end, and a pair of lamps on a pier at regular intervals between them.
-export function spanPiers(line: Spot[], meets: Spot[] = [], gap: (x: number, z: number) => number = () => Infinity) {
-  const last = line.length - 1, landings = [...meets], lamps: (Spot & { dx: number; dz: number })[] = []
-  for (const p of [line[0], line[last]]) if (landings.every(q => Math.hypot(p.x - q.x, p.z - q.z) > 2)) landings.push(p)
-  let walked = 0, next = 4
-  for (let i = 1; i < last; i++) {
-    const p = line[i], a = line[i - 1], c = line[i + 1]
-    walked += Math.hypot(p.x - a.x, p.z - a.z)
-    if (walked < next || landings.some(q => Math.hypot(p.x - q.x, p.z - q.z) < 3.6) || gap(p.x, p.z) < 3.4) continue
-    next = walked + 8
-    const length = Math.hypot(c.x - a.x, c.z - a.z) || 1
-    lamps.push({ ...p, dx: (c.x - a.x) / length, dz: (c.z - a.z) / length })
-  }
-  return { landings, lamps }
-}
-
-// A drawn bridge follows a curve in the palace's coordinates. The kerb opens where
-// `gap` says another bridge passes, and a landing covers each junction and loose end.
-export function spanModel(line: { x: number; z: number }[], meets: { x: number; z: number }[] = [],
-  gap: (x: number, z: number) => number = () => Infinity, b = new Batch(), glow = new Batch()) {
-  const { jewel, pier, dais, bridge } = masonry(b, glow)
-  const last = line.length - 1
-  const frames = line.map((p, i) => {
-    const a = line[Math.max(0, i - 1)], c = line[Math.min(last, i + 1)]
-    const length = Math.hypot(c.x - a.x, c.z - a.z) || 1
-    return { ...p, dx: (c.x - a.x) / length, dz: (c.z - a.z) / length }
-  })
-  // Sink a hair below the fixed decks, so that crossing floors never flicker.
-  const floor = ringHeight - 0.02
-  for (let i = 0; i < last; i++) {
-    const a = frames[i], c = frames[i + 1]
-    const open = gap((a.x + c.x) / 2, (a.z + c.z) / 2) < 2 * deckHalf + 0.2
-    bridge((t, side, lift) => [
-      lerp(a.x + a.dz * side, c.x + c.dz * side, t), floor + (open && lift > 0 ? 0 : lift),
-      lerp(a.z - a.dx * side, c.z - c.dx * side, t),
-    ], 1, deckHalf)
-  }
-  // Raise the landings just above the kerb of the bridge they join.
-  const { landings, lamps } = spanPiers(line, meets, gap)
-  for (const p of landings) dais(p.x, ringHeight + 0.1, p.z, 2.45)
-  for (const p of lamps) {
-    pier(p.x, floor, p.z, 1.28)
-    for (const side of sides) jewel(p.x + side * 1.36 * p.dz, ringHeight + 0.14, p.z - side * 1.36 * p.dx, 0.26)
-  }
-  return { city: b.geometry(), lights: glow.geometry() }
-}
-
 // Local +Z points west along the approach.
-export function zoraModel(detail: 'city' | 'skyline' = 'city') {
+// The palace above the falls in Zora, or the approach from Hyrule.
+export function zoraModel(detail: 'skyline' | 'palace') {
   const b = new Batch(), glow = new Batch()
   const { jewel, pier, dais, bridge, span, canopy, pavilion } = masonry(b, glow)
-  span(0, ringHeight, 24.15, 0, crossingHeight(landingZ), landingZ, 1.82)
-  for (const z of [26, 36]) {
-    const y = crossingHeight(z)
-    pier(0, y, z, 1.24)
-    for (const s of sides) jewel(s * 1.68, y + 0.14, z, 0.29)
-  }
-  for (const s of sides) {
-    b.column(2.2 * s, 0.45, 39.5, 0.72, 0.48, 2.3, 8, cobalt)
-    b.column(2.2 * s, 2.75, 39.5, 0.48, 0.67, 0.38, 8, pearl)
-    jewel(2.2 * s, 3.13, 39.5, 0.49)
+  if (detail === 'skyline') {
+    span(0, ringHeight, 24.15, 0, crossingHeight(landingZ), landingZ, 1.82)
+    for (const z of [26, 36]) {
+      const y = crossingHeight(z)
+      pier(0, y, z, 1.24)
+      for (const s of sides) jewel(s * 1.68, y + 0.14, z, 0.29)
+    }
+    for (const s of sides) {
+      b.column(2.2 * s, 0.45, 39.5, 0.72, 0.48, 2.3, 8, cobalt)
+      b.column(2.2 * s, 2.75, 39.5, 0.48, 0.67, 0.38, 8, pearl)
+      jewel(2.2 * s, 3.13, 39.5, 0.49)
+    }
   }
 
   const finish = () => ({ city: b.geometry(), lights: glow.geometry() })
   if (detail === 'skyline') {
-    // Only the crossing and a distant silhouette belong to Hyrule.
-    // A long causeway puts the skyline on the far side of the water.
-    span(0, ringHeight, -skylineOffset, 0, ringHeight, 24.15, 1.8)
-    for (const z of [-14, -4, 6, 16]) pier(0, ringHeight, z, 1.2)
-    const stoneStart = b.positions.length, glowStart = glow.positions.length
-    b.column(0, -2, 0, 14, 11, 6, 12, cobalt)
-    b.column(0, 4, 0, 11, 12.8, 0.9, 12, stone)
-    b.column(0, 4.9, 0, 12.8, 12.8, 0.18, 12, gold)
-    b.column(0, 5.08, 0, 12.8, 12.6, 0.3, 12, pearl)
-    pavilion(0, ringHeight, 0, 7, 7)
-    for (const side of sides) {
-      pavilion(10 * side, ringHeight, 3, 3, 4)
-      for (let i = 0; i < 5; i++) {
-        const x = (7 + i * 6) * side, z = -23 + i * 3
-        const h = [12, 17, 13, 9, 5][i] + side * Math.sin(i * 3.7)
-        b.column(x, -2, z, 8, 5, h + 2, 7, i % 2 ? '#43778b' : '#5797ab')
-        b.column(x, h, z, 5.1, 4.9, 0.6, 7, '#80caa3')
-        if (i % 2) {
-          glow.column(x, 0, z + 9, 2.6, 1.6, h + 0.6, 7, '#63e5ff', 0, -4.4)
-          b.column(x, 0.05, z + 9, 3.1, 2.8, 0.36, 9, pearl)
-        } else {
-          b.column(x, h + 0.6, z, 1.45, 0, 4, 7, '#217d78')
-        }
-      }
-    }
-    for (let i = stoneStart + 2; i < b.positions.length; i += 3) b.positions[i] -= skylineOffset
-    for (let i = glowStart + 2; i < glow.positions.length; i += 3) glow.positions[i] -= skylineOffset
+    // Descend from the visitors' landing to the pearl island in the lake.
+    span(0, 1.15, -6, 0, ringHeight, 23, 1.6)
+    span(0, ringHeight, 23, 0, ringHeight, 24.15, 1.82)
+    for (const z of [6, 16]) pier(0, lerp(1.15, ringHeight, (z + 6) / 29), z, 1.2)
     return finish()
   }
 
@@ -230,18 +161,6 @@ export function zoraModel(detail: 'city' | 'skyline' = 'city') {
         b.column(x, y, z, 0.38, 0.24, 0.77, 6, cobalt)
         jewel(x, y + 0.77, z, 0.24)
       }
-    }
-  }
-
-  // Luminous crystals crown the far rim of each island.
-  for (const { x, z, side } of islands) {
-    const bearing = side * islandBearing
-    for (const [turn, r, h] of [[0.42, 6.9, 3.4], [0.62, 7.7, 2.1], [0.2, 7.8, 2.4], [-0.62, 7.4, 2.6], [-0.8, 7.9, 1.6]]) {
-      const [cx, , cz] = outer(x, 0, z, r, bearing + turn * side)
-      const lean = 0.16 * h
-      const dx = Math.sin(bearing) * lean, dz = Math.cos(bearing) * lean
-      glow.column(cx, ringHeight - 0.4, cz, 0.3 * h * 0.62, 0.3 * h * 0.78, h, 6, '#29dcf5', dx, dz)
-      glow.column(cx + dx, ringHeight - 0.4 + h, cz + dz, 0.3 * h * 0.78, 0, h * 0.42, 6, aqua, dx * 0.4, dz * 0.4)
     }
   }
 

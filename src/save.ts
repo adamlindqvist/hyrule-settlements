@@ -1,10 +1,10 @@
 import { arrival, focusOnMap, maps, type MapId, type Views } from './maps.ts'
 import { readGoronPlots } from './build/goronPlots.ts'
 import { emptyVillage } from './build/goronVillage.ts'
-import { readPlots } from './build/zoraPlots.ts'
-import { readSpans } from './build/zoraSpans.ts'
+import { readPlots, readSpans } from './build/zoraPlots.ts'
+import { emptyTown } from './build/zoraTown.ts'
 import { reconcileForest } from './life/forestry.ts'
-import { installBuilding, isFort, isGoronModel, catalog, features, spells, type Structure, MAX_BOATS, roadWidths, type Road, type Point, type World } from './build/planning.ts'
+import { installBuilding, isFort, isGoronModel, isZoraKind, catalog, features, spells, type Structure, MAX_BOATS, roadWidths, type Road, type Point, type World } from './build/planning.ts'
 import { LIMIT, fortress, eastLimit, northLimit, SOUTH, fieldEdge, waterCells } from './world/field.ts'
 import { clearBuiltCamps } from './world/camps.ts'
 
@@ -18,14 +18,15 @@ export type Save = {
   camera: View
   world: World
   history: World[]
-  // Each entry holds what one edit replaced: the platforms, or the drawn bridges.
-  zoraHistory: (World['zoraPlots'] | { spans: World['zoraSpans'] | null } | null)[]
-  // The village on the Goron map. Missing until the landscape has been visited.
+  // The towns on the other maps. Missing in saves from before their landscapes.
   goron?: World
+  zora?: World
+  zoraSteps: World[]
   goronHistory: World[]
   snap: boolean
   raidWins?: number
   goronWins?: number
+  zoraWins?: number
   raidRoll?: number
   volcanoRest?: number
 }
@@ -39,50 +40,35 @@ function validCamera(c: View | undefined): c is View {
 
 function localView(map: MapId, c: View) {
   const focus = focusOnMap(map, c.x, c.z)
-  // A trial version of Goron reached further out. A view from there would face the rocks.
-  if (map === 'goron' && Math.hypot(focus.x - c.x, focus.z - c.z) > 1) return arrival(map)
+  // Older versions of both towns reached further out. A view from there would face the rocks.
+  if (map !== 'hyrule' && Math.hypot(focus.x - c.x, focus.z - c.z) > 1) return arrival(map)
   return { ...c, ...focus }
 }
 
-function readStack<T>(data: unknown, read: (value: unknown) => T | undefined): (T | null)[] {
-  if (!Array.isArray(data)) return []
-  const result: (T | null)[] = []
-  for (const entry of data.slice(-24)) {
-    const plots = entry === null ? null : read(entry)
-    if (plots === undefined) return []
-    result.push(plots)
-  }
-  return result
-}
-
-// Skip whatever is damaged in the Gorons' village. It must never spoil the rest of the save.
-function readVillage(w: World | undefined): World | undefined {
+// Skip whatever is damaged in the other towns. It must never spoil the rest of the save.
+function readTown(empty: World, belongs: (kind: string) => boolean, w: World | undefined): World | undefined {
   if (!w || !Array.isArray(w.buildings) || !Array.isArray(w.roads)) return
-  const count = features(emptyVillage().seed).length
+  const count = features(empty.seed).length
   return {
-    ...emptyVillage(),
-    buildings: w.buildings.filter(b => b && (isGoronModel(b.kind) || isFort(b.kind)) && validBuilding(b)),
+    ...empty,
+    buildings: w.buildings.filter(b => b && belongs(b.kind) && validBuilding(b)),
     roads: w.roads.filter(r => r && validRoad(r)),
     removed: Array.isArray(w.removed) ? w.removed.filter(id => Number.isInteger(id) && id >= 0 && id < count) : [],
   }
 }
-function readLakeEdit(data: unknown) {
-  if (Array.isArray(data)) return readPlots(data)
-  if (typeof data === 'object' && data && 'spans' in data) return { spans: data.spans === null ? null : readSpans(data.spans) }
-}
+const readVillage = (w: World | undefined) => readTown(emptyVillage(), kind => isGoronModel(kind) || isFort(kind), w)
+const readZora = (w: World | undefined) => readTown(emptyTown(), kind => isZoraKind(kind) || isFort(kind), w)
+const readSteps = (data: unknown, read: typeof readZora) =>
+  Array.isArray(data) ? data.slice(-24).map(read).filter(w => w !== undefined) : []
 
-// Older saves interleaved all three towns in one undo stack. Each edit
-// affected one town. Keep only the relevant part of each previous state.
-function splitHistory(versions: World[]) {
-  const history: World[] = [], zoraHistory: Save['zoraHistory'] = []
-  for (let i = 1; i < versions.length; i++) {
-    const before = versions[i - 1], after = versions[i]
-    if (JSON.stringify(before.zoraPlots) !== JSON.stringify(after.zoraPlots))
-      zoraHistory.push(before.zoraPlots ?? null)
-    // The old town in the volcano can no longer be edited, so its steps are left out.
-    else if (JSON.stringify(before.goronPlots) === JSON.stringify(after.goronPlots)) history.push(before)
-  }
-  return { history, zoraHistory }
+// Older saves interleaved all three towns in one undo stack. The old city on the lake and
+// the old town in the volcano can no longer be edited, so their steps are left out.
+function villageSteps(versions: World[]) {
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+  return versions.slice(0, -1).filter((before, i) => {
+    const after = versions[i + 1]
+    return same(before.zoraPlots, after.zoraPlots) && same(before.goronPlots, after.goronPlots)
+  })
 }
 
 function validPoint(p: Point) {
@@ -213,21 +199,19 @@ export function readSave(): Save | undefined {
         const view = s.version === 3 ? s.views?.[map] : undefined
         if (map !== activeMap && validCamera(view)) views[map] = localView(map, view)
       }
-      const stacks = s.version === 3 ? {
-        history: s.history,
-        zoraHistory: readStack(s.zoraHistory, readLakeEdit),
-      } : splitHistory(versions)
       return {
         version: 3, activeMap, views, snap: s.snap,
-        zoraHistory: stacks.zoraHistory,
         goron: readVillage(s.goron),
-        goronHistory: Array.isArray(s.goronHistory) ? s.goronHistory.slice(-24).map(readVillage).filter(w => w !== undefined) : [],
+        goronHistory: readSteps(s.goronHistory, readVillage),
+        zora: readZora(s.zora),
+        zoraSteps: readSteps(s.zoraSteps, readZora),
         raidRoll: typeof s.raidRoll === 'number' && s.raidRoll >= 0 && s.raidRoll < 1 ? s.raidRoll : undefined,
         goronWins: Number.isSafeInteger(s.goronWins) && s.goronWins! >= 0 ? s.goronWins : 0,
+        zoraWins: Number.isSafeInteger(s.zoraWins) && s.zoraWins! >= 0 ? s.zoraWins : 0,
         raidWins: Number.isSafeInteger(s.raidWins) && s.raidWins! >= 0 ? s.raidWins : 0,
         volcanoRest: Number.isSafeInteger(s.volcanoRest) && s.volcanoRest! >= 0 ? s.volcanoRest : 1,
         world: clearBuiltCamps(s.world),
-        history: stacks.history.map(clearBuiltCamps),
+        history: (s.version === 3 ? s.history : villageSteps(versions)).map(clearBuiltCamps),
         camera: validCamera(c) ? localView(activeMap, c) : arrival(activeMap),
       }
     }

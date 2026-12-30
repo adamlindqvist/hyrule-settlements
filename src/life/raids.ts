@@ -8,6 +8,7 @@ import { fullRepairSeconds, repairSeconds } from './repairs.ts'
 import { deckAt, route } from './walking.ts'
 import {
   bridgeSections,
+  floorAt,
   isTower,
   transform,
   footprint,
@@ -20,7 +21,7 @@ import {
   type World,
 } from '../build/planning.ts'
 import { chosenWave, type RaidChoice, planWave, raiderTypes, villageSize, type RaiderType } from './waves.ts'
-import { bank, channel, height, LIMIT, lookout, smooth, stairs, stairHeight } from '../world/field.ts'
+import { bank, channel, currentGround, height, LIMIT, lookout, smooth, stairs, stairHeight, fieldEdge } from '../world/field.ts'
 import { sample, type Routine } from './routines.ts'
 
 export const retreatDuration = 15
@@ -67,7 +68,7 @@ export type Raider = Fighter & {
   origin: Point
   trail: Point[]
   offset: Point
-  // Buildings in Goron that no way leads to, and whether that goes for all of them.
+  // Buildings in Goron or Zora that no way leads to, and whether that goes for all of them.
   missed?: Set<string>
   stranded?: boolean
 }
@@ -124,6 +125,13 @@ export function battlePose(p: Pose, f: Fighter): Pose {
   }
 }
 
+// Monsters pole themselves across the lakes of Zora on rafts. The giants wade instead,
+// and defenders swim.
+export const raftHeight = 0.16
+const waterline = (f: Fighter) => currentGround()?.pier === undefined || f.role !== 'troll' ? -0.2
+  : raiderTypes[(f as Raider).kind].scale >= 2 ? -0.8 : raftHeight
+export const afloat = (f: Fighter) => currentGround()?.pier !== undefined && f.y < 0.7 && bank(f.x, f.z) < -0.2
+
 function stepAlongPath(w: World, f: Fighter, budget: number) {
   const p = f.path[0]
   if (!p) return 0
@@ -134,7 +142,10 @@ function stepAlongPath(w: World, f: Fighter, budget: number) {
     f.x += ((p.x - f.x) * step) / d
     f.z += ((p.z - f.z) * step) / d
     const deck = deckAt(w, f)
-    f.y = deck === undefined ? Math.max(-0.2, ground(f)) : deck + 0.018
+    const level = deck === undefined ? Math.max(waterline(f), ground(f)) : deck + 0.018
+    // In a town on the water the ways cross at different heights. Climb and dive in stride.
+    const reach = currentGround()?.pier === undefined ? Infinity : step * 2.5
+    f.y += Math.max(-reach, Math.min(reach, level - f.y))
     f.walking = true
     f.stride += step
   }
@@ -325,8 +336,8 @@ export class Raids {
     const buildings = w.buildings.filter((b) => !this.ruins.has(b.id))
     const field = { ...w, buildings }
     this.battlefield = field
-    if (this.mountain) {
-      // The lava bars many ways. Let a few at a time find a new one, so that no frame stalls.
+    if (this.away) {
+      // Lava and water bar many ways. Let a few at a time find a new one, so that no frame stalls.
       this.pending = this.trolls.filter(t => t.hp > 0)
       for (const t of this.pending) {
         t.path = []
@@ -378,7 +389,7 @@ export class Raids {
         continue
       }
       t.targetId = target.id
-      t.path = route(field, t, target, true)
+      t.path = this.way(field, t, target, true)
       if (t.path.length) continue
       t.missed = (t.missed ?? new Set()).add(target.id)
       this.pending.push(t)
@@ -423,12 +434,12 @@ export class Raids {
     const leader = this.boss ?? this.trolls[0]
     const rally = { x: leader.x, z: leader.z }
     // Those who came over the hills go back the same way.
-    let home = this.mountain ? route(field, rally, leader.origin, false) : this.castlePath(field, rally)
+    let home = this.away ? this.way(field, rally, leader.origin, false) : this.castlePath(field, rally)
     if (!home.length) home = [...leader.trail].reverse()
     const spacing = Math.min(.38, 6 / this.trolls.length)
     const travel = retreatDuration - spacing * (this.trolls.length - 1)
     for (const [i, t] of this.trolls.entries()) {
-      const join = route(field, t, rally, false)
+      const join = this.way(field, t, rally, false)
       if (!join.length && distance(t, rally) > 1.15) join.push(...route(field, t, rally, false, 1.15, true))
       if (t !== leader) join.push(rally)
       t.path = [...join, ...home]
@@ -450,7 +461,7 @@ export class Raids {
         t.marchSpeed = pathLength(t, t.path) / retreatDuration
         continue
       }
-      t.path = route(field, t, t.origin, false)
+      t.path = this.way(field, t, t.origin, false)
       if (!t.path.length && distance(t, t.origin) > 1.15) t.path = [...t.trail].reverse()
       const edge = t.path.at(-1) ?? t
       const tree = nearby(w, t.origin)
@@ -460,13 +471,23 @@ export class Raids {
     }
   }
 
-  // Goron is attacked by the same rules, but from its own hills. Ganondorf and the
-  // volcano's spell belong to Hyrule.
+  // Goron and Zora are attacked by the same rules, but from their own hills and waters.
+  // Ganondorf and the volcano's spell belong to Hyrule.
   readonly mountain: boolean
-  constructor(rand = Math.random, mountain = false) {
+  readonly lake: boolean
+  constructor(rand = Math.random, mountain = false, lake = false) {
     this.rand = rand
     this.mountain = mountain
+    this.lake = lake
     this.remaining = this.peaceInterval()
+  }
+
+  private get away() {
+    return this.mountain || this.lake
+  }
+  // In Zora both sides cross the water as easily as the land.
+  private way(w: World, start: Point, goal: Point, raid: boolean, owner = '') {
+    return route(w, start, goal, raid, 1.15, this.lake, undefined, owner)
   }
 
   private peaceInterval(bonus = false) {
@@ -480,7 +501,7 @@ export class Raids {
   }
 
   get canErupt() {
-    return !this.mountain && this.phase === 'quiet' && !this.eruption.active && (!this.size || this.remaining >= eruptionMargin)
+    return !this.away && this.phase === 'quiet' && !this.eruption.active && (!this.size || this.remaining >= eruptionMargin)
   }
 
   erupt(w: World) {
@@ -558,7 +579,7 @@ export class Raids {
     // Keep the base roll stable so a lucky roll cannot erase an earned increase.
     this.sizeRoll ??= this.rand()
     const { types, split } = choice ? chosenWave(choice) : planWave(villageSize(w), this.rand, this.wins, this.sizeRoll)
-    if (this.mountain) for (const [i, kind] of types.entries()) if (kind === 'ganondorf') types[i] = 'stone'
+    if (this.away) for (const [i, kind] of types.entries()) if (kind === 'ganondorf') types[i] = 'stone'
     const angle = this.rand() * Math.PI * 2
     const party: Raider[] = []
     // Look outward from an edge of the village, so a dense town centre
@@ -581,13 +602,15 @@ export class Raids {
             // Leave room for the wide bosses while keeping the destination on the plot.
             const spread = raiderTypes[types[party.length]].scale >= 2 ? 1 : 0
             const p = { x: goal.x + depth * dx + spread * offset.x, z: goal.z + depth * dz + spread * offset.z }
+            // The first group in Zora comes across the water whenever there is room for it.
+            const wet = this.lake && bank(p.x, p.z) < -1.4 && fieldEdge(p.x, p.z) < -2
             if (
-              !walkable(w, p, '') ||
+              !(wet || ((!this.lake || group || attempt > 9) && walkable(w, p, ''))) ||
               w.buildings.some((b) => contains(b, p, 12)) ||
               party.some((t) => distance(p, t) < (raiderTypes[t.kind].scale >= 2 ? 2.6 : 1.5))
             )
               continue
-            const path = route(w, p, goal, true)
+            const path = this.way(w, p, goal, true)
             if (!path.length) {
               if (party.length === start) break
               continue
@@ -595,6 +618,7 @@ export class Raids {
             const kind = types[party.length]
             party.push({
               ...fighter('troll', p, facing(p, goal)),
+              ...(wet && { y: raiderTypes[kind].scale >= 2 ? -0.8 : raftHeight }),
               path,
               origin: p,
               trail: [p],
@@ -667,7 +691,7 @@ export class Raids {
     if (ranged)
       this.effects.push({ x, y, z, age: 0, kind: magic ? 'magic' : 'bolt', from: { x: f.x, y: f.y, z: f.z } })
     const escaped = !victim.hp && victim === this.boss
-    const kind = !victim.hp && !escaped ? 'smoke' : magic && !this.mountain ? 'magic' : 'hit'
+    const kind = !victim.hp && !escaped ? 'smoke' : magic && !this.away ? 'magic' : 'hit'
     this.effects.push({ x, y, z, age: ranged ? -0.25 : 0, kind })
   }
 
@@ -696,7 +720,7 @@ export class Raids {
     this.damage.set(b.id, loss)
     if (loss < 1) return false
     this.ruins.set(b.id, 0)
-    this.effects.push({ x: b.x, y: ground(b), z: b.z, kind: 'smoke', age: -0.25 })
+    this.effects.push({ x: b.x, y: this.lake ? floorAt(b.x, b.z) : ground(b), z: b.z, kind: 'smoke', age: -0.25 })
     return true
   }
 
@@ -728,6 +752,9 @@ export class Raids {
           if (b.kind === 'forge') this.forges.push(b.id)
           if (b.kind === 'tower') this.magicTowers.add(b.id)
         }
+        // A crystal spire lends its magic to every lookout in Zora.
+        if (this.lake && w.buildings.some(b => b.kind === 'crystalSpire'))
+          for (const b of w.buildings) if (b.kind === 'tower') this.magicTowers.add(b.id)
       }
       this.world = { ...w }
       this.size = villageSize(w)
@@ -765,8 +792,8 @@ export class Raids {
     }
     this.zora.update(w, this.phase === 'warning' || this.phase === 'battle', dt)
     if (!this.size) return
-    // Nobody comes unasked for a village in Goron that has nothing to defend itself with.
-    if (this.phase === 'quiet' && this.mountain && !this.defended) return
+    // Nobody comes unasked for a town in Goron or Zora that has nothing to defend itself with.
+    if (this.phase === 'quiet' && this.away && !this.defended) return
     this.remaining -= dt
     if (this.phase === 'quiet') {
       if (this.remaining <= 0) this.prepare(w)
@@ -833,12 +860,13 @@ export class Raids {
       const role = person.role
       if (role !== 'link' && role !== 'knight' && role !== 'archer') continue
       if (role === 'archer' && this.ruins.has(person.owner)) continue
-      const key = person.owner + (active.has(person.owner) ? ':2' : '')
+      let key = person.owner
+      while (active.has(key)) key += ':2'
       // The royal escort returns to the gate during the warning.
       const p = sample(person, person.guardSide ? 0 : time)
       const known = this.defenders.get(key), f = known ?? fighter(role, p, p.heading)
-      // Gorons are made of sterner stuff.
-      if (!known && this.mountain && role === 'knight') f.maxHealth = 1.8
+      // Gorons are made of sterner stuff, and the spear warriors of Zora wear armour.
+      if (!known && this.away && role === 'knight') f.maxHealth = 1.8
       active.set(key, f)
       this.poses.set(person, f)
       if (!f.hp) continue
@@ -869,7 +897,7 @@ export class Raids {
         if (range <= 1.3) this.hit(f, enemy, forge)
         else {
           if (f.retry <= 0) {
-            f.path = route(field, f, enemy, false)
+            f.path = this.way(field, f, enemy, false, this.lake ? person.owner : '')
             f.retry = f.path.length ? 0.65 : 2
           }
           stepAlongPath(field, f, dt * (role === 'link' ? 3.6 : 2.85))
@@ -909,7 +937,7 @@ export class Raids {
     this.healingIn -= dt
     if (this.healingIn <= 0) {
       this.healingIn = 2
-      const wells = field.buildings.filter(b => b.kind === 'hotSpring' || (b.enchanted && b.kind === 'well'))
+      const wells = field.buildings.filter(b => b.kind === 'hotSpring' || (this.lake && b.kind === 'spring') || (b.enchanted && b.kind === 'well'))
       for (const f of active.values()) {
         if (!f.hp || f.hp >= 1 || !wells.some(b => distance(b, f) <= 12)) continue
         f.hp = Math.min(1, f.hp + 0.12)
@@ -1032,7 +1060,7 @@ export class Raids {
     if (collapsed) this.retarget(w)
     if (this.pending.length) this.findWays(this.battlefield ?? w)
     // Those who cannot reach the village at all turn back.
-    if (this.mountain && this.trolls.every(t => !t.hp || t.stranded)) this.remaining = 0
+    if (this.away && this.trolls.every(t => !t.hp || t.stranded)) this.remaining = 0
     const boss = this.boss
     this.bossDefeated = !!boss && !boss.hp
     const overrun = this.ruins.size === w.buildings.length && this.ruins.size > 0
@@ -1050,8 +1078,9 @@ export class Raids {
         const last = w.buildings.reduce((a, b) => this.ruins.get(a.id)! < this.ruins.get(b.id)! ? a : b)
         // Keep the flag outside the walls as the building rises again.
         const plot = footprint(last)
-        const pole = transform(last, last.rotation, -plot.width * .4, plot.depth / 2 + .35)
-        this.banner = { ...pole, y: ground(pole) }
+        // In Zora it stands on the platform itself, since there may be water all around.
+        const pole = transform(last, last.rotation, -plot.width * (this.lake ? .3 : .4), plot.depth / 2 + (this.lake ? -.4 : .35))
+        this.banner = { ...pole, y: this.lake ? floorAt(pole.x, pole.z) : ground(pole) }
         this.phase = 'triumph'
         this.remaining = cheerDuration
         this.catapults.reset()

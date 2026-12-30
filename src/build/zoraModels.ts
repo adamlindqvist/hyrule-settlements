@@ -1,41 +1,28 @@
 import { Batch, outer, tau, type Point } from '../world/geometry.ts'
-import { deckRadius, type ZoraKind } from './zoraPlots.ts'
+import { catalog } from './planning.ts'
+import type { ZoraKind } from './zoraPlots.ts'
 
 const white = '#fff9e6', ice = '#b2e7fa', blue = '#245898', ink = '#143965'
 const sea = '#0895ab', mint = '#47eee2', gold = '#ffbf4c', pink = '#ff8498'
 
-export function platform(distance: number, gangway = true) {
-  const b = new Batch()
-  const r = deckRadius
-  // Local +Z points towards the nearest walkway. Leave the swimming lanes under the walkways open.
-  const length = Math.max(3, distance - 1.1)
-  if (gangway) {
-  b.box(0, -0.34, length / 2, 1.88, 0.46, length, blue)
-  for (let z = 2.8; z < length; z += 0.46)
-    b.box(0, -0.115, z, 1.8, 0.12, 0.46, ice)
-  const railStart = 2.93, center = (length + railStart) / 2
-  for (const s of [-1, 1]) {
-    b.box(s * 0.9, -0.01, center, 0.14, 0.21, length - railStart, gold)
-    b.box(s * 0.9, 0.12, center, 0.18, 0.07, length - railStart, white)
+// A round floor, on piles in the water or on a drum of stone that evens out a slope.
+function platform(b: Batch, r: number, water: boolean) {
+  if (water) {
+    b.column(0, -3.6, 0, r * 0.5, r * 0.3, 2, 10, sea)
+    for (let i = 0; i < 8; i++) b.column(...outer(0, -3.6, 0, r * 0.43, i * tau / 8), 0.24, 0.12, 2.4, 6, ice)
+    b.column(0, -1.7, 0, r * 0.42, r, 1.2, 28, blue)
+  } else {
+    b.column(0, -3.6, 0, r * 1.03, r * 0.98, 3.1, 14, '#8fa9b5')
+    for (let i = 0; i < 14; i++) {
+      const a = (i + 0.5) * tau / 14
+      b.box(...outer(0, -0.95 - (i % 2) * 0.62, 0, r * 0.985, a), 1.15, 0.5, 0.2, i % 3 ? '#a3bcc6' : '#7d9aa9', 0, a)
+    }
+    b.column(0, -0.62, 0, r, r, 0.12, 28, blue)
   }
-  if (length > 9) b.column(0, -5.9, length / 2 + 1.7, 0.62, 0.42, 5.4, 8, sea)
-  }
-  b.column(0, -5.9, 0, 1.74, 0.94, 4.12, 10, sea)
-  for (let i = 0; i < 8; i++) {
-    const a = i * tau / 8
-    b.column(...outer(0, -5.9, 0, 1.45, a), 0.25, 0.13, 4.5, 6, ice)
-  }
-  b.column(0, -2.15, 0, 1.5, r, 1.57, 32, blue)
-  b.column(0, -0.58, 0, r, r + 0.04, 0.15, 32, gold)
-  b.column(0, -0.43, 0, r + 0.04, r, 0.33, 32, ice)
-  b.column(0, -0.1, 0, r - 0.17, r - 0.19, 0.05, 32, sea)
-  b.column(0, -0.05, 0, r - 0.52, r - 0.55, 0.05, 32, white)
-  for (let i = 0; i < 16; i++) {
-    const a = i * tau / 16
-    b.quad(outer(0, 0.012, 0, 2.52, a), outer(0, 0.012, 0, 3.08, a - 0.066),
-      outer(0, 0.012, 0, 3.28, a), outer(0, 0.012, 0, 3.08, a + 0.066), i % 2 ? ice : gold)
-  }
-  return b.geometry()
+  b.column(0, -0.5, 0, r, r + 0.03, 0.13, 28, gold)
+  b.column(0, -0.37, 0, r + 0.03, r, 0.29, 28, ice)
+  b.column(0, -0.08, 0, r - 0.17, r - 0.19, 0.04, 28, sea)
+  b.column(0, -0.04, 0, r - 0.4, r - 0.42, 0.04, 28, white)
 }
 
 export function gem(b: Batch, x: number, y: number, z: number, r: number, color: string) {
@@ -251,9 +238,16 @@ function lakeTower(b: Batch) {
   shell(b, 0, 10.2, 0, 2.15, 1.75, false)
 }
 
+const draw = { shellHouse: house, fishPool: pool, crystalSpire: spire, spring, villa, fishMarket: market, boatHouse, lakeTower }
+export function zoraStructure(kind: ZoraKind, water: boolean) {
+  const b = new Batch()
+  platform(b, catalog[kind].width / 2, water)
+  draw[kind](b)
+  return b.geometry()
+}
+// Only the house itself, for its picture in the menu.
 export function zoraBuilding(kind: ZoraKind) {
   const b = new Batch()
-  const draw = { shellHouse: house, fishPool: pool, crystalSpire: spire, spring, villa, fishMarket: market, boatHouse, lakeTower }
   draw[kind](b)
   return b.geometry()
 }

@@ -46,8 +46,8 @@ function footprint(roads: Road[]) {
 // Interior vertices all use the same dirt colour, including at a junction.
 export function roadSurface(roads: Road[]) {
   const grid = footprint(roads)
-  // Pale, trodden ash stands out from the red ground.
-  const [r, g, b, dr, dg, db] = currentGround() ? [0.62, 0.38, 0.27, 0.26, 0.18, 0.12] : [1, 0.675, 0.25, 0.26, 0.205, 0.09]
+  // Pale, trodden ash stands out from Goron's red ground, and crushed shells from Zora's lawns.
+  const [r, g, b, dr, dg, db] = currentGround()?.pier !== undefined ? [0.82, 0.78, 0.62, 0.3, 0.22, 0.18] : currentGround() ? [0.62, 0.38, 0.27, 0.26, 0.18, 0.12] : [1, 0.675, 0.25, 0.26, 0.205, 0.09]
   const positions: number[] = [], colors: number[] = [], indices: number[] = []
   function add(x: number, z: number, shade: number) {
     const index = positions.length / 3

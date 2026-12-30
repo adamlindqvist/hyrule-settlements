@@ -12,7 +12,7 @@ export function RaidMenu({ start, close }: { start: (choice: RaidChoice) => bool
   const ref = useRef<HTMLDialogElement>(null)
   const images = useThumbnails(s => s.images)
   // Ganondorf never leaves Hyrule.
-  const goron = useGame(s => s.activeMap === 'goron')
+  const away = useGame(s => s.activeMap !== 'hyrule')
   const [kinds, setKinds] = useState<RaiderType[]>([])
   const [size, setSize] = useState<RaidChoice['size']>('small')
   const [failed, setFailed] = useState(false)
@@ -42,7 +42,7 @@ export function RaidMenu({ start, close }: { start: (choice: RaidChoice) => bool
     <button className="raid-close" onClick={close} aria-label="Stäng">×</button>
     <h2 id="raid-title">Vilka ska anfalla?</h2>
     <div className="raid-picks" role="group" aria-labelledby="raid-title">
-      {monsters.filter(kind => !goron || kind !== 'ganondorf').map(kind => {
+      {monsters.filter(kind => !away || kind !== 'ganondorf').map(kind => {
         const picked = kinds.includes(kind)
         return <button key={kind} aria-pressed={picked} data-kind={kind} onClick={() => {
           setKinds(picked ? kinds.filter(k => k !== kind) : [...kinds, kind])

@@ -59,7 +59,7 @@ function fringe(b: Batch, from: number, count: number, rand: () => number, size:
   }
 }
 
-function model(kind: Feature['kind'], variant: number, distant: boolean) {
+export function treeModel(kind: Feature['kind'], variant: number, distant: boolean) {
   const b = new Batch(),
     rand = random(149 + variant * 71)
   let firstLeaf = 0
@@ -187,7 +187,7 @@ function grove(features: Feature[], surface: LandscapeSurface, flooded: Set<numb
   return Array.from(groups).flatMap(([key, list]) => {
     const kind = list[0].kind,
       far = key.includes('far')
-    const geometry = model(kind, Number(key.slice(-1)), far)
+    const geometry = treeModel(kind, Number(key.slice(-1)), far)
     const first = geometry.userData.firstLeaf
     const material = first ? treeMaterial(far, first, 'solid') : new SurfaceMaterial({
       kind: 'rock', textured: true, side: FrontSide, vertexColors: true, flatShading: true,
@@ -286,10 +286,10 @@ function meadow() {
 
 // Mask decorative grass under confirmed plots and paths without regenerating
 // the seeded meadow or changing its terrain.
-function coveredGround(world: World, lake?: (x: number, z: number) => number) {
+export function coveredGround(world: World, lake?: (x: number, z: number) => number, clearings: readonly { x: number; z: number }[] = camps(world)) {
   const occupied = new Set<number>()
   const key = (x: number, z: number) => Math.round(x * 6) * 2048 + Math.round(z * 6)
-  for (const c of camps(world)) {
+  for (const c of clearings) {
     const r = Math.ceil(campRadius * 6)
     for (let dx = -r; dx <= r; dx++)
       for (let dz = -r; dz <= r; dz++)
@@ -313,7 +313,7 @@ function coveredGround(world: World, lake?: (x: number, z: number) => number) {
   }
   return (x: number, z: number) => (!!lake && lake(x, z) < 1.5) || occupied.has(key(x, z))
 }
-function grassMask(tile: BufferGeometry, all: ArrayLike<number>, covered: ReturnType<typeof coveredGround>) {
+export function grassMask(tile: BufferGeometry, all: ArrayLike<number>, covered: ReturnType<typeof coveredGround>) {
   const pos = tile.getAttribute('position'), index = tile.index!
   let count = 0
   for (let i = 0; i < all.length; i += 3) {

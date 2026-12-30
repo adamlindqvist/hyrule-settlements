@@ -1,15 +1,10 @@
 import { BufferGeometry, Color, Float32BufferAttribute } from 'three'
 import { fieldEdge, LIMIT, lerp, random, smooth, SOUTH } from './field.ts'
+import { terrainAxis, tintPass } from './fieldPass.ts'
 import { Batch, outer, tau, type Point } from './geometry.ts'
 import { archway, bankWidth, bones, crater, dunes, hearthPlace, hollows, landHeight, landRocks, lavaGap, lavaLevel, regions, springLevel, springs, standingStones, streams, type Rock } from './goronLand.ts'
 
-// Half a unit between vertices on the map, as in the meadow, then ever longer steps out to the horizon.
-function axis(from: number, to: number) {
-  const inside = Array.from({ length: 2 * (to - from) + 17 }, (_, i) => from - 4 + i / 2)
-  const beyond = Array.from({ length: 15 }, (_, i) => 3 * (i + 1) + 0.42 * i * i)
-  return [...beyond.map(d => from - 4 - d).reverse(), ...inside, ...beyond.map(d => to + 4 + d)]
-}
-const columns = axis(-LIMIT, LIMIT), rows = axis(-LIMIT, SOUTH)
+const columns = terrainAxis(-LIMIT, LIMIT), rows = terrainAxis(-LIMIT, SOUTH, 'south')
 
 const soil = new Color('#8d5648'), warm = new Color('#b27357'), red = new Color('#8a4238'), basalt = new Color('#4f404c')
 const ash = new Color('#6f6169'), pale = new Color('#c79b78'), burnt = new Color('#2c2128'), rock = new Color('#633a3a'), mineral = new Color('#7fc9b6')
@@ -48,6 +43,7 @@ export function landGround() {
     const west = i ? (y - positions[k - 2]) / (x - columns[i - 1]) : 0, north = j ? (y - positions[k - 3 * width + 1]) / (z - rows[j - 1]) : 0
     const slope = Math.hypot(west, north)
     landColor(paint, x, z, y, gap, slope).multiplyScalar(0.965 + rand() * 0.07)
+    tintPass(paint, z, x - 38)
     positions.push(x, y, z)
     colors.push(paint.r, paint.g, paint.b)
     gaps.push(gap)
@@ -93,7 +89,7 @@ export function coneHeight(r: number) {
   return -3
 }
 
-export function volcanoModel() {
+export function volcanoModel(onSlope?: (rings: Point[][]) => void) {
   const cone = new Batch(), glow = new Batch(), rand = random(5120), n = 90
   // Twice as many rings as the outline has corners, with rough rock in between.
   const rings = profile.flatMap(([r, y], i) => i + 1 < profile.length && i > 1
@@ -109,6 +105,8 @@ export function volcanoModel() {
     if (p[2] > crater.z && r > 12) p[1] = lerp(p[1], coneHeight(Math.hypot(p[0] - crater.x, p[2] - crater.z)) - 1.4, bed)
     return p
   }
+  // The eruption in the distant view follows the very same facets.
+  onSlope?.(rings.slice(2).map((_, j) => Array.from({ length: n }, (_, i) => point(i, j + 2))))
   const shades = ['#4b3841', '#5b444c', '#6b4d50', '#7d5852']
   for (let j = 1; j < rings.length; j++) for (let i = 0; i < n; i++) {
     const a = point(i, j - 1), b = point(i + 1, j - 1), c = point(i + 1, j), d = point(i, j)
@@ -149,7 +147,7 @@ function bedX(z: number) {
   return lerp(crater.x, x, t) + 5 * Math.sin((z - crater.z) * 0.052) * t * (1 - t) * 2
 }
 
-// Mountains beyond the map, and Hyrule's towers far to the south.
+// Mountains beyond the map, and Hyrule Field far to the south.
 export function landHorizon() {
   const b = new Batch(), rand = random(2207), colors = ['#6a4450', '#5c3f4d', '#7a4c4e', '#503a48']
   for (let i = 0; i < 84; i++) {
@@ -174,12 +172,6 @@ export function landHorizon() {
       }
       below = ring
     }
-  }
-  b.column(38, -2, 262, 44, 20, 13, 12, '#5c9470')
-  for (let i = -2; i <= 2; i++) {
-    const h = i ? 8 + Math.abs(i) : 15
-    b.column(38 - i * 5, 10, 262, 3.1, 2.8, h, 8, '#d4cbae')
-    b.column(38 - i * 5, 10 + h, 262, 3.6, 0, 8, 8, '#375475')
   }
   return b.geometry()
 }

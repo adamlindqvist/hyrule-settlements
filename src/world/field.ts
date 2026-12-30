@@ -8,7 +8,6 @@ export function fieldEdge(x: number, z: number) {
   return Math.max(Math.abs(x) - LIMIT, -z - LIMIT, z - SOUTH)
 }
 export const SEA = 0
-export const skylineOffset = 28
 export const zora = { x: 144, z: 0 }
 // The palace stands near the western shore. The lake opens out behind it.
 export const zoraBasin = { x: 166, z: 0, radius: 56 }
@@ -68,6 +67,9 @@ export const fortressPeaks = [
 ] as const
 
 export function desert(x: number, z: number) {
+  return ground ? 0 : meadowDesert(x, z)
+}
+export function meadowDesert(x: number, z: number) {
   return smooth(80, 95, -x + 2 * Math.sin(z * 0.18)) * (1 - smooth(48, 87, Math.abs(z - fortress.z)))
 }
 
@@ -163,6 +165,8 @@ export type Ground = {
   bank: (x: number, z: number) => number
   // Things that stay where they are. Buildings need more room around them than roads.
   fixtures: { x: number; z: number; room: number; road: number; problem: string }[]
+  // Where a town can stand on the water, the height of its floors and bridges there.
+  pier?: number
 }
 let ground: Ground | null = null
 export const currentGround = () => ground
@@ -173,7 +177,9 @@ export function setGround(next: Ground | null) {
 }
 
 export function bank(x: number, z: number) {
-  if (ground) return ground.bank(x, z)
+  return ground ? ground.bank(x, z) : meadowBank(x, z)
+}
+export function meadowBank(x: number, z: number) {
   return Math.min(riverBank(x, z), painted(x, z))
 }
 
@@ -191,7 +197,9 @@ const hills = [
   [-15, 89, 29, 8],
 ]
 export function height(x: number, z: number, lake = painted(x, z)) {
-  if (ground) return ground.height(x, z)
+  return ground ? ground.height(x, z) : meadowHeight(x, z, lake)
+}
+export function meadowHeight(x: number, z: number, lake = painted(x, z)) {
   const d = riverBank(x, z)
   if (d < -1) return -0.95
   if (lake <= 0) return Math.min(d * 0.43, Math.max(-0.95, lake * 0.8))
@@ -224,7 +232,7 @@ export function height(x: number, z: number, lake = painted(x, z)) {
     // Carve only the outer hills. Painted lakes and village plots retain their original heights.
     h = lerp(-2, h, smooth(zoraBasin.radius - 1, zoraBasin.radius + 7, basinDistance(x, z)))
   }
-  const sand = desert(x, z)
+  const sand = meadowDesert(x, z)
   if (sand > 0) {
     const crest = Math.sin(x * 0.24 + 1.8 * Math.cos(z * 0.093)) * 0.5 + 0.5
     // Keep the taller dunes behind the cliff and clear of the terrace.
@@ -371,5 +379,5 @@ export function landscape(seed: number) {
     add(x, z, 0.26 + rand() * 0.72, 'Boulder')
   }
   // Filter after assigning IDs so old saves still refer to the same trees.
-  return items.filter((f) => desert(f.x, f.z) < 0.12)
+  return items.filter((f) => meadowDesert(f.x, f.z) < 0.12)
 }

@@ -3,99 +3,60 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { DoubleSide, Object3D, type InstancedMesh } from 'three'
 import { useGame } from '../store'
-import { errands } from './lakeTraffic'
 import { zoraTrip } from './zoraTrip'
 import { sample } from './routines'
 import { residents } from './zoraFigures'
 import { ActorLod, drawLod, instanceFade } from './actorLod'
-import { tau } from '../world/geometry'
-import { landingZ, ringHeight, ringRadius } from '../world/zoraModel'
+import { landingZ } from '../world/zoraModel'
 import { smooth, zora } from '../world/field'
 
-const walkers = 12, swimmers = 5
-const locals = walkers + swimmers
-
-export function ZoraLife({ visitorsOnly }: { visitorsOnly: boolean }) {
-  const plots = useGame(s => visitorsOnly ? undefined : s.world.zoraPlots)
-  const spans = useGame(s => s.world.zoraSpans)
-  const routes = useMemo(() => errands(plots, spans), [plots, spans])
-  const homes = routes.length
-  const count = visitorsOnly ? 0 : locals + homes, capacity = count + 2
+// Two visitors from Zora walk to the village in Hyrule Field and back, if a road leads there.
+const capacity = 2
+export function ZoraLife() {
   const roads = useGame(s => s.world.roads)
   const buildings = useGame(s => s.world.buildings)
-  const trip = useMemo(() => visitorsOnly ? zoraTrip({ roads, buildings }) : undefined, [visitorsOnly, roads, buildings])
+  const trip = useMemo(() => zoraTrip({ roads, buildings }), [roads, buildings])
   const travel = useRef(0)
-  const model = useMemo(residents, [capacity])
+  const model = useMemo(residents, [])
   const body = useRef<InstancedMesh>(null!), arms = useRef<InstancedMesh>(null!)
-  const far = useRef<InstancedMesh>(null!)
+  const far = useRef<InstancedMesh>(null!), legs = useRef<InstancedMesh>(null!)
   const lod = useMemo(() => new ActorLod(), [])
-  const actors = useMemo(() => Array.from({ length: capacity }, () => ({})), [capacity])
-  const legs = useRef<InstancedMesh>(null!), wakes = useRef<InstancedMesh>(null!)
+  const actors = useMemo(() => Array.from({ length: capacity }, () => ({})), [])
   const root = useMemo(() => new Object3D(), []), limb = useMemo(() => new Object3D(), [])
   useEffect(() => () => {
     for (const part of Object.values(model)) part.dispose()
   }, [model])
-  useFrame(({ clock, camera, size }, dt) => {
+  useFrame(({ camera, size }, dt) => {
     lod.setView(camera.projectionMatrix, camera.matrixWorldInverse, size.height, dt)
-    const t = clock.elapsedTime
     travel.current = trip ? travel.current + dt : 0
-    const total = trip ? count + (travel.current > 2.1 ? 2 : 1) : count
-    wakes.current.visible = !visitorsOnly
-    body.current.count = far.current.count = wakes.current.count = 0
+    const total = trip ? travel.current > 2.1 ? 2 : 1 : 0
+    body.current.count = far.current.count = 0
     arms.current.count = legs.current.count = total * 2
     for (let i = 0; i < total; i++) {
-      const visitor = trip && i >= count ? sample(trip, travel.current - (i - count) * 2.1) : undefined
-      const index = i - locals
-      const route = routes[index]
-      const shift = route ? (t + index * 3) % (route.out.duration + route.back.duration + 14) : 0
-      const returning = route && shift >= route.out.duration + 14
-      const worker = route && (returning
-        ? route.back.pose(shift - route.out.duration - 14 - route.back.duration)
-        : route.out.pose(shift - route.out.duration))
-      const working = route && !returning && shift >= route.out.duration
-      const swimmer = !!route?.out.swim
-      const swimming = swimmer || (i >= walkers && i < locals), dir = i % 2 ? 1 : -1
-      const r = swimming ? 20.32 + dir * 0.49 : ringRadius + dir * 0.43
-      // Keep existing walkers and swimmers in place when a house is added.
-      const offset = i < locals ? i : (i - locals) * 1.618 + 0.5
-      const a = offset * tau / (swimming ? swimmers : walkers) + dir * t * (swimming ? 0.132 : 0.061)
-      const beat = worker ? Math.sin(t * (working ? 3 : swimmer ? 4.4 : 8) + index)
-        : visitor ? (visitor.activity === 'walk' ? Math.sin(visitor.stride * 3.6) : 0)
-        : Math.sin(i * 3.2 + t * (swimming ? 4.4 : 6.4))
-      const y = swimming ? -0.24 + 0.074 * beat : ringHeight + 0.615 + 0.04 * Math.abs(beat)
-      const pose = worker ?? visitor
+      const pose = sample(trip!, travel.current - i * 2.1)
+      const beat = pose.activity === 'walk' ? Math.sin(pose.stride * 3.6) : 0
       // Leave the middle of the bridge clear for wagons and their pushers.
-      const lane = visitor ? 1.12 * (1 - smooth(landingZ - 3, landingZ, visitor.z)) : 0
-      if (swimmer && pose) root.position.set(pose.x, pose.y + 0.074 * beat, pose.z)
-      else if (pose) root.position.set(pose.x + lane, pose.y + 0.615 + 0.04 * Math.abs(beat), pose.z)
-      else root.position.set(Math.sin(a) * r, y, Math.cos(a) * r)
-      const lean = swimming ? 0.93 + 0.06 * beat : working ? 0.2 + 0.1 * beat : 0.05
-      root.rotation.set(lean, pose?.heading ?? a + dir * Math.PI / 2, 0, 'YXZ')
+      const lane = 1.12 * (1 - smooth(landingZ - 3, landingZ, pose.z))
+      root.position.set(pose.x + lane, pose.y + 0.615 + 0.04 * Math.abs(beat), pose.z)
+      root.rotation.set(0.05, pose.heading, 0, 'YXZ')
       root.updateMatrix()
-      // The domain is turned a quarter turn relative to the town.
+      // The crossing is turned a quarter turn relative to the village.
       const pos = root.position
       const fade = lod.detail(actors[i], zora.x - pos.z, pos.y + .27, zora.z + pos.x, 1.78)
       drawLod(body.current, far.current, fade, root.matrix)
       for (let j = 0; j < 2; j++) {
         const s = j * 2 - 1
         limb.position.set(s * 0.116, 0, 0)
-        limb.rotation.set(working && !swimming ? 0 : s * 0.44 * beat, 0, 0)
+        limb.rotation.set(s * 0.44 * beat, 0, 0)
         limb.updateMatrix()
         legs.current.setMatrixAt(2 * i + j, limb.matrix.premultiply(root.matrix))
         limb.position.set(s * 0.27, 0.42, 0)
-        limb.rotation.set(swimming ? -1.52 + beat : working ? -1.1 + s * beat * 0.45 : -s * beat * 0.39, 0, s * (swimming ? 0.94 : 0.14))
+        limb.rotation.set(-s * beat * 0.39, 0, s * 0.14)
         limb.updateMatrix()
         arms.current.setMatrixAt(2 * i + j, limb.matrix.premultiply(root.matrix))
       }
-      // No wake above a diver.
-      if (swimming && root.position.y > -0.6) {
-        root.position.y = 0.057
-        root.rotation.x = 0
-        root.updateMatrix()
-        wakes.current.setMatrixAt(wakes.current.count++, root.matrix)
-      }
     }
-    for (const mesh of [body.current, far.current, arms.current, legs.current, wakes.current]) mesh.instanceMatrix.needsUpdate = true
+    for (const mesh of [body.current, far.current, arms.current, legs.current]) mesh.instanceMatrix.needsUpdate = true
   })
   return (
     <>
@@ -105,14 +66,11 @@ export function ZoraLife({ visitorsOnly }: { visitorsOnly: boolean }) {
       <instancedMesh ref={body} args={[model.body, undefined, capacity]} frustumCulled={false}>
         <surfaceMaterial onBeforeCompile={instanceFade} kind="cloth" vertexColors side={DoubleSide} />
       </instancedMesh>
-      <instancedMesh ref={arms} args={[model.arm, undefined, capacity * 2]} frustumCulled={!trip}>
+      <instancedMesh ref={arms} args={[model.arm, undefined, capacity * 2]} frustumCulled={false}>
         <surfaceMaterial kind="cloth" vertexColors />
       </instancedMesh>
-      <instancedMesh ref={legs} args={[model.leg, undefined, capacity * 2]} frustumCulled={!trip}>
+      <instancedMesh ref={legs} args={[model.leg, undefined, capacity * 2]} frustumCulled={false}>
         <surfaceMaterial kind="cloth" vertexColors />
-      </instancedMesh>
-      <instancedMesh ref={wakes} args={[model.trail, undefined, capacity]} frustumCulled={false}>
-        <meshBasicMaterial vertexColors side={DoubleSide} />
       </instancedMesh>
     </>
   )

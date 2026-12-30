@@ -3,20 +3,18 @@ import assert from 'node:assert/strict'
 import { emptyWorld, features } from '../src/build/planning.ts'
 import { degree, home, limits, viewPose } from '../src/view.ts'
 import { cameraFloor, focusHeight, goron, height, LIMIT, SOUTH, fieldEdge, northBluff, zora } from '../src/world/field.ts'
-import { fortressModel } from '../src/world/fortressModel.ts'
-import { ground, landscapeArt } from '../src/world/landscapeGeometry.ts'
-import { ringHeight, ringRadius, zoraModel } from '../src/world/zoraModel.ts'
-import { zoraLake } from '../src/world/zoraLake.ts'
+import { prepareWorld } from '../src/world/prepare.ts'
+import { ground } from '../src/world/landscapeGeometry.ts'
+import { toLake } from '../src/world/travel.ts'
+import { palace } from '../src/world/zoraLand.ts'
 import { landscapeSurface } from '../src/world/surface.ts'
 
 const terrain = ground()
-const landmarks = landscapeArt()
-const keep = fortressModel()
-const domain = { ...zoraModel(), ...zoraLake() }
-const surface = landscapeSurface(terrain, landmarks, keep.rock, domain)
+const { landmarks, keep, skyline: domain, distant, parts } = prepareWorld('hyrule')
+const surface = landscapeSurface(terrain, landmarks, keep.rock, domain, distant)
 const world = emptyWorld()
 after(() => {
-  for (const mesh of [terrain, ...Object.values(landmarks), ...Object.values(keep), ...Object.values(domain)]) mesh.dispose()
+  for (const mesh of [terrain, ...Object.values(landmarks), ...Object.values(keep), ...Object.values(domain), ...parts.map(p => p.geometry)]) mesh.dispose()
 })
 
 test('the northern bluff has an open summit below the camera', () => {
@@ -90,19 +88,19 @@ test('outer trees use the visible ground or are omitted under rock, without chan
   assert.ok(buried > 0 && exposed > 0)
 })
 
-test('the eastern basin is clear of hills and trees with a continuous elevated ring', () => {
+test('the eastern basin is clear of hills and trees around the palace on the horizon', () => {
   for (let i = 0; i < 360; i++) {
     const a = i * degree
     const x = r => zora.x - r * Math.cos(a)
     const z = r => zora.z + r * Math.sin(a)
     assert.ok(height(x(30), z(30)) < 0)
     assert.equal(surface.treeBase(x(30), z(30)), undefined)
-    assert.ok(surface.top(x(ringRadius), z(ringRadius)) >= ringHeight - 0.01)
   }
-  assert.ok(surface.top(zora.x + 8.7, zora.z) > 27)
+  const [x, , z] = toLake(palace.x, 0, palace.z - 8.7 * palace.scale)
+  assert.ok(surface.top(x, z) > 20)
 })
 
-test('the camera clears the palace and waterfalls when orbiting close to the city', () => {
+test('the camera clears the crossing and the skyline', () => {
   for (const distance of [9, 23, 28, 38]) {
     for (let angle = 0; angle < 360; angle += 5) {
       const view = { ...home, x: zora.x, z: zora.z, pitch: 5 * degree, heading: angle * degree, distance }
@@ -112,7 +110,7 @@ test('the camera clears the palace and waterfalls when orbiting close to the cit
   }
 })
 
-test('all parts of Zora Domain have finite geometry outside the build area', () => {
+test('the crossing has finite geometry outside the build area', () => {
   for (const mesh of Object.values(domain)) {
     mesh.computeBoundingBox()
     assert.ok(zora.x - mesh.boundingBox.max.z > LIMIT)

@@ -1,6 +1,6 @@
 # Separata kartor – överlämning efter etapp 4
 
-**Etapp 4, en större Zora-karta, är byggd.** Den har en större sjö med laguner och öar, en liten startstad, egna broar som ritas som vägarna i Hyrule, åtta byggnadstyper, simmande invånare och fiskare. Två manuella kontroller återstår där. **Etapp 5, en större Goron-karta, är påbörjad på nytt.** Landskapet är byggt, och där går det att dra vägar, lavabroar, murar och räls, bygga hus, torn och portar och försvara byn mot anfall. Utgå från grenen `feat/separate-maps` där både kartarbetet och planen finns. Kontrollera `git status --short --branch`, läs [README](../README.md) och provspela den befintliga versionen innan du ändrar terrängen.
+**Etapp 4, Zora, är ombyggd till ett öppet landskap** med samma känsla som Goron. Där går det att bygga vägar, broar och hus på land och vatten. Där finns också murar, torn, portar och anfall från vattnet. Något eget för Zora återstår. **Etapp 5, en större Goron-karta, är påbörjad på nytt.** Landskapet är byggt, och där går det att dra vägar, lavabroar, murar och räls, bygga hus, torn och portar och försvara byn mot anfall. Kartarbetet finns på `main`. Kontrollera `git status --short --branch`, läs [README](../README.md) och provspela den befintliga versionen innan du ändrar terrängen.
 
 ## Ursprunglig plan i sju etapper
 
@@ -19,10 +19,11 @@ Etapperna följer den ursprungliga diskussionen. Byggnader, effekter och spelmek
 ## Spelarens beslut
 
 - Hyrule Field, Zora och Goron ska vara **tre separata spelbara kartor**. När spelaren trycker på en pil ska spelet ladda destinationens scen. En kameraförflyttning över en gemensam karta uppfyller inte kravet.
-- Från Hyrule ska man bara skymta resmålen i bakgrunden. Behåll pilarna **Gå till Zora**, **Gå till Goron** och vägen tillbaka till Hyrule Field.
+- Från Hyrule syns miniatyrer av Zora och Goron. Från båda kartorna syns en miniatyr av Hyrule Field. Visa **Gå till** bara när resmålet är i bild.
 - Varje karta har sitt eget tema och sina egna byggverktyg. Resor är fria från start. Bron får synas men ska aldrig behöva repareras för att öppna Zora. Äldre uppgifter om en trasig bro i [Zora-planen](zora-plan.md) är inaktuella.
 - **Zora byggs som Hyrule.** Broarna är sjöns vägar och ritas fritt. Byggnader får stå var som helst på öppet vatten, även utan bro. Beslutat 2026-12-29.
 - **Zora börjar litet.** Bara palatset, fontänen, ringbron och stenbron finns från start. Spelaren bygger resten. Lägg inte till nya färdiga stadsdelar utan ett nytt beslut. Beslutat 2026-12-29.
+- **Zora blir också ett stort, öppet landskap**, med samma känsla som Goron. Vattnet har lavans roll. Palatset står i bakgrunden vid ett stort vattenfall och är inte byggyta. Man ska kunna bygga på både land och vatten. Beslutat 2026-12-30.
 - **Goron blir ett stort, öppet landskap som Hyrule Field**, med lava, sten och en vulkan i bakgrunden. Det ska vara kuperat och ha platser som ger idéer. Lavan ligger nedsänkt i marken som floden i Hyrule. Beslutat 2026-12-30.
 - **Etapp 2 är pausad.** Bygg ingen världskarta eller ny resemeny utan ett nytt beslut. Behåll befintliga genvägar i Spelkontroller.
 
@@ -41,7 +42,7 @@ Den ursprungliga idén var en illustrerad karta med en bild av varje stad, antal
 
 ## Kontrollera befintligt beteende före etapp 4
 
-- [ ] Prova Hyrule → Zora → Hyrule → Goron → Hyrule. Vrid kameran bort från resmålen och kontrollera att pilarna går att hitta och trycka på även i stående mobilvy.
+- [ ] Prova Hyrule → Zora → Hyrule → Goron → Hyrule. Vrid kameran bort från resmålen och kontrollera att knapparna försvinner. Vrid tillbaka och prova att resa även i stående mobilvy.
 - [ ] Starta en placering och byt karta utan att bekräfta. Förhandsvisningen ska försvinna utan att något byggs. Kontrollera att bara lokala verktyg visas efter resan.
 - [ ] Bygg på alla tre kartorna och lämna olika kameravyer. Ladda om på Goron, ångra där och gå tillbaka. Kontrollera att byggen och vyer på de andra kartorna är kvar.
 - [ ] Kontrollera i en separat testprofil att en äldre sparning behåller byggnader, vatten och stadstomter. Skriv inte över spelarens sparfil i `localStorage` under nyckeln `hyrule-settlements`.
@@ -54,18 +55,21 @@ Den ursprungliga idén var en illustrerad karta med en bild av varje stad, antal
 - Låt spelaren dra en bro, placera en plattform och bygga ett hus på den. Utforska senare flera höjdnivåer längs vattenfallen. Låt invånare simma mellan hus och fiskare arbeta på sjön.
 - Utöka den befintliga menyn med exempelvis villor, kungliga residens, vattenpalats, fiskmarknader, kristallgruvor, stenbroar, gångbryggor, plattformar, hamnar, magiska barriärer, krigarskolor och vakttorn.
 
-### Klart hittills
+### Nytt landskap och ny by, 2026-12-30
 
-- Sjön har vuxit från radie 56 till 90 (`zoraSea` i `src/world/field.ts`). Hyrule ritar fortfarande den mindre `zoraBasin`, så vyn från ängen är oförändrad.
-- Halvmånen, avenyn, de fyra tornen och broarna till öarna är borttagna. Två orörda öar ligger kvar i öster. En egen bro kan landa mitt på varje ö. `groves` i `src/world/zoraWalks.ts` håller träden fria.
-- Spelaren ritar egna broar med **Bro**. Verktyget delar ritmotor med väg och mur i `src/store.ts`. Reglerna finns i `src/build/zoraSpans.ts`. Broar sparas som `zoraSpans`, kan ångras och rivas i valfri ordning.
-- `lakeWalks` i `src/world/zoraWalks.ts` räknar om bryggnätet från de sparade broarna och hittar korsningar från lägena. Invånarna går på egna broar.
-- En plattform får en gångbro när en bro finns inom 16 enheter. Annars står den fritt. Gångbron väljer i första hand en bro som hänger ihop med staden.
-- Naturen i vikarna ligger i `src/world/zoraLake.ts`. Fyra små öar (`islets`) står vid stranden mellan vattenfallen. Fem laguner (`lagoons`) är låga rev under brohöjd och tar ingen byggyta. Kristaller växer på klipphyllor och längs strandlinjen.
-- Fyra nya byggnader: Zora-villa, Fiskmarknad, Båthus och Vakttorn. De är bara visuella. Effekter i Hyrule hör till etapp 6 och kräver ett eget beslut. Menyn har flikar som i byn (`zoraCategories`).
-- Invånarna går till jobbet eller en granne, och simmar när ingen bro leder dit. Varje båthus har en fiskare i egen båt. `src/life/lakeTraffic.ts` räknar ut vägar runt öar, bropelare och hus.
-- `readPlots` kontrollerar bara att sparade plattformar står i sjön. Hus som stod vid de borttagna broarna ligger kvar på sina platser men behöver en ny bro.
-- Byggmenyns bilder ritas även när spelet startar direkt i Zora eller Goron.
+Den gamla runda sjön är ersatt av ett öppet landskap. Först byggdes landskapet, sedan byggandet.
+
+- `src/world/zoraLand.ts` beskriver marken: floden, Stora sjön, vikar, öar, kullar, klippor och nio namngivna områden. Kartan har samma mått och koordinater som Hyrule Field. Vattnet ligger på nivå 0 och täcker ungefär en tredjedel. Fasta hinder finns i `fixtures`.
+- `src/world/zoraLandModel.ts` bygger modellerna och `src/world/LakeLand.tsx` visar dem. Palatset är `zoraModel('palace')`.
+- Byn är en egen `World` (`zora` i `src/store.ts`) med egen ångra-stack, precis som i Goron. I sparfilen heter de `zora` och `zoraSteps`.
+- `pier` i `zoraGround` är höjden på golv och broar över vatten. `pierLevel` i `src/build/planning.ts` ger höjden för en plats, så att broar och hus alltid möts. När `pier` finns får vägar sluta i vattnet och korsa varandra, och hus får stå på vatten.
+- Husen finns i `src/build/zoraModels.ts`, broarna i `src/build/zoraBridge.ts` och allt visas av `src/build/LakeTown.tsx`.
+- `starterTown` i `src/build/zoraTown.ts` ger en ny by, eller flyttar den gamla staden från `zoraPlots` och `zoraSpans`. Originalen ligger kvar i sparningen. Ringbron ligger nu runt pärlan, och staden vrids åt det håll där mest hamnar på vatten.
+- `src/life/lakeTraffic.ts` räknar ut invånarnas vägar, simturer och fiskebåtar. `LakeFolk.tsx` och `LakeFishers.tsx` visar dem. Simmare går under broarna, båtar går runt.
+- `hasMagic` och `springs` i `ZoraGuard` kopplar kristalltorn och heliga källor till Hyrule.
+- Murar, torn och portar finns i `src/build/zoraFort.ts`. De följer samma regler som i Hyrule. `floorAt` ger murens höjd: marken på land och `pier` över vatten. Muren står på valv, så simmare går under och båtar går runt. En väg behöver bara gå ungefär mitt genom en port. Det gamla vakttornet `lakeTower` heter nu **Fyrtorn**.
+- Anfallen använder `Raids` med flaggan `lake`. Fiender åker flotte (`src/life/Rafts.tsx`), jättar vadar och försvarare simmar. `waterline` i `src/life/raids.ts` ger höjden, och `navigable` i `src/life/walking.ts` avgör var man kan ta sig fram i vatten: under murar men runt hus. Första gruppen kommer helst från vattnet. Tornvakter har rollen `archer` och källornas vakter `knight` i `lakeFolk`. Kristalltornet ger tornen magi. Segrar sparas som `zoraWins`.
+- **Nästa steg:** något eget för Zora, till exempel båtar mellan bryggor.
 
 ### Möjliga tillägg
 
@@ -74,11 +78,8 @@ Den ursprungliga idén var en illustrerad karta med en bild av varje stad, antal
 
 ### Kontrollera under arbetet
 
-- [ ] Granska ankomstvyn, sjön, vattenfallen och silhuetten mot horisonten. Bedöm om det är lätt att se ledigt vatten och hitta tillbaka till Hyrule.
-- [ ] Prova alla fyra byggnaderna. Kontrollera gångbroar, flytt, rivning och ångra även nära sjökanten. Bevara gamla plattformars lägen vid terrängändringar.
+- [ ] Prova på en riktig mobil eller surfplatta: dra ut hus, rita broar och flytta byggnader.
 - [x] Kontrollera att handelskaravaner, försvarare och kristallmagi fortfarande fungerar i Hyrule enligt README efter kartbyten. Provspelat 2026-12-29 med resor till båda kartorna, också mitt i ett anfall. Vakterna svävade över vattnet i Hyrule när de samlades. De följer nu stenbron (`bridgePose` i `src/life/zoraGuard.ts`).
-
-Läs `src/world/townTerrain.ts`, `src/world/ZoraDomain.tsx`, `src/build/zoraPlots.ts`, `src/build/ZoraPlatforms.tsx` och `src/life/ZoraLife.tsx`.
 
 ## Etapp 5 – Goron City som en större vulkanvärld
 

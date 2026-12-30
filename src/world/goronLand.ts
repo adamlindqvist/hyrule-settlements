@@ -1,4 +1,5 @@
 import { clamp, fieldEdge, lerp, LIMIT, random, smooth, SOUTH, type Feature, type Ground } from './field.ts'
+import { passGround } from './fieldPass.ts'
 
 // A volcanic landscape as large as Hyrule Field. It is a map of its own and shares
 // the meadow's bounds, so the two can use the same rules for roads and buildings.
@@ -111,6 +112,7 @@ export function landHeight(x: number, z: number, gap = lavaGap(x, z)) {
   // Rugged highlands close off the map. The north rises to the foot of the volcano.
   const edge = fieldEdge(x, z)
   if (edge > 0) h += smooth(0, 26, edge) * (9 + 4 * Math.sin(x * 0.075 + z * 0.05) + 3 * Math.sin(x * 0.13 - z * 0.11)) * (z > SOUTH ? 1 - 0.85 * (1 - smooth(18, 42, Math.abs(x - 38))) : 1)
+  h = passGround(h, z, x - 38)
   // The lava has cut a channel into the rock. The land runs level up to its edge and
   // then drops steeply, like the banks of the river in Hyrule.
   if (gap > bankWidth) return h

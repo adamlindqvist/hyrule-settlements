@@ -1,7 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { distance, emptyWorld, entrance, zoraLanding } from '../src/build/planning.ts'
-import { readPlots } from '../src/build/zoraPlots.ts'
 import { bridgePose } from '../src/life/zoraGuard.ts'
 import { Raids } from '../src/life/raids.ts'
 import { zora } from '../src/world/field.ts'
@@ -12,9 +11,9 @@ function village(n = 1) {
     id: String(i), kind: 'cottage', rotation: Math.PI / 2, x: 61 - 6 * (i % 4), z: 6 * Math.floor(i / 4),
   }))
   const roads = [{ id: 'road', kind: 'road', points: [entrance(buildings[0], 0.64), zoraLanding()] }]
-  const world = { ...emptyWorld(), buildings, roads,
-    zoraPlots: readPlots(['spring', null, null, null, null, null]) }
+  const world = { ...emptyWorld(), buildings, roads }
   const raids = new Raids(() => 0.5)
+  raids.zora.springs = ['a']
   let time = 0
   raids.tick(world, [], time, 0)
   function advance(seconds) {
@@ -29,12 +28,12 @@ test('each spring adds three patrolling warriors and removing it releases them',
   assert.equal(guard.warriors.length, 3)
   const first = guard.warriors[0]
   const angle = first.angle
-  world.zoraPlots = readPlots(['spring', 'spring', null, null, null, null])
+  guard.springs = ['a', 'b']
   advance(1)
   assert.equal(guard.warriors.length, 6)
   assert.notEqual(first.angle, angle)
   assert.ok(Math.abs(Math.hypot(first.x - zora.x, first.z - zora.z) - ringRadius) < 1e-6)
-  world.zoraPlots = []
+  guard.springs = []
   advance(1)
   assert.equal(guard.warriors.length, 0)
 })
@@ -111,7 +110,7 @@ test('Zora can damage Ganondorf and take damage from his army', () => {
 
 test('two squads merge, fight and return at a bounded speed without overlapping', () => {
   const { world, raids, advance } = village()
-  world.zoraPlots = readPlots(['spring', null, null, null, null, 'spring'])
+  raids.zora.springs = ['a', 'b']
   raids.startNow(world)
   advance(0.05)
   const { warriors } = raids.zora

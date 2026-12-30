@@ -1,26 +1,32 @@
+import { emptyWorld, type World } from '../build/planning.ts'
+import { fieldMiniature, lakeMiniature } from './miniatureModels.ts'
+import { miniatureSurface, type LandscapeSurface } from './surface.ts'
 import type { MapId } from '../maps.ts'
-import { lakeTerrain } from './townTerrain.ts'
 import { fortressModel } from './fortressModel.ts'
 import { goronLandModel } from './goronLandModel.ts'
 import { landscapeArt } from './landscapeGeometry.ts'
-import { townSurface } from './surface.ts'
-import { zoraLake } from './zoraLake.ts'
+import { zoraLandModel } from './zoraLandModel.ts'
 import { zoraModel } from './zoraModel.ts'
 
-// Called once per arrival. Only the chosen map allocates geometry and a
-// camera collision index. No references to the previous scene are retained.
-export function prepareWorld(map: MapId) {
+function returnView(from: 'zora' | 'goron', world: World, land: LandscapeSurface) {
+  const parts = fieldMiniature(from, world)
+  const distant = miniatureSurface(parts)
+  return { parts, surface: { ...land, top: (x: number, z: number) => Math.max(land.top(x, z), distant(x, z)) } }
+}
+
+// Snapshot the other maps once on arrival. Only the active map runs a simulation.
+export function prepareWorld(map: MapId, saves?: { world: World }) {
   if (map === 'zora') {
-    const domain = { ...zoraModel(), ...zoraLake() }
-    const terrain = lakeTerrain().geometry()
-    const surface = townSurface([terrain], [domain.city, domain.cliffs, domain.falls, domain.lights, domain.crystals])
-    return { map, domain, terrain, surface } as const
+    const lakes = zoraLandModel()
+    return { map, lakes, ...returnView(map, saves?.world ?? emptyWorld(), lakes.surface) } as const
   }
   if (map === 'goron') {
     const land = goronLandModel()
-    return { map, land, surface: land.surface } as const
+    return { map, land, ...returnView(map, saves?.world ?? emptyWorld(), land.surface) } as const
   }
   const landmarks = landscapeArt(), keep = fortressModel(), skyline = zoraModel('skyline')
-  return { map, landmarks, keep, skyline } as const
+  const parts = lakeMiniature()
+  parts.push({ geometry: landmarks.fall, material: 'lava' })
+  return { map, landmarks, keep, skyline, parts, distant: miniatureSurface(parts) } as const
 }
 export type PreparedWorld = ReturnType<typeof prepareWorld>

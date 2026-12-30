@@ -1,11 +1,12 @@
 import '../render/SurfaceMaterial'
 import { useFrame } from '@react-three/fiber'
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { Color, DoubleSide, Object3D, Vector3, type InstancedMesh } from 'three'
 import { lerp } from '../world/field'
 import { hammerTempo } from '../world/goronLayout'
 import { tau } from '../world/geometry'
 import type { advanceGate } from './gates'
+import { hammerPose } from './goronCombat'
 import { goronFigures } from './goronFigures'
 import { goronResidents } from './goronRoutines'
 import { useGame } from '../store'
@@ -31,7 +32,8 @@ function Residents({ gorons, raids }: { gorons: ReturnType<typeof goronResidents
   const siege = useRef(0)
   const count = gorons.length
   const capacity = { body: count, sash: count, arm: 2 * count, leg: 2 * count,
-    beard: 1, hammer: count, ore: count, shadow: count }
+    elder: 1, tuft: count, crest: count, bun: count, guard: count, miner: count,
+    hammer: count, ore: count, shadow: count }
   const model = useMemo(goronFigures, [])
   const parts = useRef({} as Record<Part, InstancedMesh>)
   const root = useMemo(() => new Object3D(), []),
@@ -39,8 +41,18 @@ function Residents({ gorons, raids }: { gorons: ReturnType<typeof goronResidents
   const up = useMemo(() => new Vector3(0, 1, 0), [])
   const strike = useMemo(() => new Vector3(), [])
   const kit = useMemo(() => new Object3D(), [])
-  useEffect(() => {
-    gorons.forEach(({ color }, i) => parts.current.sash.setColorAt(i, new Color(color)))
+  useLayoutEffect(() => {
+    const { body, arm, leg, sash } = parts.current
+    gorons.forEach(({ color, tint }, i) => {
+      sash.setColorAt(i, new Color(color))
+      const skin = new Color(tint)
+      body.setColorAt(i, skin)
+      for (const mesh of [arm, leg]) {
+        mesh.setColorAt(2 * i, skin)
+        mesh.setColorAt(2 * i + 1, skin)
+      }
+    })
+    for (const mesh of [body, arm, leg, sash]) mesh.instanceColor!.needsUpdate = true
   }, [gorons])
   useEffect(() => () => {
     for (const g of Object.values(model)) g.dispose()
@@ -60,6 +72,7 @@ function Residents({ gorons, raids }: { gorons: ReturnType<typeof goronResidents
     paused.current += dt * rest
     const t = clock.elapsedTime,
       meshes = parts.current
+    const styles = { elder: 0, tuft: 0, crest: 0, bun: 0, guard: 0, miner: 0 }
     let cargo = 0, tools = 0
     crowd.length = 0
     for (const [i, resident] of gorons.entries()) {
@@ -69,7 +82,7 @@ function Residents({ gorons, raids }: { gorons: ReturnType<typeof goronResidents
       const pose = resident.pose(t - paused.current)
       if (soldier) Object.assign(pose, {
         x: soldier.x, y: soldier.y, z: soldier.z, heading: soldier.heading, travel: soldier.stride, pace: Number(soldier.walking), grade: 0, tuck: 0,
-        action: soldier.swing > 0 ? 'train' : soldier.walking ? 'walk' : 'rest', visible: Number(soldier.hp > 0),
+        action: soldier.walking ? 'walk' : 'rest', visible: Number(soldier.hp > 0),
       })
       else if (owner && raids.buildingScale(owner) < 0.6) pose.visible = 0
       const { y, z, heading, visible, grade, progress, travel } = pose
@@ -78,7 +91,10 @@ function Residents({ gorons, raids }: { gorons: ReturnType<typeof goronResidents
       const action = hide > 0.4 && pose.action !== 'roll' ? 'rest' : pose.action
       const tuck = Math.max(pose.tuck, hide), pace = pose.pace * (1 - hide)
       const size = resident.size * visible
-      const phase = t * 1.54 + i * 1.83
+      const phase = t * resident.rhythm + i * 1.83
+      const warrior = person?.role === 'knight' && hide < 0.4
+        ? hammerPose((t - paused.current) * resident.rhythm / 1.5 + i * 2.03, phase, soldier)
+        : undefined
       const stride = pace * Math.sin((travel * 4.52) / resident.size)
       const sitting = action === 'sit' || action === 'bathe',
         working = action === 'smith',
@@ -90,11 +106,25 @@ function Residents({ gorons, raids }: { gorons: ReturnType<typeof goronResidents
       const lift = lerp(sitting ? 0.646 : 0.96 + bounce, 0.77, tuck)
       root.position.set(x, y + size * lift, z)
       root.rotation.set(spin + 0.75 * (tuck > pose.tuck ? hide : 0) + (working ? 0.1 + 0.12 * Math.cos(hammerTempo * t) : 0), heading, sway, 'YXZ')
-      root.scale.set(size, size * (1 - 0.31 * tuck), size)
+      root.scale.set(size * resident.width, size * (1 - 0.31 * tuck), size)
+      // Plant the feet before rotating the shoulders into the blow.
+      root.updateMatrix()
+      for (let j = 0; j < 2; j++) {
+        const s = j * 2 - 1
+        limb.position.set(s * (warrior ? 0.31 : 0.25), -0.43, sitting ? 0.318 : warrior ? -s * 0.12 : 0)
+        limb.rotation.set(lerp(sitting ? -1.32 : s * stride * 0.49, -1.7, tuck), 0, s * 0.07)
+        limb.updateMatrix()
+        meshes.leg.setMatrixAt(2 * i + j, limb.matrix.premultiply(root.matrix))
+      }
+      if (warrior) {
+        root.position.y -= size * warrior.dip
+        root.rotation.x += warrior.lean
+        root.rotation.y += warrior.twist
+      }
       root.updateMatrix()
       meshes.body.setMatrixAt(i, root.matrix)
       meshes.sash.setMatrixAt(i, root.matrix)
-      if (resident.elder) meshes.beard.setMatrixAt(0, root.matrix)
+      meshes[resident.style].setMatrixAt(styles[resident.style]++, root.matrix)
       if (carrying) {
         kit.position.set(0, 0.02, 0.859)
         kit.updateMatrix()
@@ -102,20 +132,17 @@ function Residents({ gorons, raids }: { gorons: ReturnType<typeof goronResidents
       }
       for (let j = 0; j < 2; j++) {
         const s = j * 2 - 1
-        limb.position.set(s * 0.25, -0.43, sitting ? 0.318 : 0)
-        limb.rotation.set(lerp(sitting ? -1.32 : s * stride * 0.49, -1.7, tuck), 0, s * 0.07)
-        limb.updateMatrix()
-        meshes.leg.setMatrixAt(2 * i + j, limb.matrix.premultiply(root.matrix))
-        const gesture = action === 'train' && j === 0 ? -1.52 + 0.85 * Math.sin(phase * 2) : chatting && j === i % 2 ? -0.9 - 0.61 * Math.sin(phase * 1.4) : -0.12
-        const swing =
-          working && j === 0
+        const gesture = chatting && j === i % 2 ? -0.9 - 0.61 * Math.sin(phase * 1.4) : -0.12
+        const swing = warrior
+          ? j === 0 ? warrior.arm + stride * 0.16 : warrior.offhand - stride * 0.5
+          : working && j === 0
             ? -1.59 + 0.84 * Math.cos(t * hammerTempo)
             : carrying
               ? -1.19
               : pace
                 ? -s * stride * 0.52
                 : gesture
-        limb.position.set(s * (0.596 - tuck * 0.12), 0.34, 0.03)
+        limb.position.set(s * ((warrior ? 0.65 : 0.596) - tuck * 0.12), 0.34, 0.03)
         limb.rotation.set(lerp(swing, -1.2, tuck), 0, s * (carrying ? -0.192 : 0.15), 'ZXY')
         limb.updateMatrix()
         limb.matrix.premultiply(root.matrix)
@@ -135,12 +162,12 @@ function Residents({ gorons, raids }: { gorons: ReturnType<typeof goronResidents
           meshes.hammer.setMatrixAt(tools++, kit.matrix)
           kit.rotation.set(0, 0, 0)
           kit.scale.setScalar(1)
-        } else if (action === 'train' && j === 0) {
+        } else if (warrior && j === 0) {
           kit.position.set(0, -0.67, 0.05)
-          kit.rotation.x = Math.PI / 2
+          kit.rotation.set(warrior.handle - swing, 0, warrior.outward)
           kit.updateMatrix()
           meshes.hammer.setMatrixAt(tools++, kit.matrix.premultiply(limb.matrix))
-          kit.rotation.x = 0
+          kit.rotation.set(0, 0, 0)
         }
       }
 
@@ -151,6 +178,7 @@ function Residents({ gorons, raids }: { gorons: ReturnType<typeof goronResidents
       meshes.shadow.setMatrixAt(i, limb.matrix)
       limb.scale.setScalar(1)
     }
+    for (const name of Object.keys(styles) as (keyof typeof styles)[]) meshes[name].count = styles[name]
     meshes.hammer.count = tools
     meshes.ore.count = cargo
     for (const mesh of Object.values(meshes)) mesh.instanceMatrix.needsUpdate = true

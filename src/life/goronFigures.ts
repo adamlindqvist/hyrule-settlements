@@ -29,7 +29,12 @@ export function goronFigures() {
     arm = new Batch(),
     leg = new Batch(),
     sash = new Batch()
-  const beard = new Batch(),
+  const elder = new Batch(),
+    tuft = new Batch(),
+    bun = new Batch(),
+    crest = new Batch(),
+    miner = new Batch(),
+    guard = new Batch(),
     hammer = new Batch(),
     ore = new Batch(),
     shadow = new Batch()
@@ -56,14 +61,30 @@ export function goronFigures() {
     oval(body, s * 0.17, 0.698, 0.546, 0.037, 0.055, 0.027, '#271d32', 6)
     body.box(s * 0.17, 0.792, 0.51, 0.12, 0.034, 0.03, cuff, -s * 0.24)
     oval(body, s * 0.268, 0.608, 0.491, 0.066, 0.03, 0.028, '#f67925', 6)
-    beard.blob(s * 0.127, 0.383, 0.519, 0.149, 0.19, 0.115, 7, hair, rand)
-    oval(body, s * 0.084, 1.005, 0.138, 0.106, 0.108, 0.155, hair, 6)
+    elder.blob(s * 0.127, 0.383, 0.519, 0.149, 0.19, 0.115, 7, hair, rand)
+    oval(tuft, s * 0.084, 1.005, 0.138, 0.106, 0.108, 0.155, hair, 6)
   }
-  oval(body, 0, 1.04, 0.18, 0.096, 0.135, 0.185, hair)
+  oval(tuft, 0, 1.04, 0.18, 0.096, 0.135, 0.185, hair)
   oval(body, 0, 0.64, 0.572, 0.082, 0.05, 0.052, amber)
   oval(body, 0, 0.52, 0.556, 0.159, 0.084, 0.038, '#7c312b')
   body.box(0, 0.55, 0.584, 0.225, 0.042, 0.018, hair)
-  beard.column(0, 0.075, 0.58, 0.012, 0.16, 0.41, 7, hair)
+  elder.column(0, 0.075, 0.58, 0.012, 0.16, 0.41, 7, hair)
+  for (const s of [-1, 1]) {
+    oval(elder, s * 0.34, 0.84, 0.11, 0.15, 0.19, 0.3, hair)
+    oval(bun, s * 0.28, 0.99, 0.1, 0.19, 0.2, 0.2, '#783530')
+    bun.column(s * 0.28, 0.94, 0.1, 0.2, 0.2, 0.06, 8, brass)
+    guard.box(s * 0.435, 0.73, 0.19, 0.1, 0.34, 0.24, '#493243')
+  }
+  for (let k = -1; k <= 1; k++) {
+    oval(crest, 0, 1.05 - k * k * 0.09, 0.14 + k * 0.21, 0.14, 0.26, 0.16, '#ae3824')
+    oval(guard, 0, 1.12 - k * k * 0.08, 0.11 + k * 0.2, 0.105, 0.21, 0.16, hair)
+  }
+  oval(guard, 0, 0.84, 0.16, 0.5, 0.3, 0.44, '#493243', 12)
+  guard.column(0, 0.82, 0.16, 0.51, 0.5, 0.08, 12, brass)
+  oval(miner, 0, 0.86, 0.16, 0.49, 0.28, 0.43, '#d76b20', 12)
+  miner.column(0, 0.82, 0.16, 0.54, 0.54, 0.065, 12, cuff)
+  oval(miner, 0, 0.96, 0.61, 0.15, 0.15, 0.08, brass)
+  oval(miner, 0, 0.96, 0.67, 0.108, 0.108, 0.05, '#fffac5')
   sash.column(0, -0.483, 0.026, 0.54, 0.691, 0.228, 12, '#ffffff')
   sash.box(0, -0.5, 0.54, 0.35, 0.31, 0.08, '#ffffff')
   body.column(0, -0.318, 0.034, 0.701, 0.68, 0.081, 12, cuff)
@@ -88,7 +109,12 @@ export function goronFigures() {
     arm: arm.geometry(),
     leg: leg.geometry(),
     sash: sash.geometry(),
-    beard: beard.geometry(),
+    elder: elder.geometry(),
+    tuft: tuft.geometry(),
+    bun: bun.geometry(),
+    crest: crest.geometry(),
+    miner: miner.geometry(),
+    guard: guard.geometry(),
     hammer: hammer.geometry(),
     ore: ore.geometry(),
     shadow: shadow.geometry(),

@@ -5,6 +5,7 @@ import { readGoronPlots } from '../src/build/goronPlots.ts'
 import { goronBuilding, goronStructure } from '../src/build/goronModels.ts'
 import { emptyVillage, inGoron, starterVillage } from '../src/build/goronVillage.ts'
 import { home, pan, target, visitGoron } from '../src/input.ts'
+import { hammerPose } from '../src/life/goronCombat.ts'
 import { goronFigures } from '../src/life/goronFigures.ts'
 import { goronResidents } from '../src/life/goronRoutines.ts'
 import { arrival } from '../src/maps.ts'
@@ -122,4 +123,28 @@ test('residents walk on the ground, stay out of the lava and find their way at a
     assert.ok(furthest > 12)
     for (const action of ['walk', 'run', 'carry', 'talk', 'sit', 'smith', 'home']) assert.ok(actions.has(action), action)
   })
+})
+
+test('residents keep their appearance when a neighbouring building disappears', () => {
+  inGoron(() => {
+    const village = starterVillage(full)
+    const residents = goronResidents(village)
+    const appearance = ({ style, width, tint, color, size }) => [style, width, tint, color, size]
+    assert.ok(new Set(residents.map(r => r.style)).size >= 5)
+    assert.equal(residents.filter(r => r.style === 'miner').length, 2)
+    const remaining = goronResidents({ ...village, buildings: village.buildings.slice(1) })
+    assert.deepEqual(remaining.slice(4).map(appearance), residents.slice(5).map(appearance))
+  })
+})
+
+test('warriors draw back, strike on damage and recover to a breathing guard', () => {
+  const idle = hammerPose(1, 0, { swing: 0 })
+  const raised = hammerPose(1, 0, { swing: 0, contactIn: 0.15 })
+  const hit = hammerPose(3, 0, { swing: 0.32 })
+  assert.ok(raised.arm < idle.arm && raised.lean < 0)
+  assert.ok(hit.lean > 0 && hit.handle > Math.PI / 2 && hit.dip > 0)
+  assert.deepEqual(hammerPose(1, 0), hit)
+  const recovered = hammerPose(3, 0, { swing: 1e-8 })
+  for (const key of Object.keys(idle)) assert.ok(Math.abs(recovered[key] - idle[key]) < 1e-8)
+  assert.notEqual(hammerPose(3, 1, { swing: 0 }).arm, idle.arm)
 })

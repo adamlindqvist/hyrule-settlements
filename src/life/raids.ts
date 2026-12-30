@@ -52,6 +52,7 @@ export type Fighter = Spot & {
   path: Point[]
   retry: number
   swing: number
+  contactIn?: number
 }
 export type Raider = Fighter & {
   kind: RaiderType
@@ -861,8 +862,11 @@ export class Raids {
         }
       } else {
         knights.push(f)
+        f.contactIn = undefined
         if (!enemy) continue
-        if (distance(f, enemy) <= 1.3) this.hit(f, enemy, forge)
+        const range = distance(f, enemy)
+        if (this.mountain && role === 'knight') f.contactIn = Math.max(f.cooldown, (range - 1.3) / 2.85)
+        if (range <= 1.3) this.hit(f, enemy, forge)
         else {
           if (f.retry <= 0) {
             f.path = route(field, f, enemy, false)

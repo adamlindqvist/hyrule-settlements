@@ -1,12 +1,11 @@
-import { isGoronKind, starterPlots, terraceAt, type GoronKind } from './build/goronPlots.ts'
 import { lakeWalks } from './world/zoraWalks.ts'
 import { deckHeight, isZoraKind, lakeStart, type ZoraKind } from './build/zoraPlots.ts'
 import { PerspectiveCamera, Raycaster, Scene, Vector2, Vector3 } from 'three'
-import { clamp, height, lookout, goron, SOUTH } from './world/field.ts'
+import { clamp, height, lookout, SOUTH } from './world/field.ts'
 import { arrival, focusOnMap } from './maps.ts'
-import { travel, useGame } from './store.ts'
+import { siteOf, travel, useGame } from './store.ts'
 
-import { isTower, footprint, type Model, type Point, type Road, type World } from './build/planning.ts'
+import { isTower, footprint, openPlot, type Model, type Point, type Road, type World } from './build/planning.ts'
 import { home, target } from './save.ts'
 import { limits } from './view.ts'
 import { ride } from './spellRide.ts'
@@ -70,11 +69,12 @@ export function orbit(horizontal: number, vertical: number) {
   target.pitch = clamp(target.pitch + vertical, ...limits.pitch)
 }
 // A short tap or keyboard activation picks up the model at the camera focus.
-export function pickBuilding(kind: Model | ZoraKind | GoronKind) {
+export function pickBuilding(kind: Model | ZoraKind) {
   const game = useGame.getState()
-  if ((game.action.mode === 'build' || game.action.mode === 'zora' || game.action.mode === 'goron') && game.action.kind === kind) return game.cancel()
+  if ((game.action.mode === 'build' || game.action.mode === 'zora') && game.action.kind === kind) return game.cancel()
   game.choose(kind)
-  if (isGoronKind(kind)) return
+  // The middle of the view may well be a river of lava. Begin on the closest open ground.
+  if (game.activeMap === 'goron' && !isZoraKind(kind)) return game.position(openPlot(game.goron, { id: '', kind, x: target.x, z: target.z, rotation: target.heading }, 40) ?? target)
   game.position(isZoraKind(kind) ? lakeStart(game.world.zoraPlots, target, lakeWalks(game.world.zoraSpans)) : target)
 }
 
@@ -153,7 +153,7 @@ type Finger = {
   drag: boolean
   power?: import('./life/powers').Power
   grip?: Point & { y: number }
-  source?: { kind: Model | ZoraKind | GoronKind; tray: HTMLElement }
+  source?: { kind: Model | ZoraKind; tray: HTMLElement }
 }
 const ray = new Raycaster()
 const direction = new Vector3()
@@ -200,7 +200,7 @@ function aim(
 function worldHit(scene: Scene, selected?: Road) {
   const roots: Scene['children'] = []
   scene.traverseVisible((m) => {
-    if (m.userData.features || m.userData.item || m.userData.zoraSite !== undefined || m.userData.goronSite !== undefined || m.userData.goronPreview || m.userData.castle ||
+    if (m.userData.features || m.userData.item || m.userData.zoraSite !== undefined || m.userData.castle ||
       m.name === 'terrain') roots.push(m)
   })
   const hits = ray.intersectObjects(roots, false)
@@ -228,23 +228,6 @@ function interact(
 ) {
   aim(e, canvas, camera)
   const state = useGame.getState()
-  if (state.action.mode === 'goron') {
-    // Intersect the actual shelf under the pointer. Account for the point
-    // grabbed on a roof when carrying an existing building up or down a level.
-    const { direction, origin } = ray.ray
-    if (direction.y >= -0.01) return
-    const point = new Vector3()
-    for (const y of [goron.upper, goron.middle, goron.plaza]) {
-      const t = (y + (grip?.y ?? 0) - origin.y) / direction.y
-      if (t <= 0 || t > 280) continue
-      ray.ray.at(t, point)
-      const x = point.x + (grip?.x ?? 0), z = point.z + (grip?.z ?? 0)
-      if (y !== goron.plaza && terraceAt({ x: x - goron.x, z: z - goron.z }) !== y) continue
-      state.position({ x, z })
-      return true
-    }
-    return
-  }
   if (grip && (state.action.mode === 'build' || state.action.mode === 'zora')) {
     // Keep the grabbed screen point anchored to the model, including its roof.
     if (ray.ray.direction.y < -0.01) {
@@ -285,7 +268,7 @@ function interact(
         return true
       }
       const onWall = state.snap && a.mode === 'build' && (a.kind === 'gate' || isTower(a.kind))
-      const hit = onWall ? wallHit(state.world, point) : point
+      const hit = onWall ? wallHit(siteOf(state), point) : point
       state.position({ x: hit.x, z: hit.z }, drag)
       return true
     }
@@ -293,10 +276,6 @@ function interact(
   }
   if (state.paletteOpen) state.setPaletteOpen(false)
   const hit = worldHit(scene, state.selection?.kind === 'road' ? state.selection : undefined)
-  if (state.activeMap === 'goron') {
-    state.selectGoron(hit?.object.userData.goronSite)
-    return
-  }
   if (state.activeMap === 'zora') {
     state.selectPlot(hit?.object.userData.zoraSite)
     return
@@ -332,7 +311,7 @@ export function bindInput(
   const prevent = (e: Event) => e.preventDefault()
   function interruptDrop() {
     const game = useGame.getState()
-    if ((game.action.mode === 'build' || game.action.mode === 'zora' || game.action.mode === 'goron') && game.action.dragging) game.cancel()
+    if ((game.action.mode === 'build' || game.action.mode === 'zora') && game.action.dragging) game.cancel()
   }
   const clear = () => {
     interruptStroke()
@@ -391,23 +370,12 @@ export function bindInput(
     if (pointers.size || e.button !== 0) return
     const button = (e.target as Element)?.closest?.<HTMLButtonElement>('button[data-building]')
     const tray = button?.closest<HTMLElement>('.palette')
-    if (button && !button.disabled && tray) down(e, { kind: button.dataset.building as Model | ZoraKind | GoronKind, tray })
+    if (button && !button.disabled && tray) down(e, { kind: button.dataset.building as Model | ZoraKind, tray })
   }
   function beginDrag(p: Finger) {
     const game = useGame.getState()
     if (p.source) game.choose(p.source.kind)
-    else if (game.activeMap === 'goron' && (game.action.mode === 'explore' || game.action.mode === 'goron')) {
-      aim({ clientX: p.startX, clientY: p.startY }, canvas, camera)
-      const hit = worldHit(scene)
-      if (!hit) return
-      const site = hit.object.userData.goronSite
-      const plot = game.action.mode === 'goron'
-        ? hit.object.name === 'placement' && game.action.preview
-        : (game.world.goronPlots ?? starterPlots)[site]
-      if (!plot) return
-      if (game.action.mode === 'explore') game.moveGoron(site)
-      p.grip = { x: goron.x + plot.x - hit.point.x, y: hit.point.y - terraceAt(plot), z: goron.z + plot.z - hit.point.z }
-    } else if (game.action.mode === 'explore' && (game.world.buildings.length || game.world.zoraPlots?.length)) {
+    else if (game.action.mode === 'explore' && (siteOf(game).buildings.length || game.world.zoraPlots?.length)) {
       // Pick at the original contact, even if the first move is a long swipe.
       aim({ clientX: p.startX, clientY: p.startY }, canvas, camera)
       const hit = worldHit(scene)
@@ -419,12 +387,12 @@ export function bindInput(
       else game.move(item)
     }
     const { action } = useGame.getState()
-    if ((action.mode === 'build' || action.mode === 'zora' || action.mode === 'goron') && (p.source || p.grip))
+    if ((action.mode === 'build' || action.mode === 'zora') && (p.source || p.grip))
       useGame.setState({ action: { ...action, dragging: true } })
   }
   function carry(e: PointerEvent, p: Finger) {
     const { action } = useGame.getState()
-    if ((action.mode !== 'build' && action.mode !== 'zora' && action.mode !== 'goron') || !action.dragging) return false
+    if ((action.mode !== 'build' && action.mode !== 'zora') || !action.dragging) return false
     const tray = p.source?.tray ?? canvas.ownerDocument?.querySelector('.palette')
     const rect = tray?.getBoundingClientRect()
     const overTray = rect && e.clientX >= rect.left && e.clientX <= rect.right &&
@@ -433,8 +401,7 @@ export function bindInput(
       e.clientX < canvas.clientWidth && e.clientY < canvas.clientHeight
     if (inside && !overTray && interact(e, canvas, camera, scene, true, p.grip)) return true
     // Never leave a stale green plot active over the palette or sky.
-    if (action.mode === 'goron') useGame.setState({ action: { ...action, preview: undefined, problem: '' } })
-    else if (action.preview)
+    if (action.preview)
       useGame.setState({ action: { ...action, raw: null, preview: null, problem: '', snapped: false } })
     return false
   }
@@ -529,7 +496,7 @@ export function bindInput(
       pickBuilding(p.source.kind)
     } else if (!p.drag && !p.button && !p.grip && e.type === 'pointerup') {
       const { action } = useGame.getState()
-      if (action.mode === 'explore' || ((action.mode === 'build' || action.mode === 'zora' || action.mode === 'goron') && !action.preview))
+      if (action.mode === 'explore' || ((action.mode === 'build' || action.mode === 'zora') && !action.preview))
         interact(e, canvas, camera, scene)
     }
     pointers.delete(e.pointerId)

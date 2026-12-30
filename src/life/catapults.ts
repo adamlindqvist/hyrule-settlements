@@ -34,6 +34,12 @@ export function releasePoint(site: Point, floor: number, yaw: number) {
   return { ...transform(site, yaw, 0, cup.y * s + cup.z * c), y: floor + pivot + cup.y * c - cup.z * s }
 }
 
+// The end of the barrel on top of a cannon tower.
+export const barrel = { y: 6.55, z: 2.1 }
+export const muzzle = (site: Point, floor: number, yaw: number) => ({ ...transform(site, yaw, 0, barrel.z), y: floor + barrel.y })
+// How far the barrel has jumped back after a shot.
+export const recoil = (cycle: number) => cycle < releaseTime ? 0 : 1 - smooth(releaseTime, 1.5, cycle)
+
 export function stonePosition(shot: Shot, age = shot.age) {
   const { from, to, duration } = shot
   const t = Math.min(1, age / duration)
@@ -60,7 +66,7 @@ export class Catapults {
   sync(buildings: Structure[]) {
     const next = new Map<string, Engine>()
     for (const site of buildings) {
-      if (site.kind !== 'catapult') continue
+      if (site.kind !== 'catapult' && site.kind !== 'cannonTower') continue
       const old = this.engines.get(site.id)
       next.set(site.id, old?.site === site ? old :
         { site, floor: plotHeight(site), yaw: site.rotation, cycle: -1 })
@@ -118,7 +124,7 @@ export class Catapults {
       if (!target || (engine.cycle < 0 && Math.abs(angle) > step)) continue
       engine.cycle = Math.max(0, engine.cycle) + dt
       if (engine.cycle < releaseTime) continue
-      const from = releasePoint(site, engine.floor, engine.yaw)
+      const from = site.kind === 'cannonTower' ? muzzle(site, engine.floor, engine.yaw) : releasePoint(site, engine.floor, engine.yaw)
       const duration = .88 + distance(from, target) * .026
       // Lead moving enemies slightly. Once released, the shot cannot steer.
       const lead = target.walking ? Math.min(1.7, duration * 1.15) : 0

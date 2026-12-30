@@ -3,7 +3,8 @@ import type { ZoraPlot } from './zoraPlots.ts'
 import type { ZoraSpan } from '../world/zoraWalks.ts'
 import type { Forestry } from '../life/forestry.ts'
 import { CatmullRomCurve3, Vector3 } from 'three'
-import { bank, channel, clamp, height, landscape, LIMIT, SOUTH, fieldEdge, riverBank, terrainRevision, waterPoint, waterSize, WORLD_SEED, zora, type Feature } from '../world/field.ts'
+import { GORON_SEED, landFeatures } from '../world/goronLand.ts'
+import { bank, channel, clamp, currentGround, height, landscape, LIMIT, SOUTH, fieldEdge, riverBank, terrainRevision, waterPoint, waterSize, WORLD_SEED, zora, type Feature } from '../world/field.ts'
 
 export type Point = { x: number; z: number }
 export type Model =
@@ -23,7 +24,9 @@ export type Model =
   | 'tower'
   | 'iceTower'
   | 'gate'
-export type Tool = Model | 'road'
+  | GoronModel
+export type GoronModel = 'rockHouse' | 'caveHome' | 'chiefHall' | 'hotSpring' | 'stoneMine' | 'ironMine' | 'lavaForge' | 'oreMill' | 'guardHall' | 'cannonTower'
+export type Tool = Model | 'road' | 'rail'
 export type Structure = Point & {
   id: string
   kind: Model
@@ -39,7 +42,8 @@ export const roadWidths = [
   { width: 2, name: 'Landsväg' },
 ] as const
 export type RoadWidth = (typeof roadWidths)[number]['width']
-export type Road = { id: string; kind: 'road'; points: Point[]; width?: RoadWidth }
+// The Gorons lay tracks for their ore carts by the same rules.
+export type Road = { id: string; kind: 'road'; points: Point[]; width?: RoadWidth; rail?: true }
 export type Item = Feature | Structure | Road
 export type World = {
   water?: number[]
@@ -75,7 +79,29 @@ export const catalog = {
   iceTower: definition('iceTower', 'Istorn', 3, 3, 1.15),
   tower: definition('tower', 'Vakttorn', 3, 3, 1.15),
   gate: definition('gate', 'Port', 4.5, 1.8, 0.9),
+  // The Gorons build on thick plinths of stone, which even out a slope.
+  rockHouse: definition('rockHouse', 'Goron-bostad', 6.7, 5.5, 3),
+  caveHome: definition('caveHome', 'Grottbostad', 6.5, 5.3, 3),
+  chiefHall: definition('chiefHall', 'Hövdingahall', 8.8, 7, 3),
+  hotSpring: definition('hotSpring', 'Varm källa', 5.1, 4.4, 3),
+  stoneMine: definition('stoneMine', 'Stengruva', 6.2, 4.3, 3),
+  ironMine: definition('ironMine', 'Järngruva', 6.2, 4.3, 3),
+  lavaForge: definition('lavaForge', 'Lavasmedja', 6.7, 6.4, 3),
+  oreMill: definition('oreMill', 'Malmkross', 6.7, 5.7, 3),
+  guardHall: definition('guardHall', 'Krigarhall', 6.7, 5.5, 3),
+  cannonTower: definition('cannonTower', 'Kanontorn', 4.8, 4.8, 3),
 }
+// These follow the same rules on both maps, but look different on each.
+type FortTool = 'road' | 'rail' | 'wall' | 'tower' | 'gate'
+export const isFort = (kind: string): kind is Exclude<FortTool, 'road' | 'rail'> => kind === 'wall' || kind === 'tower' || kind === 'gate'
+export const goronCategories: { name: string; icon: Tool; items: (GoronModel | FortTool)[] }[] = [
+  { name: 'Hem', icon: 'rockHouse', items: ['rockHouse', 'caveHome', 'chiefHall', 'hotSpring'] },
+  { name: 'Gruva & smedja', icon: 'ironMine', items: ['stoneMine', 'ironMine', 'lavaForge', 'oreMill', 'rail'] },
+  { name: 'Borg', icon: 'tower', items: ['wall', 'tower', 'gate', 'guardHall', 'cannonTower'] },
+  { name: 'Väg', icon: 'road', items: ['road'] },
+]
+export const goronModels = goronCategories.flatMap(c => c.items).filter((kind): kind is GoronModel => kind !== 'road' && kind !== 'rail' && !isFort(kind))
+export const isGoronModel = (kind: string): kind is GoronModel => goronModels.includes(kind as GoronModel)
 export const categories = [
   { name: 'Bostäder', icon: 'cottage', items: ['cottage', 'manor', 'linkHouse', 'castle'] },
   { name: 'Byliv', icon: 'farm', items: ['farm', 'well', 'forge', 'market', 'sawmill'] },
@@ -84,7 +110,8 @@ export const categories = [
 ] satisfies { name: string; icon: Tool; items: Tool[] }[]
 export const isTower = (kind: Tool) => kind === 'tower' || kind === 'iceTower'
 export const tools: Tool[] = categories.flatMap<Tool>((category) => category.items)
-export function nameOf(kind: Item['kind']) {
+export function nameOf(kind: Item['kind'] | 'rail') {
+  if (kind === 'rail') return 'Räls'
   if (kind === 'road') return 'Grusväg'
   if (kind === 'Oak') return 'Ek'
   if (kind === 'Pine') return 'Tall'
@@ -252,18 +279,20 @@ export function bridgeSections(w: World) {
 
 export function itemName(item: Item) {
   if (item.kind !== 'road') return nameOf(item.kind)
+  if (item.rail) return hasBridge(item.points) ? 'Räls och bro' : nameOf('rail')
   if (hasBridge(item.points, item.width)) return 'Väg och bro'
   return roadWidths.find((option) => option.width === item.width)?.name ?? nameOf('road')
 }
 
 const seedCache = new Map<number, Feature[]>()
 export function features(seed: number) {
-  if (!seedCache.has(seed)) seedCache.set(seed, landscape(seed))
+  if (!seedCache.has(seed)) seedCache.set(seed, seed === GORON_SEED ? landFeatures() : landscape(seed))
   return seedCache.get(seed)!
 }
-const featureIndex = new WeakMap<World, Map<number, Feature[]>>()
+// Keyed by what has been cleared, which copies of the same village share.
+const featureIndex = new WeakMap<number[], Map<number, Feature[]>>()
 export function nearby(w: World, p: Point) {
-  let grid = featureIndex.get(w)
+  let grid = featureIndex.get(w.removed)
   const key = (x: number, z: number) => Math.floor(x / 8) * 1000 + Math.floor(z / 8)
   if (!grid) {
     grid = new Map()
@@ -274,7 +303,7 @@ export function nearby(w: World, p: Point) {
       if (!grid.has(k)) grid.set(k, [])
       grid.get(k)!.push(f)
     }
-    featureIndex.set(w, grid)
+    featureIndex.set(w.removed, grid)
   }
   const bucket = key(p.x, p.z)
   const result: Feature[] = []
@@ -356,6 +385,8 @@ const wallSpan = 1.5
 function inspectTerrain(b: Structure) {
   const { top, bottom, wet, outside } = footing(b)
   if (outside) return 'Utanför byggområdet'
+  const fixture = currentGround()?.fixtures.find(f => contains(b, f, f.room))
+  if (fixture) return fixture.problem
   // The harbour's stone quay may stand in the shallows; its front must be dry.
   if (b.kind === 'harbor') {
     const front = [-1, 0, 1].map((s) => transform(b, b.rotation, s * 1.9, catalog.harbor.depth / 2))
@@ -371,7 +402,8 @@ function inspectTerrain(b: Structure) {
       const span = footing({ ...b, ...center, length })
       if (span.top - span.bottom > catalog.wall.relief) return steepTerrain
     }
-  } else if (top - Math.max(bottom, b.kind === 'harbor' ? 0 : -Infinity) > catalog[b.kind].relief)
+  // Towers and gates in Goron have footings as deep as the houses.
+  } else if (top - Math.max(bottom, b.kind === 'harbor' ? 0 : -Infinity) > (currentGround() && isFort(b.kind) ? 2.4 : catalog[b.kind].relief))
     return steepTerrain
   return ''
 }
@@ -429,6 +461,8 @@ export function roadFeedback(w: World, points: Point[], width?: RoadWidth, repla
 
 function roadObstacle(w: World, p: Section, replacing = false) {
   if (fieldEdge(p.x, p.z) + p.radius > 0) return 'Utanför byggområdet'
+  const fixture = currentGround()?.fixtures.find(f => distance(p, f) < f.road + p.radius)
+  if (fixture) return fixture.problem
   if (w.buildings.some((b) => blocksRoad(b, p)))
     return replacing ? 'En byggnad är i vägen' : 'Dra vägen runt byggnaden'
   if (p.deck !== null && bridgeSections(w).some((q) => distance(p, q) < p.radius + q.radius))
@@ -510,6 +544,8 @@ export function buildingClearing(w: World, plots: Structure[]) {
 function nearestRoad(w: World, p: Point, range: number) {
   let hit: { point: Point; angle: number; radius: number } | undefined
   for (const road of w.roads) {
+    // Houses and roads never turn towards a railway.
+    if (road.rail) continue
     const line = roadProfile(road.points, road.width)
     for (let i = 1; i < line.length; i++) {
       if (line[i - 1].deck !== null && line[i].deck !== null) continue
@@ -537,7 +573,7 @@ export function zoraLanding(width?: RoadWidth) {
 
 export function snapWaypoint(w: World, point: Point, width?: RoadWidth) {
   const landing = zoraLanding(width)
-  if (point.x > LIMIT - 2.4 && point.x < LIMIT + 5 && Math.abs(point.z - zora.z) < 2.25 &&
+  if (!currentGround() && point.x > LIMIT - 2.4 && point.x < LIMIT + 5 && Math.abs(point.z - zora.z) < 2.25 &&
     !checkRoad(w, [landing], width)) return landing
   const road = nearestRoad(w, point, 0.95)
   if (road) return road.point
@@ -649,12 +685,22 @@ for (let x = -plotReach; x <= plotReach; x += 0.25)
     if (Math.hypot(x, z) <= plotReach) plotOffsets.push({ x, z })
 plotOffsets.sort((a, b) => a.x ** 2 + a.z ** 2 - b.x ** 2 - b.z ** 2)
 
+// The closest spot where a building can stand, on a coarse grid around the one asked for.
+export function openPlot(w: World, b: Structure, reach: number) {
+  for (let d = 0; d <= reach; d++) for (let i = 0; i < Math.max(1, d * 6); i++) {
+    const turn = i * Math.PI / (d * 3 || 1), candidate = { ...b, x: b.x + d * Math.sin(turn), z: b.z + d * Math.cos(turn) }
+    if (!inspect(w, candidate)) return candidate
+  }
+}
+
 export function freePlot(w: World, b: Structure) {
   if (b.kind === 'wall' || b.kind === 'harbor') return b
   const { width, depth } = footprint(b)
   const radius = plotReach + Math.hypot(width, depth) / 2 + 0.1
   const blockers = w.buildings.filter((o) => o.id !== b.id && contains(o, b, radius))
-  if (!blockers.some((o) => overlap(b, o) && !joined(b, o))) return b
+  if (!blockers.some((o) => overlap(b, o) && !joined(b, o)))
+    // Among the hills and the lava of Goron, slide to the closest place that will do.
+    return currentGround() && inspectTerrain(b) ? openPlot(w, b, plotReach) ?? b : b
   // Repeated toolbar taps target exactly the same spot. Try side by side
   // first so the previous roof doesn't hide the new preview or its handle.
   const centered = blockers.find((o) => o.kind !== 'wall' && distance(o, b) < 0.25)
@@ -792,6 +838,7 @@ export function walkable(w: World, p: Point, owner: string) {
   return (
     fieldEdge(p.x, p.z) <= 0 &&
     bank(p.x, p.z) > 0.5 &&
+    !currentGround()?.fixtures.some(f => distance(p, f) < f.road - 0.3) &&
     !w.buildings.some((b) => b.id !== owner && blocksPassage(b, p, 0.28)) &&
     !nearby(w, p).some((f) => distance(f, p) < radius(f) + 0.24)
   )

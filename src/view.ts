@@ -1,5 +1,4 @@
 import type { MapId } from './maps.ts'
-import { facing, starterPlots, terraceAt } from './build/goronPlots.ts'
 import { deckHeight, deckRadius, zoraCatalog } from './build/zoraPlots.ts'
 import {
   bridgeSections,
@@ -10,7 +9,7 @@ import {
   type Structure,
   type World,
 } from './build/planning.ts'
-import { cameraFloor, goron, height, LIMIT, smooth } from './world/field.ts'
+import { cameraFloor, height, LIMIT, smooth } from './world/field.ts'
 import { lakeWalks, ringHeight, toLake } from './world/zoraWalks.ts'
 import type { LandscapeSurface } from './world/surface.ts'
 
@@ -50,6 +49,8 @@ export const roof = {
   forge: 4.8,
   sawmill: 4.4,
   harbor: 3.4,
+  rockHouse: 4.7, caveHome: 5.6, chiefHall: 7.6, hotSpring: 3.2, stoneMine: 4.8, ironMine: 4.8,
+  lavaForge: 5.8, oreMill: 5.6, guardHall: 5.4, cannonTower: 7.4,
 }
 const tops = new WeakMap<Structure, number>()
 
@@ -69,22 +70,6 @@ export function viewPose(view: View, focusY: number, world: World, surface?: Lan
       for (const dz of [-0.65, 0.65]) base = Math.max(base, surface.top(x + dx, z + dz) + 0.9)
     }
   }
-  if (z < -LIMIT && (!map || map === 'goron')) {
-    // The dynamic plots sit outside the static terrain sampler. Keep the
-    // camera above their roofs, including the overhang in front of the door.
-    const plots = world.goronPlots ?? starterPlots
-    for (const plot of plots) {
-      const { kind } = plot
-      const yaw = facing(plot)
-      const dx = x - goron.x - plot.x, dz = z - goron.z - plot.z
-      const u = dx * Math.cos(yaw) - dz * Math.sin(yaw)
-      const v = dx * Math.sin(yaw) + dz * Math.cos(yaw)
-      const gap = Math.max(Math.abs(u) - 3.9, v - 1.7, -v - 4.3)
-      if (gap > 2) continue
-      const roof = kind === 'hotSpring' ? 3.5 : kind === 'lavaForge' ? 6.4 : 6
-      base = Math.max(base, (terraceAt(plot) + roof + 1) * (1 - smooth(0, 2, gap)))
-    }
-  }
   if (x > LIMIT && (!map || map === 'zora')) {
     for (const plot of world.zoraPlots ?? []) {
       const d = Math.hypot(plot.x - x, plot.z - z)
@@ -98,7 +83,8 @@ export function viewPose(view: View, focusY: number, world: World, surface?: Lan
     }
   }
   let y = Math.max(base, focusY + distance * Math.sin(pitch))
-  if (!local && y < 4.2) {
+  // Goron's bridges reach from rim to rim, higher up than those over the river.
+  if (map === 'goron' ? y < 9 : !local && y < 4.2) {
     for (const p of bridgeSections(world)) {
       const reach = p.radius + 2.26
       if (Math.abs(p.x - x) > reach || Math.abs(p.z - z) > reach) continue
@@ -106,7 +92,7 @@ export function viewPose(view: View, focusY: number, world: World, surface?: Lan
       y = Math.max(y, base + (p.deck + 1.98 - base) * (1 - smooth(p.radius + 0.36, reach, d)))
     }
   }
-  if (!local && y < base + roof.castle + 2) {
+  if (map !== 'zora' && y < base + roof.castle + 2) {
     for (const b of world.buildings) {
       const plot = footprint(b)
       const range = Math.hypot(plot.width / 2 + 3, plot.depth / 2 + 3)

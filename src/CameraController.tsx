@@ -2,13 +2,15 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef } from 'react'
 import { Matrix4, PerspectiveCamera, Quaternion, Vector3 } from 'three'
 import { clamp, focusHeight, goron, height, lerp, smooth, volcano, skylineOffset, zora } from './world/field'
+import { landHeight } from './world/goronLand'
 import type { LandscapeSurface } from './world/surface'
 import { viewPose, roof, treeMarker } from './view'
 import { bindInput, home, orbit, pan, target } from './input'
 import { quake, type Eruption } from './life/eruption'
 import { ride, rideEnd, rideFov, ridePose, rideRelease } from './spellRide'
-import { useGame, scheduleSave } from './store'
+import { siteOf, useGame, scheduleSave } from './store'
 
+const focus = (x: number, z: number) => useGame.getState().activeMap === 'goron' ? Math.max(1, landHeight(x, z)) : focusHeight(x, z)
 const viewKeys = Object.keys(home) as (keyof typeof home)[]
 
 const up = new Vector3(0, 1, 0)
@@ -51,7 +53,7 @@ export function CameraController({ surface, eruption }: { surface: LandscapeSurf
   const current = useRef({ ...target })
   const keys = useRef(new Set<string>())
   const markerPoint = useRef(new Vector3())
-  const elevation = useRef(focusHeight(target.x, target.z))
+  const elevation = useRef(focus(target.x, target.z))
   const projection = useRef({ width: 0, height: 0, offset: 0 })
   const shot = useRef({
     running: false, time: 0, cut: false, stopped: 0, offset: 0, fov: 0,
@@ -87,7 +89,7 @@ export function CameraController({ surface, eruption }: { surface: LandscapeSurf
     if (moving) scheduleSave()
     const { x, z, heading } = v
     let { fov } = v
-    elevation.current = lerp(elevation.current, focusHeight(x, z), 1 - Math.exp(-dt * 6))
+    elevation.current = lerp(elevation.current, focus(x, z), 1 - Math.exp(-dt * 6))
     const s = shot.current
     if (ride.active && !s.running) {
       s.from.copy(camera.position)
@@ -97,7 +99,7 @@ export function CameraController({ surface, eruption }: { surface: LandscapeSurf
       s.time = s.stopped = 0
       s.running = true
     }
-    const pose = viewPose(v, elevation.current, useGame.getState().world, surface, useGame.getState().activeMap)
+    const pose = viewPose(v, elevation.current, siteOf(useGame.getState()), surface, useGame.getState().activeMap)
     camera.position.set(pose.x, pose.y, pose.z)
     // The ground trembles, more so close to the volcano.
     const near = 1 - 0.55 * smooth(40, 220, Math.hypot(pose.x - volcano.x, pose.z - volcano.z))
@@ -146,7 +148,7 @@ export function CameraController({ surface, eruption }: { surface: LandscapeSurf
       const first = placeArrow('travel-goron', markerPoint.current.set(goron.x, goron.upper + 7, goron.z), camera, size.width, size.height, -1)
       placeArrow('travel-zora', markerPoint.current.set(zora.x + skylineOffset, 19, zora.z), camera, size.width, size.height, 1, first)
     } else {
-      placeArrow('travel-hyrule', markerPoint.current.set(activeMap === 'zora' ? 33 : goron.x, 25, activeMap === 'zora' ? 0 : goron.z + 133), camera, size.width, size.height, 0)
+      placeArrow('travel-hyrule', markerPoint.current.set(activeMap === 'zora' ? 33 : 38, 25, activeMap === 'zora' ? 0 : 240), camera, size.width, size.height, 0)
     }
     const blocked = 'blocked' in action && action.blocked
     if (blocked) {

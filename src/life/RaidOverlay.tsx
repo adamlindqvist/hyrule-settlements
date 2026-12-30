@@ -5,7 +5,7 @@ import { pickMonster, blastRadius } from './powers'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef } from 'react'
 import { Vector3 } from 'three'
-import { useGame } from '../store'
+import { siteOf, useGame } from '../store'
 import { roof } from '../view'
 import { height } from '../world/field'
 import { raiderTypes } from './waves'
@@ -18,7 +18,7 @@ function updateControls(raids: Raids) {
   if (eruption !== stage) useGame.setState({ eruption: stage })
   const { canRaid } = raids
   if (!!startRaid !== canRaid)
-    useGame.setState({ startRaid: canRaid ? choice => raids.startNow(useGame.getState().world, choice) : null })
+    useGame.setState({ startRaid: canRaid ? choice => raids.startNow(siteOf(useGame.getState()), choice) : null })
   if (!!startEruption !== raids.canErupt)
     useGame.setState({ startEruption: raids.canErupt ? () => raids.erupt(useGame.getState().world) : null })
 }
@@ -131,7 +131,7 @@ export function RaidOverlay({ raids }: { raids: Raids }) {
     for (const f of raids.defenders.values()) {
       if (f.hp && (f.hp < 1 || f.cooldown > 0)) bar(project(f.x, f.y + 2.1, f.z), f.hp, '#8be870')
     }
-    const { buildings } = useGame.getState().world
+    const { buildings } = siteOf(useGame.getState())
     for (const b of buildings) {
       const loss = damage.get(b.id)
       if (!loss || (raids.banner && !raids.healing)) continue

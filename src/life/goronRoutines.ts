@@ -1,12 +1,16 @@
-import { atBridge, facing, isMine, localPoint, polar, terraceAt, type GoronPlots } from '../build/goronPlots.ts'
-import { goron, smooth } from '../world/field.ts'
+import { besideDoor } from '../build/goronModels.ts'
+import { platform } from '../build/goronFort.ts'
+import { distance, hasBridge, isFort, plotHeight, roadProfile, transform, type GoronModel, type Structure, type World } from '../build/planning.ts'
+import { height, smooth } from '../world/field.ts'
 import { type Point, tau } from '../world/geometry.ts'
-import { anvil, arc, bridgeZ, climbRoute, hearth, ring } from '../world/goronLayout.ts'
+import { anvil } from '../world/goronLayout.ts'
+import { hearthPlace } from '../world/goronLand.ts'
+import { routine as watch, type Routine } from './routines.ts'
+import { deckAt, route } from './walking.ts'
 
 type Motion = 'walk' | 'run' | 'roll' | 'carry'
 type Pause = 'talk' | 'sit' | 'smith' | 'rest' | 'home' | 'bathe' | 'train'
 const speed = { walk: 0.91, carry: 0.71, run: 1.75, roll: 2.86 }
-const { plaza, middle, upper } = goron
 
 function wait(action: Pause, point: Point, duration: number, heading = 0) {
   return { action, duration, point, heading }
@@ -26,7 +30,6 @@ function move(action: Motion, path: Point[]) {
   })
   return { action, segments, duration: distance / speed[action], distance, heading: segments.at(-1)!.heading }
 }
-const walk = (...points: Point[]) => move('walk', points)
 function turn(a: number, b: number, f: number) {
   return a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * f
 }
@@ -83,71 +86,107 @@ function routine(
     const pace = walking ? smooth(0, 0.5, Math.min(t, step.duration - t)) : 0
     return { x, y, z, heading, action, grade, progress, travel, pace, tuck, visible: inside < 1 ? 1 : 0 }
   }
-  return { size, color, elder, duration, pose }
+  return { size, color, elder, duration, pose, owner: undefined as string | undefined, person: undefined as Post | undefined }
 }
 
-const red = '#e9322a',
-  blue = '#138ecf',
-  green = '#22998a',
-  purple = '#974c97'
-const race = arc(4.79, 0, tau, plaza)
-// Keep the near lane clear of the parked ore cart.
-const lookout: Point = [28.65, middle, bridgeZ + 0.46],
-  cross: Point = [14.45, middle, bridgeZ + 0.46]
-const stairs = climbRoute(true)
-const rolling = climbRoute(false, -2.14)
-const rest: Point = [1.11, plaza, -1.57]
+// Those who defend the village have a post, which the raids move them from.
+type Post = Routine
+function onDuty(resident: ReturnType<typeof routine>, owner: string, role: 'archer' | 'knight', [x, y, z]: Point, heading: number) {
+  const post = watch(owner, role, [{ x, y, z }], 1, 0)
+  post.wait(60, 'watch', heading)
+  return { ...resident, owner, person: post.finish() }
+}
 
-export function goronResidents(plots: GoronPlots) {
+const colors = ['#e9322a', '#138ecf', '#22998a', '#974c97']
+const at = (w: World, x: number, z: number): Point => [x, (deckAt(w, { x, z }) ?? height(x, z)) + 0.04, z]
+// Places to go. A Goron visits work and rest before calling on a neighbour.
+const sights: GoronModel[] = ['hotSpring', 'lavaForge', 'oreMill', 'stoneMine', 'ironMine', 'guardHall', 'chiefHall']
+const mines: GoronModel[] = ['stoneMine', 'ironMine', 'oreMill']
+
+// A walk over open ground, or along a road where the direct way is barred by lava.
+function trip(w: World, from: Point, to: Point) {
+  const start = { x: from[0], z: from[2] }, goal = { x: to[0], z: to[2] }
+  let path = route(w, start, goal, false, 1.3)
+  if (!path.length) for (const road of w.roads) {
+    if (!hasBridge(road.points, road.width)) continue
+    const line = roadProfile(road.points, road.width).map(({ x, z }) => ({ x, z }))
+    if (distance(line.at(-1)!, start) + distance(line[0], goal) < distance(line[0], start) + distance(line.at(-1)!, goal)) line.reverse()
+    const near = distance(start, line[0]) < 1.5 ? [start] : route(w, start, line[0], false)
+    const far = distance(line.at(-1)!, goal) < 1.5 ? [goal] : route(w, line.at(-1)!, goal, false, 1.3)
+    if (near.length && far.length) {
+      path = [...near, ...line.filter((_, i) => i % 3 === 0), line.at(-1)!, ...far]
+      break
+    }
+  }
+  if (!path.length) return
+  // Drop the small steps of the search wherever the walk stays straight.
+  const bends = path.filter((p, i) => {
+    const a = path[i - 1], b = path[i + 1]
+    return !a || !b || i % 4 === 0 || Math.abs((p.x - a.x) * (b.z - p.z) - (p.z - a.z) * (b.x - p.x)) > 0.01
+  })
+  return [from, ...bends.map(p => at(w, p.x, p.z))]
+}
+
+export function goronResidents(w: World) {
+  const { x: hx, z: hz } = hearthPlace
+  const around = (turn: number, radius: number) => at(w, hx + radius * Math.sin(turn), hz + radius * Math.cos(turn))
+  const lap = Array.from({ length: 41 }, (_, i) => around(i * tau / 40, 6.4))
   const residents = [
-    routine(1.14, red, 0, [wait('sit', [hearth[0] - 2.22, hearth[1], hearth[2] + 0.65], 8, 1.15)], true),
-    routine(0.94, green, 0, [wait('sit', [hearth[0] + 2.22, hearth[1], hearth[2] + 0.65], 8, -1.15)]),
-    routine(1.04, red, 0, [wait('talk', [-8.26, plaza, 6.53], 7, 1.24)]),
-    routine(0.98, purple, 0, [wait('talk', [-6.3, plaza, 7.19], 7, -1.9)]),
-    routine(0.9, red, 3, [
-      move('roll', [...rolling].reverse().concat([rest])),
-      wait('rest', rest, 5.7),
-      walk(rest, ...rolling),
-      wait('rest', rolling.at(-1)!, 6, 0),
-    ]),
-    ...[0, 1].map((i) =>
-      routine(i ? 0.61 : 0.66, i ? red : blue, i * 10.4, [move('run', race), wait('rest', race[0], 4, 1.57)]),
-    ),
-    routine(1.02, purple, 9, [
-      wait('rest', cross, 4),
-      walk(cross, lookout),
-      wait('rest', lookout, 7),
-      plots.some(p => atBridge(p) && isMine(p)) ? move('carry', [lookout, cross]) : walk(lookout, cross),
-    ]),
+    routine(1.14, colors[0], 0, [wait('sit', around(0.5, 3.1), 8, 0.5 + Math.PI)], true),
+    routine(0.94, colors[2], 0, [wait('sit', around(2.4, 3.1), 8, 2.4 + Math.PI)]),
+    routine(1.02, colors[3], 0, [wait('talk', around(4.1, 3.6), 7, 4.1 + Math.PI)]),
+    routine(0.64, colors[1], 5, [move('run', lap), wait('rest', lap[0], 4, 1.57)]),
   ]
-  // The westernmost plaza household walks up the winding stairs.
-  const west = plots.filter(p => p.kind === 'rockHouse' && p.x < 0 && terraceAt(p) === plaza)
-    .sort((a, b) => a.x - b.x)[0]
-  plots.forEach((plot, i) => {
-    const heading = facing(plot), y = terraceAt(plot)
-    const door = localPoint(plot, 0, 0.86)
-    const { angle, radius } = polar(plot)
-    const inner = y === upper ? 20.86 : y === middle ? 13.96 : 6.85
-    const balcony = atBridge(plot) ? localPoint(plot, 1.65, 1.35)
-      : ring(Math.min(radius - 1.5, inner), angle, y)
-    if (plot.kind === 'rockHouse') {
-      const path = plot === west ? [door, ...arc(6.7, angle, -1.53, plaza), ...stairs] : [door, balcony]
-      residents.push(routine(0.94, [red, blue, purple, green][i % 4], i * 4 + 8, [
-        wait('home', door, 7.8, heading), walk(...path),
-        wait('rest', path.at(-1)!, 5, heading), walk(...path.reverse()),
+  for (const [i, b] of w.buildings.entries()) {
+    if (b.kind === 'tower') {
+      // The lookout stands on top and turns from one side to the other.
+      const post = transform(b, b.rotation, 0.35, 0.3), y = plotHeight(b) + platform + 0.02
+      residents.push(onDuty(routine(0.98, colors[i % 4], i * 5, [-1.1, 0, 1.1, 0].map(turn => wait('rest', [post.x, y, post.z], 6, b.rotation + turn))),
+        b.id, 'archer', [post.x, y, post.z], b.rotation))
+      continue
+    }
+    if (isFort(b.kind)) continue
+    const kind = b.kind as GoronModel, heading = b.rotation
+    const local = (x: number, z: number) => {
+      const p = besideDoor(kind, x, z), q = transform(b, b.rotation, p.x, p.z)
+      return at(w, q.x, q.z)
+    }
+    const door = local(0, 1), porch = local(0, 3.4), color = colors[i % 4]
+    if (kind === 'rockHouse' || kind === 'caveHome' || kind === 'chiefHall') {
+      const from: Structure[] = w.buildings.filter(o => o.id !== b.id && !isFort(o.kind) && distance(o, b) < 60)
+      from.sort((o, q) => Number(!sights.includes(o.kind as GoronModel)) - Number(!sights.includes(q.kind as GoronModel)) || distance(o, b) - distance(q, b))
+      // Try a few goals, starting with a different one for every home. Everyone likes the fire.
+      const goals = from.slice(0, 3).map(o => {
+        const p = besideDoor(o.kind as GoronModel, 0, 3.6), q = transform(o, o.rotation, p.x, p.z)
+        return at(w, q.x, q.z)
+      })
+      if (distance(b, hearthPlace) < 60) goals.splice(i % 2, 0, around(i * 1.9, 5))
+      let path: Point[] | undefined
+      for (let k = 0; k < goals.length && !path; k++) path = trip(w, porch, goals[(k + i) % goals.length])
+      const way = [door, ...path ?? [porch]]
+      residents.push(routine(0.94, color, i * 4 + 8, [
+        wait('home', door, 7.8, heading), move('walk', way), wait('talk', way.at(-1)!, 7, heading), move('walk', [...way].reverse()),
       ]))
-    } else if (plot.kind === 'hotSpring') {
-      residents.push(routine(0.91, green, i, [wait('bathe', [plot.x, y + 0.08, plot.z], 9, heading)]))
-    } else if (plot.kind === 'guardHall') {
-      residents.push(routine(1.02, red, i, [wait('train', door, 8, heading)]))
-    } else if (plot.kind === 'lavaForge') {
-      residents.push(routine(1.04, blue, i, [wait('smith', localPoint(plot, anvil.x, anvil.z - 1.13), 6, heading)]))
-    } else if (isMine(plot)) {
-      residents.push(routine(1, blue, i * 3, [
-        wait('rest', door, 4, heading), move('carry', [door, balcony]),
-        wait('rest', balcony, 4, heading), walk(balcony, door),
+      // The chief receives guests on the steps.
+      if (kind === 'chiefHall') residents.push(routine(1.2, colors[0], i, [wait('talk', local(-1.4, 3), 8, heading + 0.5)]))
+    } else if (kind === 'hotSpring') {
+      const [x, y, z] = local(0, 0)
+      residents.push(routine(0.91, color, i, [wait('bathe', [x, y + 0.1, z], 9, heading)]))
+    } else if (kind === 'guardHall') {
+      // Two warriors practise in front of their hall, and march out when the alarm sounds.
+      for (const s of [-1, 1]) residents.push(onDuty(routine(1.08, colors[s < 0 ? 0 : 3], i + s, [wait('train', local(s * 1.7, 3.2), 8, heading - s * 0.4)]),
+        b.id, 'knight', local(s * 1.7, 3.2), heading))
+    } else if (kind === 'lavaForge') {
+      residents.push(routine(1.04, colors[1], i, [wait('smith', local(anvil.x, anvil.z - 1.2), 6, heading)]))
+    } else if (kind === 'cannonTower') {
+      const [a, c] = [local(-2.4, 3.8), local(2.4, 3.8)]
+      residents.push(routine(1.05, colors[3], i * 2, [wait('rest', a, 5, heading), move('walk', [a, c]), wait('rest', c, 5, heading), move('walk', [c, a])]))
+    } else if (mines.includes(kind)) {
+      const heap = local(2.4, 3)
+      residents.push(routine(1, colors[1], i * 3, [
+        wait('rest', porch, 4, heading), move('carry', [porch, heap]), wait('rest', heap, 4, heading), move('walk', [heap, porch]),
       ]))
     }
-  })
+  }
   return residents
 }

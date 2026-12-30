@@ -138,9 +138,10 @@ function VolcanoNotice() {
   const goron = useGame(s => s.activeMap === 'goron')
   const stage = useGame(s => s.eruption)
   const start = useGame(s => s.startEruption)
-  const visiting = useGame(s => s.inFortress) || goron
-  const idle = useGame(s => s.action.mode === 'explore' && !s.selection && s.action.goron === undefined && !s.action.zora)
-  if (!idle || (goron && stage)) return null
+  const visiting = useGame(s => s.inFortress)
+  const idle = useGame(s => s.action.mode === 'explore' && !s.selection && !s.action.zora)
+  // The new landscape has its own volcano, which only smokes so far.
+  if (!idle || goron) return null
   if (stage && stage !== 'fade') return (
     <button className="volcano-notice jewel" onClick={() => (stage === 'cast' ? followSpell : visitVolcano)(window.innerWidth / window.innerHeight)}>
       <span className="raid-portrait"><img src={import.meta.env.BASE_URL + 'ganondorf.png'} alt="" /></span>
@@ -151,7 +152,7 @@ function VolcanoNotice() {
   if (stage || !visiting) return null
   return (
     <button className="volcano-notice volcano-start jewel" disabled={!start} onClick={() => {
-      if (start?.() && !goron) followSpell(window.innerWidth / window.innerHeight)
+      if (start?.()) followSpell(window.innerWidth / window.innerHeight)
     }}>
       <GameIcon name="volcano" />Väck vulkanen!
     </button>
@@ -165,7 +166,7 @@ function go(map: MapId) {
 function TravelArrows() {
   const map = useGame(s => s.activeMap)
   const idle = useGame(s => !s.help && !s.paletteOpen && !s.selection && !s.aimPower && !s.choosingRaid &&
-    s.action.mode === 'explore' && !s.action.zora && s.action.goron === undefined)
+    s.action.mode === 'explore' && !s.action.zora)
   if (!idle) return null
   const destinations: MapId[] = map === 'hyrule' ? ['goron', 'zora'] : ['hyrule']
   return <div role="group" aria-label="Res mellan kartor">
@@ -288,7 +289,7 @@ export function Hud() {
       </div>
       <TravelArrows />
       {map !== 'zora' && <VolcanoNotice />}
-      {map === 'hyrule' && <RaidPanel />}
+      {map !== 'zora' && <RaidPanel />}
       {magic && <Powers />}
       <Toolbar />
       {!editing && (

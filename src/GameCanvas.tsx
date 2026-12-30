@@ -16,7 +16,11 @@ import { Sky } from './render/Sky'
 import { CameraController } from './CameraController'
 import { Terrain, Water } from './world/Terrain'
 import { ZoraDomain } from './world/ZoraDomain'
-import { GoronCity } from './world/GoronCity'
+import { GoronVillage } from './build/VillageBuildings'
+import { Raiders } from './life/Raiders'
+import { OreCarts } from './life/OreCarts'
+import { GoronLife } from './life/GoronLife'
+import { VolcanicLand } from './world/VolcanicLand'
 import { Fortress } from './world/Fortress'
 import { prepareWorld, type PreparedWorld } from './world/prepare'
 import { renderCatalog, useThumbnails } from './build/thumbnails'
@@ -124,8 +128,12 @@ function WorldScene({ prepared, raids }: { prepared: PreparedWorld; raids: Raids
         <LakeFishers />
         <ZoraWarriors raids={raids} />
       </> : <>
-        <Landmarks {...prepared.landmarks} eruption={raids.eruption} />
-        <GoronCity model={prepared.city} eruption={raids.eruption} />
+        <VolcanicLand model={prepared.land} eruption={raids.eruption} />
+        <GoronVillage raids={raids} />
+        <GoronLife raids={raids} />
+        <OreCarts raids={raids} />
+        <Raiders raids={raids} />
+        <RaidOverlay raids={raids} />
       </>}
       <ConstructionEffect />
     </>}
@@ -137,7 +145,7 @@ export function GameCanvas() {
   // Simulations pause when their scene unmounts. They contain no GPU assets.
   const simulations = useMemo(() => new Map<MapId, Raids>(), [])
   const raids = useMemo(() => {
-    if (!simulations.has(map)) simulations.set(map, new Raids())
+    if (!simulations.has(map)) simulations.set(map, new Raids(Math.random, map === 'goron'))
     return simulations.get(map)!
   }, [simulations, map])
   const [prepared, setPrepared] = useState<PreparedWorld>()

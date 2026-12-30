@@ -141,13 +141,28 @@ Connect the bridge by road to the entrance of a **Marknadstorg**. Two Zora merch
 
 ## Goron
 
-Choose **Gå till Goron** to load the mountain map. The town starts with one home, nine residents, a great hall and a fire in the square. A mine cart stands on the track beside the footpath across the lava bridge.
+Choose **Gå till Goron** to load a volcanic landscape as large as Hyrule Field. You arrive by the fire on Eldslätten, with the volcano on the horizon. A river of lava runs through a channel in the ground and parts around an island. Explore the basalt forest, the glowing ore hills, the hot springs, the old craters and the ash dunes. The name of the place in view is shown in the top corner.
 
-Drag a home, stone mine, iron mine, lava forge, training hall or hot spring from the toolbar onto a terrace. Golden rings show the available locations where the chosen building fits. Drag close to a ring to snap the preview into place. Release on green to build. A red preview explains why the location is blocked. Entrances face the square automatically. Drag a finished building to move it, or select it and use **Riv** to demolish it. You can also tap a tool, drag the preview and confirm with the check mark.
+Building works as in Hyrule Field. Open **Hem**, **Gruva & smedja** or **Borg** and drag any building onto open ground. Release on green to build. With **Fäst på**, a building slides to the closest place that will do. Stones and basalt pillars make way for it. Drag a finished building to move it, or select it to turn or demolish it. You can also select a stone and take it away.
 
-Residents move with their buildings. Watch them walk home, carry ore, hammer hot metal, practise with a hammer or take a bath. Construction is free in both modes. Changes are saved and can be undone. Mining, smithing and training animate the town without affecting the meadow's inventory or combat. Choose **Gå till Hyrule Field** to return to the meadow.
+Choose **Väg** and draw freely in any of the three widths. A road across the lava becomes a basalt bridge from rim to rim. Start and end on firm ground.
 
-[View Goron on the volcano](docs/goron.png)
+Choose **Borg → Mur** and draw a wall of basalt and red rock. It follows the ground, also up the hills. Drag a **Vakttorn** onto a corner or a **Port** onto the wall, and it opens to make room. The iron bars of a gate rise when a resident walks through, and roads can lead in. A lookout stands on every tower.
+
+Choose **Gruva & smedja → Räls** and draw from a mine to a forge or an ore mill. Begin and end on the buildings themselves, and the tracks find the doors. The hint tells when the line is complete. A cart then carries ore there and rolls back empty. Rails cross roads and lava, can be laid in several stretches and can share a track near the forge. The carts are for show.
+
+Monsters attack Goron as they do Hyrule Field. Press **Välj anfall** to pick them yourself. A village with a **Vakttorn**, **Kanontorn** or **Krigarhall** is also attacked now and then. One without any defences is left in peace until you ask. Every defence has a part to play:
+
+- Walls and gates stop the attackers and take more damage than houses.
+- The lookout on a **Vakttorn** throws stones at anyone who comes close.
+- A **Kanontorn** turns towards its target and fires over the walls.
+- Two warriors from each **Krigarhall** run out to fight. A **Lavasmedja** makes their hammers hit harder, and a **Varm källa** heals those who fight nearby.
+
+Everybody else curls up like a boulder until it is over. The village then mends itself for free. Victories in Goron are counted on their own. From twelve buildings a stone giant leads the attack.
+
+Every home brings a resident who walks to work, to the fire or to a neighbour, also across your bridges. Others mine, smith, train and bathe. All buildings are free, saved and included in undo. They don't affect Hyrule Field.
+
+A town built inside the volcano in earlier versions moves to the plain around the fire. Every house comes along.
 
 ## Ganondorf and the Gerudo desert
 
@@ -165,7 +180,7 @@ In every other spell of peace, roughly halfway through, Ganondorf raises his arm
 
 Visit Ganondorf's fortress and press **Väck vulkanen!** to start an eruption in Hyrule Field. The camera follows the spell to the crater. Touch the screen, scroll or press a key to skip the ride. Reduced motion leaves it out. The button is disabled during raids and in the last minute before one. **Välj anfall** is disabled during an eruption.
 
-From 12 buildings, three lava bombs strike the village. Red rings show where they will land. One hit in three is a direct one, with a larger bomb, and destroys the building. The others take 25% of its health. The buildings mend themselves once the last bomb has landed. The other bombs land harmlessly in the woods, as they all do in smaller villages. In Goron, **Väck vulkanen!** triggers a separate eruption. Up to five bombs fall on the terraces and level up to two buildings there. The Gorons curl up like boulders, cinders rain over the terraces, and the town rebuilds itself for free before the eruption is over. Reduced motion turns the trembling off.
+From 12 buildings, three lava bombs strike the village. Red rings show where they will land. One hit in three is a direct one, with a larger bomb, and destroys the building. The others take 25% of its health. The buildings mend themselves once the last bomb has landed. The other bombs land harmlessly in the woods, as they all do in smaller villages. The volcano in Goron only smokes so far. Reduced motion turns the trembling off.
 
 ## Monster raids
 

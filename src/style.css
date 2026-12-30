@@ -363,10 +363,13 @@ nav {
 }
 .palette:has(#build-options > button:last-child:nth-child(6)) { --row-width: 550px; }
 .palette:has(#build-options > button:last-child:nth-child(4)) { --row-width: 380px; }
-.palette:has(.lake-categories):has(#build-options > button:last-child:nth-child(5)) { --row-width: 540px; }
+.palette:is(.goron-palette, :has(.lake-categories)):has(#build-options > button:last-child:nth-child(5)) { --row-width: 540px; }
 .palette:has(#build-options > button:last-child:nth-child(3)) { --row-width: 306px; }
 .categories {
   grid-template-columns: 1fr .85fr 1.45fr 1fr;
+}
+.goron-palette .categories {
+  grid-template-columns: .8fr 1.45fr .8fr .8fr;
 }
 .lake-categories {
   grid-template-columns: 1.2fr 1.2fr .8fr;
@@ -1121,6 +1124,8 @@ svg.action-cancel { color: #ff9986; stroke-width: 3.5; }
 }
 @media (max-width: 810px) {
   :root:has(#raid-panel) .magnet { width: 52px; font-size: 0; gap: 0; }
+  :root:has(#raid-panel) .goron-count { justify-content: center; padding: 0; }
+  :root:has(#raid-panel) .goron-count svg { display: block; width: 32px; margin: 0; }
   :root:has(#raid-panel) .compass { width: 60px; }
   :root:has(#raid-panel) .orientation { gap: 2px; }
 }
@@ -1223,21 +1228,8 @@ svg.action-cancel { color: #ff9986; stroke-width: 3.5; }
 .volcano-notice .game-icon { width: 34px; }
 .volcano-start.jewel { background: linear-gradient(#c54b32, #8b241a); font-size: 21px; }
 
-/* The six local tools share one tray. Keep the end controls reachable. */
-.goron-tray {
-  width: min(96vw, 630px);
-  font-size: clamp(12px, 2.1vw, 17px);
-}
 .goron-count svg { transform: none; }
 @media (max-width: 600px) {
-  .goron-tray { font-size: clamp(10px, 2.9vw, 14px); }
-  .goron-tray button span {
-    display: block;
-    white-space: normal;
-    overflow-wrap: anywhere;
-    hyphens: manual;
-  }
-  .goron-tray .options button img { height: 46%; }
   .goron-count { padding: 0 10px; font-size: 15px; }
   .goron-count svg { display: none; }
 }

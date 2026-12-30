@@ -1,6 +1,6 @@
 # Separata kartor – överlämning efter etapp 4
 
-**Etapp 4, en större Zora-karta, är byggd.** Den har en större sjö med laguner och öar, en liten startstad, egna broar som ritas som vägarna i Hyrule, åtta byggnadstyper, simmande invånare och fiskare. Två manuella kontroller återstår där. **Etapp 5, en större Goron-karta, är pausad.** Två försök togs bort och Goron är åter som före etappen. Utgå från grenen `feat/separate-maps` där både kartarbetet och planen finns. Kontrollera `git status --short --branch`, läs [README](../README.md) och provspela den befintliga versionen innan du ändrar terrängen.
+**Etapp 4, en större Zora-karta, är byggd.** Den har en större sjö med laguner och öar, en liten startstad, egna broar som ritas som vägarna i Hyrule, åtta byggnadstyper, simmande invånare och fiskare. Två manuella kontroller återstår där. **Etapp 5, en större Goron-karta, är påbörjad på nytt.** Landskapet är byggt, och där går det att dra vägar, lavabroar, murar och räls, bygga hus, torn och portar och försvara byn mot anfall. Utgå från grenen `feat/separate-maps` där både kartarbetet och planen finns. Kontrollera `git status --short --branch`, läs [README](../README.md) och provspela den befintliga versionen innan du ändrar terrängen.
 
 ## Ursprunglig plan i sju etapper
 
@@ -10,7 +10,7 @@
 | 2 | Världskarta och resemeny | Medel | Pausad |
 | 3 | Separera och anpassa Hyrule Field | Medel | Klar |
 | 4 | Skapa en helt ny Zora-karta | Stor | Byggd, manuella kontroller kvar |
-| 5 | Skapa en helt ny Goron-karta | Stor | Pausad, två försök borttagna |
+| 5 | Skapa en helt ny Goron-karta | Stor | Pågår, landskap, bygge, räls och anfall klara |
 | 6 | Handel, allianser och gemensamma fördelar | Medel | Planerad |
 | 7 | Unika anfall och händelser | Stor | Planerad |
 
@@ -23,7 +23,7 @@ Etapperna följer den ursprungliga diskussionen. Byggnader, effekter och spelmek
 - Varje karta har sitt eget tema och sina egna byggverktyg. Resor är fria från start. Bron får synas men ska aldrig behöva repareras för att öppna Zora. Äldre uppgifter om en trasig bro i [Zora-planen](zora-plan.md) är inaktuella.
 - **Zora byggs som Hyrule.** Broarna är sjöns vägar och ritas fritt. Byggnader får stå var som helst på öppet vatten, även utan bro. Beslutat 2026-12-29.
 - **Zora börjar litet.** Bara palatset, fontänen, ringbron och stenbron finns från start. Spelaren bygger resten. Lägg inte till nya färdiga stadsdelar utan ett nytt beslut. Beslutat 2026-12-29.
-- **Etapp 5 är pausad.** Bygg inte om Goron utan ett nytt beslut. Beslutat 2026-12-29.
+- **Goron blir ett stort, öppet landskap som Hyrule Field**, med lava, sten och en vulkan i bakgrunden. Det ska vara kuperat och ha platser som ger idéer. Lavan ligger nedsänkt i marken som floden i Hyrule. Beslutat 2026-12-30.
 - **Etapp 2 är pausad.** Bygg ingen världskarta eller ny resemeny utan ett nytt beslut. Behåll befintliga genvägar i Spelkontroller.
 
 ## Redan genomfört
@@ -82,14 +82,32 @@ Läs `src/world/townTerrain.ts`, `src/world/ZoraDomain.tsx`, `src/build/zoraPlot
 
 ## Etapp 5 – Goron City som en större vulkanvärld
 
-**Pausad 2026-12-29.** Två försök är gjorda och borttagna. Goron är åter den ursprungliga kartan med gamla staden och sex byggnadstyper på fasta platser. Spelaren vill tänka mer innan något nytt byggs. Målen nedan är de ursprungliga förslagen, inte beslut.
+**Tredje försöket, påbörjat 2026-12-30.** Först byggs bara landskapet, så att spelaren kan gå runt och tycka till. Byggandet kommer efteråt.
+
+- `src/world/goronLand.ts` beskriver marken: höjder, lavans lopp, källor, kratrar, stenar och de sju områdena. Kartan har samma mått och koordinater som Hyrule Field (`LIMIT`, `SOUTH`), så att vägar, murar och hus därifrån kan användas här. Lavan ligger på nivå 0, som vattnet.
+- `src/world/goronLandModel.ts` bygger modellerna och `src/world/VolcanicLand.tsx` visar dem. Skärmen visar namnet på området i stället för en byggmeny.
+- Byn i Goron är en egen `World` (`goron` i `src/store.ts`) med egen ångra-stack. `siteOf` ger byn på den öppna kartan. Reglerna i `src/build/planning.ts` är samma som i Hyrule, eftersom `height` och `bank` svarar för Gorons mark när kartan är öppen (`setGround` i `src/world/field.ts`).
+- Tio byggnader finns i `goronCategories`. Modellerna finns i `src/build/goronModels.ts` och visas av `src/build/VillageBuildings.tsx`.
+- Eldstaden, källorna, skelettet och stenbågen är fasta hinder (`fixtures` i `src/world/goronLand.ts`). Andra stenar röjs när man bygger och kan tas bort.
+- Hus från den gamla staden flyttar till eldstaden första gången (`starterVillage` i `src/build/goronVillage.ts`). Originalet ligger kvar i sparningen som `goronPlots`. Den gamla stadens modell och vy är borttagna.
+- Knappen **Väck vulkanen!** är dold i Goron tills den nya vulkanen har ett eget utbrott. Reglerna för det gamla utbrottet finns kvar i `src/life/eruption.ts`.
+
+- Murar, torn och portar delar regler med Hyrule men har egna modeller (`src/build/goronFort.ts`). Gallret i porten höjs när en invånare går igenom.
+
+- Räls är vägar med `rail: true` (`src/build/goronRails.ts`), så broar, hinder, ångra och sparning är gemensamma. En vagn rullar när rälsen går från en gruva till en smedja eller malmkross (`src/life/cartRoutes.ts`, `src/life/OreCarts.tsx`). Vagnarna är bara visuella.
+
+- Anfall använder samma `Raids` som Hyrule, med `mountain` satt (`src/life/raids.ts`). Torn, kanontorn och krigarhall försvarar byn, lavasmedjan stärker krigarna och varma källan läker. Byar utan försvar anfalls bara när spelaren väljer det. Segrarna räknas i `goronWins`. Vägvalet sprids över flera bilder (`findWays`), eftersom lavan spärrar många vägar.
+
+Nästa steg att besluta om: ett vulkanutbrott som påverkar kartan.
+
+Tidigare försök:
 
 | Försök | Innehåll | Omdöme |
 |---|---|---|
 | 1 | Terrasser på flera höjder sydväst om staden, med ramper över klipporna | Jättesvårt att bygga på |
 | 2 | En stor, plan slätt nedanför vulkanen med lavaflod, fria vägar, räls och fyra nya byggnader | Inte heller bra |
 
-Koden från försöken sparades inte. Hus som stod utanför gamla staden flyttas till lediga platser där när spelet laddas. De som inte får plats tas bort, liksom vägar och räls (`readGoronPlots` i `src/build/goronPlots.ts`).
+Koden från de två försöken sparades inte. Hus som stod utanför gamla staden flyttas till lediga platser där när spelet laddas. De som inte får plats tas bort, liksom vägar och räls (`readGoronPlots` i `src/build/goronPlots.ts`).
 
 **Mål.** Ge spelaren större frihet att placera byggnader än dagens fasta tomter. Börja med två terrasser på olika höjd och en byggbar väg mellan dem. Kontrollera att äldre hus står kvar och går att nå.
 
@@ -99,11 +117,11 @@ Koden från försöken sparades inte. Hus som stod utanför gamla staden flyttas
 
 ### Kontrollera under arbetet
 
-- [ ] Kontrollera att ankomstvyn visar torget, lavan och byggbara terrasser. Se till att returpilen är åtkomlig även när kameran är nära berget.
-- [ ] Prova alla sex byggnadstyperna, särskilt markeringarna för lediga platser och entréernas riktning. Verifiera att invånarna följer med vid flytt och att ångra återställer placeringen.
+- [x] Kontrollera att ankomstvyn visar eldstaden, lavan och vulkanen, även i stående mobilvy. Provspelat 2026-12-30.
+- [ ] Prova alla tio byggnaderna i spelet och bygg en större by över lavan. Fyra är provade 2026-12-30, liksom väg, bro, flytt, sten och ångra.
 - [ ] Behåll nuvarande spelregler för gruvor, smedja och träning. Eventuella nya kopplingar till Hyrules ekonomi eller strider behöver ett separat designbeslut.
 
-Läs `src/world/townTerrain.ts`, `src/world/GoronCity.tsx`, `src/build/goronPlots.ts` och `src/build/Toolbar.tsx`.
+Läs `src/world/goronLand.ts`, `src/build/goronVillage.ts`, `src/build/planning.ts` och `src/build/Toolbar.tsx`.
 
 ## Etapp 6 – handel, allianser och gemensamma fördelar
 

@@ -1,5 +1,5 @@
 import { BufferGeometry, Float32BufferAttribute } from 'three'
-import { height } from '../world/field.ts'
+import { currentGround, height } from '../world/field.ts'
 import { roadProfile, roadRadius, type Road } from './planning.ts'
 
 // Sample only cells near a road. Each node stores the largest signed distance
@@ -46,11 +46,13 @@ function footprint(roads: Road[]) {
 // Interior vertices all use the same dirt colour, including at a junction.
 export function roadSurface(roads: Road[]) {
   const grid = footprint(roads)
+  // Pale, trodden ash stands out from the red ground.
+  const [r, g, b, dr, dg, db] = currentGround() ? [0.62, 0.38, 0.27, 0.26, 0.18, 0.12] : [1, 0.675, 0.25, 0.26, 0.205, 0.09]
   const positions: number[] = [], colors: number[] = [], indices: number[] = []
   function add(x: number, z: number, shade: number) {
     const index = positions.length / 3
     positions.push(x, Math.max(0, height(x, z)) + 0.055, z)
-    colors.push(1 - 0.26 * shade, 0.675 - 0.205 * shade, 0.25 - 0.09 * shade)
+    colors.push(r - dr * shade, g - dg * shade, b - db * shade)
     return index
   }
   function inside(p: Node) {

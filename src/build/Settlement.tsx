@@ -39,10 +39,9 @@ import type { Raids } from '../life/raids'
 import { Batch } from '../world/geometry'
 import { height, random } from '../world/field'
 
-function rubbleGeometry() {
+export function rubbleGeometry(stone = ['#7a675e', '#aba091', '#574d49', '#986b50']) {
   const batch = new Batch()
   const rand = random(217)
-  const stone = ['#7a675e', '#aba091', '#574d49', '#986b50']
   for (let i = 0; i < 48; i++) {
     const x = rand() - 0.5
     const z = rand() - 0.5
@@ -57,7 +56,7 @@ function rubbleGeometry() {
 
 type DamageProps = { raids: Raids; rubble: BufferGeometry }
 
-function Plot({ item, raids, rubble, children }: DamageProps & { item: Structure; children: ReactNode }) {
+export function Plot({ item, raids, rubble, children }: DamageProps & { item: Structure; children: ReactNode }) {
   const structure = useRef<Group>(null!)
   const debris = useRef<Mesh>(null!)
   const floor = useMemo(() => item.kind === 'wall' ? height(item.x, item.z) : plotHeight(item), [item])
@@ -165,7 +164,7 @@ const Jetty = memo(function Jetty({
   )
 })
 
-function BuildingPreview({ geometry, jetty }: { geometry: BufferGeometry; jetty?: BufferGeometry }) {
+export function BuildingPreview({ geometry, jetty }: { geometry: BufferGeometry; jetty?: BufferGeometry }) {
   const group = useRef<Group>(null!)
   const pier = useRef<Mesh>(null)
   const edges = useMemo(() => new EdgesGeometry(geometry, 44), [geometry])
@@ -234,7 +233,7 @@ function BuildingPreview({ geometry, jetty }: { geometry: BufferGeometry; jetty?
   )
 }
 
-function RoadSurface({ roads, exclude }: { roads: Road[]; exclude?: string | number }) {
+export function RoadSurface({ roads, exclude }: { roads: Road[]; exclude?: string | number }) {
   const geometry = useMemo(
     () => roadSurface(exclude === undefined ? roads : roads.filter((r) => r.id !== exclude)),
     [roads, exclude],
@@ -265,7 +264,7 @@ function StrokeGuide({ points, width, invalid, wall }: {
     transparent opacity={0.84} depthTest={false} depthWrite={false} fog={false} />
 }
 
-const RoadStrip = memo(function RoadStrip({
+export const RoadStrip = memo(function RoadStrip({
   points,
   width,
   item,
@@ -322,7 +321,7 @@ const RoadStrip = memo(function RoadStrip({
     </mesh>
   )
 })
-function RoadPreview() {
+export function RoadPreview() {
   const road = useGame((s) => (s.action.mode === 'road' ? s.action : null))
   return road && road.parts.map(({ points, valid }, i) => (
     <RoadStrip key={i} points={points} width={road.width} problem={valid ? undefined : road.problem} />
@@ -409,7 +408,7 @@ function Walls({
   )
 }
 
-function WallPreview() {
+export function WallPreview() {
   const action = useGame((s) =>
     s.action.mode === 'wall' || (s.action.mode === 'build' && s.action.kind === 'wall')
       ? s.action

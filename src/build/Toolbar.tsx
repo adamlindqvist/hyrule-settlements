@@ -1,12 +1,12 @@
-import { goronCatalog, goronKinds, starterPlots } from './goronPlots'
-import { goronResidents } from '../life/goronRoutines'
 import { zoraCatalog, zoraCategories, type ZoraKind } from './zoraPlots'
 import { GameIcon } from '../GameIcon'
+import { cartRoutes } from '../life/cartRoutes'
 import { reachable } from '../life/forestry'
-import { memo, useMemo, useState } from 'react'
-import { pickBuilding } from '../input'
-import { useGame } from '../store'
-import { alreadyBuilt, categories, roadWidths, nameOf, hasBridge, itemName, boatCount, berths, canEnchant, spells, type Tool } from './planning'
+import { memo, useEffect, useMemo, useState } from 'react'
+import { regionAt } from '../world/goronLand'
+import { pickBuilding, target } from '../input'
+import { siteOf, useGame } from '../store'
+import { alreadyBuilt, categories, goronCategories, roadWidths, nameOf, hasBridge, itemName, boatCount, berths, canEnchant, isFort, spells, type Tool } from './planning'
 import { useThumbnails } from './thumbnails'
 import axeUrl from './axe.svg'
 
@@ -40,20 +40,22 @@ function AxeIcon({ cancel }: { cancel: boolean }) {
   )
 }
 
-const shortNames: Partial<Record<Tool, string>> = { market: 'Torg', linkHouse: 'Link', castle: 'Slott' }
+const shortNames: Partial<Record<Tool, string>> = { market: 'Torg', linkHouse: 'Link', castle: 'Slott',
+  rockHouse: 'Bostad', caveHome: 'Grotta', chiefHall: 'Hövding', lavaForge: 'Smedja', road: 'Väg' }
 
-const Palette = memo(function Palette({ tool }: { tool?: Tool | 'water' }) {
-  const [category, setCategory] = useState(categories[0])
+const Palette = memo(function Palette({ tool, groups = categories }: { tool?: Tool | 'water'; groups?: { name: string; icon: Tool; items: Tool[] }[] }) {
+  const [category, setCategory] = useState(groups[0])
   const open = useGame((s) => s.paletteOpen)
   const setOpen = useGame((s) => s.setPaletteOpen)
   const dragging = useGame((s) => (s.action.mode === 'build' || s.action.mode === 'zora') && s.action.dragging)
   const choose = useGame((s) => s.choose)
   const cancel = useGame((s) => s.cancel)
-  const world = useGame((s) => s.world)
+  const world = useGame(siteOf)
   const images = useThumbnails((s) => s.images)
+  const picture = (kind: Tool) => images[groups !== categories && isFort(kind) ? `goron-${kind}` as const : kind]
   return (
     <section
-      className="palette"
+      className={groups === categories ? 'palette' : 'palette goron-palette'}
       aria-label="Byggmeny"
       inert={dragging}
       data-open={open}
@@ -62,17 +64,23 @@ const Palette = memo(function Palette({ tool }: { tool?: Tool | 'water' }) {
       <div className="tray categories">
         <i className="tip left" />
         <i className="tip right" />
-        {categories.map((group) => (
+        {groups.map((group) => (
           <button
             key={group.name}
             aria-expanded={open && category === group}
             aria-controls="build-options"
+            aria-pressed={group.items.length === 1 ? tool === group.items[0] : undefined}
             onClick={() => {
+              // A single tool needs no tray of its own.
+              if (group.items.length === 1) {
+                setOpen(false)
+                return tool === group.items[0] ? cancel() : choose(group.items[0])
+              }
               setOpen(!open || category !== group)
               setCategory(group)
             }}
           >
-            {images[group.icon] && <img src={images[group.icon]} draggable="false" alt="" />}
+            {picture(group.icon) && <img src={picture(group.icon)} draggable="false" alt="" />}
             <span>{group.name}</span>
           </button>
         ))}
@@ -85,20 +93,20 @@ const Palette = memo(function Palette({ tool }: { tool?: Tool | 'water' }) {
               disabled={alreadyBuilt(world, kind)}
               aria-pressed={kind === tool}
               aria-label={nameOf(kind)}
-              data-building={kind === 'road' || kind === 'wall' ? undefined : kind}
+              data-building={kind === 'road' || kind === 'rail' || kind === 'wall' ? undefined : kind}
               onClick={(event) => {
-                if (kind === 'road' || kind === 'wall') return kind === tool ? cancel() : choose(kind)
+                if (kind === 'road' || kind === 'rail' || kind === 'wall') return kind === tool ? cancel() : choose(kind)
                 // Pointer gestures are captured by the canvas. Keep keyboard and
                 // assistive activation available without replaying a drop as a click.
                 if (event.detail === 0) pickBuilding(kind)
               }}
             >
-              {images[kind] && <img src={images[kind]} draggable="false" alt="" />}
+              {picture(kind) && <img src={picture(kind)} draggable="false" alt="" />}
               <span>{shortNames[kind] ?? nameOf(kind)}</span>
             </button>
           )
         })}
-        {category.icon === 'road' && (
+        {groups === categories && category.icon === 'road' && (
           <button
             aria-pressed={tool === 'water'}
             onClick={() => tool === 'water' ? cancel() : useGame.getState().startWater('brush', 4)}
@@ -178,48 +186,14 @@ function LakePalette() {
   )
 }
 
-function MountainPalette() {
-  const plots = useGame(s => s.world.goronPlots ?? starterPlots)
-  const draft = useGame(s => s.action.mode === 'goron' ? s.action : undefined)
-  const selected = useGame(s => s.action.mode === 'explore' ? s.action.goron : undefined)
-  const images = useThumbnails(s => s.images)
-  const population = useMemo(() => goronResidents(plots).length, [plots])
-  const { cancel, confirm, remove, moveGoron } = useGame.getState()
-  const kind = selected !== undefined && plots[selected]?.kind
-  return <>
-    <div className="magnet jewel goron-count"><GameIcon name="volcano" />Goron · {population} invånare</div>
-    {selected !== undefined && kind ? (
-      <div className="management jewel goron-management" role="group" aria-label="Hantera bygge i Goron">
-        <span>{goronCatalog[kind].name}</span>
-        <button onClick={() => moveGoron(selected)}><GameIcon name="hand" />Flytta</button>
-        <button className="remove" onClick={remove}><Icon type="remove" />Riv</button>
-        <button aria-label="Avmarkera" onClick={cancel}><Icon type="cancel" /></button>
-      </div>
-    ) : (
-      <section className="palette goron-tray" aria-label="Bygg i Goron" data-open="true" data-editing="true" inert={draft?.dragging}>
-        <div className="tray options">
-          {goronKinds.map(k => <button key={k} aria-label={goronCatalog[k].name} aria-pressed={draft?.kind === k}
-            data-building={k} onClick={e => { if (!e.detail) pickBuilding(k) }}>
-            {images[k] && <img src={images[k]} draggable="false" alt="" />}
-            <span>{goronCatalog[k].label}</span>
-          </button>)}
-        </div>
-      </section>
-    )}
-    {draft && <>
-      <div className={'hint jewel goron-hint' + (draft.problem ? ' bad' : '')} role="status">
-        <GameIcon name="hand" />
-        {draft.problem || (draft.dragging ? 'Släpp för att ' + (draft.moving !== undefined ? 'flytta' : 'bygga')
-          : 'Dra byggnaden eller tryck på ✓')}
-      </div>
-      {!draft.dragging && <div className="edit right">
-        <button className="jewel accept" title="Bekräfta" aria-label="Bekräfta" disabled={!draft.preview || !!draft.problem} onClick={confirm}>
-          <Icon type="check" />
-        </button>
-        <button className="jewel danger" title="Avbryt" aria-label="Avbryt" onClick={cancel}><Icon type="cancel" /></button>
-      </div>}
-    </>}
-  </>
+// The landscape is large. Name the place in view.
+function RegionName() {
+  const [name, setName] = useState(() => regionAt(target.x, target.z).name)
+  useEffect(() => {
+    const timer = setInterval(() => setName(regionAt(target.x, target.z).name), 250)
+    return () => clearInterval(timer)
+  }, [])
+  return <div className="magnet jewel goron-count" role="status"><GameIcon name="volcano" />{name}</div>
 }
 
 const waterTools = { brush: 'Skapa vatten', erase: 'Återställ mark' } as const
@@ -306,6 +280,7 @@ export function Toolbar() {
   const mode = useGame((s) => s.action.mode)
   const tool = useGame((s) =>
     s.action.mode === 'build' ? s.action.kind
+      : s.action.mode === 'road' && s.action.rail ? 'rail'
       : s.action.mode === 'road' || s.action.mode === 'wall' || s.action.mode === 'water' ? s.action.mode : undefined,
   )
   const waterTool = useGame(s => s.action.mode === 'water' ? s.action.tool : null)
@@ -327,11 +302,10 @@ export function Toolbar() {
   const snap = useGame((s) => s.snap)
   const dragging = useGame((s) => (s.action.mode === 'build' || s.action.mode === 'zora') && s.action.dragging)
   const moving = useGame((s) => (s.action.mode === 'build' || s.action.mode === 'zora') && !!s.action.moving)
-  const canUndo = useGame(s => (s.activeMap === 'goron' ? s.goronHistory :
-    s.activeMap === 'zora' ? s.zoraHistory : s.history).length > 0)
+  const canUndo = useGame(s => (s.activeMap === 'goron' ? s.goronHistory : s.activeMap === 'zora' ? s.zoraHistory : s.history).length > 0)
   const failed = useGame((s) => s.saveFailed)
   const { rotate, cancel, confirm, undo, toggleSnap, remove, setBoats, prioritize } = useGame.getState()
-  const world = useGame(s => s.world)
+  const world = useGame(siteOf)
   const building = world.buildings.find(b => b.id === selection?.id)
   const forest = world.forestry
   const tree = selection?.kind === 'Oak' || selection?.kind === 'Pine' ? selection.id : undefined
@@ -350,12 +324,17 @@ export function Toolbar() {
     ? ready ? 'Blockerade områden lämnas orörda' : 'Området är blockerat'
     : ready ? 'Fortsätt dra eller bekräfta'
     : waterTool === 'erase' ? 'Dra för att återställa marken' : 'Dra för att skapa vatten'
+  // The hint tells when the rails drawn so far bring another cart into motion.
+  const runs = useGame(({ action, goron }) => action.mode === 'road' && !!action.rail &&
+    cartRoutes({ ...goron, roads: [...goron.roads, ...action.parts.filter(part => part.valid).map((part, i) => ({ id: 'draft-' + i, kind: 'road' as const, points: part.points, rail: true as const }))] }).length > cartRoutes(goron).length)
   const hint = waterTool ? waterHint :
     (partial && 'Bygg den gröna delen') || problem ||
     (mode === 'wall'
       ? !ready
         ? 'Dra muren fritt'
         : 'Dra en ny del eller bekräfta muren'
+      : tool === 'rail'
+        ? !ready ? 'Dra räls från en gruva till en smedja eller malmkross' : runs ? 'Bekräfta så rullar gruvvagnen!' : 'Dra vidare till en smedja eller malmkross'
       : mode === 'span'
         ? ready ? 'Dra en ny del eller bekräfta bron' : 'Dra bron fritt'
       : mode === 'road'
@@ -382,7 +361,7 @@ export function Toolbar() {
           <Icon type="undo" />
         </button>
       )}
-      {!goron && <button
+      {goron ? <RegionName /> : <button
         className="magnet jewel"
         aria-pressed={snap}
         onClick={toggleSnap}
@@ -438,7 +417,7 @@ export function Toolbar() {
         </>
       )}
       {mode === 'water' && <WaterControls />}
-      {mode === 'road' && (
+      {tool === 'road' && (
         <div className="width-tray jewel">
           <RoadWidths />
         </div>
@@ -449,7 +428,7 @@ export function Toolbar() {
       {selection ? (
         <div className="management jewel" role="group" aria-label="Hantera markerat föremål">
           {'rotation' in selection && <GameIcon name="hand" />}
-          {selection.kind === 'road' ? <RoadWidths /> : <span>{itemName(selection)}</span>}
+          {selection.kind === 'road' && !selection.rail ? <RoadWidths /> : <span>{itemName(selection)}</span>}
           {building && canEnchant(world, building) && (
             <button className="magic" aria-pressed={building.enchanted} onClick={useGame.getState().enchant}
               title={spells[building.kind]} aria-label={building.enchanted !== undefined ? spells[building.kind] : 'Uppgradera med magi – ' + spells[building.kind]}>
@@ -518,7 +497,7 @@ export function Toolbar() {
           <button className="remove" onClick={remove}><Icon type="remove" />Riv</button>
           <button aria-label="Avmarkera" onClick={cancel}><Icon type="cancel" /></button>
         </div>
-      ) : goron ? <MountainPalette /> : zora ? <LakePalette /> : (
+      ) : goron ? <Palette key="goron" tool={tool} groups={goronCategories} /> : zora ? <LakePalette /> : (
         <Palette tool={tool} />
       )}
     </>

@@ -56,7 +56,7 @@ const dozer = ((): Troll => {
   return { ...nap.finish(), variant: 1 }
 })()
 
-function createTrolls(capacity: number) {
+export function createTrolls(capacity: number) {
   const paint = new SurfaceMaterial({ kind: 'cloth', vertexColors: true, side: DoubleSide })
   const figurePaint = new SurfaceMaterial({ kind: 'cloth', vertexColors: true, side: DoubleSide, onBeforeCompile: instanceFade })
   const shade = new MeshBasicMaterial({
@@ -269,6 +269,18 @@ function createTrolls(capacity: number) {
   }
 }
 
+export function drawRaiders(cast: ReturnType<typeof createTrolls>, raids: Raids, time: number) {
+  const cheer = raids.cheerAge
+  const joy = smooth(0, .65, Math.min(cheer, cheerDuration - cheer)) * (.9 - .1 * Math.cos(cheer * 7))
+  raids.trolls.forEach((f, i) => {
+    const variant = raiderTypes[f.kind].variant
+    if (!f.hp || f.gateDelay) return
+    if (f.kind === 'stone') cast.drawGiant(f, joy)
+    else if (f.kind === 'hinox') cast.drawHinox(f, time, joy)
+    else if (variant !== null) cast.draw(raiders[variant], time, i, f, undefined, cheer)
+  })
+}
+
 export function ForestLife({ raids }: { raids: Raids }) {
   const world = useGame((s) => s.world)
   const { people, sites, occupied } = useMemo(() => forestLife(world), [world.buildings, world.roads, world.removed, world.seed])
@@ -287,15 +299,7 @@ export function ForestLife({ raids }: { raids: Raids }) {
       poke.current = { count, at: time - poke.current.at > guardDuration ? time : poke.current.at }
     }
     cast.draw(dozer, time, 2, undefined, guardMood(time - poke.current.at))
-    const cheer = raids.cheerAge
-    const joy = smooth(0, .65, Math.min(cheer, cheerDuration - cheer)) * (.9 - .1 * Math.cos(cheer * 7))
-    raids.trolls.forEach((f, i) => {
-      const variant = raiderTypes[f.kind].variant
-      if (!f.hp || f.gateDelay) return
-      if (f.kind === 'stone') cast.drawGiant(f, joy)
-      else if (f.kind === 'hinox') cast.drawHinox(f, clock.elapsedTime, joy)
-      else if (variant !== null) cast.draw(raiders[variant], clock.elapsedTime, i, f, undefined, cheer)
-    })
+    drawRaiders(cast, raids, clock.elapsedTime)
     for (const mesh of cast.meshes) {
       mesh.visible = mesh.count > 0
       if (mesh.visible) mesh.instanceMatrix.needsUpdate = true

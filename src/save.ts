@@ -1,9 +1,10 @@
 import { arrival, focusOnMap, maps, type MapId, type Views } from './maps.ts'
 import { readGoronPlots } from './build/goronPlots.ts'
+import { emptyVillage } from './build/goronVillage.ts'
 import { readPlots } from './build/zoraPlots.ts'
 import { readSpans } from './build/zoraSpans.ts'
 import { reconcileForest } from './life/forestry.ts'
-import { installBuilding, catalog, features, spells, type Structure, MAX_BOATS, roadWidths, type Point, type World } from './build/planning.ts'
+import { installBuilding, isFort, isGoronModel, catalog, features, spells, type Structure, MAX_BOATS, roadWidths, type Road, type Point, type World } from './build/planning.ts'
 import { LIMIT, fortress, eastLimit, northLimit, SOUTH, fieldEdge, waterCells } from './world/field.ts'
 import { clearBuiltCamps } from './world/camps.ts'
 
@@ -19,9 +20,12 @@ export type Save = {
   history: World[]
   // Each entry holds what one edit replaced: the platforms, or the drawn bridges.
   zoraHistory: (World['zoraPlots'] | { spans: World['zoraSpans'] | null } | null)[]
-  goronHistory: (World['goronPlots'] | null)[]
+  // The village on the Goron map. Missing until the landscape has been visited.
+  goron?: World
+  goronHistory: World[]
   snap: boolean
   raidWins?: number
+  goronWins?: number
   raidRoll?: number
   volcanoRest?: number
 }
@@ -51,9 +55,17 @@ function readStack<T>(data: unknown, read: (value: unknown) => T | undefined): (
   return result
 }
 
-// Drop the steps that undid a road in the trial version of Goron.
-const withoutTrails = (data: unknown) => Array.isArray(data)
-  ? data.filter(edit => !(typeof edit === 'object' && edit && 'trails' in edit)) : data
+// Skip whatever is damaged in the Gorons' village. It must never spoil the rest of the save.
+function readVillage(w: World | undefined): World | undefined {
+  if (!w || !Array.isArray(w.buildings) || !Array.isArray(w.roads)) return
+  const count = features(emptyVillage().seed).length
+  return {
+    ...emptyVillage(),
+    buildings: w.buildings.filter(b => b && (isGoronModel(b.kind) || isFort(b.kind)) && validBuilding(b)),
+    roads: w.roads.filter(r => r && validRoad(r)),
+    removed: Array.isArray(w.removed) ? w.removed.filter(id => Number.isInteger(id) && id >= 0 && id < count) : [],
+  }
+}
 function readLakeEdit(data: unknown) {
   if (Array.isArray(data)) return readPlots(data)
   if (typeof data === 'object' && data && 'spans' in data) return { spans: data.spans === null ? null : readSpans(data.spans) }
@@ -62,16 +74,15 @@ function readLakeEdit(data: unknown) {
 // Older saves interleaved all three towns in one undo stack. Each edit
 // affected one town. Keep only the relevant part of each previous state.
 function splitHistory(versions: World[]) {
-  const history: World[] = [], zoraHistory: Save['zoraHistory'] = [], goronHistory: Save['goronHistory'] = []
+  const history: World[] = [], zoraHistory: Save['zoraHistory'] = []
   for (let i = 1; i < versions.length; i++) {
     const before = versions[i - 1], after = versions[i]
     if (JSON.stringify(before.zoraPlots) !== JSON.stringify(after.zoraPlots))
       zoraHistory.push(before.zoraPlots ?? null)
-    else if (JSON.stringify(before.goronPlots) !== JSON.stringify(after.goronPlots))
-      goronHistory.push(before.goronPlots ?? null)
-    else history.push(before)
+    // The old town in the volcano can no longer be edited, so its steps are left out.
+    else if (JSON.stringify(before.goronPlots) === JSON.stringify(after.goronPlots)) history.push(before)
   }
-  return { history, zoraHistory, goronHistory }
+  return { history, zoraHistory }
 }
 
 function validPoint(p: Point) {
@@ -90,6 +101,15 @@ function validBuilding(b: Structure) {
     Number.isFinite(b.rotation) &&
     typeof b.id === 'string'
   )
+}
+function validRoad(r: Road) {
+  return typeof r.id === 'string' &&
+    r.kind === 'road' &&
+    (r.rail === undefined || r.rail === true) &&
+    (r.width === undefined || roadWidths.some((option) => option.width === r.width)) &&
+    Array.isArray(r.points) &&
+    r.points.length >= 2 &&
+    r.points.every(validPoint)
 }
 function validForestry(w: World) {
   const f = w.forestry
@@ -152,15 +172,7 @@ function validWorld(w: World) {
     w.buildings.every(validBuilding) &&
     validForestry(w) &&
     Array.isArray(w.roads) &&
-    w.roads.every(
-      (r) =>
-        typeof r.id === 'string' &&
-        r.kind === 'road' &&
-        (r.width === undefined || roadWidths.some((option) => option.width === r.width)) &&
-        Array.isArray(r.points) &&
-        r.points.length >= 2 &&
-        r.points.every(validPoint),
-    )
+    w.roads.every(validRoad)
   )
 }
 export function readSave(): Save | undefined {
@@ -204,12 +216,14 @@ export function readSave(): Save | undefined {
       const stacks = s.version === 3 ? {
         history: s.history,
         zoraHistory: readStack(s.zoraHistory, readLakeEdit),
-        goronHistory: readStack(withoutTrails(s.goronHistory), readGoronPlots),
       } : splitHistory(versions)
       return {
         version: 3, activeMap, views, snap: s.snap,
-        zoraHistory: stacks.zoraHistory, goronHistory: stacks.goronHistory,
+        zoraHistory: stacks.zoraHistory,
+        goron: readVillage(s.goron),
+        goronHistory: Array.isArray(s.goronHistory) ? s.goronHistory.slice(-24).map(readVillage).filter(w => w !== undefined) : [],
         raidRoll: typeof s.raidRoll === 'number' && s.raidRoll >= 0 && s.raidRoll < 1 ? s.raidRoll : undefined,
+        goronWins: Number.isSafeInteger(s.goronWins) && s.goronWins! >= 0 ? s.goronWins : 0,
         raidWins: Number.isSafeInteger(s.raidWins) && s.raidWins! >= 0 ? s.raidWins : 0,
         volcanoRest: Number.isSafeInteger(s.volcanoRest) && s.volcanoRest! >= 0 ? s.volcanoRest : 1,
         world: clearBuiltCamps(s.world),

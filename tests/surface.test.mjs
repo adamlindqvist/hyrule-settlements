@@ -4,7 +4,6 @@ import { emptyWorld, features } from '../src/build/planning.ts'
 import { degree, home, limits, viewPose } from '../src/view.ts'
 import { cameraFloor, focusHeight, goron, height, LIMIT, SOUTH, fieldEdge, northBluff, zora } from '../src/world/field.ts'
 import { fortressModel } from '../src/world/fortressModel.ts'
-import { goronModel } from '../src/world/goronModel.ts'
 import { ground, landscapeArt } from '../src/world/landscapeGeometry.ts'
 import { ringHeight, ringRadius, zoraModel } from '../src/world/zoraModel.ts'
 import { zoraLake } from '../src/world/zoraLake.ts'
@@ -14,11 +13,10 @@ const terrain = ground()
 const landmarks = landscapeArt()
 const keep = fortressModel()
 const domain = { ...zoraModel(), ...zoraLake() }
-const city = goronModel()
-const surface = landscapeSurface(terrain, landmarks, keep.rock, domain, city)
+const surface = landscapeSurface(terrain, landmarks, keep.rock, domain)
 const world = emptyWorld()
 after(() => {
-  for (const mesh of [terrain, ...Object.values(landmarks), ...Object.values(keep), ...Object.values(domain), ...Object.values(city)]) mesh.dispose()
+  for (const mesh of [terrain, ...Object.values(landmarks), ...Object.values(keep), ...Object.values(domain)]) mesh.dispose()
 })
 
 test('the northern bluff has an open summit below the camera', () => {
@@ -121,18 +119,6 @@ test('all parts of Zora Domain have finite geometry outside the build area', () 
     for (const key of ['position', 'normal', 'color']) {
       const data = mesh.getAttribute(key).array
       assert.ok(data.length && data.every(Number.isFinite))
-    }
-  }
-})
-
-test('the camera clears the Goron hall and terraces even at a shallow pitch', () => {
-  const { x, z } = goron
-  assert.ok(surface.top(x + 1, z - 18) > 30)
-  assert.equal(surface.treeBase(x, z + 16), undefined)
-  for (const distance of [5, 13, 19, 34, 60]) {
-    for (let i = 0; i < 360; i += 10) {
-      const pose = viewPose({ ...home, x, z, heading: i * degree, pitch: 6 * degree, distance }, focusHeight(x, z), world, surface)
-      if (pose.z < -LIMIT) assert.ok(pose.y >= surface.top(pose.x, pose.z) + 0.89)
     }
   }
 })

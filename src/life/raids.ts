@@ -66,6 +66,9 @@ export type Raider = Fighter & {
   origin: Point
   trail: Point[]
   offset: Point
+  // Buildings in Goron that no way leads to, and whether that goes for all of them.
+  missed?: Set<string>
+  stranded?: boolean
 }
 export const orbDuration = 0.6
 type Effect = Spot & { age: number } & (
@@ -299,6 +302,7 @@ export class Raids {
   poses = new Map<Routine, Fighter>()
   private world?: World
   private size = 0
+  private defended = false
   private rand: () => number
 
   shield(id: string) {
@@ -320,6 +324,17 @@ export class Raids {
     const buildings = w.buildings.filter((b) => !this.ruins.has(b.id))
     const field = { ...w, buildings }
     this.battlefield = field
+    if (this.mountain) {
+      // The lava bars many ways. Let a few at a time find a new one, so that no frame stalls.
+      this.pending = this.trolls.filter(t => t.hp > 0)
+      for (const t of this.pending) {
+        t.path = []
+        t.missed = undefined
+        t.stranded = false
+      }
+      for (const f of this.defenders.values()) f.retry = 0
+      return
+    }
     let shared: Point[] | undefined
     for (const [index, t] of this.trolls.entries()) {
       if (!t.hp) continue
@@ -344,6 +359,29 @@ export class Raids {
       if (!t.path.length) t.path = route(field, t, target, true)
     }
     for (const f of this.defenders.values()) f.retry = 0
+  }
+
+  private pending: Raider[] = []
+  private findWays(field: World) {
+    for (const t of this.pending.splice(0, 2)) {
+      if (!t.hp || field.buildings.some(b => contains(b, t, 1.06))) continue
+      let target: Structure | undefined, range = Infinity
+      for (const b of field.buildings) {
+        if (t.missed?.has(b.id)) continue
+        // Finish what was begun before turning to anything closer.
+        const d = b.id === t.targetId ? 0 : distance(b, t)
+        if (d < range) [target, range] = [b, d]
+      }
+      if (!target) {
+        t.stranded = true
+        continue
+      }
+      t.targetId = target.id
+      t.path = route(field, t, target, true)
+      if (t.path.length) continue
+      t.missed = (t.missed ?? new Set()).add(target.id)
+      this.pending.push(t)
+    }
   }
 
   private castlePath(w: World, boss: Point) {
@@ -383,7 +421,9 @@ export class Raids {
     const field = this.battlefield = { ...w, buildings: w.buildings.filter(b => !this.ruins.has(b.id)) }
     const leader = this.boss ?? this.trolls[0]
     const rally = { x: leader.x, z: leader.z }
-    const home = this.castlePath(field, rally)
+    // Those who came over the hills go back the same way.
+    let home = this.mountain ? route(field, rally, leader.origin, false) : this.castlePath(field, rally)
+    if (!home.length) home = [...leader.trail].reverse()
     const spacing = Math.min(.38, 6 / this.trolls.length)
     const travel = retreatDuration - spacing * (this.trolls.length - 1)
     for (const [i, t] of this.trolls.entries()) {
@@ -419,8 +459,12 @@ export class Raids {
     }
   }
 
-  constructor(rand = Math.random) {
+  // Goron is attacked by the same rules, but from its own hills. Ganondorf and the
+  // volcano's spell belong to Hyrule.
+  readonly mountain: boolean
+  constructor(rand = Math.random, mountain = false) {
     this.rand = rand
+    this.mountain = mountain
     this.remaining = this.peaceInterval()
   }
 
@@ -435,7 +479,7 @@ export class Raids {
   }
 
   get canErupt() {
-    return this.phase === 'quiet' && !this.eruption.active && (!this.size || this.remaining >= eruptionMargin)
+    return !this.mountain && this.phase === 'quiet' && !this.eruption.active && (!this.size || this.remaining >= eruptionMargin)
   }
 
   erupt(w: World) {
@@ -513,6 +557,7 @@ export class Raids {
     // Keep the base roll stable so a lucky roll cannot erase an earned increase.
     this.sizeRoll ??= this.rand()
     const { types, split } = choice ? chosenWave(choice) : planWave(villageSize(w), this.rand, this.wins, this.sizeRoll)
+    if (this.mountain) for (const [i, kind] of types.entries()) if (kind === 'ganondorf') types[i] = 'stone'
     const angle = this.rand() * Math.PI * 2
     const party: Raider[] = []
     // Look outward from an edge of the village, so a dense town centre
@@ -621,7 +666,7 @@ export class Raids {
     if (ranged)
       this.effects.push({ x, y, z, age: 0, kind: magic ? 'magic' : 'bolt', from: { x: f.x, y: f.y, z: f.z } })
     const escaped = !victim.hp && victim === this.boss
-    const kind = !victim.hp && !escaped ? 'smoke' : magic ? 'magic' : 'hit'
+    const kind = !victim.hp && !escaped ? 'smoke' : magic && !this.mountain ? 'magic' : 'hit'
     this.effects.push({ x, y, z, age: ranged ? -0.25 : 0, kind })
   }
 
@@ -635,7 +680,7 @@ export class Raids {
   }
 
   private damageBuilding(b: World['buildings'][number], power: number) {
-    const fortified = b.kind === 'wall' || b.kind === 'gate' || isTower(b.kind)
+    const fortified = b.kind === 'wall' || b.kind === 'gate' || isTower(b.kind) || b.kind === 'cannonTower'
     let impact = power * (fortified ? 4 : 10)
     if (b.enchanted && b.kind === 'wall') impact /= 2
     if (b.enchanted && b.kind === 'castle' && this.shield(b.id)) {
@@ -676,6 +721,8 @@ export class Raids {
         this.forges = []
         this.magicTowers.clear()
         for (const b of w.buildings) {
+          // Hammers from a lava forge hit harder without any magic.
+          if (b.kind === 'lavaForge') this.forges.push(b.id)
           if (!b.enchanted) continue
           if (b.kind === 'forge') this.forges.push(b.id)
           if (b.kind === 'tower') this.magicTowers.add(b.id)
@@ -683,6 +730,7 @@ export class Raids {
       }
       this.world = { ...w }
       this.size = villageSize(w)
+      this.defended = w.buildings.some(b => b.kind === 'tower' || b.kind === 'cannonTower' || b.kind === 'guardHall')
       for (const id of this.damage.keys())
         if (!w.buildings.some((b) => b.id === id)) {
           this.damage.delete(id)
@@ -716,6 +764,8 @@ export class Raids {
     }
     this.zora.update(w, this.phase === 'warning' || this.phase === 'battle', dt)
     if (!this.size) return
+    // Nobody comes unasked for a village in Goron that has nothing to defend itself with.
+    if (this.phase === 'quiet' && this.mountain && !this.defended) return
     this.remaining -= dt
     if (this.phase === 'quiet') {
       if (this.remaining <= 0) this.prepare(w)
@@ -785,7 +835,9 @@ export class Raids {
       const key = person.owner + (active.has(person.owner) ? ':2' : '')
       // The royal escort returns to the gate during the warning.
       const p = sample(person, person.guardSide ? 0 : time)
-      const f = this.defenders.get(key) ?? fighter(role, p, p.heading)
+      const known = this.defenders.get(key), f = known ?? fighter(role, p, p.heading)
+      // Gorons are made of sterner stuff.
+      if (!known && this.mountain && role === 'knight') f.maxHealth = 1.8
       active.set(key, f)
       this.poses.set(person, f)
       if (!f.hp) continue
@@ -853,7 +905,7 @@ export class Raids {
     this.healingIn -= dt
     if (this.healingIn <= 0) {
       this.healingIn = 2
-      const wells = field.buildings.filter(b => b.enchanted && b.kind === 'well')
+      const wells = field.buildings.filter(b => b.kind === 'hotSpring' || (b.enchanted && b.kind === 'well'))
       for (const f of active.values()) {
         if (!f.hp || f.hp >= 1 || !wells.some(b => distance(b, f) <= 12)) continue
         f.hp = Math.min(1, f.hp + 0.12)
@@ -974,6 +1026,9 @@ export class Raids {
       }
     }
     if (collapsed) this.retarget(w)
+    if (this.pending.length) this.findWays(this.battlefield ?? w)
+    // Those who cannot reach the village at all turn back.
+    if (this.mountain && this.trolls.every(t => !t.hp || t.stranded)) this.remaining = 0
     const boss = this.boss
     this.bossDefeated = !!boss && !boss.hp
     const overrun = this.ruins.size === w.buildings.length && this.ruins.size > 0

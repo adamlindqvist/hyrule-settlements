@@ -1,30 +1,39 @@
 import '../render/SurfaceMaterial'
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
-import { Color, DoubleSide, Object3D, Vector3, type InstancedMesh, type Group } from 'three'
-import { goron, lerp } from '../world/field'
+import { Color, DoubleSide, Object3D, Vector3, type InstancedMesh } from 'three'
+import { lerp } from '../world/field'
 import { hammerTempo } from '../world/goronLayout'
 import { tau } from '../world/geometry'
+import type { advanceGate } from './gates'
 import { goronFigures } from './goronFigures'
 import { goronResidents } from './goronRoutines'
-import { type GoronPlots, starterPlots } from '../build/goronPlots'
 import { useGame } from '../store'
-import { cover, quake, type Eruption } from './eruption'
+import { cover, quake } from './eruption'
+import type { Raids } from './raids'
+
+// Where everybody is right now, for the gates.
+export const crowd: Parameters<typeof advanceGate>[3] = []
+
+export const underAttack = ({ phase }: Pick<Raids, 'phase'>) => phase === 'warning' || phase === 'battle' || phase === 'triumph' || phase === 'march'
 
 type Part = keyof ReturnType<typeof goronFigures>
-export function GoronLife({ eruption }: { eruption: Eruption }) {
-  const plots = useGame(s => s.world.goronPlots ?? starterPlots)
-  return <Residents key={plots.length} plots={plots} eruption={eruption} />
+export function GoronLife({ raids }: { raids: Raids }) {
+  const village = useGame(s => s.goron)
+  const gorons = useMemo(() => goronResidents(village), [village])
+  // The meshes are sized for the crowd, so a larger one starts afresh.
+  return <Residents key={gorons.length} gorons={gorons} raids={raids} />
 }
 
-function Residents({ plots, eruption }: { plots: GoronPlots; eruption: Eruption }) {
-  const gorons = useMemo(() => goronResidents(plots), [plots])
+function Residents({ gorons, raids }: { gorons: ReturnType<typeof goronResidents>; raids: Raids }) {
+  const { eruption } = raids
+  const people = useMemo(() => gorons.flatMap(g => g.person ?? []), [gorons])
+  const siege = useRef(0)
   const count = gorons.length
   const capacity = { body: count, sash: count, arm: 2 * count, leg: 2 * count,
     beard: 1, hammer: count, ore: count, shadow: count }
   const model = useMemo(goronFigures, [])
   const parts = useRef({} as Record<Part, InstancedMesh>)
-  const group = useRef<Group>(null!)
   const root = useMemo(() => new Object3D(), []),
     limb = useMemo(() => new Object3D(), [])
   const up = useMemo(() => new Vector3(0, 1, 0), [])
@@ -37,19 +46,34 @@ function Residents({ plots, eruption }: { plots: GoronPlots; eruption: Eruption 
     for (const g of Object.values(model)) g.dispose()
   }, [model])
   const paused = useRef(0)
-  useFrame(({ clock, camera }, dt) => {
+  useFrame(({ clock }, dt) => {
     // Their day stops while they hide, and carries on from the same spot.
-    const hide = cover(eruption.age), shake = 0.035 * hide * quake(eruption.age)
-    paused.current += dt * hide
-    const near = Math.hypot(camera.position.x - goron.x, camera.position.z - goron.z) < 111
-    group.current.visible = near
-    if (!near) return
+    const game = useGame.getState(), { goronWins: wins } = game
+    raids.wins = wins
+    if (!game.choosingRaid) raids.tick(game.goron, people, clock.elapsedTime, Math.min(dt, 0.15))
+    if (raids.wins !== wins) useGame.setState({ goronWins: raids.wins })
+    // Under attack they curl up like boulders and wait for it to pass.
+    const alarm = Number(underAttack(raids))
+    siege.current += (alarm - siege.current) * (1 - Math.exp(-Math.min(dt, 0.1) * 3.5))
+    if (Math.abs(alarm - siege.current) < 0.002) siege.current = alarm
+    const rest = Math.max(cover(eruption.age), siege.current)
+    paused.current += dt * rest
     const t = clock.elapsedTime,
       meshes = parts.current
     let cargo = 0, tools = 0
+    crowd.length = 0
     for (const [i, resident] of gorons.entries()) {
+      const { person, owner } = resident, soldier = person && raids.poses.get(person)
+      // Defenders keep on their feet.
+      const hide = person ? cover(eruption.age) : rest, shake = 0.035 * hide * quake(eruption.age)
       const pose = resident.pose(t - paused.current)
+      if (soldier) Object.assign(pose, {
+        x: soldier.x, y: soldier.y, z: soldier.z, heading: soldier.heading, travel: soldier.stride, pace: Number(soldier.walking), grade: 0, tuck: 0,
+        action: soldier.swing > 0 ? 'train' : soldier.walking ? 'walk' : 'rest', visible: Number(soldier.hp > 0),
+      })
+      else if (owner && raids.buildingScale(owner) < 0.6) pose.visible = 0
       const { y, z, heading, visible, grade, progress, travel } = pose
+      if (visible) crowd.push({ x: pose.x, y, z, heading, activity: pose.action === 'walk' || pose.action === 'carry' ? 'walk' : 'rest' })
       const x = pose.x + shake * Math.sin(t * 47 + i * 2)
       const action = hide > 0.4 && pose.action !== 'roll' ? 'rest' : pose.action
       const tuck = Math.max(pose.tuck, hide), pace = pose.pace * (1 - hide)
@@ -130,9 +154,9 @@ function Residents({ plots, eruption }: { plots: GoronPlots; eruption: Eruption 
     meshes.hammer.count = tools
     meshes.ore.count = cargo
     for (const mesh of Object.values(meshes)) mesh.instanceMatrix.needsUpdate = true
-  })
+  }, -1) // Before the gates and the carts read where everybody is.
   return (
-    <group ref={group}>
+    <group>
       {(Object.keys(model) as Part[]).map((name) => (
         <instancedMesh
           key={name}

@@ -156,7 +156,24 @@ export function setWater(keys?: number[]) {
   terrainRevision++
 }
 
+// Goron is a landscape of its own within the same bounds. While it is open, everything
+// that asks about the ground gets its answer from there.
+export type Ground = {
+  height: (x: number, z: number) => number
+  bank: (x: number, z: number) => number
+  // Things that stay where they are. Buildings need more room around them than roads.
+  fixtures: { x: number; z: number; room: number; road: number; problem: string }[]
+}
+let ground: Ground | null = null
+export const currentGround = () => ground
+export function setGround(next: Ground | null) {
+  if (next === ground) return
+  ground = next
+  terrainRevision++
+}
+
 export function bank(x: number, z: number) {
+  if (ground) return ground.bank(x, z)
   return Math.min(riverBank(x, z), painted(x, z))
 }
 
@@ -174,6 +191,7 @@ const hills = [
   [-15, 89, 29, 8],
 ]
 export function height(x: number, z: number, lake = painted(x, z)) {
+  if (ground) return ground.height(x, z)
   const d = riverBank(x, z)
   if (d < -1) return -0.95
   if (lake <= 0) return Math.min(d * 0.43, Math.max(-0.95, lake * 0.8))

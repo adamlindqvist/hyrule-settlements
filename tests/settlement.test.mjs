@@ -5,6 +5,7 @@ import { useGame, flushSave, onConstruction, onDemolition } from '../src/store.t
 import { readSave, target, home } from '../src/save.ts'
 import {
   catalog,
+  goronModels,
   categories,
   tools,
   emptyWorld,
@@ -34,7 +35,7 @@ function place(kind, x, z) {
 beforeEach(() => game().resetWorld())
 
 test('the build menu offers each building and the road exactly once', () => {
-  assert.deepEqual([...tools].sort(), [...Object.keys(catalog), 'road'].sort())
+  assert.deepEqual([...tools, ...goronModels].sort(), [...Object.keys(catalog), 'road'].sort())
   for (const { icon } of categories) assert.ok(tools.includes(icon))
   assert.deepEqual(categories.map(group => group.name), ['Bostäder', 'Byliv', 'Vägar & Vatten', 'Försvar'])
   assert.ok(categories[1].items.includes('sawmill'))

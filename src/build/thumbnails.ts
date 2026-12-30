@@ -3,8 +3,9 @@ import { giantPortrait } from '../life/stoneGiant'
 import { trollHead } from '../life/trollModels'
 import { raiderTypes, portraitKinds } from '../life/waves'
 import { SurfaceMaterial } from '../render/SurfaceMaterial'
-import { goronKinds, isGoronKind, type GoronKind } from './goronPlots'
-import { goronBuilding } from './goronModels'
+import { fortGate, fortTower, fortWall } from './goronFort'
+import { goronStructure } from './goronModels'
+import { modelGeometry } from './models'
 import {
   Box3,
   DirectionalLight,
@@ -22,11 +23,15 @@ import {
 import { zoraKinds, type ZoraKind } from './zoraPlots'
 import { zoraBuilding } from './zoraModels'
 import { spanModel } from '../world/zoraModel'
-import { tools, type Tool } from './planning'
+import { goronModels, isGoronModel, tools, type Tool } from './planning'
 import { Batch } from '../world/geometry'
 import { create } from 'zustand'
 
-type Thumbnails = Partial<Record<typeof portraitKinds[number] | Tool | 'water' | 'span' | ZoraKind | GoronKind, string>>
+// The Gorons' walls, towers and gates have pictures of their own.
+const forts = ['goron-wall', 'goron-tower', 'goron-gate'] as const
+const fort = (kind: typeof forts[number]) => (kind === 'goron-tower' ? fortTower(true) : kind === 'goron-gate' ? fortGate(true)
+  : fortWall({ id: '', kind: 'wall', x: 0, z: 0, rotation: 0, length: 4.4 }, true)).shell
+type Thumbnails = Partial<Record<typeof portraitKinds[number] | Tool | 'water' | 'span' | typeof forts[number] | ZoraKind, string>>
 export const useThumbnails = create<{ images: Thumbnails }>(() => ({ images: {} }))
 
 function pond() {
@@ -78,17 +83,17 @@ export function renderCatalog(gl: WebGLRenderer, models?: Record<Tool, BufferGeo
   try {
     gl.setClearAlpha(0)
 
-    const towns = [...zoraKinds, 'span' as const, ...goronKinds]
-    for (const kind of models ? [...tools, 'water', ...towns, ...portraitKinds] as const : towns) {
+    const towns = [...zoraKinds, 'span' as const, 'rail' as const, ...goronModels, ...forts]
+    for (const kind of models ? [...tools, 'water', ...towns, ...portraitKinds] as const : [...towns, 'road' as const, ...portraitKinds]) {
       const troll = portraitKinds.find(t => t === kind)
       const geometry = troll === 'stone' ? giantPortrait() : troll === 'hinox' ? hinoxHead()
         : troll ? trollHead(raiderTypes[troll].variant!)
-        : kind === 'water' ? pond() : kind === 'span' ? bridge() : isGoronKind(kind) ? goronBuilding(kind).shell : models && Object.hasOwn(models, kind)
+        : kind === 'water' ? pond() : kind === 'span' ? bridge() : isGoronModel(kind) ? goronStructure(kind).shell : forts.includes(kind as typeof forts[number]) ? fort(kind as typeof forts[number]) : kind === 'rail' || (kind === 'road' && !models) ? modelGeometry(kind) : models && Object.hasOwn(models, kind)
         ? models[kind as Tool].clone() : zoraBuilding(kind as ZoraKind)
       const mesh = new Mesh(geometry, mat)
       scene.add(mesh)
       if (troll) camera.position.set(troll === 'runner' || troll === 'brute' ? -23 : -4, 2, 21)
-      else camera.position.set(-12, kind === 'road' || kind === 'water' ? 27 : kind === 'farm' || kind === 'fishPool' ? 16 : 10, 21)
+      else camera.position.set(-12, kind === 'road' || kind === 'rail' || kind === 'water' ? 27 : kind === 'farm' || kind === 'fishPool' ? 16 : 10, 21)
       camera.lookAt(0, 0, 0)
       camera.updateMatrixWorld()
       const box = new Box3()

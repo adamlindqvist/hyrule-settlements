@@ -1,10 +1,9 @@
 import { useFrame } from '@react-three/fiber'
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import { Color, InstancedMesh, MeshBasicMaterial, Object3D, Vector3 } from 'three'
-import { onConstruction, onDemolition, useGame, type DemolitionItem } from '../store'
-import { goron, height, random, smooth } from '../world/field'
+import { onConstruction, onDemolition, siteOf, useGame, type DemolitionItem } from '../store'
+import { height, random, smooth } from '../world/field'
 import { Batch, tau, type Point } from '../world/geometry'
-import { facing, type GoronPlot, isMine, terraceAt } from './goronPlots'
 import { deckHeight, deckRadius, isZoraKind, type ZoraPlot } from './zoraPlots'
 import { ringHeight, spanLine, toWorld, type ZoraSpan } from '../world/zoraWalks'
 import { footprint, roadProfile, transform, type Road, type Structure } from './planning'
@@ -17,7 +16,7 @@ const earth = palette(['#ffe2ac', '#fff2d6', '#eac18a', '#fff7df'])
 // Building on the lake throws up foam instead of dust.
 const foam = palette(['#e9ffff', '#8fefff', '#ffffff', '#5fdcf0'])
 
-type Site = Structure | GoronPlot | ZoraPlot
+type Site = Structure | ZoraPlot
 function onLake(item: DemolitionItem): item is ZoraPlot {
   return isZoraKind(item.kind)
 }
@@ -45,15 +44,11 @@ function gleam() {
 
 function foundation(building: Site, demolishing: boolean) {
   const lake = onLake(building)
-  const mountain = !('id' in building)
-  const bath = building.kind === 'hotSpring'
-  const rotation = mountain ? facing(building) : building.rotation
-  const level = mountain ? terraceAt(building) : lake ? deckHeight : undefined
-  const { width, depth } = mountain
-    ? { width: bath ? 4.8 : 6.4, depth: bath ? 4.8 : isMine(building) ? 3.2 : 4 }
-    : lake ? { width: deckRadius * 1.5, depth: deckRadius * 1.5 }
+  const { rotation } = building
+  const level = lake ? deckHeight : undefined
+  const { width, depth } = lake ? { width: deckRadius * 1.5, depth: deckRadius * 1.5 }
     : footprint(building)
-  const origin = mountain ? { x: goron.x + building.x, z: goron.z + building.z } : building
+  const origin = building
   const rand = random(Math.floor(building.x * 431 + building.z * 317))
   const size = Math.min(1.15, Math.sqrt(width * depth) / 4)
   // Distribute pairs of large and small clouds along the rotated foundation.
@@ -142,8 +137,7 @@ function demolition(items: DemolitionItem[]) {
   return {
     building: null,
     colors: items.some(item => onLake(item) || item.kind === 'span') ? foam : earth,
-    world: useGame.getState().world,
-    mountain: items.some(item => !('id' in item)),
+    world: siteOf(useGame.getState()),
     particles: stride === 1
       ? particles
       : Array.from({ length: maxDust }, (_, i) => particles[Math.floor(i * stride)]),
@@ -180,19 +174,16 @@ export function ConstructionEffect() {
   useFrame(({ camera }, delta) => {
     const effect = active.current
     if (!effect) return
-    const { world, action } = useGame.getState()
+    const { action } = useGame.getState(), world = siteOf(useGame.getState())
     const { building, size, reduced } = effect
     effect.age += Math.min(delta, 0.1)
     const t = effect.age
     const finished = t >= (reduced ? 0.25 : 1.15)
     const removed = !building
-      ? effect.mountain ? world.goronPlots !== effect.world.goronPlots : world !== effect.world
+      ? world !== effect.world
       : onLake(building)
         ? !world.zoraPlots?.includes(building) || (action.mode === 'zora' && action.moving === building.id)
-      : 'id' in building
-        ? !world.buildings.includes(building) || (action.mode === 'build' && action.moving === building.id)
-        : !world.goronPlots?.includes(building) ||
-          (action.mode === 'goron' && action.moving !== undefined && world.goronPlots[action.moving] === building)
+        : !world.buildings.includes(building) || (action.mode === 'build' && action.moving === building.id)
     if (finished || removed) {
       dust.current.visible = stars.current.visible = false
       active.current = null

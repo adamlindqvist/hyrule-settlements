@@ -14,7 +14,7 @@ const ash = new Color('#2b2029'), lit = new Color('#ff7a35').multiplyScalar(2.2)
 
 // Puffs swell out of the crater, drift east with the wind and shrink away.
 // An eruption adds more of them, and drives a dark column straight up.
-export function VolcanoSmoke({ eruption }: { eruption: Eruption }) {
+export function VolcanoSmoke({ eruption, haze = volcanoFog }: { eruption: Eruption; haze?: typeof volcanoFog }) {
   const mesh = useRef<InstancedMesh>(null!)
   const drift = useRef(0)
   const puff = useMemo(() => new Object3D(), [])
@@ -68,7 +68,7 @@ export function VolcanoSmoke({ eruption }: { eruption: Eruption }) {
   })
   return (
     <instancedMesh ref={mesh} args={[geometry, undefined, count]} frustumCulled={false}>
-      <surfaceMaterial kind="plaster" vertexColors flatShading onBeforeCompile={volcanoFog} />
+      <surfaceMaterial kind="plaster" vertexColors flatShading onBeforeCompile={haze} />
     </instancedMesh>
   )
 }

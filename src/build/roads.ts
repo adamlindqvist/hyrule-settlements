@@ -1,6 +1,6 @@
 import { BufferGeometry, BufferAttribute, Color } from 'three'
 import { Batch, type Point as Vertex } from '../world/geometry.ts'
-import { height } from '../world/field.ts'
+import { currentGround, height } from '../world/field.ts'
 import { roadRadius, roadProfile, type RoadWidth, type Section, type Point } from './planning.ts'
 
 function vertex(p: Section, side: number, up: number): Vertex {
@@ -37,13 +37,13 @@ function beam(
   batch.quad(bl, br, x, w, edge)
 }
 
-const boards = ['#cf8a49', '#e4a95c', '#d89951', '#c7803e', '#e7ae65']
-const oak = '#8f4c27',
-  dark = '#5b321e',
-  trim = '#b36b34'
+const timber = { boards: ['#cf8a49', '#e4a95c', '#d89951', '#c7803e', '#e7ae65'], oak: '#8f4c27', dark: '#5b321e', trim: '#b36b34', rail: '#e1a359', cap: '#303749', roof: '#24577b' }
+// Timber would burn over the lava. The Gorons lay slabs of basalt instead.
+const basalt = { boards: ['#7d626b', '#8b6d74', '#75596a', '#93757a', '#6d545f'], oak: '#54404a', dark: '#362931', trim: '#9a7468', rail: '#a98474', cap: '#2c2128', roof: '#8b2f1f' }
 const amber = new Color('#ffd15a').multiplyScalar(2.4)
 
-function bridge(batch: Batch, line: Section[], start: number, end: number) {
+export function bridge(batch: Batch, line: Section[], start: number, end: number) {
+  const { boards, oak, dark, trim, rail: handrail, cap, roof } = currentGround() ? basalt : timber
   const radius = line[start].radius
   const rail = radius - 0.13
   const bays = Math.max(1, Math.round((end - start) / 8))
@@ -73,7 +73,7 @@ function bridge(batch: Batch, line: Section[], start: number, end: number) {
     const b = line[j]
     beam(batch, a, b, 0, radius * 2, -0.035, 0.2, dark, oak)
     for (const sign of [-1, 1]) {
-      beam(batch, a, b, sign * rail, 0.145, 0.82, 0.135, '#e1a359', oak)
+      beam(batch, a, b, sign * rail, 0.145, 0.82, 0.135, handrail, oak)
       beam(batch, a, b, sign * rail, 0.085, 0.43, 0.083, trim, trim)
       beam(batch, a, b, sign * (rail - 0.06), 0.18, -0.18, 0.21, oak, dark)
     }
@@ -93,9 +93,9 @@ function bridge(batch: Batch, line: Section[], start: number, end: number) {
       batch.box(x, y + 0.91, z, size + 0.07, 0.12, size + 0.07, trim, 0, yaw)
       if (pier) batch.box(x, y - 0.41, z, 0.32, 0.18, 0.32, '#474656', 0, yaw)
       if (endPost) {
-        batch.box(x, y + 1, z, 0.32, 0.09, 0.32, '#303749', 0, yaw)
+        batch.box(x, y + 1, z, 0.32, 0.09, 0.32, cap, 0, yaw)
         batch.column(x, y + 1.04, z, 0.148, 0.148, 0.28, 6, amber)
-        batch.column(x, y + 1.32, z, 0.244, 0.052, 0.178, 6, '#24577b')
+        batch.column(x, y + 1.32, z, 0.244, 0.052, 0.178, 6, roof)
         batch.column(x, y + 1.48, z, 0.069, 0.018, 0.108, 6, '#ffb134')
       }
     }
@@ -111,7 +111,7 @@ export function roadMesh(points: Point[], width?: RoadWidth) {
     color: number[] = []
   function add(x: number, z: number, edge: boolean, deck: number | null = null) {
     pos.push(x, deck ?? Math.max(0, height(x, z)) + 0.062, z)
-    color.push(...(edge ? [0.74, 0.47, 0.16] : [1, 0.675, 0.25]))
+    color.push(...currentGround() ? edge ? [0.36, 0.2, 0.15] : [0.62, 0.38, 0.27] : edge ? [0.74, 0.47, 0.16] : [1, 0.675, 0.25])
   }
   for (let i = 0; i < line.length; i++) {
     const p = line[i]

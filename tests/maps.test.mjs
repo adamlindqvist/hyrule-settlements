@@ -2,11 +2,12 @@ import { beforeEach, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { emptyWorld } from '../src/build/planning.ts'
 import { starterPlots } from '../src/build/goronPlots.ts'
+import { starterVillage } from '../src/build/goronVillage.ts'
 import { pan, pickBuilding, target, zoom } from '../src/input.ts'
 import { arrival, focusOnMap, maps } from '../src/maps.ts'
 import { readSave } from '../src/save.ts'
 import { flushSave, travel, useGame } from '../src/store.ts'
-import { LIMIT } from '../src/world/field.ts'
+import { LIMIT, SOUTH } from '../src/world/field.ts'
 import { prepareWorld } from '../src/world/prepare.ts'
 
 const game = useGame.getState
@@ -25,7 +26,7 @@ test('only the destination generates its playable terrain and buildings', () => 
   assert.ok(lake.domain.water && lake.terrain && !lake.keep && !lake.city && !lake.landmarks)
   assert.ok(lake.domain.city.attributes.position.count > field.skyline.city.attributes.position.count)
   const mountain = prepareWorld('goron')
-  assert.ok(mountain.city.lava && mountain.landmarks.volcano && !mountain.keep && !mountain.domain)
+  assert.ok(mountain.land.lava && mountain.land.volcano && !mountain.keep && !mountain.domain)
   for (const { map, surface } of [lake, mountain]) {
     const { x, z } = arrival(map)
     assert.ok(Number.isFinite(surface.top(x, z)))
@@ -51,7 +52,7 @@ test('each map saves its own view and undo stack across a full round trip and re
   useGame.setState(data)
   Object.assign(target, camera)
   const { world } = game()
-  assert.equal(world.goronPlots.length, 2)
+  assert.equal(game().goron.buildings.length, 3)
   assert.equal(world.zoraPlots.length, 1)
   assert.equal(world.buildings.length, 1)
   for (const map of maps) {
@@ -60,10 +61,10 @@ test('each map saves its own view and undo stack across a full round trip and re
     assert.equal(readSave().activeMap, map)
     game().undo()
     if (map === 'hyrule') assert.equal(game().world.zoraPlots.length, 1)
-    if (map !== 'goron') assert.equal(game().world.goronPlots.length, 2)
+    if (map !== 'goron') assert.equal(game().goron.buildings.length, 3)
   }
   assert.equal(game().world.buildings.length, 0)
-  assert.equal(game().world.goronPlots, undefined)
+  assert.deepEqual(game().goron, starterVillage())
   assert.equal(game().world.zoraPlots, undefined)
 })
 
@@ -85,7 +86,7 @@ test('travel cancels unfinished work and confines gestures and tools to one map'
       pan(side, 999)
       const { x, z } = target
       assert.deepEqual(focusOnMap(map, x, z), { x, z })
-      assert.ok(map === 'hyrule' ? x <= LIMIT && z >= -LIMIT : map === 'goron' ? z < -LIMIT : x > LIMIT)
+      assert.ok(map === 'zora' ? x > LIMIT : Math.abs(x) <= LIMIT && z >= -LIMIT && z <= SOUTH || map === 'hyrule')
     }
   }
 })
@@ -99,7 +100,7 @@ test('mixed legacy history splits into local edits without dropping the other to
   const saved = readSave()
   assert.equal(saved.activeMap, 'zora')
   assert.deepEqual(saved.zoraHistory, [null])
-  assert.deepEqual(saved.goronHistory, [null])
+  assert.deepEqual(saved.goronHistory, [])
   assert.deepEqual(saved.history, [field])
   assert.equal(saved.world.zoraPlots[0].kind, 'spring')
   assert.deepEqual(saved.world.goronPlots, starterPlots)

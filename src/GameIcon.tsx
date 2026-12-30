@@ -16,6 +16,11 @@ const pictures = {
     <path fill="#bc5f42" d="M2 36 11 23 15 11H25L29 23 38 36Z"/>
     <path fill={gold} d="M15 11H25L30 26 23 20 20 29 18 18 11 23Z"/>
   </>,
+  sun: <>
+    <path fill={red} d="m20 1 4 8 8-4-1 9 8 1-6 6 6 6-8 1 1 8-8-4-4 8-4-8-8 4 1-8-8-1 6-6-6-6 8-1-1-9 8 4Z"/>
+    <circle cx="20" cy="21" r="9" fill={gold}/>
+    <path fill={cream} stroke="none" d="M14 21a6 6 0 0 1 6-6q-3 3-3 8Z"/>
+  </>,
   magic: <>
     <path fill="#734eea" d="M17 3 30 14 26 30 17 38 6 29 4 14Z"/>
     <path fill="#60ecff" stroke="none" d="M17 4 12 15 17 36 6 28 5 14Z"/>

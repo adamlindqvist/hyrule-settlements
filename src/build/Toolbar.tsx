@@ -4,9 +4,11 @@ import { reachable } from '../life/forestry'
 import { memo, useEffect, useMemo, useState } from 'react'
 import * as volcanic from '../world/goronLand'
 import * as lakes from '../world/zoraLand'
+import * as sands from '../world/desertLand'
+import type { MapId } from '../maps'
 import { pickBuilding, target } from '../input'
-import { siteOf, useGame } from '../store'
-import { alreadyBuilt, categories, goronCategories, roadWidths, nameOf, hasBridge, itemName, boatCount, berths, canEnchant, hasMagic, isFort, zoraCategories, spells, type Tool } from './planning'
+import { historyOf, siteOf, useGame } from '../store'
+import { alreadyBuilt, categories, goronCategories, roadWidths, nameOf, hasBridge, itemName, boatCount, berths, canEnchant, hasMagic, isFort, zoraCategories, desertCategories, spells, type Tool } from './planning'
 import { useThumbnails } from './thumbnails'
 import axeUrl from './axe.svg'
 
@@ -42,7 +44,11 @@ function AxeIcon({ cancel }: { cancel: boolean }) {
 
 const shortNames: Partial<Record<Tool, string>> = { market: 'Torg', linkHouse: 'Link', castle: 'Slott',
   rockHouse: 'Bostad', caveHome: 'Grotta', chiefHall: 'Hövding', lavaForge: 'Smedja', road: 'Väg',
-  shellHouse: 'Bostad', villa: 'Villa', fishMarket: 'Fisktorg' }
+  shellHouse: 'Bostad', villa: 'Villa', fishMarket: 'Fisktorg',
+  travelTent: 'Tält', sunHall: 'Palats', camelYard: 'Kameler', dateGarden: 'Dadlar', amberMine: 'Bärnsten', wellHouse: 'Brunn', mirrorTower: 'Spegel' }
+// The other maps have fewer tools, and pictures of their own for what they share.
+const styles = new Map<unknown, { name: 'goron' | 'zora' | 'desert'; look: string }>([[goronCategories, { name: 'goron', look: ' goron-palette' }],
+  [zoraCategories, { name: 'zora', look: ' goron-palette zora-palette' }], [desertCategories, { name: 'desert', look: ' goron-palette desert-palette' }]])
 
 const Palette = memo(function Palette({ tool, groups = categories }: { tool?: Tool | 'water'; groups?: { name: string; icon: Tool; items: Tool[] }[] }) {
   const [category, setCategory] = useState(groups[0])
@@ -53,11 +59,12 @@ const Palette = memo(function Palette({ tool, groups = categories }: { tool?: To
   const cancel = useGame((s) => s.cancel)
   const world = useGame(siteOf)
   const images = useThumbnails((s) => s.images)
-  const picture = (kind: Tool) => images[groups !== categories && isFort(kind) ? `${groups === zoraCategories ? 'zora' : 'goron'}-${kind}` as const
+  const style = styles.get(groups)
+  const picture = (kind: Tool) => images[style && isFort(kind) ? `${style.name}-${kind}` as const
     : groups === zoraCategories && kind === 'road' ? 'zora-road' : kind]
   return (
     <section
-      className={groups === categories ? 'palette' : groups === zoraCategories ? 'palette goron-palette zora-palette' : 'palette goron-palette'}
+      className={'palette' + (style?.look ?? '')}
       aria-label="Byggmeny"
       inert={dragging}
       data-open={open}
@@ -132,14 +139,15 @@ const Palette = memo(function Palette({ tool, groups = categories }: { tool?: To
   )
 })
 // The landscape is large. Name the place in view.
-function RegionName({ zora }: { zora: boolean }) {
-  const { regionAt } = zora ? lakes : volcanic
+const places = { zora: { land: lakes, icon: 'brush' }, goron: { land: volcanic, icon: 'volcano' }, desert: { land: sands, icon: 'sun' } } as const
+function RegionName({ map }: { map: Exclude<MapId, 'hyrule'> }) {
+  const { land: { regionAt }, icon } = places[map]
   const [name, setName] = useState<string>(() => regionAt(target.x, target.z).name)
   useEffect(() => {
     const timer = setInterval(() => setName(regionAt(target.x, target.z).name), 250)
     return () => clearInterval(timer)
   }, [regionAt])
-  return <div className="magnet jewel goron-count" role="status"><GameIcon name={zora ? 'brush' : 'volcano'} />{name}</div>
+  return <div className="magnet jewel goron-count" role="status"><GameIcon name={icon} />{name}</div>
 }
 
 const waterTools = { brush: 'Skapa vatten', erase: 'Återställ mark' } as const
@@ -210,7 +218,7 @@ function RotateSelection() {
 }
 
 export function Toolbar() {
-  const goron = useGame(s => s.activeMap === 'goron')
+  const map = useGame(s => s.activeMap)
   const zora = useGame(s => s.activeMap === 'zora')
   const magic = useGame(s => s.activeMap === 'hyrule' && hasMagic(s.zora))
   const selection = useGame((s) => s.selection)
@@ -239,7 +247,7 @@ export function Toolbar() {
   const snap = useGame((s) => s.snap)
   const dragging = useGame((s) => s.action.mode === 'build' && s.action.dragging)
   const moving = useGame((s) => s.action.mode === 'build' && !!s.action.moving)
-  const canUndo = useGame(s => (s.activeMap === 'goron' ? s.goronHistory : s.activeMap === 'zora' ? s.zoraHistory : s.history).length > 0)
+  const canUndo = useGame(s => historyOf(s).length > 0)
   const failed = useGame((s) => s.saveFailed)
   const { rotate, cancel, confirm, undo, toggleSnap, remove, setBoats, prioritize } = useGame.getState()
   const world = useGame(siteOf)
@@ -296,7 +304,7 @@ export function Toolbar() {
           <Icon type="undo" />
         </button>
       )}
-      {goron || zora ? <RegionName key={zora ? 'lakes' : 'mountain'} zora={zora} /> : <button
+      {map !== 'hyrule' ? <RegionName key={'place-' + map} map={map} /> : <button
         className="magnet jewel"
         aria-pressed={snap}
         onClick={toggleSnap}
@@ -365,7 +373,7 @@ export function Toolbar() {
           {'rotation' in selection && <GameIcon name="hand" />}
           {selection.kind === 'road' && !selection.rail ? <RoadWidths /> : <span>{itemName(selection)}</span>}
           {selection.kind === 'crystalSpire' && <strong><GameIcon name="magic" /> Magi i byn</strong>}
-          {building && !zora && !goron && canEnchant(building, magic) && (
+          {building && map === 'hyrule' && canEnchant(building, magic) && (
             <button className="magic" aria-pressed={building.enchanted} onClick={useGame.getState().enchant}
               title={spells[building.kind]} aria-label={building.enchanted !== undefined ? spells[building.kind] : 'Uppgradera med magi – ' + spells[building.kind]}>
               <GameIcon name="magic" />
@@ -418,7 +426,7 @@ export function Toolbar() {
             <Icon type="cancel" />
           </button>
         </div>
-      ) : goron ? <Palette key="goron" tool={tool} groups={goronCategories} /> : zora ? <Palette key="zora" tool={tool} groups={zoraCategories} /> : (
+      ) : map !== 'hyrule' ? <Palette key={'tools-' + map} tool={tool} groups={{ goron: goronCategories, zora: zoraCategories, desert: desertCategories }[map]} /> : (
         <Palette tool={tool} />
       )}
     </>

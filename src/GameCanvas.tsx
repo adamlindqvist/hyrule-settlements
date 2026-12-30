@@ -23,6 +23,9 @@ import { VolcanicLand } from './world/VolcanicLand'
 import { LakeLand } from './world/LakeLand'
 import { LakeTown } from './build/LakeTown'
 import { LakeFolk } from './life/LakeFolk'
+import { AmberLand } from './world/AmberLand'
+import { AmberTown } from './build/AmberTown'
+import { AmberFolk } from './life/AmberFolk'
 import { Rafts } from './life/Rafts'
 import { LakeFishers } from './life/LakeFishers'
 import { Fortress } from './world/Fortress'
@@ -134,6 +137,12 @@ function WorldScene({ prepared, raids }: { prepared: PreparedWorld; raids: Raids
         <Raiders raids={raids} />
         <Rafts raids={raids} />
         <RaidOverlay raids={raids} />
+      </> : prepared.map === 'desert' ? <>
+        <AmberLand model={prepared.sands} />
+        <AmberTown raids={raids} />
+        <AmberFolk raids={raids} />
+        <Raiders raids={raids} />
+        <RaidOverlay raids={raids} />
       </> : <>
         <VolcanicLand model={prepared.land} eruption={raids.eruption} />
         <GoronVillage raids={raids} />
@@ -152,7 +161,7 @@ export function GameCanvas() {
   // Simulations pause when their scene unmounts. They contain no GPU assets.
   const simulations = useMemo(() => new Map<MapId, Raids>(), [])
   const raids = useMemo(() => {
-    if (!simulations.has(map)) simulations.set(map, new Raids(Math.random, map === 'goron', map === 'zora'))
+    if (!simulations.has(map)) simulations.set(map, new Raids(Math.random, map === 'goron', map === 'zora', map === 'desert'))
     return simulations.get(map)!
   }, [simulations, map])
   const [prepared, setPrepared] = useState<PreparedWorld>()

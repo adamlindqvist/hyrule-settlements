@@ -1,14 +1,16 @@
 import { emptyWorld, type World } from '../build/planning.ts'
-import { fieldMiniature, lakeMiniature } from './miniatureModels.ts'
+import { desertMiniature, fieldMiniature, lakeMiniature } from './miniatureModels.ts'
 import { miniatureSurface, type LandscapeSurface } from './surface.ts'
 import type { MapId } from '../maps.ts'
 import { fortressModel } from './fortressModel.ts'
+import { desertLandModel } from './desertLandModel.ts'
+import type { Neighbour } from './travel.ts'
 import { goronLandModel } from './goronLandModel.ts'
 import { landscapeArt } from './landscapeGeometry.ts'
 import { zoraLandModel } from './zoraLandModel.ts'
 import { zoraModel } from './zoraModel.ts'
 
-function returnView(from: 'zora' | 'goron', world: World, land: LandscapeSurface) {
+function returnView(from: Neighbour, world: World, land: LandscapeSurface) {
   const parts = fieldMiniature(from, world)
   const distant = miniatureSurface(parts)
   return { parts, surface: { ...land, top: (x: number, z: number) => Math.max(land.top(x, z), distant(x, z)) } }
@@ -24,8 +26,12 @@ export function prepareWorld(map: MapId, saves?: { world: World }) {
     const land = goronLandModel()
     return { map, land, ...returnView(map, saves?.world ?? emptyWorld(), land.surface) } as const
   }
+  if (map === 'desert') {
+    const sands = desertLandModel()
+    return { map, sands, ...returnView(map, saves?.world ?? emptyWorld(), sands.surface) } as const
+  }
   const landmarks = landscapeArt(), keep = fortressModel(), skyline = zoraModel('skyline')
-  const parts = lakeMiniature()
+  const parts = [...lakeMiniature(), ...desertMiniature()]
   parts.push({ geometry: landmarks.fall, material: 'lava' })
   return { map, landmarks, keep, skyline, parts, distant: miniatureSurface(parts) } as const
 }

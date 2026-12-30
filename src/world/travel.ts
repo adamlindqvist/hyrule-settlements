@@ -1,6 +1,7 @@
 import type { BufferGeometry, Vector3 } from 'three'
 import { clamp, fortress, smooth, volcano, zora } from './field.ts'
-import { fieldPosition, meadowBlend, ridgeHeight } from './fieldPass.ts'
+import { fieldPosition, meadowBlend, passCentre, ridgeHeight } from './fieldPass.ts'
+import { landHeight as desertHeight, sunRing } from './desertLand.ts'
 import { crater, landHeight as goronHeight } from './goronLand.ts'
 import { palace, landHeight as zoraHeight } from './zoraLand.ts'
 import type { Point } from './geometry.ts'
@@ -18,6 +19,13 @@ export const toMountain: Projection = (x, y, z) => [
   volcano.z + (z - crater.z) * 0.32,
 ]
 
+// The desert lies beyond the south-western corner of the meadow. Turn the ring to face it.
+export const desertView = { x: -168, z: 186, scale: 0.44 }
+export const toDesert: Projection = (x, y, z) => {
+  const u = (x - sunRing.x) * desertView.scale, v = (z - sunRing.z) * desertView.scale
+  return [desertView.x + (v - u) * Math.SQRT1_2, 2 + y * 0.56, desertView.z - (u + v) * Math.SQRT1_2]
+}
+
 // Only transform newly generated meshes, before they enter the camera index.
 export function projectGeometry(g: BufferGeometry, project: Projection) {
   const pos = g.getAttribute('position')
@@ -27,14 +35,20 @@ export function projectGeometry(g: BufferGeometry, project: Projection) {
 }
 
 // In the distant view the ridge hides the underside of the floating keep.
-export function toField(from: 'goron' | 'zora'): Projection {
+const valleys = {
+  zora: { place: (across: number, depth: number) => [-depth, passCentre.zora + across], height: zoraHeight },
+  goron: { place: (across: number, depth: number) => [passCentre.goron + across, depth], height: goronHeight },
+  desert: { place: (across: number, depth: number) => [depth, passCentre.desert - across], height: desertHeight },
+}
+export type Neighbour = keyof typeof valleys
+export function toField(from: Neighbour): Projection {
   return (x, y, z) => {
     const { across, depth } = fieldPosition(x, z)
     const desert = smooth(100, 120, -x)
     // Nearer village towers can stand on the transition into the local valley.
-    const u = from === 'zora' ? -depth : 38 + across, v = from === 'zora' ? 20 + across : depth
+    const [u, v] = valleys[from].place(across, depth)
     const ground = meadowBlend(depth, across) === 1 ? ridgeHeight(depth, across)
-      : from === 'zora' ? zoraHeight(u, v) : goronHeight(u, v)
+      : valleys[from].height(u, v)
     return [u, ground + (0.39 - 0.14 * desert) * (y - fortress.y * desert), v]
   }
 }
@@ -42,8 +56,10 @@ export function toField(from: 'goron' | 'zora'): Projection {
 export const destinations = {
   goron: toMountain(crater.x, crater.y, crater.z),
   zora: toLake(palace.x, 64, palace.z),
+  desert: toDesert(sunRing.x, sunRing.y, sunRing.z),
   fromZora: toField('zora')(0, 28, -110),
   fromGoron: toField('goron')(0, 28, -110),
+  fromDesert: toField('desert')(0, 28, -110),
 }
 
 // Use the projected landmark itself for visibility, before making room for the label.

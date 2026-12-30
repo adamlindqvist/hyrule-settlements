@@ -44,7 +44,7 @@ const basalt = { boards: ['#7d626b', '#8b6d74', '#75596a', '#93757a', '#6d545f']
 const amber = new Color('#ffd15a').multiplyScalar(2.4)
 
 export function bridge(batch: Batch, line: Section[], start: number, end: number) {
-  const { boards, oak, dark, trim, rail: handrail, cap, roof } = currentGround() ? basalt : timber
+  const { boards, oak, dark, trim, rail: handrail, cap, roof } = currentGround() && currentGround()!.paving?.bridge !== 'timber' ? basalt : timber
   const radius = line[start].radius
   const rail = radius - 0.13
   const bays = Math.max(1, Math.round((end - start) / 8))
@@ -113,7 +113,8 @@ export function roadMesh(points: Point[], width?: RoadWidth, open?: (x: number, 
     color: number[] = []
   function add(x: number, z: number, edge: boolean, deck: number | null = null) {
     pos.push(x, deck ?? Math.max(0, height(x, z)) + 0.062, z)
-    color.push(...currentGround()?.pier !== undefined ? edge ? [0.5, 0.52, 0.42] : [0.82, 0.78, 0.62] : currentGround() ? edge ? [0.36, 0.2, 0.15] : [0.62, 0.38, 0.27] : edge ? [0.74, 0.47, 0.16] : [1, 0.675, 0.25])
+    const { paving } = currentGround() ?? {}
+    color.push(...paving ? edge ? paving.edge : paving.road : currentGround()?.pier !== undefined ? edge ? [0.5, 0.52, 0.42] : [0.82, 0.78, 0.62] : currentGround() ? edge ? [0.36, 0.2, 0.15] : [0.62, 0.38, 0.27] : edge ? [0.74, 0.47, 0.16] : [1, 0.675, 0.25])
   }
   for (let i = 0; i < line.length; i++) {
     const p = line[i]

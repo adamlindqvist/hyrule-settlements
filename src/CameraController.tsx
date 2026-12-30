@@ -132,9 +132,10 @@ export function CameraController({ surface, eruption }: { surface: LandscapeSurf
     const { selection, world, action, activeMap } = useGame.getState()
     if (activeMap === 'hyrule') {
       placeArrow('travel-goron', markerPoint.current.set(...destinations.goron), camera, size.width, size.height)
+      placeArrow('travel-desert', markerPoint.current.set(...destinations.desert), camera, size.width, size.height)
       placeArrow('travel-zora', markerPoint.current.set(...destinations.zora), camera, size.width, size.height)
     } else {
-      const field = activeMap === 'zora' ? destinations.fromZora : destinations.fromGoron
+      const field = activeMap === 'zora' ? destinations.fromZora : activeMap === 'goron' ? destinations.fromGoron : destinations.fromDesert
       placeArrow('travel-hyrule', markerPoint.current.set(...field), camera, size.width, size.height)
     }
     const blocked = 'blocked' in action && action.blocked

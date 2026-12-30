@@ -1,4 +1,5 @@
 import { IceTowers } from './iceTowers.ts'
+import { SunMirrors } from './sunMirrors.ts'
 import { contactTime, giantContact, recoveryEnd, type Strike } from './stoneGiant.ts'
 import { Catapults, impactRadius } from './catapults.ts'
 import { blastRadius, flight, recharge, type Power } from './powers.ts'
@@ -257,6 +258,8 @@ export class Raids {
 
   readonly ice = new IceTowers()
   readonly catapults = new Catapults()
+  readonly mirrors = new SunMirrors()
+  private polished: string[] = []
   effects: Effect[] = []
 
   private tickCatapults(dt: number) {
@@ -471,19 +474,21 @@ export class Raids {
     }
   }
 
-  // Goron and Zora are attacked by the same rules, but from their own hills and waters.
+  // The other towns are attacked by the same rules, but from their own hills and waters.
   // Ganondorf and the volcano's spell belong to Hyrule.
   readonly mountain: boolean
   readonly lake: boolean
-  constructor(rand = Math.random, mountain = false, lake = false) {
+  readonly desert: boolean
+  constructor(rand = Math.random, mountain = false, lake = false, desert = false) {
     this.rand = rand
     this.mountain = mountain
     this.lake = lake
+    this.desert = desert
     this.remaining = this.peaceInterval()
   }
 
   private get away() {
-    return this.mountain || this.lake
+    return this.mountain || this.lake || this.desert
   }
   // In Zora both sides cross the water as easily as the land.
   private way(w: World, start: Point, goal: Point, raid: boolean, owner = '') {
@@ -705,7 +710,7 @@ export class Raids {
   }
 
   private damageBuilding(b: World['buildings'][number], power: number) {
-    const fortified = b.kind === 'wall' || b.kind === 'gate' || isTower(b.kind) || b.kind === 'cannonTower'
+    const fortified = b.kind === 'wall' || b.kind === 'gate' || isTower(b.kind) || b.kind === 'cannonTower' || b.kind === 'mirrorTower'
     let impact = power * (fortified ? 4 : 10)
     if (b.enchanted && b.kind === 'wall') impact /= 2
     if (b.enchanted && b.kind === 'castle' && this.shield(b.id)) {
@@ -743,6 +748,8 @@ export class Raids {
       if (this.world?.buildings !== w.buildings) {
         this.ice.sync(w.buildings)
         this.catapults.sync(w.buildings)
+        this.mirrors.sync(w.buildings)
+        this.polished = w.buildings.filter(b => b.kind === 'glassHouse').map(b => b.id)
         this.forges = []
         this.magicTowers.clear()
         for (const b of w.buildings) {
@@ -758,7 +765,7 @@ export class Raids {
       }
       this.world = { ...w }
       this.size = villageSize(w)
-      this.defended = w.buildings.some(b => b.kind === 'tower' || b.kind === 'cannonTower' || b.kind === 'guardHall')
+      this.defended = w.buildings.some(b => b.kind === 'tower' || b.kind === 'cannonTower' || b.kind === 'guardHall' || b.kind === 'spearHall' || b.kind === 'mirrorTower')
       for (const id of this.damage.keys())
         if (!w.buildings.some((b) => b.id === id)) {
           this.damage.delete(id)
@@ -777,6 +784,7 @@ export class Raids {
         this.bossDefeated = false
         this.ice.reset()
         this.catapults.reset()
+        this.mirrors.reset()
         this.effects = []
         this.trolls = []
         this.defenders.clear()
@@ -792,7 +800,7 @@ export class Raids {
     }
     this.zora.update(w, this.phase === 'warning' || this.phase === 'battle', dt)
     if (!this.size) return
-    // Nobody comes unasked for a town in Goron or Zora that has nothing to defend itself with.
+    // Nobody comes unasked for a town on the other maps that has nothing to defend itself with.
     if (this.phase === 'quiet' && this.away && !this.defended) return
     this.remaining -= dt
     if (this.phase === 'quiet') {
@@ -852,6 +860,7 @@ export class Raids {
     this.advancePowers(dt)
     this.ice.update(dt, this.trolls, this.ruins, t => this.damageRaider(t, .36))
     this.tickCatapults(dt)
+    this.mirrors.update(dt, this.trolls, id => this.ruins.has(id), this.polished.some(id => !this.ruins.has(id)), (t, damage) => this.damageRaider(t, damage))
     const field = this.battlefield ?? w
     const forge = this.magicWeapons
     const knights: Fighter[] = []
@@ -937,7 +946,7 @@ export class Raids {
     this.healingIn -= dt
     if (this.healingIn <= 0) {
       this.healingIn = 2
-      const wells = field.buildings.filter(b => b.kind === 'hotSpring' || (this.lake && b.kind === 'spring') || (b.enchanted && b.kind === 'well'))
+      const wells = field.buildings.filter(b => b.kind === 'hotSpring' || b.kind === 'wellHouse' || (this.lake && b.kind === 'spring') || (b.enchanted && b.kind === 'well'))
       for (const f of active.values()) {
         if (!f.hp || f.hp >= 1 || !wells.some(b => distance(b, f) <= 12)) continue
         f.hp = Math.min(1, f.hp + 0.12)
@@ -1069,6 +1078,7 @@ export class Raids {
       if (this.victory) this.wins++
       this.effects = this.effects.filter((e) => e.kind !== 'orb')
       this.ice.reset()
+      this.mirrors.reset()
       for (const t of this.trolls) t.frozen = 0
       this.shields.clear()
       this.healingIn = 0

@@ -115,7 +115,7 @@ When a settlement gets too close, the fire goes out and the residents relocate t
 
 ## Travel between maps
 
-Choose **Gå till Zora** or **Gå till Goron** in Hyrule Field. The buttons appear above miniature views of the other maps and disappear when you turn away. Look east for Zora and northeast for Goron. Hyrule Field lies west of Zora and south of Goron. Choose **Gå till Hyrule Field** to return, or travel directly between maps from **Spelkontroller**. All three are available from the start. The circular arrow and **R** reset the view on the current map.
+Choose **Gå till Zora**, **Gå till Goron** or **Gå till Ambraöknen** in Hyrule Field. The buttons appear above miniature views of the other maps and disappear when you turn away. Look east for Zora, northeast for Goron and southwest for the desert. Hyrule Field lies west of Zora, south of Goron and east of the desert. Choose **Gå till Hyrule Field** to return, or travel directly between maps from **Spelkontroller**. All three are available from the start. The circular arrow and **R** reset the view on the current map.
 
 Travel saves confirmed changes and loads a separate scene. The village raid clock and forestry pause while you are away. The game remembers the last map and keeps a camera and up to 24 undo steps per map in one local save. Older saves migrate automatically. **Återställ världen** resets all three maps.
 
@@ -149,6 +149,20 @@ Build a **Kristalltorn** in Zora, then select a village building and tap **Magi*
 Connect the bridge by road to the entrance of a **Marknadstorg**. Two Zora merchants push carts of fish and crystals to the market and return with logs. These trips are purely visual in both modes and never change village stock.
 
 [View the warriors crossing the bridge](docs/zora-guard.png)
+
+## The Amber Desert
+
+Choose **Gå till Ambraöknen** in Hyrule Field, or open it from Spelkontroller. The desert lies to the south-west, where a great ring of stone stands behind the hills. It is a map of its own, as large as Hyrule Field, with its own people and architecture. You arrive by a giant sundial with two homes beside it.
+
+A river of drifting sand runs through a channel in the rock and parts on its way south. A road drawn across it becomes a bridge. There are nine areas to find: oases with palms, red mesas with ramps up to their flat tops, hills of amber, a field of glass, a valley of cacti, a sunken city and long dunes. Houses can stand anywhere on firm ground, also on top of the mesas. Palms and stones make way for them.
+
+- **Hem:** Kupolhus, Vindhus, Karavantält and Solpalats.
+- **Handel:** Basar, Kamelgård, Dadelträdgård, Glasbruk, Bärnstensgruva and Brunnshus. Three camels walk from every yard to a bazaar, or to another building if there is none. Without a road they only go 45 metres.
+- **Borg:** Mur, Vakttorn, Port, Spjuthall and Spegeltorn, all in the style of the desert.
+
+The people are weavers, merchants, herders, elders and children, each with a build and dress of their own. Children chase each other around the sundial, and guards wear a helmet with a rising sun.
+
+Raids follow the same rules as in Goron. A **Spegeltorn** gathers sunlight into a beam that burns one attacker at a time. A **Glasbruk** makes every mirror stronger. Two spear bearers march out from each **Spjuthall**, and a **Brunnshus** heals defenders nearby. One mirror holds off small bands. Two of them, or one with a glassworks, manage a larger one. Victories are counted on their own, and the town has its own undo history.
 
 ## Goron
 

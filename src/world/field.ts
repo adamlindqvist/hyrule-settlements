@@ -167,7 +167,10 @@ export type Ground = {
   fixtures: { x: number; z: number; room: number; road: number; problem: string }[]
   // Where a town can stand on the water, the height of its floors and bridges there.
   pier?: number
+  // The colours of a road and of its shoulders, and what bridges are built of.
+  paving?: { road: Shade; edge: Shade; bridge: 'timber' }
 }
+type Shade = [number, number, number]
 let ground: Ground | null = null
 export const currentGround = () => ground
 export function setGround(next: Ground | null) {
@@ -293,6 +296,8 @@ export type Feature = {
   scale: number
   kind: 'Oak' | 'Pine' | 'Boulder'
   id: number
+  // What the player calls it, where the kind only tells how it stands in the way.
+  name?: string
 }
 export function landscape(seed: number) {
   const rand = random(seed)

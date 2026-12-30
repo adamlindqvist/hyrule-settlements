@@ -4,6 +4,7 @@ import type { Forestry } from '../life/forestry.ts'
 import { CatmullRomCurve3, Vector3 } from 'three'
 import { GORON_SEED, landFeatures } from '../world/goronLand.ts'
 import * as lakes from '../world/zoraLand.ts'
+import * as desert from '../world/desertLand.ts'
 import { bank, channel, clamp, currentGround, height, landscape, lerp, smooth, LIMIT, SOUTH, fieldEdge, riverBank, terrainRevision, waterPoint, waterSize, WORLD_SEED, zora, type Feature } from '../world/field.ts'
 
 export type Point = { x: number; z: number }
@@ -26,6 +27,8 @@ export type Model =
   | 'gate'
   | GoronModel
   | ZoraKind
+  | DesertKind
+export type DesertKind = 'domeHome' | 'windHome' | 'travelTent' | 'sunHall' | 'bazaar' | 'camelYard' | 'dateGarden' | 'glassHouse' | 'amberMine' | 'wellHouse' | 'spearHall' | 'mirrorTower'
 export type GoronModel = 'rockHouse' | 'caveHome' | 'chiefHall' | 'hotSpring' | 'stoneMine' | 'ironMine' | 'lavaForge' | 'oreMill' | 'guardHall' | 'cannonTower'
 export type Tool = Model | 'road' | 'rail'
 export type Structure = Point & {
@@ -100,6 +103,19 @@ export const catalog = {
   crystalSpire: definition('crystalSpire', 'Kristalltorn', 5.8, 5.8, 3),
   spring: definition('spring', 'Helig källa', 6.2, 6.2, 3),
   lakeTower: definition('lakeTower', 'Fyrtorn', 5.8, 5.8, 3),
+  // The people of the desert build on terraces of clay brick.
+  domeHome: definition('domeHome', 'Kupolhus', 5.6, 5.2, 3),
+  windHome: definition('windHome', 'Vindhus', 6.4, 5.4, 3),
+  travelTent: definition('travelTent', 'Karavantält', 5.6, 5, 3),
+  sunHall: definition('sunHall', 'Solpalats', 9.6, 8, 3),
+  bazaar: definition('bazaar', 'Basar', 8, 6.2, 3),
+  camelYard: definition('camelYard', 'Kamelgård', 7.6, 6.4, 3),
+  dateGarden: definition('dateGarden', 'Dadelträdgård', 7, 6, 3),
+  glassHouse: definition('glassHouse', 'Glasbruk', 6.4, 5.8, 3),
+  amberMine: definition('amberMine', 'Bärnstensgruva', 6.4, 5.2, 3),
+  wellHouse: definition('wellHouse', 'Brunnshus', 4.8, 4.8, 3),
+  spearHall: definition('spearHall', 'Spjuthall', 6.8, 5.8, 3),
+  mirrorTower: definition('mirrorTower', 'Spegeltorn', 4.8, 4.8, 3),
 }
 // These follow the same rules on both maps, but look different on each.
 type FortTool = 'road' | 'rail' | 'wall' | 'tower' | 'gate'
@@ -120,6 +136,14 @@ export const zoraCategories: { name: string; icon: Tool; items: (ZoraKind | Excl
 ]
 export const zoraKinds = zoraCategories.flatMap(c => c.items).filter((kind): kind is ZoraKind => kind !== 'road' && !isFort(kind))
 export const isZoraKind = (kind: string): kind is ZoraKind => zoraKinds.includes(kind as ZoraKind)
+export const desertCategories: { name: string; icon: Tool; items: (DesertKind | Exclude<FortTool, 'rail'>)[] }[] = [
+  { name: 'Hem', icon: 'domeHome', items: ['domeHome', 'windHome', 'travelTent', 'sunHall'] },
+  { name: 'Handel', icon: 'bazaar', items: ['bazaar', 'camelYard', 'dateGarden', 'glassHouse', 'amberMine', 'wellHouse'] },
+  { name: 'Borg', icon: 'tower', items: ['wall', 'tower', 'gate', 'spearHall', 'mirrorTower'] },
+  { name: 'Väg', icon: 'road', items: ['road'] },
+]
+export const desertKinds = desertCategories.flatMap(c => c.items).filter((kind): kind is DesertKind => kind !== 'road' && !isFort(kind))
+export const isDesertKind = (kind: string): kind is DesertKind => desertKinds.includes(kind as DesertKind)
 export const categories = [
   { name: 'Bostäder', icon: 'cottage', items: ['cottage', 'manor', 'linkHouse', 'castle'] },
   { name: 'Byliv', icon: 'farm', items: ['farm', 'well', 'forge', 'market', 'sawmill'] },
@@ -313,7 +337,7 @@ export function bridgeSections(w: World) {
 }
 
 export function itemName(item: Item) {
-  if (item.kind !== 'road') return nameOf(item.kind)
+  if (item.kind !== 'road') return 'name' in item && item.name || nameOf(item.kind)
   if (item.rail) return hasBridge(item.points) ? 'Räls och bro' : nameOf('rail')
   if (hasBridge(item.points, item.width)) return 'Väg och bro'
   return roadWidths.find((option) => option.width === item.width)?.name ?? nameOf('road')
@@ -321,7 +345,7 @@ export function itemName(item: Item) {
 
 const seedCache = new Map<number, Feature[]>()
 export function features(seed: number) {
-  if (!seedCache.has(seed)) seedCache.set(seed, seed === GORON_SEED ? landFeatures() : seed === lakes.ZORA_SEED ? lakes.landFeatures() : landscape(seed))
+  if (!seedCache.has(seed)) seedCache.set(seed, seed === GORON_SEED ? landFeatures() : seed === lakes.ZORA_SEED ? lakes.landFeatures() : seed === desert.DESERT_SEED ? desert.landFeatures() : landscape(seed))
   return seedCache.get(seed)!
 }
 // Keyed by what has been cleared, which copies of the same village share.

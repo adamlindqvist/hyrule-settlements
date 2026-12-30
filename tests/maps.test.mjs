@@ -4,6 +4,7 @@ import { emptyWorld, features } from '../src/build/planning.ts'
 import { starterPlots } from '../src/build/goronPlots.ts'
 import { starterVillage } from '../src/build/goronVillage.ts'
 import { starterTown } from '../src/build/zoraTown.ts'
+import { starterOutpost } from '../src/build/desertTown.ts'
 import { pan, pickBuilding, target, zoom } from '../src/input.ts'
 import { arrival, focusOnMap, maps } from '../src/maps.ts'
 import { readSave } from '../src/save.ts'
@@ -33,7 +34,9 @@ test('only the destination generates its playable terrain and buildings', () => 
   assert.ok(lake.lakes.palace.city.attributes.position.count > field.skyline.city.attributes.position.count)
   const mountain = prepareWorld('goron', saves)
   assert.ok(mountain.land.lava && mountain.land.volcano && !mountain.keep && !mountain.domain)
-  for (const { parts } of [field, lake, mountain]) for (const { geometry } of parts) {
+  const sands = prepareWorld('desert', saves)
+  assert.ok(sands.sands.river && sands.sands.ring && !sands.land && !sands.lakes && !sands.keep)
+  for (const { parts } of [field, lake, mountain, sands]) for (const { geometry } of parts) {
     const pos = geometry.getAttribute('position')
     assert.ok(pos.count && pos.array.every(Number.isFinite))
     for (let i = 0; i < pos.count; i++) {
@@ -44,16 +47,16 @@ test('only the destination generates its playable terrain and buildings', () => 
   assert.ok(field.parts.some(p => p.material === 'falls'))
   assert.ok(field.parts.some(p => p.material === 'lava'))
   assert.ok(field.landmarks.flood.getAttribute('position').array.every(Number.isFinite))
-  for (const { map, surface, lakes, land } of [lake, mountain]) {
+  for (const { map, surface, lakes, land, sands: desert } of [lake, mountain, sands]) {
     const project = toField(map)
     const [u, terrace, v] = project(fortress.x, fortress.y, fortress.z)
     // Both valleys continue under the keep. Its terrace meets the local ground.
-    const terrain = new Mesh((lakes ?? land).ground)
+    const terrain = new Mesh((lakes ?? land ?? desert).ground)
     const ray = new Raycaster(new Vector3(u, 100, v), new Vector3(0, -1, 0))
     assert.ok(Math.abs(ray.intersectObject(terrain)[0]?.point.y - terrace) < 0.5)
     assert.ok(surface.top(u, v) > terrace + 5)
     // The return label centres on the field. The keep is out to one side.
-    const [mx, marker, mz] = map === 'zora' ? destinations.fromZora : destinations.fromGoron
+    const [mx, marker, mz] = { zora: destinations.fromZora, goron: destinations.fromGoron, desert: destinations.fromDesert }[map]
     assert.ok(Math.hypot(u - mx, v - mz) > 20)
     assert.ok(marker > surface.top(mx, mz))
     const [bx, hill, bz] = project(beacon.x, 0, beacon.z)
@@ -66,7 +69,7 @@ test('only the destination generates its playable terrain and buildings', () => 
       while (i < position.count && (Math.abs(position.getX(i) - rx) >= 0.3 || Math.abs(position.getZ(i) - rz) >= 0.3)) i++
       assert.ok(i < position.count && color.getZ(i) > color.getY(i) && color.getY(i) > color.getX(i))
     }
-    // A castle built in the meadow appears on both routes back home.
+    // A castle built in the meadow appears on every route back home.
     const [cx, ground, cz] = toField(map)(0, 0, 0)
     assert.ok(surface.top(cx, cz) > ground + 7)
     const { x, z } = arrival(map)
@@ -77,7 +80,7 @@ test('only the destination generates its playable terrain and buildings', () => 
 test('the distant meadow reflects a tree replaced by a cottage in the saved village', () => {
   const world = emptyWorld()
   const { x, z, id } = features(world.seed)[0]
-  for (const map of ['zora', 'goron']) {
+  for (const map of ['zora', 'goron', 'desert']) {
     const [u, ground, v] = toField(map)(x, 0, z)
     const top = changes => miniatureSurface(fieldMiniature(map, { ...world, ...changes }))(u, v)
     assert.ok(top({}) > ground + 3)
@@ -86,7 +89,7 @@ test('the distant meadow reflects a tree replaced by a cottage in the saved vill
   }
 })
 
-test('travel buttons follow the landmark and disappear outside the camera on all four routes', () => {
+test('travel buttons follow the landmark and disappear outside the camera on every route', () => {
   for (const [width, height] of [[1280, 720], [390, 844]]) {
     const camera = new PerspectiveCamera(55, width / height, 0.25, 640)
     for (const point of Object.values(destinations)) {
@@ -113,7 +116,7 @@ test('travel buttons follow the landmark and disappear outside the camera on all
 
 test('each map saves its own view and undo stack across a full round trip and reload', () => {
   const views = {}
-  for (const [map, kind] of [['hyrule', 'cottage'], ['zora', 'shellHouse'], ['goron', 'rockHouse']]) {
+  for (const [map, kind] of [['hyrule', 'cottage'], ['zora', 'shellHouse'], ['goron', 'rockHouse'], ['desert', 'domeHome']]) {
     travel(map)
     pickBuilding(kind)
     game().confirm()
@@ -125,13 +128,14 @@ test('each map saves its own view and undo stack across a full round trip and re
   flushSave()
   game().resetWorld()
   const saved = readSave()
-  assert.equal(saved.activeMap, 'goron')
+  assert.equal(saved.activeMap, 'desert')
   const { camera, ...data } = saved
   useGame.setState({ ...data, zoraHistory: data.zoraSteps })
   Object.assign(target, camera)
   const { world } = game()
   assert.equal(game().goron.buildings.length, 3)
   assert.equal(game().zora.buildings.length, 3)
+  assert.equal(game().desert.buildings.length, 3)
   assert.equal(world.buildings.length, 1)
   for (const map of maps) {
     travel(map)
@@ -139,11 +143,13 @@ test('each map saves its own view and undo stack across a full round trip and re
     assert.equal(readSave().activeMap, map)
     game().undo()
     if (map === 'hyrule') assert.equal(game().zora.buildings.length, 3)
-    if (map !== 'goron') assert.equal(game().goron.buildings.length, 3)
+    if (map === 'hyrule' || map === 'zora') assert.equal(game().goron.buildings.length, 3)
+    if (map !== 'desert') assert.equal(game().desert.buildings.length, 3)
   }
   assert.equal(game().world.buildings.length, 0)
   assert.deepEqual(game().goron, starterVillage())
   assert.deepEqual(game().zora, starterTown())
+  assert.deepEqual(game().desert, starterOutpost())
 })
 
 test('travel cancels unfinished work and confines gestures and tools to one map', () => {
@@ -154,9 +160,9 @@ test('travel cancels unfinished work and confines gestures and tools to one map'
   assert.deepEqual(readSave().world, emptyWorld())
   for (const map of maps) {
     travel(map)
-    for (const kind of ['cottage', 'shellHouse', 'rockHouse']) {
+    for (const kind of ['cottage', 'shellHouse', 'rockHouse', 'domeHome']) {
       game().choose(kind)
-      const local = { hyrule: 'cottage', zora: 'shellHouse', goron: 'rockHouse' }[map]
+      const local = { hyrule: 'cottage', zora: 'shellHouse', goron: 'rockHouse', desert: 'domeHome' }[map]
       assert.equal(game().action.mode === 'explore', kind !== local)
       game().cancel()
     }

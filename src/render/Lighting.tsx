@@ -12,7 +12,7 @@ import { shared, sunOffset } from './shared'
 import { budget } from './quality'
 
 const daylight = new Color('#ffe9c4'), moonlight = new Color('#ffb08c')
-const dustHaze = new Color('#a8a2bd')
+const dustHaze = new Color('#a8a2bd'), sandHaze = new Color('#cdbfa8')
 const blueHaze = new Color('#82c4f8'), redHaze = new Color('#c4574d')
 const ashlight = new Color('#ffa873'), ashHaze = new Color('#9c6463')
 const stormlight = new Color('#c9b4ff'), stormHaze = new Color('#5b4287')
@@ -47,7 +47,7 @@ export function Lighting({ raids }: { raids: Raids }) {
 
   useFrame(({ camera, size, clock }, delta) => {
     // On Goron's red ground the full light of the blood moon would hide the attackers.
-    const t = bloodMoonIntensity(raids) * (raids.mountain ? 0.5 : 1)
+    const t = bloodMoonIntensity(raids) * (raids.mountain ? 0.5 : raids.desert ? 0.75 : 1)
     // Choose a spot in view at the warning, then anchor it to the world as the camera turns.
     if (!shared.blood.value && t)
       bearing.current = camera.rotation.y - Math.min(0.39, 0.26 * size.width / size.height)
@@ -69,7 +69,7 @@ export function Lighting({ raids }: { raids: Raids }) {
     shared.storm.value = dusk
     // The volcano and the falls lie beyond the haze that softens the meadow's horizon.
     fog.current.far = useGame.getState().activeMap === 'hyrule' ? 236 : 400
-    fog.current.color.lerpColors(useGame.getState().activeMap === 'goron' ? dustHaze : blueHaze, redHaze, t).lerp(ashHaze, 0.8 * ash).lerp(stormHaze, 0.85 * dusk)
+    fog.current.color.lerpColors(({ goron: dustHaze, desert: sandHaze } as Record<string, Color>)[useGame.getState().activeMap] ?? blueHaze, redHaze, t).lerp(ashHaze, 0.8 * ash).lerp(stormHaze, 0.85 * dusk)
     sun.current.color.lerpColors(daylight, moonlight, t).lerp(ashlight, 0.7 * ash).lerp(stormlight, 0.75 * dusk)
     sun.current.intensity = 5.4 - 1.7 * t - 2.1 * ash - 2.2 * dusk
     scene.environmentIntensity = 0.95 + 0.33 * t - 0.25 * ash - 0.2 * dusk

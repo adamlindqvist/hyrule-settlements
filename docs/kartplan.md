@@ -18,7 +18,7 @@ Etapperna följer den ursprungliga diskussionen. Byggnader, effekter och spelmek
 
 ## Spelarens beslut
 
-- Hyrule Field, Zora och Goron ska vara **tre separata spelbara kartor**. När spelaren trycker på en pil ska spelet ladda destinationens scen. En kameraförflyttning över en gemensam karta uppfyller inte kravet.
+- Hyrule Field, Zora och Goron ska vara **separata spelbara kartor**. När spelaren trycker på en pil ska spelet ladda destinationens scen. En kameraförflyttning över en gemensam karta uppfyller inte kravet.
 - Från Hyrule syns miniatyrer av Zora och Goron. Från båda kartorna syns en miniatyr av Hyrule Field. Visa **Gå till** bara när resmålet är i bild.
 - Varje karta har sitt eget tema och sina egna byggverktyg. Resor är fria från start. Bron får synas men ska aldrig behöva repareras för att öppna Zora. Äldre uppgifter om en trasig bro i [Zora-planen](zora-plan.md) är inaktuella.
 - **Zora byggs som Hyrule.** Broarna är sjöns vägar och ritas fritt. Byggnader får stå var som helst på öppet vatten, även utan bro. Beslutat 2026-12-29.
@@ -124,6 +124,21 @@ Koden från de två försöken sparades inte. Hus som stod utanför gamla staden
 
 Läs `src/world/goronLand.ts`, `src/build/goronVillage.ts`, `src/build/planning.ts` och `src/build/Toolbar.tsx`.
 
+## Ambraöknen – en fjärde karta i sydväst
+
+Byggd i ett svep 2026-12-30 på spelarens begäran: miljö, byggnader, försvar och anfall. Spelaren bad om en öken i sydväst, byggd som de andra världarna. Den har eget namn, eget folk och egen arkitektur. Namnet står i `mapNames` i `src/maps.ts`. Kartans id i koden är `desert`.
+
+- `src/world/desertLand.ts` beskriver marken: sandfloden, oaserna, mesorna, dynerna, ruinerna och nio områden. Sandfloden följer samma regler som lavan. `drift` ger riktningen som sanden rinner i.
+- `src/world/desertLandModel.ts` bygger modellerna och `src/world/AmberLand.tsx` visar dem. Den stora solringen står utanför kartan.
+- Byn är en egen `World` (`desert` i `src/store.ts`, `desertHistory`, `desertWins`). `historyOf` och `victories` ger ångrahistorik och segrar för den öppna kartan.
+- `src/build/desertTown.ts` ger startbyn, `desertModels.ts` husen, `desertFort.ts` murar, torn och portar, och `AmberTown.tsx` visar allt.
+- `paving` i `Ground` ger vägarnas färger och brons material.
+- `src/life/desertFolk.ts` räknar ut invånarnas vägar och kamelernas karavaner. `AmberFolk.tsx` visar dem och driver anfallen. Figurerna finns i `looks` i `src/life/desertFigures.ts`: herde, köpman, vävare, äldre, barn och vakt. De är egna figurer, inte kopior ur spelen.
+- Anfallen använder `Raids` med flaggan `desert`. Spegeltornens strålar finns i `src/life/sunMirrors.ts`. Fienderna är samma som på de andra kartorna.
+- `toDesert` och `desertMiniature` visar solringen från Hyrule, och `passCentre` anger var dalen tillbaka öppnar sig.
+
+**Möjliga nästa steg:** egna ökenfiender och en sandstorm som händelse.
+
 ## Etapp 6 – handel, allianser och gemensamma fördelar
 
 **Mål.** Städerna ska kunna hjälpa varandra trots att bara en karta är aktiv. Börja med att kartlägga befintliga effekter i `src/life/caravanRoute.ts`, `src/life/zoraGuard.ts` och `src/life/raids.ts`.
@@ -151,7 +166,7 @@ Bestäm hur ett pågående anfall ska sparas vid resa. Testa att lämna en hotad
 
 ## Idéer efter de sju etapperna
 
-Gerudo Desert med oaser, sandsten, sandmonster och sandstormar, Rito Village med snöiga toppar, vind, flygande fiender och snöstormar samt Korok Forest med magisk skog nämndes som möjliga framtida kartor. De har inga beslutade etappnummer. Den långsiktiga idén är att varje värld ska ha egen arkitektur, musik, atmosfär, byggmekanik och egna invånare.
+Rito Village med snöiga toppar, vind, flygande fiender och snöstormar samt Korok Forest med magisk skog nämndes som möjliga framtida kartor. De har inga beslutade etappnummer. Den långsiktiga idén är att varje värld ska ha egen arkitektur, musik, atmosfär, byggmekanik och egna invånare.
 
 ## Körning och verifiering
 

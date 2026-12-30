@@ -3,12 +3,12 @@ import { useState } from 'react'
 import { GameIcon } from './GameIcon'
 import { bonusPeaceMinutes } from './life/raids'
 import { villageSize } from './life/waves'
-import { siteOf, useGame } from './store'
+import { siteOf, useGame, victories } from './store'
 
 export function RaidPanel() {
   const hasVillage = useGame(s => villageSize(siteOf(s)) > 0)
   const status = useGame(s => s.raidStatus)
-  const wins = useGame(s => s.activeMap === 'goron' ? s.goronWins : s.activeMap === 'zora' ? s.zoraWins : s.raidWins)
+  const wins = useGame(victories)
   const start = useGame(s => s.startRaid)
   const [open, setOpen] = useState(false)
   if (!hasVillage || !status) return null

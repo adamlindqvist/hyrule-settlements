@@ -3,7 +3,9 @@ import { features, footprint, type World } from '../build/planning.ts'
 import { beacon, fieldEdge, fortress, northBluff, random, riverBank } from './field.ts'
 import { fortressModel } from './fortressModel.ts'
 import { Batch } from './geometry.ts'
-import { projectGeometry, toField, toLake, type Projection } from './travel.ts'
+import { plateau, sandfall } from './desertLand.ts'
+import { ringModel } from './desertLandModel.ts'
+import { projectGeometry, toDesert, toField, toLake, type Neighbour, type Projection } from './travel.ts'
 import * as lakes from './zoraLandModel.ts'
 
 export type Miniature = {
@@ -85,7 +87,29 @@ export function lakeMiniature() {
   return parts
 }
 
-export function fieldMiniature(from: 'zora' | 'goron', world: World) {
+// The ring on its plateau, with a few mesas at its foot. It stands beyond the hills in
+// the south-west, so the sand around it hides the grass.
+export function desertMiniature() {
+  const { parts, add } = scene(toDesert)
+  const ring = ringModel(false), land = new Batch(), rand = random(88)
+  const { x, z, half, height } = plateau
+  for (const [y, h, r, color] of [[-6, 9, 1.3, '#c4704a'], [3, 7, 1.06, '#d58b58'], [10, height - 10, 1, '#b45a3c']] as const)
+    land.column(x, y, z - 6, half * r, half * r * 0.97, h, 15, color)
+  land.column(x, height - 0.2, z - 6, half * 0.95, half * 0.93, 0.8, 15, '#e6b878')
+  for (const [u, v, r, h] of [[-74, -168, 14, 30], [70, -158, 12, 24], [-52, -122, 8, 14], [48, -118, 9, 17]]) {
+    land.column(u, -4, v, r * 1.4, r, 9, 9, '#c4704a')
+    land.column(u, 5, v, r, r * 0.86, h * 0.6, 9, '#cf7d4e')
+    land.column(u, 5 + h * 0.6, v, r * 0.9, r * 0.8, h * 0.4, 9, '#e0a067')
+  }
+  for (let i = 0; i < 9; i++) land.blob(-70 + i * 17, -1, -128 + 14 * rand(), 17, 7 + 3 * rand(), 13, 9, '#edc48c', rand)
+  const fall = new Batch()
+  fall.quad([sandfall.x - 7, 0, z + half + 4], [sandfall.x + 7, 0, z + half + 4], [sandfall.x + 6, height + 1, z + half - 6], [sandfall.x - 6, height + 1, z + half - 6], '#ffe3ae')
+  add('land', land.geometry(), ring.stone)
+  add('light', ring.glow, fall.geometry())
+  return parts
+}
+
+export function fieldMiniature(from: Neighbour, world: World) {
   const { parts, add } = scene(toField(from))
   const { walls, lights } = fortressModel()
   // Compensate for the compressed width of the desert at the edge.

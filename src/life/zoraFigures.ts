@@ -19,6 +19,15 @@ function distantBody(armed: boolean) {
   return b.geometry()
 }
 
+// The limbs from afar: one tapered shape each, and a foot.
+function distantLimbs() {
+  const arm = new Batch(), leg = new Batch()
+  arm.column(0, -0.5, 0.05, 0.07, 0.092, 0.53, 4, blue, 0, -0.05)
+  leg.column(0, -0.57, 0, 0.076, 0.115, 0.58, 4, blue)
+  leg.box(0, -0.56, 0.07, 0.16, 0.11, 0.28, sky)
+  return { distantArm: arm.geometry(), distantLeg: leg.geometry() }
+}
+
 export function residents(armed = false) {
   const body = new Batch(), arm = new Batch(), leg = new Batch(), trail = new Batch()
   body.column(0, -0.07, 0, 0.21, 0.24, 0.54, 8, sky)
@@ -69,7 +78,7 @@ export function residents(armed = false) {
   }
   body.box(0,.259,.26,.117,.117,.049,gold,Math.PI/4)
   body.box(0,.259,.291,.083,.083,.031,armed ? '#ff6347' : '#18dfbd',Math.PI/4)
-  return { body: body.geometry(), distant: distantBody(armed), arm: arm.geometry(), leg: leg.geometry(), trail: trail.geometry() }
+  return { body: body.geometry(), distant: distantBody(armed), arm: arm.geometry(), leg: leg.geometry(), trail: trail.geometry(), ...distantLimbs() }
 }
 
 export function spear() {

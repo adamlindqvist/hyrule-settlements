@@ -133,7 +133,7 @@ Byggd i ett svep 2026-12-30 på spelarens begäran: miljö, byggnader, försvar 
 - Byn är en egen `World` (`desert` i `src/store.ts`, `desertHistory`, `desertWins`). `historyOf` och `victories` ger ångrahistorik och segrar för den öppna kartan.
 - `src/build/desertTown.ts` ger startbyn, `desertModels.ts` husen, `desertFort.ts` murar, torn och portar, och `AmberTown.tsx` visar allt.
 - `paving` i `Ground` ger vägarnas färger och brons material.
-- `src/life/desertFolk.ts` räknar ut invånarnas vägar och kamelernas karavaner. `AmberFolk.tsx` visar dem och driver anfallen. Figurerna finns i `looks` i `src/life/desertFigures.ts`: herde, köpman, vävare, äldre, barn och vakt. De är egna figurer, inte kopior ur spelen.
+- `src/life/desertFolk.ts` räknar ut invånarnas vägar och kamelernas karavaner. `AmberFolk.tsx` visar dem och driver anfallen. Figurerna finns i `looks` i `src/life/desertFigures.ts`: herde, köpman, vävare, äldre, barn och vakt. Alla som bor i Ambraöknen är kvinnor och flickor. De är egna figurer, inte kopior ur spelen.
 - Anfallen använder `Raids` med flaggan `desert`. Spegeltornens strålar finns i `src/life/sunMirrors.ts`. Fienderna är samma som på de andra kartorna.
 - `toDesert` och `desertMiniature` visar solringen från Hyrule, och `passCentre` anger var dalen tillbaka öppnar sig.
 

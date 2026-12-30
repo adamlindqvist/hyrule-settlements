@@ -30,10 +30,12 @@ test('all town bodies and detailed moving parts have lighter distance models', (
   }
 })
 
-test('Zora visitors and defenders keep the same body pivot at a distance', () => {
+test('Zora visitors and defenders keep the same pivots at a distance', () => {
   for (const armed of [false, true]) {
     const model = residents(armed)
     compare(armed ? 'defender' : 'visitor', model.body, model.distant)
+    compare('Zora arm', model.arm, model.distantArm)
+    compare('Zora leg', model.leg, model.distantLeg)
     for (const mesh of Object.values(model)) mesh.dispose()
   }
 })

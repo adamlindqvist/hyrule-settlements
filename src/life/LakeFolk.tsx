@@ -19,6 +19,7 @@ function Crowd({ folk, raids, armed = false }: { folk: Folk; raids: Raids; armed
   useEffect(() => () => { for (const part of Object.values(model)) part.dispose() }, [model])
   const body = useRef<InstancedMesh>(null!), far = useRef<InstancedMesh>(null!), arms = useRef<InstancedMesh>(null!)
   const legs = useRef<InstancedMesh>(null!), wakes = useRef<InstancedMesh>(null!), spears = useRef<InstancedMesh>(null!)
+  const farArms = useRef<InstancedMesh>(null!), farLegs = useRef<InstancedMesh>(null!)
   const lod = useMemo(() => new ActorLod(), [])
   const root = useMemo(() => new Object3D(), []), limb = useMemo(() => new Object3D(), [])
   const shelter = useRef(0)
@@ -30,9 +31,9 @@ function Crowd({ folk, raids, armed = false }: { folk: Folk; raids: Raids; armed
     const t = clock.elapsedTime
     // Homes and workplaces disappear with whoever carries them.
     const { action } = useGame.getState(), moving = action.mode === 'build' ? action.moving : undefined
-    body.current.count = far.current.count = wakes.current.count = 0
+    for (const mesh of [body, far, arms, farArms, legs, farLegs, wakes]) mesh.current.count = 0
     if (!armed) lakeCrowd.length = 0
-    let n = 0, held = 0
+    let held = 0
     for (const [i, person] of folk.entries()) {
       const fighter = raids.poses.get(person as unknown as Routine), day = sample(person, t), p = fighter ? battlePose(day, fighter) : day
       if (shelter.current >= 1 || (fighter && !fighter.hp) || (!fighter && raids.buildingScale(person.owner) < 0.6)) continue
@@ -45,17 +46,18 @@ function Crowd({ folk, raids, armed = false }: { folk: Folk; raids: Raids; armed
       root.rotation.set(swim ? (jab ? 0.35 : 0.93) + 0.06 * beat : working ? 0.14 + 0.06 * beat : 0.05, p.heading, 0, 'YXZ')
       root.scale.setScalar(scale)
       root.updateMatrix()
-      drawLod(body.current, far.current, lod.detail(person, p.x, root.position.y + 0.27, p.z, 1.78), root.matrix)
+      const fade = lod.detail(person, p.x, root.position.y + 0.27, p.z, 1.78)
+      drawLod(body.current, far.current, fade, root.matrix)
       for (let j = 0; j < 2; j++) {
         const s = j * 2 - 1, grip = armed && j === 1
         limb.position.set(s * 0.116, 0, 0)
         limb.rotation.set(working ? 0 : s * 0.44 * beat, 0, 0)
         limb.updateMatrix()
-        legs.current.setMatrixAt(2 * n + j, limb.matrix.premultiply(root.matrix))
+        drawLod(legs.current, farLegs.current, fade, limb.matrix.premultiply(root.matrix))
         limb.position.set(s * (armed ? 0.31 : 0.27), 0.42, 0)
         limb.rotation.set(grip ? -1.02 - jab * 0.65 : swim ? -1.52 + beat : working ? -1 + s * beat * 0.4 : -s * beat * 0.39, 0, s * (swim ? 0.94 : 0.14))
         limb.updateMatrix()
-        arms.current.setMatrixAt(2 * n + j, limb.matrix.premultiply(root.matrix))
+        drawLod(arms.current, farArms.current, fade, limb.matrix.premultiply(root.matrix))
       }
       if (armed) {
         limb.position.set(0.38, 0.14, 0.42)
@@ -69,20 +71,18 @@ function Crowd({ folk, raids, armed = false }: { folk: Folk; raids: Raids; armed
         root.updateMatrix()
         wakes.current.setMatrixAt(wakes.current.count++, root.matrix)
       }
-      n++
     }
-    arms.current.count = legs.current.count = 2 * n
     spears.current.count = held
-    for (const mesh of [body, far, arms, legs, wakes, spears]) mesh.current.instanceMatrix.needsUpdate = true
+    for (const mesh of [body, far, arms, farArms, legs, farLegs, wakes, spears]) mesh.current.instanceMatrix.needsUpdate = true
   })
   return <>
     {([[far, model.distant], [body, model.body]] as const).map(([ref, geometry], i) =>
       <instancedMesh key={i} ref={ref} args={[geometry, undefined, count]} frustumCulled={false}>
         <surfaceMaterial onBeforeCompile={instanceFade} kind="cloth" vertexColors side={DoubleSide} />
       </instancedMesh>)}
-    {([[arms, model.arm], [legs, model.leg]] as const).map(([ref, geometry], i) =>
+    {([[arms, model.arm], [farArms, model.distantArm], [legs, model.leg], [farLegs, model.distantLeg]] as const).map(([ref, geometry], i) =>
       <instancedMesh key={i} ref={ref} args={[geometry, undefined, count * 2]} frustumCulled={false}>
-        <surfaceMaterial kind="cloth" vertexColors />
+        <surfaceMaterial onBeforeCompile={instanceFade} kind="cloth" vertexColors />
       </instancedMesh>)}
     <instancedMesh ref={spears} args={[model.spear, undefined, count]} frustumCulled={false}>
       <surfaceMaterial kind="cloth" vertexColors side={DoubleSide} />

@@ -182,7 +182,17 @@ test('the models are finite and as large as their plots, and walls differ betwee
   const own = wallGeometry(wall).attributes.position.count
   travel('goron')
   assert.notEqual(wallGeometry(wall).attributes.position.count, own)
-  for (const look of lookNames) finite(...Object.values(desertPeople(look)))
+  for (const look of lookNames) {
+    const people = desertPeople(look), size = part => people[part].attributes.position.count
+    finite(...Object.values(people))
+    // From afar, everyone is drawn with less than half the detail, limbs included.
+    const near = size('body') + 2 * (size('arm') + size('leg')), far = size('distant') + 2 * (size('distantArm') + size('distantLeg'))
+    assert.ok(far < near / 2, `${look} ${far} ${near}`)
+    for (const [close, distant] of [['arm', 'distantArm'], ['leg', 'distantLeg']]) {
+      const [a, b] = [close, distant].map(part => (people[part].computeBoundingBox(), people[part].boundingBox))
+      assert.ok(Math.abs(a.min.y - b.min.y) < 0.02 && Math.abs(a.max.y - b.max.y) < 0.02, `${look} ${distant}`)
+    }
+  }
   assert.ok(looks.child.tall < looks.elder.tall && looks.guard.tall > looks.herder.tall)
   finite(sunSpear(), cane(), ...Object.values(camelModel()))
 })

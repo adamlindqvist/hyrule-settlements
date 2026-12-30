@@ -160,7 +160,7 @@ A river of drifting sand runs through a channel in the rock and parts on its way
 - **Handel:** Basar, Kamelgård, Dadelträdgård, Glasbruk, Bärnstensgruva and Brunnshus. Three camels walk from every yard to a bazaar, or to another building if there is none. Without a road they only go 45 metres.
 - **Borg:** Mur, Vakttorn, Port, Spjuthall and Spegeltorn, all in the style of the desert.
 
-The people are weavers, merchants, herders, elders and children, each with a build and dress of their own. Children chase each other around the sundial, and guards wear a helmet with a rising sun.
+Only women live here: weavers, merchants, herders, elders, guards and girls, each with colours and gear of their own. They are tall and strong, with loose pleated trousers, a woven sash and a high tail of hair that fades to amber. Children chase each other around the sundial, and guards wear bronze and a rising sun on the brow.
 
 Raids follow the same rules as in Goron. A **Spegeltorn** gathers sunlight into a beam that burns one attacker at a time. A **Glasbruk** makes every mirror stronger. Two spear bearers march out from each **Spjuthall**, and a **Brunnshus** heals defenders nearby. One mirror holds off small bands. Two of them, or one with a glassworks, manage a larger one. Victories are counted on their own, and the town has its own undo history.
 

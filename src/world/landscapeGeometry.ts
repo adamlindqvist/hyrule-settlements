@@ -1,5 +1,5 @@
 import { volcanoModel } from './goronLandModel.ts'
-import { desertView, projectGeometry, toMountain } from './travel.ts'
+import { ritoView, desertView, projectGeometry, toMountain } from './travel.ts'
 import { BufferGeometry, Color, Float32BufferAttribute } from 'three'
 import { Batch, outer, tau, type Point } from './geometry.ts'
 import { bank, basinDistance, beacon, fortress, northBluff, meadowDesert, height, LIMIT, SOUTH, fieldEdge, random, riverBank, smooth, waterSize, zoraBasin, volcano as crater } from './field.ts'
@@ -163,7 +163,9 @@ export function landscapeArt() {
         const half = wide ** 2 - fortress.x ** 2 - fortress.z ** 2 + along ** 2
         if (half > 0) reach = Math.max(reach, along + Math.sqrt(half))
       }
-      // Open the skyline in front of the ring in the desert, and let the ridges close in behind it.
+      // Let the ridges close in behind the bell in the north-west and the ring in the south-west.
+      const northWest = Math.atan2(Math.sin(a), Math.cos(a)) - Math.atan2(ritoView.x, ritoView.z)
+      if (Math.abs(northWest) * reach < 38 + r) reach = Math.max(reach, 273 + r)
       const aside = Math.atan2(reach * Math.sin(a), reach * Math.cos(a) + shift) - Math.atan2(desertView.x, desertView.z)
       if (Math.abs(aside) * reach < 30 + r) reach = Math.max(reach, Math.hypot(desertView.x, desertView.z) + 40 + r)
       hill(

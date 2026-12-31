@@ -1,17 +1,17 @@
 import '../render/SurfaceMaterial'
 import { useFrame } from '@react-three/fiber'
-import { memo, useEffect, useMemo, useRef } from 'react'
+import { memo, useMemo, useRef } from 'react'
 import { DoubleSide, Quaternion, Vector3, type Group, type Mesh } from 'three'
 import { desertCrowd } from '../life/AmberFolk'
 import type { Raids } from '../life/raids'
 import { beam } from '../life/sunMirrors'
 import { glow } from '../render/glow'
-import { useGame } from '../store'
+import { RegionalTown } from './RegionalTown'
 import { sunGate, sunGrille, sunTower, sunWall } from './desertFort'
 import { desertStructure, mirrorModel } from './desertModels'
-import { isDesertKind, plotHeight, type DesertKind, type Structure } from './planning'
-import { BuildingPreview, Plot, RoadPreview, RoadStrip, RoadSurface, rubbleGeometry, WallPreview } from './Settlement'
-import { Grille, Model, useModel, Walls } from './VillageBuildings'
+import { plotHeight, type DesertKind, type Structure } from './planning'
+import { BuildingPreview } from './Settlement'
+import { Grille, Model, useModel } from './VillageBuildings'
 
 // The mirror follows its target, and the light it gathers is a beam as wide as the dish.
 const up = new Vector3(0, 1, 0), along = new Vector3(), turn = new Quaternion()
@@ -58,7 +58,7 @@ const Building = memo(function Building({ item, variant, selected, raids }: { it
   const y = useMemo(() => plotHeight(item), [item])
   return <group position={[item.x, y, item.z]} rotation-y={item.rotation}>
     <Model item={item} {...model} selected={selected} look="auto" />
-    {item.kind === 'gate' && <Grille gate={item} make={sunGrille} visitors={desertCrowd as Parameters<typeof Grille>[0]['visitors']} />}
+    {item.kind === 'gate' && <Grille gate={item} make={sunGrille} visitors={desertCrowd} />}
     {item.kind === 'mirrorTower' && <Mirror item={item} floor={y} raids={raids} />}
   </group>
 })
@@ -67,30 +67,7 @@ function Preview({ kind }: { kind: Structure['kind'] }) {
   return <BuildingPreview geometry={shell} />
 }
 
-// Keep the colours of a home when others are moved or torn down.
-const variantOf = (id: string) => [...id].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) % 997, 7) % 30
-
+const palette: [string, string, string, string] = ['#dca970', '#c08048', '#f0c995', '#2f8f93']
 export function AmberTown({ raids }: { raids: Raids }) {
-  const rubble = useMemo(() => rubbleGeometry(['#dca970', '#c08048', '#f0c995', '#2f8f93']), [])
-  useEffect(() => () => rubble.dispose(), [rubble])
-  const { buildings, roads } = useGame(s => s.desert)
-  const selected = useGame(s => s.selection?.id)
-  const resize = useGame(s => s.action.mode === 'resize' ? s.action : null)
-  const kind = useGame(s => s.action.mode === 'build' ? s.action.kind : null)
-  const moving = useGame(s => s.action.mode === 'build' ? s.action.moving : null)
-  return <>
-    <RoadSurface roads={roads} exclude={resize ? selected : undefined} />
-    {roads.map(road => {
-      const preview = selected === road.id ? resize : null
-      return <RoadStrip key={road.id} points={road.points} width={preview?.width ?? road.width} item={preview ? undefined : road}
-        selected={selected === road.id} problem={preview?.problem} />
-    })}
-    <Walls walls={buildings.filter(b => b.kind === 'wall')} moving={moving} raids={raids} rubble={rubble} make={sunWall} look="auto" />
-    <WallPreview />
-    {buildings.map(b => b.kind !== 'wall' && b.id !== moving && <Plot key={b.id} item={b} raids={raids} rubble={rubble}>
-      <Building item={b} variant={variantOf(b.id)} selected={selected === b.id} raids={raids} />
-    </Plot>)}
-    {kind && kind !== 'wall' && (isDesertKind(kind) || kind === 'tower' || kind === 'gate') && <Preview key={kind} kind={kind} />}
-    <RoadPreview />
-  </>
+  return <RegionalTown raids={raids} palette={palette} make={sunWall} Building={Building} Preview={Preview} />
 }

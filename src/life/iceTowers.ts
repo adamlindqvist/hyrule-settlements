@@ -27,7 +27,7 @@ export class IceTowers {
   sync(buildings: Structure[]) {
     const next = new Map<string, Tower>()
     for (const site of buildings) {
-      if (site.kind !== 'iceTower') continue
+      if (site.kind !== 'iceTower' && site.kind !== 'frostSpire') continue
       const old = this.towers.get(site.id)
       next.set(site.id, old?.site === site ? old :
         { site, y: plotHeight(site) + crystalHeight, cooldown: old?.cooldown ?? 0 })

@@ -3,9 +3,10 @@ import { readGoronPlots } from './build/goronPlots.ts'
 import { emptyVillage } from './build/goronVillage.ts'
 import { readPlots, readSpans } from './build/zoraPlots.ts'
 import { emptyTown } from './build/zoraTown.ts'
-import { emptyOutpost } from './build/desertTown.ts'
+import { emptyRoost, originalRoost, starterRoost } from './build/ritoTown.ts'
+import { emptyOutpost, originalOutpost, starterOutpost } from './build/desertTown.ts'
 import { reconcileForest } from './life/forestry.ts'
-import { installBuilding, isFort, isGoronModel, isZoraKind, isDesertKind, catalog, features, spells, type Structure, MAX_BOATS, roadWidths, type Road, type Point, type World } from './build/planning.ts'
+import { installBuilding, isFort, isGoronModel, isZoraKind, isDesertKind, isRitoKind, catalog, features, spells, type Structure, MAX_BOATS, roadWidths, type Road, type Point, type World } from './build/planning.ts'
 import { LIMIT, fortress, eastLimit, northLimit, SOUTH, fieldEdge, waterCells } from './world/field.ts'
 import { clearBuiltCamps } from './world/camps.ts'
 
@@ -24,12 +25,15 @@ export type Save = {
   zora?: World
   zoraSteps: World[]
   goronHistory: World[]
+  rito?: World
   desert?: World
+  ritoHistory: World[]
   desertHistory: World[]
   snap: boolean
   raidWins?: number
   goronWins?: number
   zoraWins?: number
+  ritoWins?: number
   desertWins?: number
   raidRoll?: number
   volcanoRest?: number
@@ -62,6 +66,7 @@ function readTown(empty: World, belongs: (kind: string) => boolean, w: World | u
 }
 const readVillage = (w: World | undefined) => readTown(emptyVillage(), kind => isGoronModel(kind) || isFort(kind), w)
 const readZora = (w: World | undefined) => readTown(emptyTown(), kind => isZoraKind(kind) || isFort(kind), w)
+const readRito = (w: World | undefined) => readTown(emptyRoost(), kind => isRitoKind(kind) || isFort(kind), w)
 const readDesert = (w: World | undefined) => readTown(emptyOutpost(), kind => isDesertKind(kind) || isFort(kind), w)
 const readSteps = (data: unknown, read: typeof readZora) =>
   Array.isArray(data) ? data.slice(-24).map(read).filter(w => w !== undefined) : []
@@ -204,17 +209,22 @@ export function readSave(): Save | undefined {
         const view = s.version === 3 ? s.views?.[map] : undefined
         if (map !== activeMap && validCamera(view)) views[map] = localView(map, view)
       }
+      const rito = readRito(s.rito)
+      const desert = readDesert(s.desert)
       return {
         version: 3, activeMap, views, snap: s.snap,
         goron: readVillage(s.goron),
         goronHistory: readSteps(s.goronHistory, readVillage),
         zora: readZora(s.zora),
         zoraSteps: readSteps(s.zoraSteps, readZora),
-        desert: readDesert(s.desert),
+        rito: rito && s.rito && !s.ritoHistory?.length && originalRoost(s.rito) ? starterRoost() : rito,
+        desert: desert && !s.desertHistory?.length && originalOutpost(desert) ? starterOutpost() : desert,
+        ritoHistory: readSteps(s.ritoHistory, readRito),
         desertHistory: readSteps(s.desertHistory, readDesert),
         raidRoll: typeof s.raidRoll === 'number' && s.raidRoll >= 0 && s.raidRoll < 1 ? s.raidRoll : undefined,
         goronWins: Number.isSafeInteger(s.goronWins) && s.goronWins! >= 0 ? s.goronWins : 0,
         zoraWins: Number.isSafeInteger(s.zoraWins) && s.zoraWins! >= 0 ? s.zoraWins : 0,
+        ritoWins: Number.isSafeInteger(s.ritoWins) && s.ritoWins! >= 0 ? s.ritoWins : 0,
         desertWins: Number.isSafeInteger(s.desertWins) && s.desertWins! >= 0 ? s.desertWins : 0,
         raidWins: Number.isSafeInteger(s.raidWins) && s.raidWins! >= 0 ? s.raidWins : 0,
         volcanoRest: Number.isSafeInteger(s.volcanoRest) && s.volcanoRest! >= 0 ? s.volcanoRest : 1,

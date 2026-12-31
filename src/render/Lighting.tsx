@@ -7,12 +7,14 @@ import { target } from '../save'
 import { siteOf, useGame } from '../store'
 import { bloodMoonIntensity } from '../world/bloodMoon'
 import { focusHeight, fortress, goron, LIMIT, SOUTH, lookout } from '../world/field'
+import { blizzard } from '../world/ritoLand'
 import { stormShade } from '../world/storm'
 import { shared, sunOffset } from './shared'
 import { budget } from './quality'
 
 const daylight = new Color('#ffe9c4'), moonlight = new Color('#ffb08c')
 const dustHaze = new Color('#a8a2bd'), sandHaze = new Color('#cdbfa8')
+const snowHaze = new Color('#b6d6ef')
 const blueHaze = new Color('#82c4f8'), redHaze = new Color('#c4574d')
 const ashlight = new Color('#ffa873'), ashHaze = new Color('#9c6463')
 const stormlight = new Color('#c9b4ff'), stormHaze = new Color('#5b4287')
@@ -68,10 +70,12 @@ export function Lighting({ raids }: { raids: Raids }) {
     const dusk = storm.current * (1 - Math.max(t, ash))
     shared.storm.value = dusk
     // The volcano and the falls lie beyond the haze that softens the meadow's horizon.
-    fog.current.far = useGame.getState().activeMap === 'hyrule' ? 236 : 400
-    fog.current.color.lerpColors(({ goron: dustHaze, desert: sandHaze } as Record<string, Color>)[useGame.getState().activeMap] ?? blueHaze, redHaze, t).lerp(ashHaze, 0.8 * ash).lerp(stormHaze, 0.85 * dusk)
+    const map = useGame.getState().activeMap
+    const snow = map === 'rito' ? blizzard(clock.elapsedTime) : 0
+    fog.current.far = map === 'hyrule' ? 236 : 400 - 250 * snow
+    fog.current.color.lerpColors(({ goron: dustHaze, desert: sandHaze, rito: snowHaze } as Record<string, Color>)[useGame.getState().activeMap] ?? blueHaze, redHaze, t).lerp(ashHaze, 0.8 * ash).lerp(stormHaze, 0.85 * dusk)
     sun.current.color.lerpColors(daylight, moonlight, t).lerp(ashlight, 0.7 * ash).lerp(stormlight, 0.75 * dusk)
-    sun.current.intensity = 5.4 - 1.7 * t - 2.1 * ash - 2.2 * dusk
+    sun.current.intensity = 5.4 - snow * 1.8 - 1.7 * t - 2.1 * ash - 2.2 * dusk
     scene.environmentIntensity = 0.95 + 0.33 * t - 0.25 * ash - 0.2 * dusk
 
     const { shadow } = sun.current

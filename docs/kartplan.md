@@ -124,7 +124,7 @@ Koden från de två försöken sparades inte. Hus som stod utanför gamla staden
 
 Läs `src/world/goronLand.ts`, `src/build/goronVillage.ts`, `src/build/planning.ts` och `src/build/Toolbar.tsx`.
 
-## Ambraöknen – en fjärde karta i sydväst
+## Gerudo – en fjärde karta i sydväst
 
 Byggd i ett svep 2026-12-30 på spelarens begäran: miljö, byggnader, försvar och anfall. Spelaren bad om en öken i sydväst, byggd som de andra världarna. Den har eget namn, eget folk och egen arkitektur. Namnet står i `mapNames` i `src/maps.ts`. Kartans id i koden är `desert`.
 
@@ -133,11 +133,22 @@ Byggd i ett svep 2026-12-30 på spelarens begäran: miljö, byggnader, försvar 
 - Byn är en egen `World` (`desert` i `src/store.ts`, `desertHistory`, `desertWins`). `historyOf` och `victories` ger ångrahistorik och segrar för den öppna kartan.
 - `src/build/desertTown.ts` ger startbyn, `desertModels.ts` husen, `desertFort.ts` murar, torn och portar, och `AmberTown.tsx` visar allt.
 - `paving` i `Ground` ger vägarnas färger och brons material.
-- `src/life/desertFolk.ts` räknar ut invånarnas vägar och kamelernas karavaner. `AmberFolk.tsx` visar dem och driver anfallen. Figurerna finns i `looks` i `src/life/desertFigures.ts`: herde, köpman, vävare, äldre, barn och vakt. Alla som bor i Ambraöknen är kvinnor och flickor. De är egna figurer, inte kopior ur spelen.
+- `src/life/desertFolk.ts` räknar ut invånarnas vägar och kamelernas karavaner. `AmberFolk.tsx` visar dem och driver anfallen. Figurerna finns i `looks` i `src/life/desertFigures.ts`: herde, köpman, vävare, äldre, barn och vakt. Alla som bor i Gerudo är kvinnor och flickor. De är egna figurer, inte kopior ur spelen.
 - Anfallen använder `Raids` med flaggan `desert`. Spegeltornens strålar finns i `src/life/sunMirrors.ts`. Fienderna är samma som på de andra kartorna.
 - `toDesert` och `desertMiniature` visar solringen från Hyrule, och `passCentre` anger var dalen tillbaka öppnar sig.
 
 **Möjliga nästa steg:** egna ökenfiender och en sandstorm som händelse.
+
+## Rito Village – en femte karta i nordväst
+
+Från Hyrule syns en klocka mellan snötopparna i nordväst. Dalen tillbaka till Hyrule ligger i söder. Resan är fri från start, även via Spelkontroller. Se [ankomstvyn på Kvarnvallen](rito-village.png).
+
+- `src/world/ritoLand.ts` beskriver nio områden på 200 × 250 enheter. Glaciärälven delar sig runt Vindön. Kvarnen och Stenportens pelare är fasta hinder. Granar, lärkar, sten och iskristaller går att röja.
+- `src/world/ritoLandModel.ts` och `SnowLand.tsx` bygger och visar terrängen, fjällen, klockan, kvarnen och snöfallet. Snöbyarna påverkar sikten och kvarnvingarna. De skadar inte byn.
+- `src/build/ritoTown.ts` placerar en startstad med en ringväg runt kvarnen, Vindhallen, bostäder, marknadsstånd, verkstäder, en palissad med port och två posthus på varsin sida om älven. `ritoModels.ts` innehåller tio lokala byggnader och befästningar. `SnowTown.tsx` visar dem med samma verktyg för placering, vägar, flytt och rivning som i de andra byarna. På isen blir vägen en cederbro med vimplar.
+- `src/life/ritoFolk.ts`, `ritoFigures.ts` och `SnowFolk.tsx` sköter de [sju fågeltyperna](rito-folk.png). Från början bor 20 invånare i staden. Brevbärare flyger mellan posthusen eller till kvarnen. Övriga invånare går på marken och över broarna.
+- Under anfall glidflyger en del av trupperna över isen och landar vid första muren eller byggnaden. Pilverkstaden fördubblar tornvakternas skada. Frosttornet fryser fiender, Vinggardet skickar två vakter och Örtstugan läker försvarare i närheten.
+- Byn, ångrahistoriken och segrarna sparas i `rito`, `ritoHistory` och `ritoWins`. Den gamla tvåhusbyn får startstaden om husen står orörda och byn saknar röjningar, vägar och ångrasteg. Egna byggen behålls. Se `tests/rito.test.mjs` och `tests/maps.test.mjs`.
 
 ## Etapp 6 – handel, allianser och gemensamma fördelar
 
@@ -166,7 +177,7 @@ Bestäm hur ett pågående anfall ska sparas vid resa. Testa att lämna en hotad
 
 ## Idéer efter de sju etapperna
 
-Rito Village med snöiga toppar, vind, flygande fiender och snöstormar samt Korok Forest med magisk skog nämndes som möjliga framtida kartor. De har inga beslutade etappnummer. Den långsiktiga idén är att varje värld ska ha egen arkitektur, musik, atmosfär, byggmekanik och egna invånare.
+Korok Forest med magisk skog är en möjlig framtida karta utan beslutat etappnummer. Den långsiktiga idén är att varje värld ska ha egen arkitektur, musik, atmosfär, byggmekanik och egna invånare.
 
 ## Körning och verifiering
 
@@ -179,7 +190,7 @@ npm run dev
 Öppna adressen som Vite skriver ut. Använd samma värdnamn och port för att se samma lokala sparning. Kör sedan följande i en annan terminal.
 
 ```sh
-node --test tests/maps.test.mjs tests/south.test.mjs
+node --test tests/maps.test.mjs tests/south.test.mjs tests/rito.test.mjs
 npm test
 npm run build
 git diff --check

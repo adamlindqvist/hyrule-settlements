@@ -3,9 +3,8 @@ import { platform } from '../build/goronFort.ts'
 import { distance, footprint, isFort, plotHeight, transform, type Point, type Structure, type World } from '../build/planning.ts'
 import { random } from '../world/field.ts'
 import { dial } from '../world/desertLand.ts'
-import { roadNet } from './lakeTraffic.ts'
+import { journeys } from './journeys.ts'
 import { routine, type Routine } from './routines.ts'
-import { deckAt, route } from './walking.ts'
 import { height } from '../world/field.ts'
 
 const tau = 2 * Math.PI
@@ -21,26 +20,6 @@ const front = (b: Structure, out = 0.9, side = 0): Point => transform(b, b.rotat
 const trades: Look[] = ['weaver', 'herder', 'merchant', 'elder']
 const households: Partial<Record<Structure['kind'], number>> = { domeHome: 1, windHome: 2, travelTent: 1, sunHall: 2 }
 const workplaces = ['bazaar', 'glassHouse', 'amberMine', 'dateGarden', 'camelYard', 'wellHouse']
-
-// The way between two places: along the roads, or over open ground. Drop the small steps
-// of the search wherever the walk stays straight.
-function journeys(w: World) {
-  const net = roadNet(w)
-  const stand = (p: Point): Spot => ({ x: p.x, z: p.z, y: (deckAt(w, p) ?? height(p.x, p.z)) + 0.04 })
-  return (from: Point, to: Point, reach = 45): Spot[] | undefined => {
-    let line = net(from, to)
-    if (!line) {
-      if (distance(from, to) > reach) return
-      const walk = route(w, from, to, false, 1.3)
-      if (!walk.length) return
-      line = [from, ...walk, to]
-    }
-    return line.filter((p, i, all) => {
-      const a = all[i - 1], b = all[i + 1]
-      return !a || !b || i % 4 === 0 || Math.abs((p.x - a.x) * (b.z - p.z) - (p.z - a.z) * (b.x - p.x)) > 0.01
-    }).map(stand)
-  }
-}
 
 // Everyone with a home has somewhere to go: to work, or else to a neighbour. A few people
 // are always at the sundial, reading the time.

@@ -1,3 +1,4 @@
+import { oldOutpost } from './old-desert.mjs'
 import { beforeEach, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { emptyOutpost, starterOutpost } from '../src/build/desertTown.ts'
@@ -17,7 +18,7 @@ beforeEach(() => {
   saved = undefined
   travel('desert')
 })
-function build(list, base = starterOutpost()) {
+function build(list, base = oldOutpost()) {
   return list.reduce((w, [kind, x, z, rotation = 0]) => {
     const b = { id: kind + x + ',' + z, kind, x, z, rotation }
     assert.equal(inspect(w, b), '', kind)

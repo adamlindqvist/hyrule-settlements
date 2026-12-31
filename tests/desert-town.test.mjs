@@ -1,6 +1,7 @@
+import { oldOutpost } from './old-desert.mjs'
 import { beforeEach, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { bridgeSections, catalog, contains, desertCategories, desertKinds, distance, features, inspect, itemName, plotHeight, roadProfile, sameWallStroke } from '../src/build/planning.ts'
+import { bridgeSections, catalog, checkRoad, transform, contains, desertCategories, desertKinds, distance, features, inspect, itemName, plotHeight, roadProfile, sameWallStroke } from '../src/build/planning.ts'
 import { emptyOutpost, starterOutpost } from '../src/build/desertTown.ts'
 import { desertStructure, mirrorModel } from '../src/build/desertModels.ts'
 import { sunGate, sunGrille, sunTower, sunWall } from '../src/build/desertFort.ts'
@@ -50,11 +51,25 @@ function draw(tool, ...stops) {
 const reason = (kind, x, z) => inspect({ ...emptyOutpost() }, { id: '', kind, x, z, rotation: 0 })
 const finite = (...list) => { for (const g of list) if (g) for (const a of Object.values(g.attributes)) assert.ok(a.count && a.array.every(Number.isFinite)) }
 
-test('a new town has two homes that face the sundial, and the rest is up to the player', () => {
+test('the city wall closes at the gate and the palace is reachable through the market', () => {
   assert.deepEqual(town(), starterOutpost())
-  assert.equal(town().buildings.length, 2)
+  const [gate] = of('gate'), [palace] = of('sunHall')
+  assert.equal(of('bazaar').length, 2)
+  assert.ok(palace.z < dial.z && gate.z > dial.z)
+  for (const b of town().buildings) assert.equal(inspect(town(), b), '', b.id)
+  for (const r of town().roads) assert.equal(checkRoad(town(), r.points, r.width, r.id), '', r.id)
+  let joint = transform(gate, gate.rotation, catalog.gate.width / 2, 0)
+  for (const wall of of('wall')) {
+    assert.ok(distance(joint, transform(wall, wall.rotation, -wall.length / 2, 0)) < 0.001)
+    joint = transform(wall, wall.rotation, wall.length / 2, 0)
+  }
+  assert.ok(distance(joint, transform(gate, gate.rotation, -catalog.gate.width / 2, 0)) < 0.001)
+  const way = route(town(), { x: gate.x, z: gate.z + 6 }, { x: palace.x, z: palace.z + 5 }, false)
+  assert.ok(way.some(p => distance(p, gate) < 1.2))
+  flushSave()
+  assert.deepEqual(readSave().desert, town())
   assert.equal(siteOf(game()), town())
-  for (const b of town().buildings) {
+  for (const b of town().buildings.filter(b => b.id.startsWith('start-'))) {
     const ahead = { x: b.x + 6 * Math.sin(b.rotation), z: b.z + 6 * Math.cos(b.rotation) }
     assert.ok(distance(ahead, dial) < distance(b, dial) - 5)
   }
@@ -63,12 +78,29 @@ test('a new town has two homes that face the sundial, and the rest is up to the 
   assert.equal(currentGround(), null)
 })
 
+test('only untouched two-house saves gain the new city', () => {
+  flushSave()
+  const save = JSON.parse(saved)
+  const load = (desert, desertHistory = []) => {
+    saved = JSON.stringify({ ...save, desert, desertHistory })
+    return readSave().desert
+  }
+  assert.deepEqual(load(oldOutpost()), town())
+  const cleared = oldOutpost()
+  cleared.removed.push(1)
+  assert.deepEqual(load(cleared), cleared)
+  const moved = oldOutpost()
+  moved.buildings[0].x += 1
+  assert.deepEqual(load(moved), moved)
+  assert.deepEqual(load(oldOutpost(), [emptyOutpost()]), oldOutpost())
+})
+
 test('every building can be placed, and nothing of it ends up on another map', () => {
   game().toggleSnap()
   const sites = [[-20, 8], [30, -20], [-30, 34], [-74, 34], [70, 24], [-40, 72], [-26, 110], [60, 88], [-76, 10], [-88, 14], [60, -40], [-60, -14]]
   assert.equal(desertKinds.length, sites.length)
   for (const [i, kind] of desertKinds.entries()) assert.equal(put(kind, ...sites[i], i * 0.6), '', kind)
-  assert.equal(town().buildings.length, 2 + sites.length)
+  assert.equal(town().buildings.length, starterOutpost().buildings.length + sites.length)
   assert.deepEqual([game().world.buildings.length, game().goron.buildings.length, game().zora.buildings.length], [0, 2, 2])
   assert.equal(desertCategories.length, 4)
   // Homes from the other maps cannot be built here.
@@ -102,7 +134,7 @@ test('a road over the river of sand becomes a bridge that people can cross', () 
   assert.ok(deck.length > 20)
   for (const p of deck) assert.ok(p.deck > 2 && p.deck > height(p.x, p.z) - 0.1)
   assert.ok(sandGap(deck[0].x, deck[0].z) > 2 && sandGap(deck.at(-1).x, deck.at(-1).z) > 2)
-  finite(roadMesh(town().roads[0].points, town().roads[0].width), roadSurface(town().roads))
+  finite(roadMesh(town().roads.at(-1).points, town().roads.at(-1).width), roadSurface(town().roads))
   const across = [{ x: -10, z: 16 }, { x: 28, z: 18 }]
   assert.ok(route(town(), ...across, false).length > 10)
   assert.equal(route({ ...town(), roads: [] }, ...across, false).length, 0)
@@ -112,26 +144,29 @@ test('a road over the river of sand becomes a bridge that people can cross', () 
 })
 
 test('a wall in one stroke takes towers and a gate, and survives a reload', () => {
+  const original = town()
   const square = [[-46, 66], [-28, 66], [-28, 80], [-46, 80], [-46, 66]]
   assert.equal(draw('wall', ...square), '')
-  const [first] = of('wall')
-  assert.ok(of('wall').length >= 4 && of('wall').every(w => sameWallStroke(w, first)))
+  const added = () => of('wall').filter(w => !original.buildings.some(b => b.id === w.id))
+  const [first] = added()
+  assert.ok(added().length >= 4 && added().every(w => sameWallStroke(w, first)))
   for (const [x, z] of square.slice(0, 4)) assert.equal(put('tower', x, z), '')
   assert.equal(put('gate', -37, 80), '')
-  const [gate] = of('gate')
+  const gate = of('gate').at(-1)
   assert.ok(of('wall').every(w => !contains(w, gate, 0)))
   const way = route(town(), { x: gate.x, z: gate.z + 6 }, { x: gate.x, z: gate.z - 6 }, false)
   assert.ok(way.length && way.some(p => distance(p, gate) < 1.2))
   assert.equal(draw('road', [gate.x, gate.z + 7], [gate.x, gate.z - 6]), '')
-  assert.ok(roadProfile(town().roads[0].points).some(p => distance(p, gate) < 0.6))
+  assert.ok(roadProfile(town().roads.at(-1).points).some(p => distance(p, gate) < 0.6))
   flushSave()
   assert.deepEqual(readSave().desert, town())
   assert.equal(readSave().activeMap, 'desert')
   // Demolishing takes the whole stroke, and undo brings it back.
   const before = town()
-  game().select(of('wall')[0])
+  game().select(added()[0])
   game().remove()
-  assert.equal(of('wall').length, 0)
+  assert.equal(added().length, 0)
+  assert.deepEqual(of('wall'), original.buildings.filter(b => b.kind === 'wall'))
   game().undo()
   assert.deepEqual(town(), before)
 })
@@ -199,7 +234,6 @@ test('the models are finite and as large as their plots, and walls differ betwee
 
 test('people walk between their homes and the workshops, and a lookout stands on every tower', () => {
   game().toggleSnap()
-  assert.equal(put('bazaar', -42, 36), '')
   assert.equal(put('tower', -24, 0), '')
   assert.equal(put('spearHall', -76, 30), '')
   const folk = desertFolk(town()), [tower] = of('tower')
@@ -221,7 +255,6 @@ test('people walk between their homes and the workshops, and a lookout stands on
 test('camels walk in line from their yard to the bazaar and home again', () => {
   game().toggleSnap()
   assert.equal(put('camelYard', -22, 34), '')
-  assert.equal(put('bazaar', -62, 36), '')
   const [train] = camelTrains(town())
   assert.ok(train && train.length > 10)
   const start = [0, 1, 2].map(i => train.pose(0, i))
@@ -229,7 +262,7 @@ test('camels walk in line from their yard to the bazaar and home again', () => {
   let near = Infinity, before = start
   for (let t = 0; t < 400; t += 0.1) {
     const line = Array.from({ length: camelsInTrain }, (_, i) => train.pose(t, i))
-    near = Math.min(near, distance(line[0], of('bazaar')[0]))
+    near = Math.min(near, ...of('bazaar').map(b => distance(line[0], b)))
     for (const [i, p] of line.entries()) {
       assert.ok([p.x, p.y, p.z, p.heading].every(Number.isFinite))
       assert.ok(distance(p, before[i]) < 0.5, 'No camel jumps')

@@ -51,6 +51,7 @@ export const roof = {
   rockHouse: 4.7, caveHome: 5.6, chiefHall: 7.6, hotSpring: 3.2, stoneMine: 4.8, ironMine: 4.8,
   lavaForge: 5.8, oreMill: 5.6, guardHall: 5.4, cannonTower: 7.4,
   shellHouse: 5.3, villa: 7.6, fishPool: 3.2, fishMarket: 4.4, boatHouse: 4.7, crystalSpire: 7.5, spring: 5.8, lakeTower: 13,
+  nestHome: 5.8, loftHome: 8, windHall: 10, skyMarket: 5, postRoost: 8.6, grainMill: 9.5, herbLodge: 5.6, fletcher: 5.6, wingHall: 6.2, frostSpire: 9,
   domeHome: 5.6, windHome: 8.6, travelTent: 4.6, sunHall: 10.6, bazaar: 5, camelYard: 4, dateGarden: 5.4, glassHouse: 6.6, amberMine: 5, wellHouse: 4.8, spearHall: 6, mirrorTower: 9.2,
 }
 const tops = new WeakMap<Structure, number>()
@@ -73,7 +74,7 @@ export function viewPose(view: View, focusY: number, world: World, surface?: Lan
   }
   let y = Math.max(base, focusY + distance * Math.sin(pitch))
   // The bridges in Goron and the desert reach from rim to rim, higher up than those over water.
-  if (y < (map === 'goron' || map === 'desert' ? 9 : 4.2)) {
+  if (y < (map === 'goron' || map === 'desert' || map === 'rito' ? 12 : 4.2)) {
     for (const p of bridgeSections(world)) {
       const reach = p.radius + 2.26
       if (Math.abs(p.x - x) > reach || Math.abs(p.z - z) > reach) continue

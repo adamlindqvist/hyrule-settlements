@@ -1,14 +1,13 @@
 import { height, random } from '../world/field.ts'
-import { dome } from '../world/desertLandModel.ts'
 import { Batch, tau, type Point } from '../world/geometry.ts'
-import { clay, gilt, night, plaster, shade, teal, wood } from './desertModels.ts'
+import { banner, madder, clay, gilt, night, plaster, shade, teal, wood } from './desertModels.ts'
 import { platform } from './goronFort.ts'
 import { arch } from './goronModels.ts'
 import { footprint, transform, type Structure } from './planning.ts'
 
 // Walls, towers and gates share the rules and measures of the other maps, but are built of
 // sun-dried brick with a band of glazed tiles, and set with pieces of amber.
-const amber = '#ffb02e', brick = ['#d8a066', '#d29460', '#dfac74', '#d48b5a']
+const amber = '#ffb02e', brick = ['#dfaf83', '#dcab81', '#e7bf91', '#d29a73']
 type Parts = { shell: ReturnType<Batch['geometry']>; glow: ReturnType<Batch['geometry']> | null }
 const lamp = (b: Batch, single: boolean) => single ? b : new Batch()
 const finish = (b: Batch, light: Batch): Parts => ({ shell: b.geometry(), glow: light !== b && light.positions.length ? light.geometry() : null })
@@ -27,12 +26,15 @@ export function sunWall(item: Structure, single = false): Parts {
       b.quad([l, y + 1.75, s * 0.44], [r, y + 1.75, s * 0.44], [r, y + 2.2, s * 0.42], [l, y + 2.2, s * 0.42], clay[2])
     }
     for (const [u, s] of [[l, -1], [r, 1]]) b.quad([u, y - 1.5, -0.62], [u, y - 1.5, 0.62], [u, y + 2.2, 0.42], [u, y + 2.2, -0.42], s > 0 ? brick[1] : brick[3])
-    for (const s of [-1, 1]) b.box(x, y + 1.72, s * 0.46, step, 0.26, 0.1, i % 2 ? teal : '#3f6fa8')
+    for (const s of [-1, 1]) {
+      b.box(x, y + 1.72, s * 0.46, step, 0.29, 0.1, madder)
+      b.tri([l, y + 1.87, s * 0.52], [r, y + 1.87, s * 0.52], [x, y + 1.58, s * 0.52], plaster)
+    }
     b.box(x, y + 2.26, 0, step, 0.14, 1.02, plaster)
-    // Rounded merlons in pairs, every other one a little taller.
+    // Stepped merlons in pairs, every other one a little taller.
     const w = Math.min(0.62, step * 0.62), tall = 0.5 + 0.12 * (i % 2)
     b.box(x, y + 2.33 + tall / 2, 0, w, tall, 0.62, clay[i % 3])
-    b.column(x, y + 2.33 + tall, 0, w * 0.52, 0, 0.34, 6, clay[i % 3])
+    b.box(x, y + 2.43 + tall, 0, w * 0.65, 0.2, 0.58, plaster)
     if (i % 4 === 2) for (const s of [-1, 1]) {
       b.box(x, y + 1, s * 0.52, 0.56, 0.56, 0.12, shade, Math.PI / 4)
       light.box(x, y + 1, s * 0.59, 0.32, 0.32, 0.08, amber, Math.PI / 4)
@@ -62,11 +64,12 @@ export function sunTower(single = false): Parts {
     b.box(1.26 * Math.sin(a), 3, 1.26 * Math.cos(a), 0.46, 0.92, 0.16, wood, 0, a)
     light.box(1.33 * Math.sin(a), 3, 1.33 * Math.cos(a), 0.24, 0.66, 0.12, '#ffc861', 0, a)
   }
+  for (const s of [-1, 1]) banner(b, 0, 4.86, s * 1.65, 1.14, 1.88, madder, s)
   // A cloth on four poles shades the lookout, under a lantern of amber.
   for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.column(x * 0.98, platform, z * 0.98, 0.07, 0.06, 2.3, 6, wood)
   for (let i = 0; i < 4; i++) {
     const at = (k: number): Point => [1.75 * Math.sin((k + 0.5) * tau / 4), platform + 2.2, 1.75 * Math.cos((k + 0.5) * tau / 4)]
-    b.tri(at(i), at(i + 1), [0, platform + 3.15, 0], i % 2 ? '#f7e2b8' : '#c4553c')
+    b.tri(at(i), at(i + 1), [0, platform + 3.15, 0], i % 2 ? madder : '#d65537')
   }
   light.column(0, platform + 3.1, 0, 0.14, 0.26, 0.28, 6, amber)
   light.column(0, platform + 3.38, 0, 0.26, 0, 0.36, 6, '#ffd77a')
@@ -81,15 +84,18 @@ export function sunGate(single = false): Parts {
     for (let i = 0; i < 6; i++) b.box(x, 0.58 + i * 0.6, 0, 1.08 - i * 0.015, 0.58, 1.64 - i * 0.03, [...brick, clay[2]][(i * 2 + (s > 0 ? 1 : 0)) % 5])
     b.box(x, 1.42, 0, 1.13, 0.24, 1.7, teal)
     b.box(x, 3.95, 0, 1.22, 0.2, 1.78, plaster)
-    dome(b, x, 4.05, 0, 0.6, 10, teal, gilt)
+    b.box(x, 4.35, 0, 1.04, 0.6, 1.46, clay[1])
+    b.box(x, 4.75, 0, 0.76, 0.2, 1.12, plaster)
+    b.column(x, 4.85, 0, 0.29, 0, 0.68, 4, gilt)
     for (const z of [-1, 1]) {
+      banner(b, x, 4.05, z * 0.9, 0.91, 1.29, madder, z)
       b.box(x, 2.5, z * 0.83, 0.62, 0.62, 0.12, shade, Math.PI / 4)
       light.box(x, 2.5, z * 0.9, 0.36, 0.36, 0.08, amber, Math.PI / 4)
     }
   }
   // A pointed arch over the road.
   for (const z of [-0.62, 0.62]) for (const s of [-1, 1]) for (let i = 0; i < 5; i++) {
-    const at = (k: number): [number, number] => [s * 1.22 * Math.cos(k * 0.3), 2.62 + 1 * Math.sin(k * 0.3) ** 0.9]
+    const at = (k: number): [number, number] => [s * 1.22 * Math.cos(k * Math.PI / 10), 2.62 + 1 * Math.sin(k * Math.PI / 10) ** 0.9]
     const [a, c] = [at(i), at(i + 1)]
     b.quad([a[0], a[1], z], [c[0], c[1], z], [c[0], 4.05, z], [a[0], 4.05, z], clay[(i + 1) % 5])
     if (z > 0) b.quad([a[0], a[1], -0.62], [c[0], c[1], -0.62], [c[0], c[1], 0.62], [a[0], a[1], 0.62], shade)

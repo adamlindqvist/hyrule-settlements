@@ -4,22 +4,47 @@ import { dome } from '../world/desertLandModel.ts'
 import { arch } from './goronModels.ts'
 import { catalog, type DesertKind } from './planning.ts'
 
-export const clay = ['#e6b981', '#dca970', '#f0c995', '#d39c62', '#e9bf8a']
-export const plaster = '#f6e2bd', shade = '#a9643f', wood = '#7d4a2b', teal = '#2f8f93', gilt = '#ffcb52', night = '#3c2530'
-const lit = '#ffc861', roofs = ['#2f8f93', '#c4553c', '#3f6fa8', '#d08a2e', '#a8433a', '#8d5597']
-const cloths = [['#c94f3d', '#f7e2b8'], ['#2f8f93', '#f7e2b8'], ['#d99a2b', '#fff0cf'], ['#7a4f94', '#f4d9b0'], ['#3f6fa8', '#f7e2b8']]
+export const clay = ['#efcca2', '#e6b98f', '#f4dbb6', '#cd8e69', '#eab995']
+export const plaster = '#fff0d1', shade = '#995038', wood = '#68372c', teal = '#157e80', gilt = '#ffcb52', night = '#392436'
+export const madder = '#a83235'
+const lit = '#ffc861', roofs = [teal, '#b34a36', '#347d98', '#ce8139', madder, '#804666']
+const cloths = [[madder, '#e96342'], [teal, '#49afa8'], ['#d46421', '#ffa640'], ['#773557', '#ce5570'], ['#245079', '#328fba']]
 
-// Walls of clay that lean inwards a little, with a line of paler plaster at the top.
+// A painted border follows the parapet around all four sides of a terrace.
 function walls(b: Batch, x: number, y: number, z: number, w: number, h: number, d: number, color = clay[0], lean = 0.12) {
-  const ring = (t: number, grow = 0): Point[] => [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([u, v]) => [x + u * (w / 2 - lean * t + grow), y + h * t, z + v * (d / 2 - lean * t + grow)])
-  const foot = ring(0), top = ring(1)
-  for (let i = 0; i < 4; i++) {
-    const j = (i + 1) % 4
-    b.quad(foot[i], foot[j], top[j], top[i], color)
+  const top = y + h, width = w - 2 * lean, depth = d - 2 * lean
+  b.box(x, top - 0.05, z, width, 0.1, depth, '#e8b88b')
+  for (let side = 0; side < 4; side++) {
+    const angle = side * tau / 4, u = Math.cos(angle), v = Math.sin(angle)
+    const span = (side % 2 ? depth : width) / 2, out = (side % 2 ? width : depth) / 2
+    const at = (a: number, height: number, offset = 0): Point =>
+      [x + a * u + (out + offset) * v, top + height, z - a * v + (out + offset) * u]
+    b.quad(at(-span - lean, -h, lean), at(span + lean, -h, lean), at(span, 0), at(-span, 0), color)
+    const [cx, , cz] = at(0, 0, -0.035)
+    b.box(cx, top + 0.07, cz, span * 2 + 0.18, 0.36, 0.26, plaster, 0, angle)
+    b.quad(at(-span, -0.11, 0.1), at(span, -0.11, 0.1), at(span, 0.07, 0.1), at(-span, 0.07, 0.1), madder)
+    const count = Math.max(1, Math.round(span * 2 / 0.55))
+    for (let i = 0; i < count; i++) {
+      const a = span * (2 * i / count - 1), half = span / count
+      b.tri(at(a, 0.075, 0.11), at(a + half, -0.09, 0.11), at(a + half * 2, 0.075, 0.11), plaster)
+    }
+    const [px, , pz] = at(span - 0.09, 0, -0.09)
+    b.box(px, top + 0.21, pz, 0.38, 0.44, 0.38, clay[2])
+    b.box(px, top + 0.44, pz, 0.41, 0.08, 0.41, plaster)
   }
-  b.quad(top[0], top[1], top[2], top[3], '#efd2a2')
-  for (const [u, v, p, q] of [[0, 1, w, 0.26], [0, -1, w, 0.26], [1, 0, 0.26, d], [-1, 0, 0.26, d]])
-    b.box(x + u * (w / 2 - lean - 0.02), y + h + 0.08, z + v * (d / 2 - lean - 0.02), p - 2 * lean + 0.2, 0.36, q - (q > 1 ? 2 * lean - 0.2 : 0), plaster)
+}
+
+// A long, split-ended textile hung from a bronze rod.
+export function banner(b: Batch, x: number, y: number, z: number, w: number, h: number, color = madder, facing = 1) {
+  b.box(x, y, z, w * 1.24, 0.09, 0.1, gilt)
+  const at = (u: number, t: number, layer = 0): Point => [x + w * u, y - t * h, z + facing * (0.03 + t * 0.12 + layer)]
+  for (const s of [-1, 1]) {
+    b.quad(at(0, 0), at(s * 0.5, 0), at(s * 0.5, 1), at(0, 0.8), color)
+    b.quad(at(s * 0.39, 0, 0.01), at(s * 0.44, 0, 0.01), at(s * 0.44, 0.95, 0.01), at(s * 0.39, 0.93, 0.01), gilt)
+    b.tri(at(0, 0.58, 0.01), at(s * 0.38, 0.69, 0.01), at(0, 0.78, 0.01), gilt)
+  }
+  for (const [r, layer, dye] of [[0.35, 0.015, plaster], [0.21, 0.025, color], [0.11, 0.035, gilt]] as const)
+    b.quad(at(-r, 0.34, layer), at(0, 0.34 + r * 0.57, layer), at(r, 0.34, layer), at(0, 0.34 - r * 0.57, layer), dye)
 }
 // The ends of the roof beams stick out in a row.
 function beams(b: Batch, x: number, y: number, z: number, w: number, n: number) {
@@ -31,14 +56,17 @@ function lattice(b: Batch, light: Batch, x: number, y: number, z: number, w: num
   for (const u of [-0.5, -0.17, 0.17, 0.5]) { const p = at(u * w, 0.06); b.box(p.x, y, p.z, 0.07, h + 0.14, 0.12, wood, 0, turn) }
   for (const v of [-0.5, 0, 0.5]) { const p = at(0, 0.07); b.box(p.x, y + v * h, p.z, w + 0.18, 0.08, 0.12, wood, 0, turn) }
 }
-// Striped cloth stretched between poles.
+// The centre of the fabric dips between the poles. A woven border runs across the hem.
 function canopy(b: Batch, x: number, y: number, z: number, w: number, d: number, drop: number, [a, c]: string[], poles = true) {
-  const n = Math.max(3, Math.round(w / 0.55))
+  const n = Math.max(4, Math.round(w / 0.9) * 2)
+  const at = (i: number, t: number, fringe = 0): Point => [
+    x + w * (i / n - 0.5), y - drop * t - 0.21 * Math.sin(Math.PI * t) - 0.18 * t * Math.sin(Math.PI * i / n) - fringe, z + d * t]
   for (let i = 0; i < n; i++) {
-    const u = x + w * (i / n - 0.5), v = x + w * ((i + 1) / n - 0.5), color = i % 2 ? c : a
-    const sag = (t: number) => y - drop * t - 0.2 * Math.sin(Math.PI * t)
-    for (let k = 0; k < 4; k++) b.quad([u, sag(k / 4), z + d * k / 4], [v, sag(k / 4), z + d * k / 4], [v, sag((k + 1) / 4), z + d * (k + 1) / 4], [u, sag((k + 1) / 4), z + d * (k + 1) / 4], color)
-    b.tri([u, sag(1), z + d], [v, sag(1), z + d], [(u + v) / 2, sag(1) - 0.32, z + d + 0.03], color)
+    const color = i === 0 || i === n - 1 ? c : a
+    for (const [from, to, dye] of [[0, 0.45, color], [0.45, 0.76, color], [0.76, 0.82, gilt], [0.82, 1, color]] as const)
+      b.quad(at(i, from), at(i, to), at(i + 1, to), at(i + 1, from), dye)
+    b.tri(at(i, 1), at(i + 0.5, 1, 0.32), at(i + 1, 1), i % 2 ? a : c)
+    b.tri(at(i, 1), at(i + 1, 1), at(i + 0.5, 1.01, 0.12), plaster)
   }
   if (poles) for (const s of [-1, 1]) {
     b.column(x + s * (w / 2 - 0.08), 0, z + d - 0.06, 0.07, 0.06, y - drop + 0.12, 6, wood)
@@ -117,12 +145,18 @@ export function desertStructure(kind: DesertKind, variant?: number, armed = true
 
   if (kind === 'domeHome') {
     walls(b, -0.5, 0.1, -0.5, 3.7, 2.5, 3.4)
-    dome(b, -0.5, 2.7, -0.5, 1.5, 14, roof)
+    // A low plaster vault leaves room for a shaded roof terrace.
+    dome(b, -1.02, 2.6, -1.05, 0.89, 14, clay[2], roof, 0.68)
+    canopy(b, -0.52, 2.52, 1.17, 2.28, 1.18, 0.36, cloth)
+    b.box(0.55, 2.72, -1.14, 0.94, 0.28, 1.04, shade)
+    smallPalm(b, 0.55, -1.14, 1.42, 2.84)
+    b.box(-0.54, 2.63, 0.48, 2.26, 0.05, 0.76, roof)
+    for (const side of [-1, 1]) lattice(b, light, -2.35, 1.35, -0.5 + side * 0.8, 0.58, 0.94, -tau / 4)
     walls(b, 1.75, 0.1, -0.7, 1.7, 1.8, 2.6, clay[3])
     canopy(b, 1.75, 2.35, 0.5, 1.7, 1.7, 0.5, cloth)
     arch(b, light, -0.5, 0.1, 1.24, 0.56, shade, night)
     for (const x of [-1.72, 0.72]) lattice(b, light, x, 1.55, 1.2, 0.5, 0.72)
-    beams(b, -0.5, 2.36, 1.26, 3.2, 6)
+    beams(b, -0.5, 2.31, 1.13, 3.2, 6)
     jar(b, 1.3, 1.5, 0.9, '#c4623c')
     jar(b, 2.1, 1.3, 0.7, teal)
     lantern(b, light, 0.42, 1.95, 1.5)
@@ -135,6 +169,13 @@ export function desertStructure(kind: DesertKind, variant?: number, armed = true
       const a = turn * tau / 4, [x, , z] = outer(-1.75, 0, -1, 0.78, a)
       b.box(x + u * Math.cos(a), 5.4, z - u * Math.sin(a), 0.24, 1.5, 0.12, night, 0, a)
     }
+    banner(b, -1.75, 4.65, -0.04, 1.1, 1.76, roof)
+    b.box(1.3, 3.02, 0.86, 2.52, 0.15, 1.35, wood)
+    for (const s of [-1, 1]) {
+      b.box(1.3 + s * 1.08, 3.53, 1.42, 0.09, 0.92, 0.09, wood)
+      lattice(b, light, 2.7, 1.56, -0.45 + s * 0.78, 0.68, 0.97, tau / 4)
+    }
+    banner(b, 1.3, 3.1, 1.54, 1.12, 0.91, roof)
     b.box(-1.75, 6.85, -1, 2, 0.24, 2, roof)
     for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.column(-1.75 + x * 0.78, 6.95, -1 + z * 0.78, 0.16, 0, 0.72, 5, gilt)
     arch(b, light, 0.3, 0.1, 1.46, 0.6, shade, night)
@@ -170,18 +211,36 @@ export function desertStructure(kind: DesertKind, variant?: number, armed = true
   } else if (kind === 'sunHall') {
     walls(b, 0, 0.1, -0.7, 7.4, 3.3, 5.4, clay[2])
     walls(b, 0, 3.5, -1, 4.8, 2.1, 4, clay[0])
-    dome(b, 0, 5.8, -1, 2, 18, teal, gilt, 1.1)
+    // A spring feeds two spillways from a raised palm garden.
+    walls(b, 0, 5.6, -1.3, 3.2, 1.08, 2.8, clay[1])
+    b.box(0, 6.7, -1.3, 2.72, 0.08, 2.32, teal)
+    b.column(0, 6.71, -1.3, 0.79, 0.68, 0.32, 10, clay[3])
+    smallPalm(b, 0, -1.3, 2.95, 7, 0.06)
+    banner(b, 0, 6.6, 0.17, 1.36, 0.88)
     for (const s of [-1, 1]) {
       walls(b, s * 3.7, 0.1, 1.3, 1.7, 4.8, 1.7, clay[1], 0.1)
-      dome(b, s * 3.7, 5.1, 1.3, 0.86, 12, '#c4553c')
-      dome(b, s * 2.9, 3.6, -2.4, 0.9, 12, teal)
+      const x = s * 3.7
+      // Twin roof gardens rise behind the spillways.
+      walls(b, s * 3.38, 0.1, -1.6, 2.4, 6.18, 3.5, clay[1])
+      walls(b, s * 3.38, 6.28, -1.6, 1.86, 0.76, 2.9, clay[2])
+      banner(b, s * 3.38, 6.23, 0.27, 1.24, 1.34)
+      smallPalm(b, s * 3.38, -1.9, 2.02, 7.04, s * 0.24)
+      for (const z of [-2.4, -1]) lattice(b, light, s * 4.55, 4.52, z, 0.78, 1.45, s * tau / 4)
+      b.box(x, 4.96, 1.3, 1.22, 0.16, 1.25, teal)
+      b.box(x, 0.36, 2.84, 1.48, 0.52, 1.55, plaster)
+      b.box(x, 0.63, 2.84, 1.22, 0.06, 1.31, teal)
+      b.box(x, 5.13, 1.92, 0.94, 0.12, 1.15, '#53cecd')
+      for (let i = 0; i < 5; i++) {
+        const stream = (u: number, t: number): Point => [x + (u - 2.5) * (0.18 + t * 0.034), 5.18 - 4.52 * t * t, 2.47 + 0.61 * t]
+        for (let k = 0; k < 4; k++) b.quad(stream(i, k / 4), stream(i, (k + 1) / 4), stream(i + 1, (k + 1) / 4), stream(i + 1, k / 4), ['#b2f6ec', '#50c7cc', '#7fe0de', '#39b4bf', '#98e5de'][i])
+        b.blob(x + (i - 2) * 0.21, 0.67, 3.07, 0.18, 0.13, 0.22, 5, '#d7fff5', rand)
+      }
+      banner(b, s * 1.74, 5.57, 1.06, 0.93, 1.87, teal)
       lattice(b, light, s * 3.7, 3.2, 2.12, 0.66, 1.2)
       lattice(b, light, s * 2.15, 1.9, 1.96, 0.8, 1.3)
       b.column(s * 1.35, 0.1, 2.5, 0.24, 0.2, 2.9, 9, plaster)
       b.column(s * 1.35, 3, 2.5, 0.22, 0.36, 0.3, 9, gilt)
-      b.box(s * 2.5, 2.3, 2.2, 0.8, 2.6, 0.08, '#b03f3a')
-      b.box(s * 2.5, 2.5, 2.26, 0.44, 0.44, 0.06, gilt, Math.PI / 4)
-      smallPalm(b, s * 2.5, 3.2, 1.5, 0.1, s * 0.1)
+      banner(b, s * 2.48, 3.45, 2.14, 0.92, 2.53)
     }
     b.box(0, 3.45, 2.35, 3.6, 0.4, 1.1, plaster)
     arch(b, light, 0, 0.1, 2.02, 0.98, gilt, lit, true)
@@ -216,8 +275,13 @@ export function desertStructure(kind: DesertKind, variant?: number, armed = true
     }
     for (const x of [-1.25, 1.25]) lantern(b, light, x, 1.95, 1.1)
     jar(b, -1.7, 2.2, 1, '#c4623c', 0.1)
-    dome(b, 0, 3, -2, 0.8, 12, roof)
-    for (const s of [-1, 1]) dome(b, s * 2.5, 3, -2, 0.55, 10, roof)
+    // A string of pennants above the market.
+    for (const x of [-3.35, 3.35]) b.column(x, 2.8, -1.44, 0.06, 0.06, 1.66, 6, wood)
+    const line = (i: number, drop = 0): Point => [-3.35 + i * 0.67, 4.38 - 0.53 * Math.sin(i * Math.PI / 10) - drop, -1.44]
+    for (let i = 0; i < 10; i++) {
+      b.quad(line(i), line(i + 1), line(i + 1, 0.045), line(i, 0.045), wood)
+      b.tri(line(i), line(i + 0.5, 0.59), line(i + 1), cloths[(i + v) % 5][0])
+    }
   } else if (kind === 'camelYard') {
     walls(b, -1.9, 0.1, -1.9, 3.2, 2.3, 2, clay[3])
     arch(b, light, -1.9, 0.1, -0.86, 0.56, shade, night)
@@ -239,6 +303,7 @@ export function desertStructure(kind: DesertKind, variant?: number, armed = true
     for (const [x, y] of [[-3, 0.36], [-2.5, 0.36], [-2.75, 0.8]]) b.box(x, y, 2.2, 0.48, 0.44, 0.8, gilt)
   } else if (kind === 'dateGarden') {
     b.box(0, 0.2, 0, 6.2, 0.24, 5.2, '#8a5a38')
+    b.column(0, 0.61, 0, 0.86, 0.86, 0.08, 12, teal)
     // Water runs in a cross between four beds.
     b.box(0, 0.33, 0, 6.2, 0.05, 0.5, '#3fb0bd')
     b.box(0, 0.335, -0.3, 0.5, 0.05, 4.6, '#3fb0bd')
@@ -253,14 +318,15 @@ export function desertStructure(kind: DesertKind, variant?: number, armed = true
       b.blob(x, 0.42, z, 0.24, 0.24, 0.24, 6, i % 3 ? '#7cab43' : '#e06c4a', rand)
     }
     b.column(0, 0.2, 0, 0.95, 0.9, 0.42, 12, plaster)
-    b.column(0, 0.62, 0, 0.72, 0.72, 0.03, 12, '#5ad0d4')
+    b.column(0, 0.69, 0, 0.72, 0.72, 0.03, 12, '#5ad0d4')
     for (const [x, z] of [[1.4, 2.3], [1.9, 2.35]]) {
       b.column(x, 0.3, z, 0.22, 0.27, 0.3, 8, wood)
       b.blob(x, 0.64, z, 0.22, 0.15, 0.22, 7, '#b5522a', rand)
     }
   } else if (kind === 'glassHouse') {
     walls(b, -0.8, 0.1, -0.5, 4, 2.6, 3.8, clay[1])
-    dome(b, -0.8, 2.8, -0.6, 1.35, 14, '#7fcfc0', gilt)
+    dome(b, -0.8, 2.7, -0.6, 1.21, 14, '#7fcfc0', gilt, 0.65)
+    canopy(b, -1.28, 2.58, 1.3, 2.66, 1.3, 0.46, cloth)
     // The furnace, a beehive of brick with a tall flue.
     b.column(1.95, 0.1, -0.7, 1.35, 1.2, 1.3, 12, '#b9673f')
     dome(b, 1.95, 1.4, -0.7, 1.2, 12, '#a9563a', '#6d3a2c')
@@ -290,6 +356,7 @@ export function desertStructure(kind: DesertKind, variant?: number, armed = true
     }
     b.box(0, 2.72, 0.7, 3.5, 0.34, 0.46, wood)
     b.box(0, 2.78, 0.96, 0.7, 0.7, 0.12, gilt, Math.PI / 4)
+    banner(b, -2.16, 2.35, 0.53, 0.88, 1.48, teal)
     // A hoist lifts baskets of amber out of the shaft.
     b.box(2.35, 1.5, 1.4, 0.18, 2.8, 0.18, wood)
     b.box(1.85, 2.85, 1.4, 1.5, 0.16, 0.16, wood)
@@ -309,7 +376,11 @@ export function desertStructure(kind: DesertKind, variant?: number, armed = true
     }
     b.box(0, 2.98, 0, 4.1, 0.34, 4.1, clay[0])
     b.box(0, 3.2, 0, 4.3, 0.14, 4.3, plaster)
-    dome(b, 0, 3.26, 0, 1.55, 16, roof === teal ? '#3f6fa8' : roof)
+    // A shallow pool over the fountain, with a turquoise tile surround.
+    b.column(0, 3.27, 0, 1.84, 1.79, 0.16, 12, teal)
+    b.column(0, 3.43, 0, 1.61, 1.61, 0.08, 12, plaster)
+    b.column(0, 3.51, 0, 1.38, 1.38, 0.04, 12, '#55bdca')
+    for (const s of [-1, 1]) banner(b, s * 1.7, 3.17, 2.14, 0.66, 1.33, roof)
     light.column(0, 0.74, 0, 0.3, 0.2, 0.8, 8, '#8ff0f0')
     light.column(0, 1.54, 0, 0.2, 0, 0.4, 8, '#d6ffff')
     jar(b, 1.9, 0, 0.8, '#c4623c', 0.1)
@@ -319,8 +390,7 @@ export function desertStructure(kind: DesertKind, variant?: number, armed = true
     for (const s of [-1, 1]) {
       walls(b, s * 2.75, 0.1, 0.7, 1.1, 3.9, 1.1, clay[1], 0.08)
       b.column(s * 2.75, 4.2, 0.7, 0.78, 0, 1.1, 4, '#c4553c')
-      b.box(s * 1.6, 1.9, 0.78, 0.8, 1.9, 0.08, '#b03f3a')
-      b.box(s * 1.6, 2, 0.85, 0.42, 0.42, 0.06, gilt, Math.PI / 4)
+      banner(b, s * 1.6, 2.95, 0.78, 0.92, 2.19)
       // Racks of spears flank the yard.
       b.box(s * 2.7, 0.75, 2.1, 0.14, 0.14, 1.3, wood)
       for (let i = 0; i < 4; i++) {

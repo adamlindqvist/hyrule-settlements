@@ -168,7 +168,7 @@ export type Ground = {
   // Where a town can stand on the water, the height of its floors and bridges there.
   pier?: number
   // The colours of a road and of its shoulders, and what bridges are built of.
-  paving?: { road: Shade; edge: Shade; bridge: 'timber' }
+  paving?: { road: Shade; edge: Shade; bridge: 'timber' | 'cedar' }
 }
 type Shade = [number, number, number]
 let ground: Ground | null = null

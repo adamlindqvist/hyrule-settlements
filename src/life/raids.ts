@@ -58,6 +58,7 @@ export type Fighter = Spot & {
 }
 export type Raider = Fighter & {
   kind: RaiderType
+  gliding?: boolean
   frozen?: number
   strike?: Strike & { target: string | Fighter }
   lastHand?: number
@@ -152,6 +153,30 @@ function stepAlongPath(w: World, f: Fighter, budget: number) {
   }
   if (step === d) f.path.shift()
   return step
+}
+
+// Light troops glide straight over the ice. The first wall or rooftop along
+// their approach forces a landing outside its footprint.
+function landing(w: World, from: Point, target: Point) {
+  const count = Math.ceil(distance(from, target) / 0.3)
+  for (let i = 1; i <= count; i++) {
+    const p = { x: from.x + (target.x - from.x) * i / count, z: from.z + (target.z - from.z) * i / count }
+    if (w.buildings.some(b => contains(b, p, 0.95))) return [p]
+  }
+  return []
+}
+function glide(t: Raider, dt: number) {
+  const to = t.path[0], d = distance(t, to), step = Math.min(d, dt * 3.2)
+  t.heading = facing(t, to)
+  t.x += (to.x - t.x) * step / (d || 1)
+  t.z += (to.z - t.z) * step / (d || 1)
+  const lift = smooth(0, 15, d - step)
+  t.y = Math.max(0, ground(t)) + 11 * lift
+  if (step === d) {
+    t.gliding = false
+    t.path.shift()
+    t.trail.push(to)
+  }
 }
 
 function nearest(list: Fighter[], p: Point, range: number) {
@@ -379,7 +404,14 @@ export class Raids {
   private pending: Raider[] = []
   private findWays(field: World) {
     for (const t of this.pending.splice(0, 2)) {
-      if (!t.hp || field.buildings.some(b => contains(b, t, 1.06))) continue
+      if (!t.hp) continue
+      if (field.buildings.some(b => contains(b, t, 1.06))) {
+        if (t.gliding) {
+          t.gliding = false
+          t.y = Math.max(0, ground(t))
+        }
+        continue
+      }
       let target: Structure | undefined, range = Infinity
       for (const b of field.buildings) {
         if (t.missed?.has(b.id)) continue
@@ -392,7 +424,7 @@ export class Raids {
         continue
       }
       t.targetId = target.id
-      t.path = this.way(field, t, target, true)
+      t.path = t.gliding ? landing(field, t, target) : this.way(field, t, target, true)
       if (t.path.length) continue
       t.missed = (t.missed ?? new Set()).add(target.id)
       this.pending.push(t)
@@ -479,16 +511,18 @@ export class Raids {
   readonly mountain: boolean
   readonly lake: boolean
   readonly desert: boolean
-  constructor(rand = Math.random, mountain = false, lake = false, desert = false) {
+  readonly rito: boolean
+  constructor(rand = Math.random, mountain = false, lake = false, desert = false, rito = false) {
     this.rand = rand
     this.mountain = mountain
     this.lake = lake
     this.desert = desert
+    this.rito = rito
     this.remaining = this.peaceInterval()
   }
 
   private get away() {
-    return this.mountain || this.lake || this.desert
+    return this.mountain || this.lake || this.desert || this.rito
   }
   // In Zora both sides cross the water as easily as the land.
   private way(w: World, start: Point, goal: Point, raid: boolean, owner = '') {
@@ -608,14 +642,15 @@ export class Raids {
             const spread = raiderTypes[types[party.length]].scale >= 2 ? 1 : 0
             const p = { x: goal.x + depth * dx + spread * offset.x, z: goal.z + depth * dz + spread * offset.z }
             // The first group in Zora comes across the water whenever there is room for it.
+            const gliding = this.rito && !spread && party.length % 2 === 0
             const wet = this.lake && bank(p.x, p.z) < -1.4 && fieldEdge(p.x, p.z) < -2
             if (
-              !(wet || ((!this.lake || group || attempt > 9) && walkable(w, p, ''))) ||
+              !(gliding && fieldEdge(p.x, p.z) < -2 || wet || ((!this.lake || group || attempt > 9) && walkable(w, p, ''))) ||
               w.buildings.some((b) => contains(b, p, 12)) ||
               party.some((t) => distance(p, t) < (raiderTypes[t.kind].scale >= 2 ? 2.6 : 1.5))
             )
               continue
-            const path = this.way(w, p, goal, true)
+            const path = gliding ? landing(w, p, target) : this.way(w, p, goal, true)
             if (!path.length) {
               if (party.length === start) break
               continue
@@ -623,6 +658,7 @@ export class Raids {
             const kind = types[party.length]
             party.push({
               ...fighter('troll', p, facing(p, goal)),
+              ...(gliding && { gliding, y: Math.max(0, ground(p)) + 11 }),
               ...(wet && { y: raiderTypes[kind].scale >= 2 ? -0.8 : raftHeight }),
               path,
               origin: p,
@@ -710,7 +746,7 @@ export class Raids {
   }
 
   private damageBuilding(b: World['buildings'][number], power: number) {
-    const fortified = b.kind === 'wall' || b.kind === 'gate' || isTower(b.kind) || b.kind === 'cannonTower' || b.kind === 'mirrorTower'
+    const fortified = b.kind === 'wall' || b.kind === 'gate' || isTower(b.kind) || b.kind === 'cannonTower' || b.kind === 'mirrorTower' || b.kind === 'frostSpire'
     let impact = power * (fortified ? 4 : 10)
     if (b.enchanted && b.kind === 'wall') impact /= 2
     if (b.enchanted && b.kind === 'castle' && this.shield(b.id)) {
@@ -759,13 +795,13 @@ export class Raids {
           if (b.kind === 'forge') this.forges.push(b.id)
           if (b.kind === 'tower') this.magicTowers.add(b.id)
         }
-        // A crystal spire lends its magic to every lookout in Zora.
-        if (this.lake && w.buildings.some(b => b.kind === 'crystalSpire'))
+        // Crystal spires in Zora and fletchers in Rito strengthen every lookout.
+        if ((this.lake && w.buildings.some(b => b.kind === 'crystalSpire')) || (this.rito && w.buildings.some(b => b.kind === 'fletcher')))
           for (const b of w.buildings) if (b.kind === 'tower') this.magicTowers.add(b.id)
       }
       this.world = { ...w }
       this.size = villageSize(w)
-      this.defended = w.buildings.some(b => b.kind === 'tower' || b.kind === 'cannonTower' || b.kind === 'guardHall' || b.kind === 'spearHall' || b.kind === 'mirrorTower')
+      this.defended = w.buildings.some(b => b.kind === 'tower' || b.kind === 'cannonTower' || b.kind === 'guardHall' || b.kind === 'spearHall' || b.kind === 'mirrorTower' || b.kind === 'wingHall' || b.kind === 'frostSpire')
       for (const id of this.damage.keys())
         if (!w.buildings.some((b) => b.id === id)) {
           this.damage.delete(id)
@@ -863,6 +899,7 @@ export class Raids {
     this.mirrors.update(dt, this.trolls, id => this.ruins.has(id), this.polished.some(id => !this.ruins.has(id)), (t, damage) => this.damageRaider(t, damage))
     const field = this.battlefield ?? w
     const forge = this.magicWeapons
+    const groundTroops = this.rito ? this.trolls.filter(t => !t.gliding) : this.trolls
     const knights: Fighter[] = []
     const active = new Map<string, Fighter>()
     for (const person of people) {
@@ -888,7 +925,7 @@ export class Raids {
       f.swing = Math.max(0, f.swing - dt)
       f.cooldown -= dt
       f.retry -= dt
-      const enemy = nearest(this.trolls, f, role === 'archer' ? 15 : role === 'link' ? 45 : 30)
+      const enemy = nearest(role === 'knight' ? groundTroops : this.trolls, f, role === 'archer' ? 15 : role === 'link' ? 45 : 30)
       if (role === 'archer') {
         if (enemy) this.hit(f, enemy, this.magicTowers.has(person.owner))
         else {
@@ -946,7 +983,7 @@ export class Raids {
     this.healingIn -= dt
     if (this.healingIn <= 0) {
       this.healingIn = 2
-      const wells = field.buildings.filter(b => b.kind === 'hotSpring' || b.kind === 'wellHouse' || (this.lake && b.kind === 'spring') || (b.enchanted && b.kind === 'well'))
+      const wells = field.buildings.filter(b => b.kind === 'hotSpring' || b.kind === 'wellHouse' || b.kind === 'herbLodge' || (this.lake && b.kind === 'spring') || (b.enchanted && b.kind === 'well'))
       for (const f of active.values()) {
         if (!f.hp || f.hp >= 1 || !wells.some(b => distance(b, f) <= 12)) continue
         f.hp = Math.min(1, f.hp + 0.12)
@@ -983,6 +1020,10 @@ export class Raids {
       if (t.frozen) continue
       t.swing = Math.max(0, t.swing - dt)
       t.cooldown -= dt
+      if (t.gliding) {
+        if (t.path.length) glide(t, dt)
+        continue
+      }
       if (t.kind === 'hinox') {
         t.healIn = Math.max(0, (t.healIn ?? 0) - dt)
         if (!t.healIn) {
@@ -1079,7 +1120,13 @@ export class Raids {
       this.effects = this.effects.filter((e) => e.kind !== 'orb')
       this.ice.reset()
       this.mirrors.reset()
-      for (const t of this.trolls) t.frozen = 0
+      for (const t of this.trolls) {
+        t.frozen = 0
+        if (t.gliding) {
+          t.gliding = false
+          t.y = Math.max(0, ground(t))
+        }
+      }
       this.shields.clear()
       this.healingIn = 0
       this.defenders.clear()

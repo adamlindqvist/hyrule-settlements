@@ -115,9 +115,9 @@ When a settlement gets too close, the fire goes out and the residents relocate t
 
 ## Travel between maps
 
-Choose **Gå till Zora**, **Gå till Goron** or **Gå till Ambraöknen** in Hyrule Field. The buttons appear above miniature views of the other maps and disappear when you turn away. Look east for Zora, northeast for Goron and southwest for the desert. Hyrule Field lies west of Zora, south of Goron and east of the desert. Choose **Gå till Hyrule Field** to return, or travel directly between maps from **Spelkontroller**. All three are available from the start. The circular arrow and **R** reset the view on the current map.
+Choose **Gå till Zora**, **Gå till Goron**, **Gå till Gerudo** or **Gå till Rito Village** in Hyrule Field. The buttons appear above miniature views of the other maps and disappear when you turn away. Look east for Zora, northeast for Goron, southwest for the desert and northwest for the mountains of Rito Village. Hyrule Field lies west of Zora, south of Goron and Rito Village, and east of the desert. Choose **Gå till Hyrule Field** to return, or travel directly between maps from **Spelkontroller**. All destinations are available from the start. The circular arrow and **R** reset the view on the current map.
 
-Travel saves confirmed changes and loads a separate scene. The village raid clock and forestry pause while you are away. The game remembers the last map and keeps a camera and up to 24 undo steps per map in one local save. Older saves migrate automatically. **Återställ världen** resets all three maps.
+Travel saves confirmed changes and loads a separate scene. The village raid clock and forestry pause while you are away. The game remembers the last map and keeps a camera and up to 24 undo steps per map in one local save. Older saves migrate automatically. **Återställ världen** resets all five maps.
 
 ## Zora
 
@@ -150,9 +150,21 @@ Connect the bridge by road to the entrance of a **Marknadstorg**. Two Zora merch
 
 [View the warriors crossing the bridge](docs/zora-guard.png)
 
-## The Amber Desert
+## Rito Village
 
-Choose **Gå till Ambraöknen** in Hyrule Field, or open it from Spelkontroller. The desert lies to the south-west, where a great ring of stone stands behind the hills. It is a map of its own, as large as Hyrule Field, with its own people and architecture. You arrive by a giant sundial with two homes beside it.
+Look for the bell suspended between two snowy peaks northwest of Hyrule Field, or choose **Spelkontroller → Gå till Rito Village**. Kvarnvallen starts with 20 residents, homes around the windmill, a council hall, two markets, workshops and a gated palisade. A cedar bridge leads to the second post house. You can move or remove the starting buildings and edit the roads. Older saves with the untouched pair of homes get the new town automatically. Edited villages and their undo history are preserved. Explore the gold larches in the west, the crystal outcrops around Blåisen, the island between the branches of the river and the stone gateway to the south. Snow squalls briefly reduce visibility and speed up the windmills. They leave the village unharmed.
+
+[View the valley from Kvarnvallen](docs/rito-village.png) · [Meet the seven bird designs](docs/rito-folk.png)
+
+- **Hem** offers Fågelbo, Lofthus and Vindhall, with one, two and three residents respectively. Birds walk to market and visit their neighbours. Draw **Väg** across the ice from bank to bank for a cedar bridge.
+- **Byliv** offers Fjälltorg, Flygpost, Väderkvarn, Örtstuga and Pilverkstad. A courier flies from each post to the nearest other post, or to the windmill if there is only one. Couriers can cross the river without a bridge.
+- **Borg** offers a timber palisade, watchtower, gate, Vinggarde and Frosttorn. Light raiders can glide over the river and land at the first fortification or building in their path. Lookouts shoot them in flight. Pilverkstad doubles lookout damage. Frosttorn freezes enemies, Vinggarde sends out two guards and Örtstuga heals nearby defenders.
+
+Choose **Välj anfall** to start a raid. Automatic raids start only after the town has a watchtower, Vinggarde or Frosttorn. Victories and undo history belong to the village.
+
+## Gerudo
+
+Choose **Gå till Gerudo** in Hyrule Field, or open it from Spelkontroller. The desert lies to the south-west, where a great ring of stone stands behind the hills. It is a map of its own, as large as Hyrule Field, with its own people and architecture. Enter through the south gate, between the two rows of bazaar stalls. The streets circle a giant sundial and lead to the palace. Four homes, a date garden and a fountain stand inside the walls.
 
 A river of drifting sand runs through a channel in the rock and parts on its way south. A road drawn across it becomes a bridge. There are nine areas to find: oases with palms, red mesas with ramps up to their flat tops, hills of amber, a field of glass, a valley of cacti, a sunken city and long dunes. Houses can stand anywhere on firm ground, also on top of the mesas. Palms and stones make way for them.
 
@@ -160,7 +172,7 @@ A river of drifting sand runs through a channel in the rock and parts on its way
 - **Handel:** Basar, Kamelgård, Dadelträdgård, Glasbruk, Bärnstensgruva and Brunnshus. Three camels walk from every yard to a bazaar, or to another building if there is none. Without a road they only go 45 metres.
 - **Borg:** Mur, Vakttorn, Port, Spjuthall and Spegeltorn, all in the style of the desert.
 
-Only women live here: weavers, merchants, herders, elders, guards and girls, each with colours and gear of their own. They are tall and strong, with loose pleated trousers, a woven sash and a high tail of hair that fades to amber. Children chase each other around the sundial, and guards wear bronze and a rising sun on the brow.
+Only women live here: weavers, merchants, herders, elders, guards and girls, each with colours and gear of their own. They are tall and strong, with patterned trousers, gold jewellery and bright red hair worn in high ponytails, buns or pigtails. Children chase each other around the sundial, and guards wear bronze and a rising sun on the brow.
 
 Raids follow the same rules as in Goron. A **Spegeltorn** gathers sunlight into a beam that burns one attacker at a time. A **Glasbruk** makes every mirror stronger. Two spear bearers march out from each **Spjuthall**, and a **Brunnshus** heals defenders nearby. One mirror holds off small bands. Two of them, or one with a glassworks, manage a larger one. Victories are counted on their own, and the town has its own undo history.
 

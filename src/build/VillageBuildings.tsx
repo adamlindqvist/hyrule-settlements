@@ -51,7 +51,7 @@ export function Model({ item, shell, glow, selected, look = 'natural' }: { item:
 }
 
 // Iron bars close the gate, and rise in good time for anyone on their way through.
-export function Grille({ gate, make = fortGrille, visitors = crowd }: { gate: Structure; make?: () => BufferGeometry; visitors?: typeof crowd }) {
+export function Grille({ gate, make = fortGrille, visitors = crowd }: { gate: Structure; make?: () => BufferGeometry; visitors?: Parameters<typeof advanceGate>[3] }) {
   const geometry = useMemo(make, []), bars = useRef<Mesh>(null!)
   useEffect(() => () => geometry.dispose(), [geometry])
   const motion = useRef({ progress: 0, hold: 0 }), floor = useMemo(() => plotHeight(gate), [gate])

@@ -1,6 +1,7 @@
 import { layRail } from './build/goronRails.ts'
 import { starterVillage } from './build/goronVillage.ts'
 import { starterTown } from './build/zoraTown.ts'
+import { starterRoost } from './build/ritoTown.ts'
 import { starterOutpost } from './build/desertTown.ts'
 import {
   advanceForestry, newForest, reconcileForest,
@@ -10,6 +11,7 @@ import { clearBuiltCamps } from './world/camps.ts'
 import { setGround, setWater, waterDistance } from './world/field.ts'
 import { goronGround } from './world/goronLand.ts'
 import { zoraGround } from './world/zoraLand.ts'
+import { ritoGround } from './world/ritoLand.ts'
 import { desertGround } from './world/desertLand.ts'
 import { previewWater, type WaterMode, type WaterPreview } from './build/water.ts'
 import {
@@ -39,6 +41,7 @@ import {
   isGoronModel,
   isZoraKind,
   isDesertKind,
+  isRitoKind,
   hasMagic,
   extendRoad,
   resizeDoorsteps,
@@ -51,7 +54,7 @@ import {
   type Tool,
   type Structure,
 } from './build/planning.ts'
-import { arrival, type MapId, type Views } from './maps.ts'
+import { arrival, maps, type MapId, type Views } from './maps.ts'
 import { home, initial, SAVE_KEY, target, type Save } from './save.ts'
 
 type DrawnPart = StrokePart & { stroke: number }
@@ -163,11 +166,13 @@ type State = {
   views: Views
   zoraHistory: World[]
   goronHistory: World[]
+  ritoHistory: World[]
   desertHistory: World[]
   inFortress: boolean
   // The towns on the other maps. `world` holds the village in Hyrule Field.
   goron: World
   zora: World
+  rito: World
   desert: World
   paletteOpen: boolean
   setPaletteOpen: (open: boolean) => void
@@ -177,6 +182,7 @@ type State = {
   raidWins: number
   goronWins: number
   zoraWins: number
+  ritoWins: number
   desertWins: number
   raidRoll: number
   raidStatus: import('./life/raids').RaidStatus | null
@@ -229,9 +235,9 @@ const explore = { mode: 'explore' } as const
 type Away = Exclude<MapId, 'hyrule'>
 export const siteOf = (s: Pick<State, 'activeMap' | 'world' | Away>) => s.activeMap === 'hyrule' ? s.world : s[s.activeMap]
 // What has been done on the open map, and what can be undone there.
-const stacks = { goron: 'goronHistory', zora: 'zoraHistory', desert: 'desertHistory' } as const
+const stacks = { goron: 'goronHistory', zora: 'zoraHistory', desert: 'desertHistory', rito: 'ritoHistory' } as const
 export const historyOf = (s: State) => s.activeMap === 'hyrule' ? s.history : s[stacks[s.activeMap]]
-const winsOf = { hyrule: 'raidWins', goron: 'goronWins', zora: 'zoraWins', desert: 'desertWins' } as const
+const winsOf = { hyrule: 'raidWins', goron: 'goronWins', zora: 'zoraWins', desert: 'desertWins', rito: 'ritoWins' } as const
 export const victories = (s: State) => s[winsOf[s.activeMap]]
 const id = () => Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8)
 export const useGame = create<State>((set, get) => {
@@ -325,7 +331,9 @@ export const useGame = create<State>((set, get) => {
     goronHistory: initial?.goronHistory ?? [],
     goron: initial?.goron ?? starterVillage(initial?.world.goronPlots),
     zora: initial?.zora ?? starterTown(initial?.world.zoraPlots, initial?.world.zoraSpans),
+    ritoHistory: initial?.ritoHistory ?? [],
     desertHistory: initial?.desertHistory ?? [],
+    rito: initial?.rito ?? starterRoost(),
     desert: initial?.desert ?? starterOutpost(),
     inFortress: false,
     paletteOpen: false,
@@ -336,6 +344,7 @@ export const useGame = create<State>((set, get) => {
     raidWins: initial?.raidWins ?? 0,
     goronWins: initial?.goronWins ?? 0,
     zoraWins: initial?.zoraWins ?? 0,
+    ritoWins: initial?.ritoWins ?? 0,
     desertWins: initial?.desertWins ?? 0,
     raidRoll: initial?.raidRoll ?? Math.random(),
     raidStatus: null,
@@ -355,7 +364,7 @@ export const useGame = create<State>((set, get) => {
     },
     showHelp: (help) => set({ help }),
     choose: (kind) => {
-      const map = isGoronModel(kind) ? 'goron' : isZoraKind(kind) ? 'zora' : isDesertKind(kind) ? 'desert' : 'hyrule', { activeMap } = get()
+      const map = isGoronModel(kind) ? 'goron' : isZoraKind(kind) ? 'zora' : isDesertKind(kind) ? 'desert' : isRitoKind(kind) ? 'rito' : 'hyrule', { activeMap } = get()
       // Every town has roads, walls, towers and gates.
       if (activeMap !== map && kind !== 'road' && !isFort(kind) && !(activeMap === 'goron' && kind === 'rail')) return
       if (kind === 'rail') {
@@ -597,8 +606,11 @@ export const useGame = create<State>((set, get) => {
         world: emptyWorld(),
         goron: starterVillage(),
         zora: starterTown(),
+        rito: starterRoost(),
         desert: starterOutpost(),
+        ritoHistory: [],
         desertHistory: [],
+        ritoWins: 0,
         desertWins: 0,
         activeMap: 'hyrule',
         views: {},
@@ -622,7 +634,7 @@ export const useGame = create<State>((set, get) => {
 })
 
 setWater(useGame.getState().world.water)
-const grounds = { hyrule: null, zora: zoraGround, goron: goronGround, desert: desertGround }
+const grounds = { hyrule: null, zora: zoraGround, goron: goronGround, desert: desertGround, rito: ritoGround }
 setGround(grounds[useGame.getState().activeMap])
 useGame.subscribe(({ world }, before) => {
   if (world.water !== before.world.water) setWater(world.water)
@@ -680,11 +692,11 @@ export function travel(destination: MapId, aspect = 1) {
 
 export function flushSave() {
   clearTimeout(timer)
-  const { activeMap, views, world, goron, zora, desert, history, zoraHistory, goronHistory, desertHistory, snap, raidWins, goronWins, zoraWins, desertWins, raidRoll, volcanoRest } = useGame.getState()
+  const { activeMap, views, world, goron, zora, desert, history, zoraHistory, goronHistory, desertHistory, rito, ritoHistory, snap, raidWins, goronWins, zoraWins, desertWins, ritoWins, raidRoll, volcanoRest } = useGame.getState()
   // Don't duplicate the towns in every village snapshot on disk.
   const villageHistory = history.map(({ zoraPlots, zoraSpans, goronPlots, ...village }) => village)
-  const save: Save = { version: 3, activeMap, views, world: snapshot(world), goron, zora, history: villageHistory, zoraSteps: zoraHistory, goronHistory, desert, desertHistory,
-    camera: target, snap, raidWins, goronWins, zoraWins, desertWins, raidRoll, volcanoRest }
+  const save: Save = { version: 3, activeMap, views, world: snapshot(world), goron, zora, history: villageHistory, zoraSteps: zoraHistory, goronHistory, desert, desertHistory, rito, ritoHistory,
+    camera: target, snap, raidWins, goronWins, zoraWins, desertWins, ritoWins, raidRoll, volcanoRest }
   try {
     // When storage is nearly full, preserve the current village first.
     // The full undo stack stays available in memory for the current session.
@@ -696,12 +708,13 @@ export function flushSave() {
         if (
           !(error instanceof DOMException) ||
           error.name !== 'QuotaExceededError' ||
-          !(save.history.length || save.zoraSteps.length || save.goronHistory.length || save.desertHistory.length)
+          !(save.history.length || save.zoraSteps.length || save.goronHistory.length || save.desertHistory.length || save.ritoHistory.length)
         )
           throw error
         save.history = save.history.slice(Math.ceil(save.history.length / 2))
         save.zoraSteps = save.zoraSteps.slice(Math.ceil(save.zoraSteps.length / 2))
         save.goronHistory = save.goronHistory.slice(Math.ceil(save.goronHistory.length / 2))
+        save.ritoHistory = save.ritoHistory.slice(Math.ceil(save.ritoHistory.length / 2))
         save.desertHistory = save.desertHistory.slice(Math.ceil(save.desertHistory.length / 2))
       }
     }
@@ -716,7 +729,12 @@ export function scheduleSave() {
 }
 export function connectStorage() {
   const unsub = useGame.subscribe((next, prev) => {
-    if (next.raidWins !== prev.raidWins || next.goronWins !== prev.goronWins || next.zoraWins !== prev.zoraWins || next.volcanoRest !== prev.volcanoRest || next.world !== prev.world || next.goron !== prev.goron || next.zora !== prev.zora || next.desert !== prev.desert || next.desertWins !== prev.desertWins || next.snap !== prev.snap) scheduleSave()
+    const changed = maps.some(map => {
+      const town = map === 'hyrule' ? 'world' : map
+      const wins = winsOf[map]
+      return next[town] !== prev[town] || next[wins] !== prev[wins]
+    })
+    if (changed || next.volcanoRest !== prev.volcanoRest || next.snap !== prev.snap) scheduleSave()
   })
   const visibility = () => {
     if (document.hidden) flushSave()

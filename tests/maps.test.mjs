@@ -4,6 +4,7 @@ import { emptyWorld, features } from '../src/build/planning.ts'
 import { starterPlots } from '../src/build/goronPlots.ts'
 import { starterVillage } from '../src/build/goronVillage.ts'
 import { starterTown } from '../src/build/zoraTown.ts'
+import { starterRoost } from '../src/build/ritoTown.ts'
 import { starterOutpost } from '../src/build/desertTown.ts'
 import { pan, pickBuilding, target, zoom } from '../src/input.ts'
 import { arrival, focusOnMap, maps } from '../src/maps.ts'
@@ -34,9 +35,11 @@ test('only the destination generates its playable terrain and buildings', () => 
   assert.ok(lake.lakes.palace.city.attributes.position.count > field.skyline.city.attributes.position.count)
   const mountain = prepareWorld('goron', saves)
   assert.ok(mountain.land.lava && mountain.land.volcano && !mountain.keep && !mountain.domain)
+  const rito = prepareWorld('rito', saves)
+  assert.ok(rito.snow.ice && rito.snow.peaks && !rito.sands && !rito.lakes && !rito.land)
   const sands = prepareWorld('desert', saves)
   assert.ok(sands.sands.river && sands.sands.ring && !sands.land && !sands.lakes && !sands.keep)
-  for (const { parts } of [field, lake, mountain, sands]) for (const { geometry } of parts) {
+  for (const { parts } of [field, lake, mountain, sands, rito]) for (const { geometry } of parts) {
     const pos = geometry.getAttribute('position')
     assert.ok(pos.count && pos.array.every(Number.isFinite))
     for (let i = 0; i < pos.count; i++) {
@@ -47,16 +50,16 @@ test('only the destination generates its playable terrain and buildings', () => 
   assert.ok(field.parts.some(p => p.material === 'falls'))
   assert.ok(field.parts.some(p => p.material === 'lava'))
   assert.ok(field.landmarks.flood.getAttribute('position').array.every(Number.isFinite))
-  for (const { map, surface, lakes, land, sands: desert } of [lake, mountain, sands]) {
+  for (const { map, surface, lakes, land, sands: desert, snow } of [lake, mountain, sands, rito]) {
     const project = toField(map)
     const [u, terrace, v] = project(fortress.x, fortress.y, fortress.z)
     // Both valleys continue under the keep. Its terrace meets the local ground.
-    const terrain = new Mesh((lakes ?? land ?? desert).ground)
+    const terrain = new Mesh((lakes ?? land ?? desert ?? snow).ground)
     const ray = new Raycaster(new Vector3(u, 100, v), new Vector3(0, -1, 0))
     assert.ok(Math.abs(ray.intersectObject(terrain)[0]?.point.y - terrace) < 0.5)
     assert.ok(surface.top(u, v) > terrace + 5)
     // The return label centres on the field. The keep is out to one side.
-    const [mx, marker, mz] = { zora: destinations.fromZora, goron: destinations.fromGoron, desert: destinations.fromDesert }[map]
+    const [mx, marker, mz] = { zora: destinations.fromZora, goron: destinations.fromGoron, desert: destinations.fromDesert, rito: destinations.fromRito }[map]
     assert.ok(Math.hypot(u - mx, v - mz) > 20)
     assert.ok(marker > surface.top(mx, mz))
     const [bx, hill, bz] = project(beacon.x, 0, beacon.z)
@@ -80,7 +83,7 @@ test('only the destination generates its playable terrain and buildings', () => 
 test('the distant meadow reflects a tree replaced by a cottage in the saved village', () => {
   const world = emptyWorld()
   const { x, z, id } = features(world.seed)[0]
-  for (const map of ['zora', 'goron', 'desert']) {
+  for (const map of ['zora', 'goron', 'desert', 'rito']) {
     const [u, ground, v] = toField(map)(x, 0, z)
     const top = changes => miniatureSurface(fieldMiniature(map, { ...world, ...changes }))(u, v)
     assert.ok(top({}) > ground + 3)
@@ -116,7 +119,7 @@ test('travel buttons follow the landmark and disappear outside the camera on eve
 
 test('each map saves its own view and undo stack across a full round trip and reload', () => {
   const views = {}
-  for (const [map, kind] of [['hyrule', 'cottage'], ['zora', 'shellHouse'], ['goron', 'rockHouse'], ['desert', 'domeHome']]) {
+  for (const [map, kind] of [['hyrule', 'cottage'], ['zora', 'shellHouse'], ['goron', 'rockHouse'], ['desert', 'domeHome'], ['rito', 'nestHome']]) {
     travel(map)
     pickBuilding(kind)
     game().confirm()
@@ -128,14 +131,14 @@ test('each map saves its own view and undo stack across a full round trip and re
   flushSave()
   game().resetWorld()
   const saved = readSave()
-  assert.equal(saved.activeMap, 'desert')
+  assert.equal(saved.activeMap, 'rito')
   const { camera, ...data } = saved
   useGame.setState({ ...data, zoraHistory: data.zoraSteps })
   Object.assign(target, camera)
   const { world } = game()
   assert.equal(game().goron.buildings.length, 3)
   assert.equal(game().zora.buildings.length, 3)
-  assert.equal(game().desert.buildings.length, 3)
+  assert.equal(game().desert.buildings.length, starterOutpost().buildings.length + 1)
   assert.equal(world.buildings.length, 1)
   for (const map of maps) {
     travel(map)
@@ -144,12 +147,14 @@ test('each map saves its own view and undo stack across a full round trip and re
     game().undo()
     if (map === 'hyrule') assert.equal(game().zora.buildings.length, 3)
     if (map === 'hyrule' || map === 'zora') assert.equal(game().goron.buildings.length, 3)
-    if (map !== 'desert') assert.equal(game().desert.buildings.length, 3)
+    if (map !== 'desert' && map !== 'rito') assert.equal(game().desert.buildings.length, starterOutpost().buildings.length + 1)
+    if (map !== 'rito') assert.equal(game().rito.buildings.length, starterRoost().buildings.length + 1)
   }
   assert.equal(game().world.buildings.length, 0)
   assert.deepEqual(game().goron, starterVillage())
   assert.deepEqual(game().zora, starterTown())
   assert.deepEqual(game().desert, starterOutpost())
+  assert.deepEqual(game().rito, starterRoost())
 })
 
 test('travel cancels unfinished work and confines gestures and tools to one map', () => {
@@ -160,9 +165,9 @@ test('travel cancels unfinished work and confines gestures and tools to one map'
   assert.deepEqual(readSave().world, emptyWorld())
   for (const map of maps) {
     travel(map)
-    for (const kind of ['cottage', 'shellHouse', 'rockHouse', 'domeHome']) {
+    for (const kind of ['cottage', 'shellHouse', 'rockHouse', 'domeHome', 'nestHome']) {
       game().choose(kind)
-      const local = { hyrule: 'cottage', zora: 'shellHouse', goron: 'rockHouse', desert: 'domeHome' }[map]
+      const local = { hyrule: 'cottage', zora: 'shellHouse', goron: 'rockHouse', desert: 'domeHome', rito: 'nestHome' }[map]
       assert.equal(game().action.mode === 'explore', kind !== local)
       game().cancel()
     }

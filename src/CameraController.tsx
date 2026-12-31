@@ -11,6 +11,10 @@ import { ride, rideEnd, rideFov, ridePose, rideRelease } from './spellRide'
 import { siteOf, useGame, scheduleSave } from './store'
 import { floorAt } from './build/planning'
 
+const returnPoints = {
+  zora: destinations.fromZora, goron: destinations.fromGoron,
+  desert: destinations.fromDesert, rito: destinations.fromRito,
+}
 const focus = (x: number, z: number) => currentGround() ? Math.max(1, height(x, z)) : focusHeight(x, z)
 const viewKeys = Object.keys(home) as (keyof typeof home)[]
 
@@ -24,7 +28,7 @@ function placeArrow(id: string, point: Vector3, camera: PerspectiveCamera, width
   const button = document.getElementById(id)
   if (!button) return
   const raid = document.getElementById('raid-panel')?.getBoundingClientRect()
-  const label = travelLabel(point.project(camera), width, height, id === 'travel-hyrule' ? 114 : 92, raid)
+  const label = travelLabel(point.project(camera), width, height, id === 'travel-hyrule' || id === 'travel-rito' ? 114 : 92, raid)
   button.style.visibility = label ? 'visible' : 'hidden'
   if (!label) return
   button.style.translate = `${Math.round(label.left)}px ${Math.round(label.cy)}px`
@@ -131,11 +135,12 @@ export function CameraController({ surface, eruption }: { surface: LandscapeSurf
     }
     const { selection, world, action, activeMap } = useGame.getState()
     if (activeMap === 'hyrule') {
+      placeArrow('travel-rito', markerPoint.current.set(...destinations.rito), camera, size.width, size.height)
       placeArrow('travel-goron', markerPoint.current.set(...destinations.goron), camera, size.width, size.height)
       placeArrow('travel-desert', markerPoint.current.set(...destinations.desert), camera, size.width, size.height)
       placeArrow('travel-zora', markerPoint.current.set(...destinations.zora), camera, size.width, size.height)
     } else {
-      const field = activeMap === 'zora' ? destinations.fromZora : activeMap === 'goron' ? destinations.fromGoron : destinations.fromDesert
+      const field = returnPoints[activeMap]
       placeArrow('travel-hyrule', markerPoint.current.set(...field), camera, size.width, size.height)
     }
     const blocked = 'blocked' in action && action.blocked

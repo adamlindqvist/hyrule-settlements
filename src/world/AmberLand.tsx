@@ -1,12 +1,13 @@
+import { Stand, type Plant } from './Stand'
 import '../render/SurfaceMaterial'
 import { useFrame } from '@react-three/fiber'
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
-import { Color, DoubleSide, Object3D, type BufferGeometry, type InstancedMesh } from 'three'
+import { useEffect, useMemo, useRef } from 'react'
+import { DoubleSide, Object3D, type BufferGeometry, type InstancedMesh } from 'three'
 import { buildingClearing } from '../build/planning'
 import { glow } from '../render/glow'
 import { useGame } from '../store'
 import { farHaze } from './farHaze'
-import { random, type Feature } from './field'
+import { random } from './field'
 import { tau } from './geometry'
 import { splitIntoTiles } from './tiles'
 import { Turf } from './Turf'
@@ -57,42 +58,6 @@ function drifting(shader: Shader, time: { value: number }) {
     diffuseColor.rgb = c;`)
 }
 
-type Plant = Growth & { feature: Feature }
-function Stand({ list, geometry, light, tint, gone, selected }: {
-  list: Plant[]; geometry: BufferGeometry; light?: BufferGeometry; tint: string[]; gone: Set<number>; selected?: number
-}) {
-  const mesh = useRef<InstancedMesh>(null!), shine = useRef<InstancedMesh>(null)
-  useLayoutEffect(() => {
-    const o = new Object3D(), paint = new Color()
-    for (const [i, g] of list.entries()) {
-      const stone = g.kind === 'boulder'
-      o.position.set(g.x, landHeight(g.x, g.z) - 0.1 * g.size, g.z)
-      o.rotation.set(stone ? (g.tint - 0.5) * 0.6 : 0, g.turn, stone ? (0.5 - g.tint) * 0.5 : g.kind === 'glass' ? (g.tint - 0.5) * 0.3 : 0)
-      if (gone.has(g.feature.id)) o.scale.setScalar(0)
-      else o.scale.set(g.size, g.size * (stone ? 1 : 0.84 + 0.32 * g.tint), g.size)
-      o.updateMatrix()
-      mesh.current.setMatrixAt(i, o.matrix)
-      mesh.current.setColorAt(i, paint.set(g.feature.id === selected ? '#ffb43c' : tint[Math.floor(g.tint * tint.length)]))
-      shine.current?.setMatrixAt(i, o.matrix)
-    }
-    for (const m of [mesh.current, shine.current]) if (m) {
-      m.instanceMatrix.needsUpdate = true
-      m.computeBoundingSphere()
-    }
-    mesh.current.instanceColor!.needsUpdate = true
-  }, [list, tint, gone, selected])
-  const features = useMemo(() => list.map(g => g.feature), [list])
-  useEffect(() => () => { geometry.dispose(); light?.dispose() }, [geometry, light])
-  return <>
-    <instancedMesh ref={mesh} args={[geometry, undefined, list.length]} userData={{ features }} castShadow receiveShadow>
-      <surfaceMaterial kind="natural" vertexColors flatShading side={DoubleSide} />
-    </instancedMesh>
-    {light && <instancedMesh ref={shine} args={[light, undefined, list.length]} userData={{ features }}>
-      <meshBasicMaterial vertexColors color={glow.crystal} side={DoubleSide} />
-    </instancedMesh>}
-  </>
-}
-
 const tints = ['#ffffff', '#f6e8d6', '#ffeedd', '#ecdcc8']
 function Growths({ growth: all, hidden }: { growth: Growth[]; hidden: Set<number> }) {
   const growth = useMemo(() => {
@@ -117,7 +82,7 @@ function Growths({ growth: all, hidden }: { growth: Growth[]; hidden: Set<number
     return [...several('palm', 3, palmModel), ...several('cactus', 3, cactusModel), ...several('spire', 3, spireModel), ...several('boulder', 2, boulderModel),
       ...several('shrub', 1, shrubModel), shining('amber', amberModel()), shining('glass', glassModel())]
   }, [growth])
-  return stands.map((s, i) => <Stand key={i} {...s} tint={tints} gone={gone} selected={selected} />)
+  return stands.map((s, i) => <Stand landHeight={landHeight} key={i} {...s} tint={tints} gone={gone} selected={selected} />)
 }
 
 // Dust rises where the sand comes down, streams off the dunes and dances in small whirls.

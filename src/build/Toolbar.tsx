@@ -4,11 +4,12 @@ import { reachable } from '../life/forestry'
 import { memo, useEffect, useMemo, useState } from 'react'
 import * as volcanic from '../world/goronLand'
 import * as lakes from '../world/zoraLand'
+import * as snow from '../world/ritoLand'
 import * as sands from '../world/desertLand'
 import type { MapId } from '../maps'
 import { pickBuilding, target } from '../input'
 import { historyOf, siteOf, useGame } from '../store'
-import { alreadyBuilt, categories, goronCategories, roadWidths, nameOf, hasBridge, itemName, boatCount, berths, canEnchant, hasMagic, isFort, zoraCategories, desertCategories, spells, type Tool } from './planning'
+import { alreadyBuilt, categories, goronCategories, roadWidths, nameOf, hasBridge, itemName, boatCount, berths, canEnchant, hasMagic, isFort, zoraCategories, desertCategories, ritoCategories, spells, type Tool } from './planning'
 import { useThumbnails } from './thumbnails'
 import axeUrl from './axe.svg'
 
@@ -45,10 +46,12 @@ function AxeIcon({ cancel }: { cancel: boolean }) {
 const shortNames: Partial<Record<Tool, string>> = { market: 'Torg', linkHouse: 'Link', castle: 'Slott',
   rockHouse: 'Bostad', caveHome: 'Grotta', chiefHall: 'Hövding', lavaForge: 'Smedja', road: 'Väg',
   shellHouse: 'Bostad', villa: 'Villa', fishMarket: 'Fisktorg',
+  grainMill: 'Kvarn', fletcher: 'Pilar', wingHall: 'Garde',
   travelTent: 'Tält', sunHall: 'Palats', camelYard: 'Kameler', dateGarden: 'Dadlar', amberMine: 'Bärnsten', wellHouse: 'Brunn', mirrorTower: 'Spegel' }
 // The other maps have fewer tools, and pictures of their own for what they share.
-const styles = new Map<unknown, { name: 'goron' | 'zora' | 'desert'; look: string }>([[goronCategories, { name: 'goron', look: ' goron-palette' }],
-  [zoraCategories, { name: 'zora', look: ' goron-palette zora-palette' }], [desertCategories, { name: 'desert', look: ' goron-palette desert-palette' }]])
+const styles = new Map<unknown, { name: Exclude<MapId, 'hyrule'>; look: string }>([[goronCategories, { name: 'goron', look: ' goron-palette' }],
+  [zoraCategories, { name: 'zora', look: ' goron-palette zora-palette' }], [ritoCategories, { name: 'rito', look: ' goron-palette rito-palette' }],
+  [desertCategories, { name: 'desert', look: ' goron-palette desert-palette' }]])
 
 const Palette = memo(function Palette({ tool, groups = categories }: { tool?: Tool | 'water'; groups?: { name: string; icon: Tool; items: Tool[] }[] }) {
   const [category, setCategory] = useState(groups[0])
@@ -139,7 +142,7 @@ const Palette = memo(function Palette({ tool, groups = categories }: { tool?: To
   )
 })
 // The landscape is large. Name the place in view.
-const places = { zora: { land: lakes, icon: 'brush' }, goron: { land: volcanic, icon: 'volcano' }, desert: { land: sands, icon: 'sun' } } as const
+const places = { rito: { land: snow, icon: 'snow' }, zora: { land: lakes, icon: 'brush' }, goron: { land: volcanic, icon: 'volcano' }, desert: { land: sands, icon: 'sun' } } as const
 function RegionName({ map }: { map: Exclude<MapId, 'hyrule'> }) {
   const { land: { regionAt }, icon } = places[map]
   const [name, setName] = useState<string>(() => regionAt(target.x, target.z).name)
@@ -426,7 +429,7 @@ export function Toolbar() {
             <Icon type="cancel" />
           </button>
         </div>
-      ) : map !== 'hyrule' ? <Palette key={'tools-' + map} tool={tool} groups={{ goron: goronCategories, zora: zoraCategories, desert: desertCategories }[map]} /> : (
+      ) : map !== 'hyrule' ? <Palette key={'tools-' + map} tool={tool} groups={{ goron: goronCategories, zora: zoraCategories, desert: desertCategories, rito: ritoCategories }[map]} /> : (
         <Palette tool={tool} />
       )}
     </>

@@ -113,7 +113,8 @@ const desktop = [
   ['Väg', 'Välj bredd och dra. Dra mellan stränder för en bro. Markera en väg för att ändra bredd.'],
   ['Korsningar', 'Överlappande vägar bildar en gemensam yta. Tryck igen för att välja nästa väg.'],
   ['Bygga i Zora', 'Hus och vägar går att bygga både på land och på vatten. En väg blir en bro när den når vattnet.'],
-  ['Bygga i Ambraöknen', 'Dra en väg över sandfloden så blir den en bro. Husen står på fast mark, även uppe på mesorna.'],
+  ['Bygga i Rito Village', 'Dra vägar över glaciärälven för att bygga broar. En pilverkstad gör tornvakternas pilar starkare.'],
+  ['Bygga i Gerudo', 'Dra en väg över sandfloden så blir den en bro. Husen står på fast mark, även uppe på mesorna.'],
   ['Mur', 'Dra för att måla en mur och bekräfta. Dra ut en port eller ett vakttorn på muren.'],
   ['Hantera', 'Klicka på en byggnad, en väg, ett träd eller en sten'],
   ['Ångra', '⌘ Z eller Ctrl Z'],
@@ -131,7 +132,8 @@ const touch = [
   ['Väg', 'Välj bredd och dra. Dra mellan stränder för en bro. Markera en väg för att ändra bredd.'],
   ['Korsningar', 'Överlappande vägar bildar en gemensam yta. Tryck igen för att välja nästa väg.'],
   ['Bygga i Zora', 'Hus och vägar går att bygga både på land och på vatten. En väg blir en bro när den når vattnet.'],
-  ['Bygga i Ambraöknen', 'Dra en väg över sandfloden så blir den en bro. Husen står på fast mark, även uppe på mesorna.'],
+  ['Bygga i Rito Village', 'Dra vägar över glaciärälven för att bygga broar. En pilverkstad gör tornvakternas pilar starkare.'],
+  ['Bygga i Gerudo', 'Dra en väg över sandfloden så blir den en bro. Husen står på fast mark, även uppe på mesorna.'],
   ['Mur', 'Dra för att måla en mur och bekräfta. Dra ut en port eller ett vakttorn på muren.'],
   ['Hantera', 'Tryck på en byggnad, en väg, ett träd eller en sten'],
   ['Återställ vy', 'Tryck på återställningsknappen'],
@@ -170,7 +172,7 @@ function TravelArrows() {
   const idle = useGame(s => !s.help && !s.paletteOpen && !s.selection && !s.aimPower && !s.choosingRaid &&
     s.action.mode === 'explore')
   if (!idle) return null
-  const destinations: MapId[] = map === 'hyrule' ? ['goron', 'zora', 'desert'] : ['hyrule']
+  const destinations: MapId[] = map === 'hyrule' ? ['goron', 'zora', 'desert', 'rito'] : ['hyrule']
   return <div role="group" aria-label="Res mellan kartor">
     {destinations.map(id => (
       <button key={id} id={`travel-${id}`} className="travel jewel" onClick={() => go(id)}>
@@ -240,7 +242,7 @@ function Controls() {
             }}><GameIcon name="castle" />Visa Ganondorfs borg</button>
             {maps.filter(id => id !== map).map(id => (
               <button key={id} className="menu-link jewel" onClick={() => go(id)}>
-                <GameIcon name={id === 'goron' ? 'volcano' : id === 'hyrule' ? 'castle' : id === 'desert' ? 'sun' : 'brush'} />
+                <GameIcon name={id === 'goron' ? 'volcano' : id === 'hyrule' ? 'castle' : id === 'rito' ? 'snow' : id === 'desert' ? 'sun' : 'brush'} />
                 Gå till {mapNames[id]}
               </button>
             ))}

@@ -4,7 +4,8 @@ import { miniatureSurface, type LandscapeSurface } from './surface.ts'
 import type { MapId } from '../maps.ts'
 import { fortressModel } from './fortressModel.ts'
 import { desertLandModel } from './desertLandModel.ts'
-import type { Neighbour } from './travel.ts'
+import { ritoLandModel, bellPeaks } from './ritoLandModel.ts'
+import { projectGeometry, toRito, type Neighbour } from './travel.ts'
 import { goronLandModel } from './goronLandModel.ts'
 import { landscapeArt } from './landscapeGeometry.ts'
 import { zoraLandModel } from './zoraLandModel.ts'
@@ -30,8 +31,13 @@ export function prepareWorld(map: MapId, saves?: { world: World }) {
     const sands = desertLandModel()
     return { map, sands, ...returnView(map, saves?.world ?? emptyWorld(), sands.surface) } as const
   }
+  if (map === 'rito') {
+    const snow = ritoLandModel()
+    return { map, snow, ...returnView(map, saves?.world ?? emptyWorld(), snow.surface) } as const
+  }
   const landmarks = landscapeArt(), keep = fortressModel(), skyline = zoraModel('skyline')
   const parts = [...lakeMiniature(), ...desertMiniature()]
+  parts.push({ geometry: projectGeometry(bellPeaks(), toRito), material: 'land' })
   parts.push({ geometry: landmarks.fall, material: 'lava' })
   return { map, landmarks, keep, skyline, parts, distant: miniatureSurface(parts) } as const
 }

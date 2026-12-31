@@ -11,6 +11,10 @@ const hammer = <>
   <path fill="#d9eff5" d="M12 9Q22 0 29 8l5 5 3-1 2 4-9 9-4-3 1-3-7-7Z"/>
 </>
 const pictures = {
+  snow: <>
+    <path fill="#648fbe" d="M1 34 14 8l5 8L26 3l13 31Z"/>
+    <path fill="#f3feff" d="m8 20 6-12 5 8 7-13 8 20-7-5-3 5-5-4-4 4-2-5Z"/>
+  </>,
   volcano: <>
     <path fill="#f3d9b2" d="M17 11Q9 5 17 3Q20 0 25 3Q36 0 35 6L23 10Z"/>
     <path fill="#bc5f42" d="M2 36 11 23 15 11H25L29 23 38 36Z"/>

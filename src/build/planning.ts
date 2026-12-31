@@ -4,6 +4,7 @@ import type { Forestry } from '../life/forestry.ts'
 import { CatmullRomCurve3, Vector3 } from 'three'
 import { GORON_SEED, landFeatures } from '../world/goronLand.ts'
 import * as lakes from '../world/zoraLand.ts'
+import * as rito from '../world/ritoLand.ts'
 import * as desert from '../world/desertLand.ts'
 import { bank, channel, clamp, currentGround, height, landscape, lerp, smooth, LIMIT, SOUTH, fieldEdge, riverBank, terrainRevision, waterPoint, waterSize, WORLD_SEED, zora, type Feature } from '../world/field.ts'
 
@@ -28,6 +29,8 @@ export type Model =
   | GoronModel
   | ZoraKind
   | DesertKind
+  | RitoKind
+export type RitoKind = 'nestHome' | 'loftHome' | 'windHall' | 'skyMarket' | 'postRoost' | 'grainMill' | 'herbLodge' | 'fletcher' | 'wingHall' | 'frostSpire'
 export type DesertKind = 'domeHome' | 'windHome' | 'travelTent' | 'sunHall' | 'bazaar' | 'camelYard' | 'dateGarden' | 'glassHouse' | 'amberMine' | 'wellHouse' | 'spearHall' | 'mirrorTower'
 export type GoronModel = 'rockHouse' | 'caveHome' | 'chiefHall' | 'hotSpring' | 'stoneMine' | 'ironMine' | 'lavaForge' | 'oreMill' | 'guardHall' | 'cannonTower'
 export type Tool = Model | 'road' | 'rail'
@@ -103,6 +106,16 @@ export const catalog = {
   crystalSpire: definition('crystalSpire', 'Kristalltorn', 5.8, 5.8, 3),
   spring: definition('spring', 'Helig källa', 6.2, 6.2, 3),
   lakeTower: definition('lakeTower', 'Fyrtorn', 5.8, 5.8, 3),
+  nestHome: definition('nestHome', 'Fågelbo', 5.4, 5.2, 3),
+  loftHome: definition('loftHome', 'Lofthus', 6.4, 6, 3),
+  windHall: definition('windHall', 'Vindhall', 9, 8, 3),
+  skyMarket: definition('skyMarket', 'Fjälltorg', 7.6, 6, 3),
+  postRoost: definition('postRoost', 'Flygpost', 5.8, 5.6, 3),
+  grainMill: definition('grainMill', 'Väderkvarn', 6.6, 6, 3),
+  herbLodge: definition('herbLodge', 'Örtstuga', 5.6, 5.4, 3),
+  fletcher: definition('fletcher', 'Pilverkstad', 6.2, 5.4, 3),
+  wingHall: definition('wingHall', 'Vinggarde', 7, 6.2, 3),
+  frostSpire: definition('frostSpire', 'Frosttorn', 4.2, 4.2, 3),
   // The people of the desert build on terraces of clay brick.
   domeHome: definition('domeHome', 'Kupolhus', 5.6, 5.2, 3),
   windHome: definition('windHome', 'Vindhus', 6.4, 5.4, 3),
@@ -136,6 +149,14 @@ export const zoraCategories: { name: string; icon: Tool; items: (ZoraKind | Excl
 ]
 export const zoraKinds = zoraCategories.flatMap(c => c.items).filter((kind): kind is ZoraKind => kind !== 'road' && !isFort(kind))
 export const isZoraKind = (kind: string): kind is ZoraKind => zoraKinds.includes(kind as ZoraKind)
+export const ritoCategories: { name: string; icon: Tool; items: (RitoKind | Exclude<FortTool, 'rail'>)[] }[] = [
+  { name: 'Hem', icon: 'nestHome', items: ['nestHome', 'loftHome', 'windHall'] },
+  { name: 'Byliv', icon: 'grainMill', items: ['skyMarket', 'postRoost', 'grainMill', 'herbLodge', 'fletcher'] },
+  { name: 'Borg', icon: 'tower', items: ['wall', 'tower', 'gate', 'wingHall', 'frostSpire'] },
+  { name: 'Väg', icon: 'road', items: ['road'] },
+]
+export const ritoKinds = ritoCategories.flatMap(c => c.items).filter((kind): kind is RitoKind => kind !== 'road' && !isFort(kind))
+export const isRitoKind = (kind: string): kind is RitoKind => ritoKinds.includes(kind as RitoKind)
 export const desertCategories: { name: string; icon: Tool; items: (DesertKind | Exclude<FortTool, 'rail'>)[] }[] = [
   { name: 'Hem', icon: 'domeHome', items: ['domeHome', 'windHome', 'travelTent', 'sunHall'] },
   { name: 'Handel', icon: 'bazaar', items: ['bazaar', 'camelYard', 'dateGarden', 'glassHouse', 'amberMine', 'wellHouse'] },
@@ -345,7 +366,7 @@ export function itemName(item: Item) {
 
 const seedCache = new Map<number, Feature[]>()
 export function features(seed: number) {
-  if (!seedCache.has(seed)) seedCache.set(seed, seed === GORON_SEED ? landFeatures() : seed === lakes.ZORA_SEED ? lakes.landFeatures() : seed === desert.DESERT_SEED ? desert.landFeatures() : landscape(seed))
+  if (!seedCache.has(seed)) seedCache.set(seed, seed === GORON_SEED ? landFeatures() : seed === lakes.ZORA_SEED ? lakes.landFeatures() : seed === desert.DESERT_SEED ? desert.landFeatures() : seed === rito.RITO_SEED ? rito.landFeatures() : landscape(seed))
   return seedCache.get(seed)!
 }
 // Keyed by what has been cleared, which copies of the same village share.

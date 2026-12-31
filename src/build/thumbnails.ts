@@ -5,6 +5,7 @@ import { raiderTypes, portraitKinds } from '../life/waves'
 import { SurfaceMaterial } from '../render/SurfaceMaterial'
 import { fortGate, fortTower, fortWall } from './goronFort'
 import { goronStructure } from './goronModels'
+import { snowGate, snowTower, snowWall } from './ritoModels'
 import { sunGate, sunTower, sunWall } from './desertFort'
 import { pearlGate, pearlTower, pearlWall } from './zoraFort'
 import { modelGeometry } from './models'
@@ -23,17 +24,22 @@ import {
   type WebGLRenderer,
 } from 'three'
 import { pearlBridge } from './zoraBridge'
-import { goronModels, isGoronModel, zoraKinds, desertKinds, tools, type Tool } from './planning'
+import { goronModels, isGoronModel, zoraKinds, desertKinds, ritoKinds, tools, type Tool } from './planning'
 import { Batch } from '../world/geometry'
 import { create } from 'zustand'
 
 // Walls, towers and gates have pictures of their own on each map.
-const forts = ['goron-wall', 'goron-tower', 'goron-gate', 'zora-wall', 'zora-tower', 'zora-gate', 'desert-wall', 'desert-tower', 'desert-gate'] as const
 const sampleWall = { id: '', kind: 'wall' as const, x: 0, z: 0, rotation: 0, length: 4.4 }
-const fort = (kind: typeof forts[number]) => (kind === 'desert-wall' ? sunWall(sampleWall, true) : kind === 'desert-tower' ? sunTower(true) : kind === 'desert-gate' ? sunGate(true) : kind === 'goron-tower' ? fortTower(true) : kind === 'goron-gate' ? fortGate(true)
-  : kind === 'goron-wall' ? fortWall(sampleWall, true) : kind === 'zora-tower' ? pearlTower(false, true) : kind === 'zora-gate' ? pearlGate(false, true)
-  : pearlWall(sampleWall, true, () => 0, () => false)).shell
-type Thumbnails = Partial<Record<typeof portraitKinds[number] | Tool | 'water' | 'zora-road' | typeof forts[number], string>>
+const fortModels = {
+  'rito-wall': () => snowWall(sampleWall), 'rito-tower': snowTower, 'rito-gate': snowGate,
+  'goron-wall': () => fortWall(sampleWall, true), 'goron-tower': () => fortTower(true), 'goron-gate': () => fortGate(true),
+  'desert-wall': () => sunWall(sampleWall, true), 'desert-tower': () => sunTower(true), 'desert-gate': () => sunGate(true),
+  'zora-wall': () => pearlWall(sampleWall, true, () => 0, () => false),
+  'zora-tower': () => pearlTower(false, true), 'zora-gate': () => pearlGate(false, true),
+}
+type Fort = keyof typeof fortModels
+const forts = Object.keys(fortModels) as Fort[]
+type Thumbnails = Partial<Record<typeof portraitKinds[number] | Tool | 'water' | 'zora-road' | Fort, string>>
 export const useThumbnails = create<{ images: Thumbnails }>(() => ({ images: {} }))
 
 function pond() {
@@ -86,12 +92,12 @@ export function renderCatalog(gl: WebGLRenderer, models?: Record<Tool, BufferGeo
   try {
     gl.setClearAlpha(0)
 
-    const towns = [...zoraKinds, 'zora-road' as const, 'rail' as const, ...goronModels, ...desertKinds, ...forts]
+    const towns = [...zoraKinds, 'zora-road' as const, 'rail' as const, ...goronModels, ...desertKinds, ...ritoKinds, ...forts]
     for (const kind of models ? [...tools, 'water', ...towns, ...portraitKinds] as const : [...towns, 'road' as const, ...portraitKinds]) {
       const troll = portraitKinds.find(t => t === kind)
       const geometry = troll === 'stone' ? giantPortrait() : troll === 'hinox' ? hinoxHead()
         : troll ? trollHead(raiderTypes[troll].variant!)
-        : kind === 'water' ? pond() : kind === 'zora-road' ? bridge() : isGoronModel(kind) ? goronStructure(kind).shell : forts.includes(kind as typeof forts[number]) ? fort(kind as typeof forts[number]) : kind === 'rail' || (kind === 'road' && !models) ? modelGeometry(kind) : models && Object.hasOwn(models, kind)
+        : kind === 'water' ? pond() : kind === 'zora-road' ? bridge() : isGoronModel(kind) ? goronStructure(kind).shell : Object.hasOwn(fortModels, kind) ? fortModels[kind as Fort]().shell : kind === 'rail' || (kind === 'road' && !models) ? modelGeometry(kind) : models && Object.hasOwn(models, kind)
         ? models[kind as Tool].clone() : modelGeometry(kind as Tool)
       const mesh = new Mesh(geometry, mat)
       scene.add(mesh)

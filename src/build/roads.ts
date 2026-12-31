@@ -41,10 +41,12 @@ function beam(
 const timber = { boards: ['#cf8a49', '#e4a95c', '#d89951', '#c7803e', '#e7ae65'], oak: '#8f4c27', dark: '#5b321e', trim: '#b36b34', rail: '#e1a359', cap: '#303749', roof: '#24577b' }
 // Timber would burn over the lava. The Gorons lay slabs of basalt instead.
 const basalt = { boards: ['#7d626b', '#8b6d74', '#75596a', '#93757a', '#6d545f'], oak: '#54404a', dark: '#362931', trim: '#9a7468', rail: '#a98474', cap: '#2c2128', roof: '#8b2f1f' }
+const cedar = { boards: ['#b36a3e', '#c17949', '#d38c54', '#bb6d49'], oak: '#713d2d', dark: '#432c32', trim: '#20616a', rail: '#edf8ff', cap: '#b8343d', roof: '#236275' }
 const amber = new Color('#ffd15a').multiplyScalar(2.4)
 
 export function bridge(batch: Batch, line: Section[], start: number, end: number) {
-  const { boards, oak, dark, trim, rail: handrail, cap, roof } = currentGround() && currentGround()!.paving?.bridge !== 'timber' ? basalt : timber
+  const ground = currentGround(), material = ground?.paving?.bridge
+  const { boards, oak, dark, trim, rail: handrail, cap, roof } = material === 'cedar' ? cedar : ground && !material ? basalt : timber
   const radius = line[start].radius
   const rail = radius - 0.13
   const bays = Math.max(1, Math.round((end - start) / 8))
@@ -93,6 +95,13 @@ export function bridge(batch: Batch, line: Section[], start: number, end: number
       batch.box(x, (foot + y + 0.96) / 2, z, size, y + 0.96 - foot, size, oak, 0, yaw)
       batch.box(x, y + 0.91, z, size + 0.07, 0.12, size + 0.07, trim, 0, yaw)
       if (pier) batch.box(x, y - 0.41, z, 0.32, 0.18, 0.32, '#474656', 0, yaw)
+      if (material === 'cedar' && !endPost && i % 2 === 0) {
+        // Pennants on the outside of the snowy handrail follow the bend.
+        const side = sign * (rail + 0.1)
+        batch.tri(vertex(line[start + Math.round((i - 0.37) * (end - start) / bays)], side, 0.77),
+          vertex(line[start + Math.round((i + 0.37) * (end - start) / bays)], side, 0.77),
+          vertex(p, side + sign * 0.15, 0.03), i % 4 ? '#cb3845' : '#ffc45c')
+      }
       if (endPost) {
         batch.box(x, y + 1, z, 0.32, 0.09, 0.32, cap, 0, yaw)
         batch.column(x, y + 1.04, z, 0.148, 0.148, 0.28, 6, amber)

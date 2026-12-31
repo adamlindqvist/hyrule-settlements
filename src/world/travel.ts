@@ -1,3 +1,4 @@
+import { bell, landHeight as ritoHeight } from './ritoLand.ts'
 import type { BufferGeometry, Vector3 } from 'three'
 import { clamp, fortress, smooth, volcano, zora } from './field.ts'
 import { fieldPosition, meadowBlend, passCentre, ridgeHeight } from './fieldPass.ts'
@@ -26,6 +27,13 @@ export const toDesert: Projection = (x, y, z) => {
   return [desertView.x + (v - u) * Math.SQRT1_2, 2 + y * 0.56, desertView.z - (u + v) * Math.SQRT1_2]
 }
 
+// The bells hang above the north-west pass, facing the meadow.
+export const ritoView = { x: -156, z: -175 }
+export const toRito: Projection = (x, y, z) => {
+  const u = (x - bell.x) * 0.38, v = (z - bell.z) * 0.38
+  return [ritoView.x + (u + v) * Math.SQRT1_2, y * 0.68 + 7, ritoView.z + (v - u) * Math.SQRT1_2]
+}
+
 // Only transform newly generated meshes, before they enter the camera index.
 export function projectGeometry(g: BufferGeometry, project: Projection) {
   const pos = g.getAttribute('position')
@@ -36,6 +44,7 @@ export function projectGeometry(g: BufferGeometry, project: Projection) {
 
 // In the distant view the ridge hides the underside of the floating keep.
 const valleys = {
+  rito: { place: (across: number, depth: number) => [passCentre.rito + across, depth], height: ritoHeight },
   zora: { place: (across: number, depth: number) => [-depth, passCentre.zora + across], height: zoraHeight },
   goron: { place: (across: number, depth: number) => [passCentre.goron + across, depth], height: goronHeight },
   desert: { place: (across: number, depth: number) => [depth, passCentre.desert - across], height: desertHeight },
@@ -54,6 +63,8 @@ export function toField(from: Neighbour): Projection {
 }
 
 export const destinations = {
+  rito: toRito(bell.x, bell.y, bell.z),
+  fromRito: toField('rito')(0, 28, -110),
   goron: toMountain(crater.x, crater.y, crater.z),
   zora: toLake(palace.x, 64, palace.z),
   desert: toDesert(sunRing.x, sunRing.y, sunRing.z),

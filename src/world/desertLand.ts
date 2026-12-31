@@ -1,7 +1,7 @@
 import { clamp, fieldEdge, lerp, random, smooth, type Feature, type Ground } from './field.ts'
 import { passCentre, passGround } from './fieldPass.ts'
 
-// The Amber Desert. A map of its own within the meadow's bounds, so that roads, bridges
+// Gerudo. A map of its own within the meadow's bounds, so that roads, bridges
 // and buildings can follow the same rules here. A river of drifting sand runs through it,
 // sunk into the rock, and the oases lie at the same level.
 type Spot = { x: number; z: number }

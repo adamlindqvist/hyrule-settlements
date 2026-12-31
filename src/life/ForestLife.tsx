@@ -162,7 +162,7 @@ export function createTrolls(capacity: number) {
     pose.scale.setScalar(scale)
     pose.updateMatrix()
     root.copy(pose.matrix)
-    shadow.setMatrixAt(shadow.count++, root)
+    if (!fighter?.gliding) shadow.setMatrixAt(shadow.count++, root)
     // Push off in short, staggered hops. Keep the shadow on the ground.
     const beat = (cheer * 1.65 + i * .31) % 1
     const joy = smooth(0, .35, Math.min(cheer, cheerDuration - cheer))

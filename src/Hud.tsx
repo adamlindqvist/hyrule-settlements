@@ -8,6 +8,7 @@ import { travel, useGame } from './store'
 import { Powers } from './Powers'
 import { RaidPanel } from './RaidPanel'
 import { GameIcon } from './GameIcon'
+import { useUpdate } from './update'
 import { degree } from './view'
 
 // A tap looks straight down and back again. A drag tilts by hand, which two
@@ -115,9 +116,10 @@ function TravelArrows() {
 function MapButton() {
   const show = useGame(s => s.showHelp)
   const place = mapNames[useGame(s => s.activeMap)]
+  const update = useUpdate(s => s.available)
   return (
-    <button className="map-button jewel" aria-label={`Karta. Du är i ${place}.`} title="Karta och meny" onClick={() => show(true)}>
-      <GameIcon name="map" /><span>{place}</span>
+    <button className="map-button jewel" aria-label={`Karta. Du är i ${place}.${update ? ' Det finns en ny version.' : ''}`} title="Karta och meny" onClick={() => show(true)}>
+      <GameIcon name="map" /><span>{place}</span>{update && <i className="news" />}
     </button>
   )
 }

@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { GameCanvas } from './GameCanvas'
 import { loadSurfaceMaps } from './render/surfaceMaps'
 import { showProgress } from './splash'
+import { watchForUpdates } from './update'
 import './style.css'
 
 // Downloading fills the first tenth of the bar, building and mounting
@@ -16,6 +17,7 @@ async function start() {
 }
 start()
 
+if (import.meta.env.PROD) watchForUpdates()
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
     .catch(error => console.warn('Offline support unavailable', error))

@@ -7,6 +7,7 @@ import { HoldButton } from './HoldButton'
 import { reset, visitFortress } from './input'
 import { mapNames, maps, type MapId } from './maps'
 import { travel, useGame, winsOf } from './store'
+import { loadLatest, useUpdate } from './update'
 import './menu.css'
 
 const aspect = () => window.innerWidth / window.innerHeight
@@ -146,6 +147,7 @@ const titles = { map: 'Vart vill du åka?', guide: 'Så gör man', parents: 'Fö
 export function Menu() {
   const show = useGame(s => s.showHelp)
   const resetWorld = useGame(s => s.resetWorld)
+  const update = useUpdate(s => s.available)
   const ref = useRef<HTMLDialogElement>(null)
   const [page, setPage] = useState<keyof typeof titles>('map')
   const close = () => show(false)
@@ -175,6 +177,13 @@ export function Menu() {
           <WorldMap close={close} />
           <div className="menu-foot">
             <button className="jewel" onClick={() => setPage('guide')}><GameIcon name="hand" />Så gör man</button>
+            {update && (
+              <button className="jewel update" onClick={() => {
+                loadLatest()
+                // Reveals the warning in the toolbar if the game could not be saved.
+                close()
+              }}><GameIcon name="update" />Ladda senaste versionen</button>
+            )}
             <button className="for-parents" onClick={() => setPage('parents')}>För föräldrar</button>
           </div>
         </> : page === 'guide' ? <Guide />

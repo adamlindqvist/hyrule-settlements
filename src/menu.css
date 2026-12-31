@@ -135,7 +135,9 @@ dialog::backdrop { background: #0d25284d; }
 .menu-foot {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   justify-content: space-between;
+  gap: 8px;
   margin-top: 14px;
 }
 .menu-foot .jewel, .choices .jewel {
@@ -146,6 +148,7 @@ dialog::backdrop { background: #0d25284d; }
   height: 56px;
   font-size: 20px;
 }
+.menu-foot .update { background: linear-gradient(#ffe9a8, #e1b15a); color: #203d31; }
 .for-parents, .start-over {
   min-height: 44px;
   padding: 0 10px;
@@ -255,6 +258,7 @@ dd { margin: 2px 0 0; font: 15px/1.4 system-ui, sans-serif; }
   .guide li > :is(svg, img) { width: 60px; height: 60px; }
   .plate { padding: 3px 8px 4px; }
   .menu-foot .jewel { font-size: 18px; }
+  .menu-foot .update { order: 1; width: 100%; justify-content: center; }
 }
 @media (max-height: 500px) {
   .menu-head { grid-template-columns: 44px 1fr 44px; margin-bottom: 4px; }

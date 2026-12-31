@@ -67,6 +67,10 @@ const pictures = {
     <path fill="none" d="m4 11 16 8 16-8M20 19v18"/>
     <path stroke={red} strokeWidth="4.600" d="M20 11h.1M9 18h.1M15 29h.1M12 23.500h.1M31 18h.1M25 29h.1"/>
   </>,
+  update: <>
+    <path fill={gold} d="M14 3h12v14h8L20 31 6 17h8Z"/>
+    <path stroke={cream} strokeWidth="5" d="M6 36h28"/>
+  </>,
   hammer,
   build: <>{house}<g transform="translate(13 11) scale(.71)">{hammer}</g></>,
   castle: <>

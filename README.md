@@ -29,7 +29,7 @@ Use `<surfaceMaterial>` for new lit models. Multiply unlit materials by a value 
 
 Open the production game over HTTPS or on localhost and let it finish downloading once. You can then reopen the same URL offline while the browser retains the site data. To test locally, run `npm run build` and `npm run preview`. The development server skips service worker registration.
 
-Each launch or reload checks the server for the latest page. If the server fails or takes over five seconds to respond, the game uses the saved copy. A new build replaces the offline copy only after all files have downloaded and passed their integrity checks. An update never forces a reload during play.
+Each launch or reload checks the server for the latest page. If the server fails or takes over five seconds to respond, the game uses the saved copy. A new build replaces the offline copy only after all files have downloaded and passed their integrity checks. An update never forces a reload during play. Instead, the game checks for a new build at launch, when you return to it and every ten minutes. When there is one, a red dot appears on the map button and the map menu offers **Ladda senaste versionen**, which saves the game and reloads.
 
 ## Free construction and forestry
 

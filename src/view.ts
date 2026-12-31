@@ -73,8 +73,9 @@ export function viewPose(view: View, focusY: number, world: World, surface?: Lan
     }
   }
   let y = Math.max(base, focusY + distance * Math.sin(pitch))
-  // The bridges in Goron and the desert reach from rim to rim, higher up than those over water.
-  if (y < (map === 'goron' || map === 'desert' || map === 'rito' ? 12 : 4.2)) {
+  // The bridges between the cliffs of Rito Village hang highest of all.
+  // Those in Goron and the desert reach from rim to rim, higher up than those over water.
+  if (y < (map === 'rito' ? 28 : map === 'goron' || map === 'desert' ? 12 : 4.2)) {
     for (const p of bridgeSections(world)) {
       const reach = p.radius + 2.26
       if (Math.abs(p.x - x) > reach || Math.abs(p.z - z) > reach) continue

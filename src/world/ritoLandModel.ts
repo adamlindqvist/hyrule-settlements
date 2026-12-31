@@ -2,22 +2,27 @@ import { BufferGeometry, Color, Float32BufferAttribute } from 'three'
 import { fieldEdge, LIMIT, random, smooth, SOUTH } from './field.ts'
 import { passCentre, terrainAxis, tintPass } from './fieldPass.ts'
 import { Batch, outer, tau, type Point } from './geometry.ts'
-import { bell, gatePiers, iceGap, landGrowth, landHeight, mill, type Growth } from './ritoLand.ts'
+import { bell, cliffGap, gatePiers, iceGap, landGrowth, landHeight, ledges, mill, ramp, rim, summit, type Growth } from './ritoLand.ts'
 import { miniatureSurface } from './surface.ts'
 
 function valley() {
   const xs = terrainAxis(-LIMIT, LIMIT), zs = terrainAxis(-LIMIT, SOUTH, 'south'), w = xs.length
   const p: number[] = [], colors: number[] = [], faces: number[] = [], ice: number[] = [], blue: number[] = [], sheet: number[] = []
-  const snow = new Color('#deefff'), moss = new Color('#94ae67'), grass = new Color('#c7c781'), shade = new Color('#8091af')
+  const snow = new Color('#deefff'), moss = new Color('#94ae67'), grass = new Color('#c7c781'), shade = new Color('#8091af'), stone = new Color('#53627f')
   const deep = new Color('#1482b4'), frost = new Color('#94eff6'), paint = new Color(), rand = random(622)
   const previous = new Int32Array(xs.length * zs.length).fill(-1)
   for (const [j, z] of zs.entries()) for (const [i, x] of xs.entries()) {
     const k = j * w + i, gap = iceGap(x, z), y = landHeight(x, z, gap)
     const slope = Math.hypot(i ? (y - p[k * 3 - 2]) / (x - xs[i - 1]) : 0, j ? (y - p[(k - w) * 3 + 1]) / (z - zs[j - 1]) : 0)
     const patch = Math.sin(x * 0.13 + Math.cos(z * 0.21)) + Math.cos(z * 0.13 + Math.sin(x * 0.17))
-    const cover = smooth(2.6, 5.3, y + patch * 1.2 - z * 0.025 + 0.6 * Math.sin(x * 0.51 + z * 0.32))
+    // Trodden grass shows through the snow on the lower shelves of the mountain.
+    const cliff = cliffGap(x, z), level = cliff > 0 && cliff < Infinity ? Math.min(y, 3.1 + y * 0.075) : y
+    const cover = smooth(2.6, 5.3, level + patch * 1.2 - z * 0.025 + 0.6 * Math.sin(x * 0.51 + z * 0.32))
     paint.copy(moss).lerp(grass, 0.5 + 0.23 * patch).lerp(snow, cover)
-    paint.lerp(snow, 1 - smooth(4, 7, gap)).lerp(shade, 0.9 * smooth(0.52, 1.14, slope)).multiplyScalar(0.96 + rand() * 0.08)
+    paint.lerp(snow, 1 - smooth(4, 7, gap)).lerp(shade, 0.9 * smooth(0.52, 1.14, slope))
+    // Bands of darker stone run around the steep faces.
+    if (cliff < 0) paint.lerp(stone, smooth(0.9, 2, slope) * (0.55 + 0.3 * Math.sin(y * 1.9 + Math.sin(x * 0.3) + Math.cos(z * 0.3))))
+    paint.multiplyScalar(0.96 + rand() * 0.08)
     tintPass(paint, z, x - passCentre.rito)
     p.push(x, y, z)
     colors.push(paint.r, paint.g, paint.b)
@@ -57,6 +62,64 @@ function peak(b: Batch, x: number, z: number, r: number, h: number, rand: () => 
     const paint = j === 0 ? '#576e89' : j === 1 ? i % 2 ? '#829ab7' : '#647b99' : j === 2 ? ice : white
     b.quad(at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1), paint)
   }
+}
+
+// Faceted rock clads the cliffs and the summit, like the ranges on the horizon. Broken
+// pillars lean against the shelves, below the rims and clear of the bridges.
+export function crags() {
+  const b = new Batch(), rand = random(907)
+  const rock = ['#5f7190', '#71849f', '#8296b2', '#677a98', '#566684']
+  function pillar(x: number, z: number, r: number, top: number, cap: boolean) {
+    const foot = landHeight(x, z) - 3, n = 5 + Math.floor(rand() * 3), dx = (rand() - 0.5) * 0.5, dz = (rand() - 0.5) * 0.5
+    if (top - foot < 3.6) return
+    b.column(x, foot, z, r * 1.25, r * 0.86, top - foot, n, rock[Math.floor(rand() * 5)], dx, dz)
+    if (cap) b.column(x + dx, top - 0.03, z + dz, r * 0.9, r * 0.6, 0.26, n, white)
+  }
+  // Lay a net over the ground in rings around a centre, just outside the smooth terrain.
+  function clad(cx: number, cz: number, radii: number[], n: number, hidden: (x: number, z: number) => boolean, reach: (x: number, z: number) => number) {
+    const top = landHeight(cx, cz), net = radii.map((r, j) => Array.from({ length: n }, (_, i): Point => {
+      const a = tau * (i + 0.5 * (j % 2) + (j ? 0.5 * (rand() - 0.5) : 0)) / n
+      const [u, , v] = outer(0, 0, 0, 1, a), out = r + reach(cx + u * r, cz + v * r) + (j ? 0.12 + (rand() - 0.5) * 0.3 : 0)
+      const x = cx + u * out, z = cz + v * out
+      return [x, hidden(x, z) ? Math.min(top, landHeight(x, z)) - 0.9 : landHeight(x, z) + (j ? 0.4 + 0.5 * rand() : -0.04), z]
+    }))
+    for (let j = 1; j < net.length; j++) for (let i = 0; i < n; i++) {
+      const a = net[j - 1][i], c = net[j - 1][(i + 1) % n], d = net[j][i], e = net[j][(i + 1) % n]
+      const faces = j % 2 ? [[d, c, a], [d, e, c]] : [[d, e, a], [e, c, a]]
+      for (const [p, q, o] of faces) {
+        // Snow settles wherever a facet is not too steep.
+        const nx = (q[1] - p[1]) * (o[2] - p[2]) - (q[2] - p[2]) * (o[1] - p[1]), ny = (q[2] - p[2]) * (o[0] - p[0]) - (q[0] - p[0]) * (o[2] - p[2])
+        const nz = (q[0] - p[0]) * (o[1] - p[1]) - (q[1] - p[1]) * (o[0] - p[0]), flat = Math.abs(ny) / Math.hypot(nx, ny, nz)
+        const y = (p[1] + q[1] + o[1]) / 3
+        b.tri(p, q, o, y > 44 + 3 * rand() || flat > 0.72 && y > 6 ? white : y > 39 ? '#b9d2e8' : rock[Math.floor(rand() * 5)])
+      }
+    }
+  }
+  const onWay = (x: number, z: number) => cliffGap(x, z) > 0.75 || iceGap(x, z) < 3.4
+  for (const l of Object.values(ledges))
+    // Where two shelves meet, the closest one shapes the rock.
+    clad(l.x, l.z, [0.35, 0.95, 1.45, 2, 2.6, 3.7, 5.4].map(d => l.r + d), Math.round(l.r * 4), (x, z) =>
+      onWay(x, z) || Object.values(ledges).some(o => o !== l && rim(o, x, z) < rim(l, x, z)), (x, z) => Math.hypot(x - l.x, z - l.z) - l.r - rim(l, x, z))
+  clad(summit.x, summit.z, [0.2, 1.7, 3.4, 5.4, 7.6, 10, 12.6, 15.4, 18.5], 17, (x, z) => x < -99.5 || onWay(x, z) || Object.values(ledges).some(o => rim(o, x, z) < 1.6), () => 0)
+  for (const l of Object.values(ledges)) {
+    const count = Math.round(l.r * 2.4)
+    for (let i = 0; i < count; i++) {
+      const a = (i + 0.7 * rand()) * tau / count, out = l.r + 0.9 + rand() * 1.5
+      const [x, , z] = outer(l.x, 0, l.z, out, a)
+      if (Object.values(ledges).some(o => o !== l && rim(o, x, z) < 1.4)) continue
+      if (cliffGap(x, z) > -0.4 || iceGap(x, z) < 2) continue
+      // Leave the way up from the meadow open.
+      if (Math.hypot(x - (ramp.from.x + ramp.to.x) / 2, z - (ramp.from.z + ramp.to.z) / 2) < 7.5) continue
+      const drop = l.y - landHeight(l.x + (x - l.x) * 1.5, l.z + (z - l.z) * 1.5)
+      pillar(x, z, 0.75 + rand() * 0.75, l.y - 0.9 - (out - l.r) * 0.55 - rand() ** 2 * Math.max(1, drop * 0.75), rand() < 0.75)
+    }
+  }
+  for (let i = 0; i < 34; i++) {
+    const [x, , z] = outer(summit.x, 0, summit.z, 2.5 + 16 * Math.sqrt(rand()), rand() * tau)
+    if (x < -99 || Object.values(ledges).some(o => rim(o, x, z) < 2.2)) continue
+    pillar(x, z, 0.9 + rand() * 1.3, landHeight(x, z) + 1 + rand() * 2.6, rand() < 0.6)
+  }
+  return b.geometry()
 }
 
 // A bronze bell hangs on a catenary between two glacial horns.
@@ -171,7 +234,7 @@ export function meadow() {
     const bloom = rand() < 0.4 ? '#f6b326' : '#7965cf'
     for (let k = 0; k < 5; k++) {
       const x = u + rand() * 3, z = v + rand() * 2, gap = iceGap(x, z)
-      if (gap < 4 || landHeight(x, z, gap) > 5.3 || Math.hypot(x - mill.x, z - mill.z) < 4.7) continue
+      if (gap < 4 || cliffGap(x, z) < 0.9 || landHeight(x, z, gap) > (cliffGap(x, z) < Infinity ? 14 : 5.3) || Math.hypot(x - mill.x, z - mill.z) < 4.7) continue
       const y = landHeight(x, z, gap) - 0.061
       roots.push(x, z, b.positions.length / 3)
       for (let j = 0; j < 5; j++) {
@@ -246,12 +309,12 @@ export function ritoLandModel() {
       const key = Math.floor(x / 10) * 100 + Math.floor(z / 10)
       for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) for (const i of cells.get(key + u * 100 + v) ?? []) {
         const g = growth[i], d = Math.hypot(g.x - x, g.z - z)
-        if (d > 6 || hidden.has(i)) continue
+        if (d > 6 || hidden.has(g.id)) continue
         const h = g.kind === 'ice' ? 4.4 : g.kind === 'rock' ? 1.3 : 7.2
         y = Math.max(y, landHeight(g.x, g.z) + h * g.size * (1 - smooth(g.size, g.size + 3, d)))
       }
       return y
     },
   }
-  return { ...valley(), growth, horizon, peaks, landmarks: landmarks(), sails: sails(), surface }
+  return { ...valley(), growth, horizon, peaks, crags: crags(), landmarks: landmarks(), sails: sails(), surface }
 }

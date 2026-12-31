@@ -27,6 +27,8 @@ Etapperna följer den ursprungliga diskussionen. Byggnader, effekter och spelmek
 - **Goron blir ett stort, öppet landskap som Hyrule Field**, med lava, sten och en vulkan i bakgrunden. Det ska vara kuperat och ha platser som ger idéer. Lavan ligger nedsänkt i marken som floden i Hyrule. Beslutat 2026-12-30.
 - **Etapp 2 är pausad.** Bygg ingen världskarta eller ny resemeny utan ett nytt beslut. Behåll befintliga genvägar i Spelkontroller.
 
+- **Rito Village ska vara hög**, med hus på olika nivåer längs berget och hängbroar emellan. Invånarna flyger mellan husen. Beslutat 2026-12-31. Klipphyllorna finns i `ledges` och klipporna i `cliffGap` (`src/world/ritoLand.ts`). `gorge` gör en väg till hängbro (`hang` i `src/build/planning.ts`, modellen i `src/build/ritoBridge.ts`). Flygvägarna räknas ut av `airspace` i `src/life/ritoFolk.ts`.
+
 ## Redan genomfört
 
 | Etapp | Resultat | Börja läsa i |

@@ -167,6 +167,8 @@ export type Ground = {
   fixtures: { x: number; z: number; room: number; road: number; problem: string }[]
   // Where a town can stand on the water, the height of its floors and bridges there.
   pier?: number
+  // Where a road hangs in ropes instead of resting on posts.
+  gorge?: (x: number, z: number) => boolean
   // The colours of a road and of its shoulders, and what bridges are built of.
   paving?: { road: Shade; edge: Shade; bridge: 'timber' | 'cedar' }
 }

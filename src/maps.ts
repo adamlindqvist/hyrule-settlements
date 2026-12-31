@@ -23,11 +23,11 @@ export function arrival(map: MapId, aspect = 1): View {
     pitch: 0.59, fov: clamp(60 / aspect, 55, 68), heading: -0.32,
   }
   if (map === 'rito') {
-    // Look through the market towards the mill and the bell on the ridge.
+    // Look across the square to the shelves of the mountain and the bridges between them.
     const portrait = clamp((1 - aspect) * 2, 0, 1)
     return {
-      x: -26 - 4 * portrait, z: 23 - 4 * portrait, distance: clamp(55 / aspect, 51, 92),
-      pitch: 0.41, fov: clamp(60 / aspect, 55, 68), heading: -0.54 + 0.17 * portrait,
+      x: -52 - 6 * portrait, z: 12, distance: clamp(66 / aspect, 62, 96),
+      pitch: 0.36, fov: clamp(60 / aspect, 55, 68), heading: 0.62,
     }
   }
   return { ...home }

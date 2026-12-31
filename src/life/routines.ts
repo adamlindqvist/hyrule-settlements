@@ -32,7 +32,7 @@ export type Role =
   | 'dog'
   | 'hen'
   | 'sheep'
-type Activity = 'walk' | 'rest' | 'work' | 'inside' | 'warm' | 'eat' | 'nap' | 'watch'
+type Activity = 'walk' | 'fly' | 'rest' | 'work' | 'inside' | 'warm' | 'eat' | 'nap' | 'watch'
 type Spot = Point & { y: number }
 type Step = {
   from: Spot
@@ -97,13 +97,17 @@ export function routine<R extends string = Role>(
   function walk(to: Spot) {
     add(to, distance(current, to) / speed, 'walk', facing(current, to))
   }
+  // Climbing takes as long as covering the same distance over level ground.
+  function fly(to: Spot, pace: number) {
+    add(to, Math.hypot(distance(current, to), to.y - current.y) / pace, 'fly', facing(current, to))
+  }
   function wait(seconds: number, activity: Activity, heading: number) {
     add(current, seconds, activity, heading)
   }
   function finish(): Routine<R> {
     return { owner, role, steps, duration, phase: phase * duration, scale }
   }
-  return { walk, wait, finish, get duration() { return duration } }
+  return { walk, fly, wait, finish, get duration() { return duration } }
 }
 
 // Check the whole shortcut from the front step, not just its destination.

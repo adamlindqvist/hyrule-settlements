@@ -1,6 +1,7 @@
 import { BufferGeometry, BufferAttribute, Color } from 'three'
 import { Batch, type Point as Vertex } from '../world/geometry.ts'
 import { currentGround, height } from '../world/field.ts'
+import { hangingBridge } from './ritoBridge.ts'
 import { pearlBridge } from './zoraBridge.ts'
 import { roadRadius, roadProfile, type RoadWidth, type Section, type Point } from './planning.ts'
 
@@ -131,7 +132,8 @@ export function roadMesh(points: Point[], width?: RoadWidth, open?: (x: number, 
       let end = i
       while (end + 1 < line.length && line[end + 1].deck !== null) end++
       // Crossing decks share their height. A hair between them stops the paving from flickering.
-      if (currentGround()?.pier === undefined) bridge(wood, line, i, end)
+      if (p.rope) hangingBridge(wood, line, i, end)
+      else if (currentGround()?.pier === undefined) bridge(wood, line, i, end)
       else pearlBridge(wood, line, i, end, open, Math.abs(points[0].x * 7 + points[0].z * 13) % 1 * 0.02)
     }
     const w = radius + 0.031 * Math.sin(p.x * 3 - p.z * 4)

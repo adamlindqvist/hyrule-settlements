@@ -3,7 +3,7 @@ import { readGoronPlots } from './build/goronPlots.ts'
 import { emptyVillage } from './build/goronVillage.ts'
 import { readPlots, readSpans } from './build/zoraPlots.ts'
 import { emptyTown } from './build/zoraTown.ts'
-import { emptyRoost, originalRoost, starterRoost } from './build/ritoTown.ts'
+import { emptyRoost, originalRoost, resettle, starterRoost } from './build/ritoTown.ts'
 import { emptyOutpost, originalOutpost, starterOutpost } from './build/desertTown.ts'
 import { reconcileForest } from './life/forestry.ts'
 import { installBuilding, isFort, isGoronModel, isZoraKind, isDesertKind, isRitoKind, catalog, features, spells, type Structure, MAX_BOATS, roadWidths, type Road, type Point, type World } from './build/planning.ts'
@@ -56,17 +56,20 @@ function localView(map: MapId, c: View) {
 // Skip whatever is damaged in the other towns. It must never spoil the rest of the save.
 function readTown(empty: World, belongs: (kind: string) => boolean, w: World | undefined): World | undefined {
   if (!w || !Array.isArray(w.buildings) || !Array.isArray(w.roads)) return
-  const count = features(empty.seed).length
+  const known = new Set(features(empty.seed).map(f => f.id))
   return {
     ...empty,
     buildings: w.buildings.filter(b => b && belongs(b.kind) && validBuilding(b)),
     roads: w.roads.filter(r => r && validRoad(r)),
-    removed: Array.isArray(w.removed) ? w.removed.filter(id => Number.isInteger(id) && id >= 0 && id < count) : [],
+    removed: Array.isArray(w.removed) ? w.removed.filter(id => known.has(id)) : [],
   }
 }
 const readVillage = (w: World | undefined) => readTown(emptyVillage(), kind => isGoronModel(kind) || isFort(kind), w)
 const readZora = (w: World | undefined) => readTown(emptyTown(), kind => isZoraKind(kind) || isFort(kind), w)
-const readRito = (w: World | undefined) => readTown(emptyRoost(), kind => isRitoKind(kind) || isFort(kind), w)
+const readRito = (w: World | undefined) => {
+  const town = readTown(emptyRoost(), kind => isRitoKind(kind) || isFort(kind), w)
+  return town && resettle(town)
+}
 const readDesert = (w: World | undefined) => readTown(emptyOutpost(), kind => isDesertKind(kind) || isFort(kind), w)
 const readSteps = (data: unknown, read: typeof readZora) =>
   Array.isArray(data) ? data.slice(-24).map(read).filter(w => w !== undefined) : []
@@ -210,6 +213,9 @@ export function readSave(): Save | undefined {
         if (map !== activeMap && validCamera(view)) views[map] = localView(map, view)
       }
       const rito = readRito(s.rito)
+      const newRoost = !!rito && !!s.rito && !s.ritoHistory?.length && Array.isArray(s.rito.removed) && originalRoost(s.rito)
+      // Show the mountain, which the earlier views of the town look away from.
+      if (newRoost) delete views.rito
       const desert = readDesert(s.desert)
       return {
         version: 3, activeMap, views, snap: s.snap,
@@ -217,7 +223,7 @@ export function readSave(): Save | undefined {
         goronHistory: readSteps(s.goronHistory, readVillage),
         zora: readZora(s.zora),
         zoraSteps: readSteps(s.zoraSteps, readZora),
-        rito: rito && s.rito && !s.ritoHistory?.length && originalRoost(s.rito) ? starterRoost() : rito,
+        rito: newRoost ? starterRoost() : rito,
         desert: desert && !s.desertHistory?.length && originalOutpost(desert) ? starterOutpost() : desert,
         ritoHistory: readSteps(s.ritoHistory, readRito),
         desertHistory: readSteps(s.desertHistory, readDesert),
@@ -230,7 +236,7 @@ export function readSave(): Save | undefined {
         volcanoRest: Number.isSafeInteger(s.volcanoRest) && s.volcanoRest! >= 0 ? s.volcanoRest : 1,
         world: clearBuiltCamps(s.world),
         history: (s.version === 3 ? s.history : villageSteps(versions)).map(clearBuiltCamps),
-        camera: validCamera(c) ? localView(activeMap, c) : arrival(activeMap),
+        camera: validCamera(c) && !(newRoost && activeMap === 'rito') ? localView(activeMap, c) : arrival(activeMap),
       }
     }
   } catch {

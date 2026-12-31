@@ -28,7 +28,7 @@ function Flock({ birds, raids }: { birds: ReturnType<typeof ritoFolk>; raids: Ra
       const fighter = raids.poses.get(bird)
       if (fighter ? !fighter.hp : raids.buildingScale(bird.owner) < 0.55) continue
       const day = sample(bird, t), p = fighter ? battlePose(day, fighter) : day
-      const flying = bird.courier && p.activity === 'walk', step = p.activity === 'walk' ? Math.sin(p.stride * 6 + i) : 0
+      const flying = p.activity === 'fly', step = p.activity === 'walk' ? Math.sin(p.stride * 6 + i) : 0
       if (!flying) ritoCrowd.push(p)
       root.position.set(p.x, p.y + bird.scale * 0.036 * Math.abs(step), p.z)
       root.rotation.set(flying ? 0.72 : p.activity === 'work' ? 0.09 + 0.05 * Math.sin(t * 3) : 0.02, p.heading, 0, 'YXZ')
@@ -37,7 +37,7 @@ function Flock({ birds, raids }: { birds: ReturnType<typeof ritoFolk>; raids: Ra
       body.current.setMatrixAt(n, root.matrix)
       const beat = t + bird.phase
       limb.position.set(0, neck, 0.06)
-      limb.rotation.set(flying ? -0.65 : 0.06 * Math.sin(beat * 2.1), p.activity === 'walk' ? 0 : 0.38 * Math.sin(beat), 0)
+      limb.rotation.set(flying ? -0.65 : 0.06 * Math.sin(beat * 2.1), p.activity === 'walk' || flying ? 0 : 0.38 * Math.sin(beat), 0)
       limb.scale.setScalar(1)
       limb.updateMatrix()
       heads.current.setMatrixAt(n, limb.matrix.premultiply(root.matrix))

@@ -70,11 +70,11 @@ function Snow() {
 }
 
 export function RitoLand({ model }: { model: ReturnType<typeof ritoLandModel> }) {
-  const { ground, ice, horizon, peaks, landmarks, sails, growth, surface } = model
+  const { ground, ice, horizon, peaks, crags, landmarks, sails, growth, surface } = model
   const rotor = useRef<Mesh>(null!)
   const tiles = useMemo(() => splitIntoTiles(ground, 64), [ground])
   useEffect(() => () => {
-    for (const g of [ground, ice, horizon, peaks, landmarks, sails, ...tiles]) g.dispose()
+    for (const g of [ground, ice, horizon, peaks, crags, landmarks, sails, ...tiles]) g.dispose()
   }, [model, tiles])
   useFrame(({ clock }, dt) => {
     if (!calm.matches) rotor.current.rotation.z -= Math.min(dt, 0.1) * (0.32 + 0.65 * blizzard(clock.elapsedTime))
@@ -87,6 +87,9 @@ export function RitoLand({ model }: { model: ReturnType<typeof ritoLandModel> })
     {[horizon, peaks].map((geometry, i) => <mesh key={i} geometry={geometry}>
       <surfaceMaterial kind="rock" vertexColors flatShading side={DoubleSide} onBeforeCompile={farHaze} />
     </mesh>)}
+    <mesh geometry={crags} castShadow receiveShadow raycast={() => null}>
+      <surfaceMaterial kind="rock" vertexColors flatShading side={DoubleSide} />
+    </mesh>
     <mesh geometry={landmarks} castShadow receiveShadow><surfaceMaterial vertexColors side={DoubleSide} /></mesh>
     <mesh ref={rotor} position={hub} geometry={sails} rotation-z={0.5} receiveShadow>
       <surfaceMaterial vertexColors side={DoubleSide} />

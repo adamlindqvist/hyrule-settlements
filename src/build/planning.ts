@@ -293,7 +293,7 @@ export function path(points: Point[]) {
 // Leave the same space for rails and posts on either side of every crossing.
 const bridgeRadius = (width: RoadWidth) => roadRadius(width) + 0.37
 const bankClearance = (width: RoadWidth = 1) => Math.max(0.88, roadRadius(width) + 0.31)
-export type Section = Point & { nx: number; nz: number; deck: number | null; radius: number }
+export type Section = Point & { nx: number; nz: number; deck: number | null; radius: number; rope?: boolean; steep?: boolean }
 const profiles = new WeakMap<Point[], { revision: number; widths: Map<RoadWidth, Section[]> }>()
 
 // The same cross-sections drive the mesh, obstacle checks and walking height.
@@ -324,6 +324,11 @@ export function roadProfile(points: Point[], width: RoadWidth = 1) {
     while (last < line.length - 1 && shore[last] < 1.45) last++
     i = last
     if (first === last) continue
+    const { gorge } = currentGround() ?? {}
+    if (gorge && line.slice(first, last + 1).some(p => gorge(p.x, p.z))) {
+      hang(sections, shore, first, last, bridgeRadius(width))
+      continue
+    }
     const a = line[first],
       b = line[last]
     const start = Math.max(0.32, height(a.x, a.z) + 0.05)
@@ -338,6 +343,29 @@ export function roadProfile(points: Point[], width: RoadWidth = 1) {
   }
   variants.set(width, sections)
   return sections
+}
+
+// A bridge between two cliffs starts right at the rim and sags under its own weight.
+// Where the rock is in the way it is stretched tighter, clear of the edge.
+const steepest = 0.82
+function hang(sections: Section[], shore: number[], first: number, last: number, radius: number) {
+  while (first + 1 < last && shore[first + 1] > 0.7) first++
+  while (last - 1 > first && shore[last - 1] > 0.7) last--
+  const rise = (p: Section) => Math.max(...[-radius, 0, radius].map(side => height(p.x + side * p.nx, p.z + side * p.nz)))
+  const start = height(sections[first].x, sections[first].z) + 0.05
+  const end = height(sections[last].x, sections[last].z) + 0.05
+  const span = sections.slice(first, last + 1), n = span.length - 1
+  const sag = Math.min(1.5, 0.012 * n)
+  for (const [j, p] of span.entries()) {
+    const t = j / n
+    p.radius = radius
+    p.rope = true
+    p.deck = Math.max(lerp(start, end, t) - 4 * sag * t * (1 - t), j && j < n ? rise(p) + 0.06 : -Infinity)
+  }
+  for (let j = 1; j <= n; j++) span[j].deck = Math.max(span[j].deck!, span[j - 1].deck! - steepest * distance(span[j], span[j - 1]))
+  for (let j = n - 1; j >= 0; j--) span[j].deck = Math.max(span[j].deck!, span[j + 1].deck! - steepest * distance(span[j], span[j + 1]))
+  // If it can't come down to the lower end at that slope, there is no bridge.
+  if (Math.max(span[0].deck! - start, span[n].deck! - end) > 0.3) for (const p of span) p.steep = true
 }
 
 export function hasBridge(points: Point[], width?: RoadWidth) {
@@ -557,6 +585,7 @@ function roadObstacle(w: World, p: Section, replacing = false) {
   if (fixture) return fixture.problem
   if (w.buildings.some((b) => blocksRoad(b, p)))
     return replacing ? 'En byggnad är i vägen' : 'Dra vägen runt byggnaden'
+  if (p.steep) return 'För brant för en hängbro'
   if (currentGround()?.pier !== undefined) return ''
   if (p.deck !== null && bridgeSections(w).some((q) => distance(p, q) < p.radius + q.radius))
     return 'En annan bro är i vägen'

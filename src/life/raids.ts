@@ -47,6 +47,7 @@ export type Fighter = Spot & {
   role: 'link' | 'knight' | 'archer' | 'troll' | 'zora'
   hp: number
   maxHealth: number
+  power?: number
   heading: number
   stride: number
   cooldown: number
@@ -82,6 +83,9 @@ type Effect = Spot & { age: number } & (
   | { kind: 'orb'; from: Spot; target: Fighter | string }
 )
 const giantReach = 3.05
+// Sentries come free with a gate or a palace. They turn back a small band, but a town
+// that expects more than that still needs defences of its own.
+const sentryPower = 0.5
 
 // Face the closest surface, even at the far end of a long wall.
 function strikePoint(t: Point, b: Structure) {
@@ -89,6 +93,15 @@ function strikePoint(t: Point, b: Structure) {
   const p = transform({ x: 0, z: 0 }, -b.rotation, t.x - b.x, t.z - b.z)
   const clamp = (n: number, span: number) => Math.max(-span / 2, Math.min(n, span / 2))
   return transform(b, b.rotation, clamp(p.x, size.width), clamp(p.z, size.depth))
+}
+
+// Those who stand guard on the terrace of their own building first step down in front of it.
+// The building itself is in the way of every other path.
+function doorstep(w: World, owner: string, p: Point) {
+  const b = w.buildings.find(b => b.id === owner)
+  if (!b || b.kind === 'gate' || !contains(b, p, 0.3)) return
+  const { x } = transform({ x: 0, z: 0 }, -b.rotation, p.x - b.x, p.z - b.z)
+  return transform(b, b.rotation, x, footprint(b).depth / 2 + 0.6)
 }
 
 const facing = (a: Point, b: Point) => Math.atan2(b.x - a.x, b.z - a.z)
@@ -726,7 +739,7 @@ export class Raids {
     f.swing = 0.32
     f.cooldown = ranged ? 1.45 : 0.95
     const damage = { archer: 0.25, link: 0.68, knight: 0.34, zora: 0.34, troll: 0.12 }[f.role]
-    const power = magic ? (ranged ? 2 : 1.5) : 1
+    const power = (f.power ?? 1) * (magic ? (ranged ? 2 : 1.5) : 1)
     victim.hp = Math.max(0, victim.hp - damage * power / victim.maxHealth)
     const { x, y, z } = victim
     if (ranged)
@@ -912,7 +925,8 @@ export class Raids {
       const p = sample(person, person.guardSide ? 0 : time)
       const known = this.defenders.get(key), f = known ?? fighter(role, p, p.heading)
       // Gorons are made of sterner stuff, and the spear warriors of Zora wear armour.
-      if (!known && this.away && role === 'knight') f.maxHealth = 1.8
+      if (!known && person.sentry) f.power = sentryPower
+      else if (!known && this.away && role === 'knight') f.maxHealth = this.desert ? 1.4 : 1.8
       active.set(key, f)
       this.poses.set(person, f)
       if (!f.hp) continue
@@ -943,7 +957,9 @@ export class Raids {
         if (range <= 1.3) this.hit(f, enemy, forge)
         else {
           if (f.retry <= 0) {
-            f.path = this.way(field, f, enemy, false, this.lake ? person.owner : '')
+            const step = this.desert ? doorstep(field, person.owner, f) : undefined
+            f.path = this.way(field, step ?? f, enemy, false, this.lake ? person.owner : '')
+            if (step && f.path.length) f.path.unshift(step)
             f.retry = f.path.length ? 0.65 : 2
           }
           stepAlongPath(field, f, dt * (role === 'link' ? 3.6 : 2.85))

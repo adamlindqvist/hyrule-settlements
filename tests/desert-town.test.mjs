@@ -10,7 +10,8 @@ import { wallGeometry } from '../src/build/models.ts'
 import { roadMesh } from '../src/build/roads.ts'
 import { roadSurface } from '../src/build/roadSurface.ts'
 import { camelsInTrain, camelTrains, desertFolk } from '../src/life/desertFolk.ts'
-import { camelModel, cane, desertPeople, lookNames, looks, sunSpear } from '../src/life/desertFigures.ts'
+import { basket, camelModel, cane, desertPeople, lookNames, looks, sunSpear } from '../src/life/desertFigures.ts'
+import { advanceGate } from '../src/life/gates.ts'
 import { sample } from '../src/life/routines.ts'
 import { route } from '../src/life/walking.ts'
 import { readSave } from '../src/save.ts'
@@ -229,7 +230,7 @@ test('the models are finite and as large as their plots, and walls differ betwee
     }
   }
   assert.ok(looks.child.tall < looks.elder.tall && looks.guard.tall > looks.herder.tall)
-  finite(sunSpear(), cane(), ...Object.values(camelModel()))
+  finite(sunSpear(), cane(), basket(), ...Object.values(camelModel()))
 })
 
 test('people walk between their homes and the workshops, and a lookout stands on every tower', () => {
@@ -237,8 +238,8 @@ test('people walk between their homes and the workshops, and a lookout stands on
   assert.equal(put('tower', -24, 0), '')
   assert.equal(put('spearHall', -76, 30), '')
   const folk = desertFolk(town()), [tower] = of('tower')
-  assert.deepEqual(folk.filter(p => p.armed).map(p => p.role).sort(), ['archer', 'knight', 'knight'])
-  assert.ok(folk.every(p => lookNames.includes(p.look) && (p.look === 'guard') === !!p.armed))
+  assert.deepEqual(folk.filter(p => p.armed).map(p => p.role).sort(), ['archer', ...Array(6).fill('knight')])
+  assert.ok(folk.every(p => lookNames.includes(p.look) && !!p.armed === (p.look === 'guard')))
   assert.equal(folk.filter(p => p.look === 'child').length, 2)
   assert.equal(folk.find(p => p.owner === of('bazaar')[0].id).look, 'merchant')
   const lookout = sample(folk.find(p => p.role === 'archer'), 3)
@@ -250,6 +251,51 @@ test('people walk between their homes and the workshops, and a lookout stands on
     assert.ok([p.x, p.y, p.z, p.heading].every(Number.isFinite))
     if (!person.armed && !of('bazaar').some(b => contains(b, p, 0.2))) assert.ok(p.y > height(p.x, p.z) - 0.3 && sandGap(p.x, p.z) > 1)
   }
+})
+
+test('sentries flank the gate and the palace without holding the gate open', () => {
+  const [gate] = of('gate'), [palace] = of('sunHall'), guards = desertFolk(town()).filter(p => p.look === 'guard')
+  assert.deepEqual(guards.map(p => p.owner).sort(), [gate.id, gate.id, palace.id, palace.id].sort())
+  assert.ok(guards.every(p => p.armed && p.sentry && p.role === 'knight'))
+  for (const guard of guards) for (let t = 0; t < guard.duration; t += 0.25) {
+    const p = sample(guard, t)
+    if (guard.owner === palace.id) {
+      assert.ok(contains(palace, p) && Math.abs(p.x - palace.x) > 2.1)
+      continue
+    }
+    assert.ok(p.z > gate.z + 1 && Math.abs(p.x - gate.x) > 1.6, 'Outside, beside the road')
+    assert.equal(advanceGate({ progress: 0, hold: 0 }, gate, plotHeight(gate), [p], 0.1), 0)
+  }
+  // A gate turned the other way is still guarded from the outside.
+  const turned = { ...town(), buildings: town().buildings.map(b => b === gate ? { ...b, rotation: Math.PI } : b) }
+  const posts = desertFolk(turned).filter(p => p.owner === gate.id).map(p => sample(p, 2))
+  assert.ok(posts.length === 2 && posts.every(p => p.z > gate.z + 1 && Math.cos(p.heading) > 0.9))
+})
+
+test('shoppers with baskets visit every stall in both bazaars, without walking through the counters', () => {
+  const markets = of('bazaar'), shoppers = desertFolk(town()).filter(p => p.basket)
+  assert.equal(shoppers.length, 8)
+  let close = 0, all = 0
+  const local = (b, p) => transform({ x: 0, z: 0 }, -b.rotation, p.x - b.x, p.z - b.z)
+  for (const person of shoppers) {
+    const seen = new Set()
+    for (let t = 0; t < person.duration; t += 0.25) {
+      const p = sample(person, t), shop = markets.find(b => contains(b, p))
+      if (!shop) continue
+      const { x, z } = local(shop, p)
+      assert.ok(z > 0.9, 'In front of the counter')
+      if (p.activity === 'work') seen.add(shop.id + Math.round(x / 2.5))
+    }
+    assert.equal(seen.size, 6)
+  }
+  for (let t = 0; t < 600; t += 0.5) {
+    const at = shoppers.map(p => sample(p, t))
+    for (const [i, p] of at.entries()) for (const q of at.slice(0, i)) all++, close += distance(p, q) < 0.4 && p.activity !== 'walk' && q.activity !== 'walk'
+  }
+  assert.ok(all && !close, 'No two stand in the same place')
+  // A lone bazaar on open ground has customers of its own.
+  const lone = { ...emptyOutpost(), buildings: [{ ...markets[0], id: 'lone' }] }
+  assert.equal(desertFolk(lone).filter(p => p.basket).length, 4)
 })
 
 test('camels walk in line from their yard to the bazaar and home again', () => {

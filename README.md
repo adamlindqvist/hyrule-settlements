@@ -174,6 +174,8 @@ A river of drifting sand runs through a channel in the rock and parts on its way
 
 Only women live here: weavers, merchants, herders, elders, guards and girls, each with colours and gear of their own. They are tall and strong, with patterned trousers, gold jewellery and bright red hair worn in high ponytails, buns or pigtails. Children chase each other around the sundial, and guards wear bronze and a rising sun on the brow.
 
+Two sentries stand outside every **Port** and two on the steps of every **Solpalats**. They run out to fight like the spear bearers, but have less armour and strike with half the force. On their own they usually turn back a small band, while a larger one calls for real defences. They don't bring attacks on the town: raids still start by themselves only once you have built a **Vakttorn**, **Spjuthall** or **Spegeltorn**. Every **Basar** has two merchants and four customers. The customers carry baskets from stall to stall and walk on to the nearest other bazaar, or to a neighbour if there is none.
+
 Raids follow the same rules as in Goron. A **Spegeltorn** gathers sunlight into a beam that burns one attacker at a time. A **Glasbruk** makes every mirror stronger. Two spear bearers march out from each **Spjuthall**, and a **Brunnshus** heals defenders nearby. One mirror holds off small bands. Two of them, or one with a glassworks, manage a larger one. Victories are counted on their own, and the town has its own undo history.
 
 ## Goron

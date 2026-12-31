@@ -38,7 +38,7 @@ function fight(w, seed, choice = wave, watch = () => {}) {
   return raids
 }
 
-test('raiders come over firm ground, and an undefended town falls and rises again', () => {
+test('raiders come over firm ground, and a town with only its sentries falls and rises again', () => {
   let steps = 0
   const w = starterOutpost(), raids = fight(w, 5, wave, r => {
     for (const t of r.trolls) if (t.hp) steps++, assert.ok(sandGap(t.x, t.z) > 2 && poolGap(t.x, t.z) > 0)
@@ -49,6 +49,37 @@ test('raiders come over firm ground, and an undefended town falls and rises agai
   for (let t = 0; t < 120 && raids.phase !== 'quiet'; t += 0.1) raids.tick(w, [], t, 0.1)
   assert.equal(raids.phase, 'quiet')
   for (const b of w.buildings) assert.equal(raids.buildingScale(b.id), 1)
+})
+
+test('the four sentries fight, and turn back a small band but not a larger one', () => {
+  const w = starterOutpost(), seeds = [1, 2, 3, 4, 5, 6], small = { ...wave, size: 'small' }
+  const wins = size => seeds.filter(seed => fight(w, seed, size).victory).length
+  let struck = 0
+  fight(w, 1, small, r => {
+    if (r.phase !== 'battle') return
+    assert.equal(r.poses.size, 4)
+    for (const f of r.poses.values()) {
+      assert.equal(f.maxHealth, 1)
+      if (f.swing) struck++
+    }
+  })
+  assert.ok(struck > 10)
+  assert.ok(wins(small) >= 4 && wins(wave) <= 2)
+})
+
+test('sentries and spear bearers leave the terraces they guard and run out to fight', () => {
+  // Nothing walls them in here.
+  const w = build([['sunHall', -34, 36], ['spearHall', -70, 40]], emptyOutpost()), from = new Map(), away = new Set()
+  for (const seed of [1, 2, 3]) {
+    from.clear()
+    fight(w, seed, { ...wave, size: 'small' }, r => {
+      for (const [person, f] of r.poses) {
+        if (!from.has(person)) from.set(person, { x: f.x, z: f.z })
+        if (distance(f, from.get(person)) > 3) away.add(person.owner + person.sentry)
+      }
+    })
+  }
+  assert.equal(away.size, 2)
 })
 
 test('mirrors and spear bearers each turn the battle', () => {

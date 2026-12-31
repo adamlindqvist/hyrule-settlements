@@ -274,7 +274,7 @@ export function desertStructure(kind: DesertKind, variant?: number, armed = true
       b.box(x, 0.17, z, 0.8, 0.05, 1, gilt)
     }
     for (const x of [-1.25, 1.25]) lantern(b, light, x, 1.95, 1.1)
-    jar(b, -1.7, 2.2, 1, '#c4623c', 0.1)
+    jar(b, -3.6, 2.88, 1, '#c4623c', 0.1)
     // A string of pennants above the market.
     for (const x of [-3.35, 3.35]) b.column(x, 2.8, -1.44, 0.06, 0.06, 1.66, 6, wood)
     const line = (i: number, drop = 0): Point => [-3.35 + i * 0.67, 4.38 - 0.53 * Math.sin(i * Math.PI / 10) - drop, -1.44]

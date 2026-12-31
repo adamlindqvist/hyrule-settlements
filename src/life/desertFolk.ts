@@ -1,16 +1,18 @@
 import type { Look } from './desertFigures.ts'
 import { platform } from '../build/goronFort.ts'
-import { distance, footprint, isFort, plotHeight, transform, type Point, type Structure, type World } from '../build/planning.ts'
+import { distance, footprint, isFort, plotHeight, transform, walkable, type Point, type Structure, type World } from '../build/planning.ts'
 import { random } from '../world/field.ts'
 import { dial } from '../world/desertLand.ts'
 import { journeys } from './journeys.ts'
 import { routine, type Routine } from './routines.ts'
+import { deckAt } from './walking.ts'
 import { height } from '../world/field.ts'
 
 const tau = 2 * Math.PI
 export type Spot = Point & { y: number }
-// Lookouts and spear bearers have the roles that the raids know them by.
-export type Folk = Routine<'folk' | 'archer' | 'knight'> & { armed?: boolean; look?: Look }
+// Lookouts and spear bearers have the roles that the raids know them by. Only the armed
+// fight. The sentries by the gate and the palace do too, but with less force.
+export type Folk = Routine<'folk' | 'archer' | 'knight'> & { armed?: boolean; look?: Look; basket?: boolean }
 function seed(id: string) {
   let hash = 23
   for (const c of id) hash = Math.imul(hash, 31) ^ c.charCodeAt(0)
@@ -20,6 +22,86 @@ const front = (b: Structure, out = 0.9, side = 0): Point => transform(b, b.rotat
 const trades: Look[] = ['weaver', 'herder', 'merchant', 'elder']
 const households: Partial<Record<Structure['kind'], number>> = { domeHome: 1, windHome: 2, travelTent: 1, sunHall: 2 }
 const workplaces = ['bazaar', 'glassHouse', 'amberMine', 'dateGarden', 'camelYard', 'wellHouse']
+
+const floor = (b: Structure, u: number, v: number): Spot => ({ ...transform(b, b.rotation, u, v), y: plotHeight(b) + 0.14 })
+
+// Two sentries flank the way in. They look out over the road, each towards her own side.
+function sentries(w: World, b: Structure): Folk[] {
+  const watch = (s: number, post: Spot, heading: number, beat?: Spot) => {
+    const guard = routine<Folk['role']>(b.id, 'knight', [post], 0.9, 0)
+    guard.wait(7, 'watch', heading)
+    guard.wait(3, 'watch', heading + s * 0.5)
+    guard.wait(5, 'watch', heading)
+    if (beat) {
+      guard.walk(beat)
+      guard.wait(4, 'watch', heading + s * 0.3)
+      guard.walk(post)
+    } else guard.wait(3, 'watch', heading - s * 0.35)
+    return { ...guard.finish(), armed: true, sentry: true, look: 'guard' as const }
+  }
+  if (b.kind === 'sunHall') return [-1, 1].map(s => watch(s, floor(b, s * 2.5, 3.5), b.rotation))
+  // A gate can be turned either way, so outside is the side that faces away from the sundial.
+  const ahead = transform(b, b.rotation, 0, 1), behind = transform(b, b.rotation, 0, -1), out = distance(ahead, dial) >= distance(behind, dial) ? 1 : -1
+  const at = (u: number, side: number): Spot => {
+    const p = transform(b, b.rotation, u, side * 1.75)
+    return { ...p, y: (deckAt(w, p) ?? height(p.x, p.z)) + 0.04 }
+  }
+  const open = (p: Point) => walkable(w, p, b.id)
+  // Clear of the passage, or else the gate would never close.
+  const side = [out, -out].find(side => open(at(-1.95, side)) && open(at(1.95, side)))
+  if (!side) return []
+  return [-1, 1].map(s => {
+    const beat = [2.4, 2.85, 3.3].map(u => at(s * u, side))
+    return watch(s * side, at(s * 1.95, side), b.rotation + (side > 0 ? 0 : Math.PI), beat.every(open) ? beat[2] : undefined)
+  })
+}
+
+// Shoppers go from stall to stall with a basket on the arm, and then on to the next bazaar
+// or to a neighbour before they come back for more.
+const stalls = [-2.5, 0, 2.5], shoppers: Look[] = ['weaver', 'herder', 'elder', 'merchant']
+function shopping(w: World, b: Structure, travel: ReturnType<typeof journeys>): Folk[] {
+  // Nobody climbs a high terrace. There they stay among the stalls.
+  const level = (shop: Structure) => {
+    const p = front(shop)
+    return Math.abs(plotHeight(shop) + 0.1 - height(p.x, p.z)) < 0.7
+  }
+  let goal: Structure | undefined, path: Spot[] | undefined
+  if (level(b)) for (const next of w.buildings.filter(o => o !== b && !isFort(o.kind) && (o.kind !== 'bazaar' || level(o)))
+    .sort((a, c) => Number(c.kind === 'bazaar') - Number(a.kind === 'bazaar') || distance(a, b) - distance(c, b)).slice(0, 4))
+    if (distance(next, b) < 60 && (path = travel(front(b), front(next)))) {
+      goal = next
+      break
+    }
+  // Everyone keeps the same time, a quarter of a round apart, so that no two want the same
+  // place at a stall. Two bazaars that share their customers take turns.
+  const shift = w.buildings.filter(o => o.kind === 'bazaar').indexOf(b) % 2
+  return shoppers.map((look, i) => {
+    const way = i % 2 ? -1 : 1, lane = 1.75 + (i % 2) * 0.35
+    const trip = routine<Folk['role']>(b.id, 'folk', [floor(b, -way * 2.6, 2.95)], 1.35, (i + shift) % 4 / 4)
+    // In at one end and out at the other, on the near side of the lanterns.
+    const browse = (shop: Structure) => {
+      trip.walk(floor(shop, -way * 2.6, 2.95))
+      for (const x of way > 0 ? stalls : [...stalls].reverse()) {
+        const u = x + way * 0.36
+        trip.walk(floor(shop, u, lane))
+        trip.walk(floor(shop, u, 1.1))
+        trip.wait(2 + x * 0.2, 'rest', shop.rotation + Math.PI)
+        trip.wait(4.5 - x * 0.4, 'work', shop.rotation + Math.PI)
+        trip.walk(floor(shop, u, lane))
+      }
+      trip.walk(floor(shop, way * 2.6, 2.95))
+    }
+    browse(b)
+    if (goal && path) {
+      for (const p of path) trip.walk(p)
+      if (goal.kind === 'bazaar') browse(goal)
+      else trip.wait(7, 'rest', goal.rotation + Math.PI)
+      for (const p of [...path].reverse()) trip.walk(p)
+    } else trip.wait(6, 'rest', b.rotation - way * 0.6)
+    trip.walk(floor(b, -way * 2.6, 2.95))
+    return { ...trip.finish(), look, basket: true }
+  })
+}
 
 // Everyone with a home has somewhere to go: to work, or else to a neighbour. A few people
 // are always at the sundial, reading the time.
@@ -67,11 +149,15 @@ export function desertFolk(w: World): Folk[] {
   for (const b of w.buildings) {
     // Someone always minds the stalls, and the furnace.
     if (b.kind === 'bazaar' || b.kind === 'glassHouse') {
-      const p = transform(b, b.rotation, b.kind === 'bazaar' ? 0.9 : 1.95, b.kind === 'bazaar' ? -0.55 : 1.45)
-      const keeper = routine<Folk['role']>(b.id, 'folk', [{ ...p, y: plotHeight(b) + 0.14 }], 1, 0)
-      keeper.wait(12, 'work', b.rotation + (b.kind === 'bazaar' ? 0 : Math.PI))
-      folk.push({ ...keeper.finish(), look: b.kind === 'bazaar' ? 'merchant' : 'herder' })
+      const bazaar = b.kind === 'bazaar'
+      for (const [i, [u, v]] of (bazaar ? [[0.9, -0.55], [-2.5, -0.55]] : [[1.95, 1.45]]).entries()) {
+        const keeper = routine<Folk['role']>(b.id, 'folk', [floor(b, u, v)], 1, i * 0.5)
+        keeper.wait(12, 'work', b.rotation + (bazaar ? 0 : Math.PI))
+        folk.push({ ...keeper.finish(), look: bazaar ? 'merchant' : 'herder' })
+      }
     }
+    if (b.kind === 'bazaar') folk.push(...shopping(w, b, travel))
+    if (b.kind === 'gate' || b.kind === 'sunHall') folk.push(...sentries(w, b))
     // A lookout on every tower turns from one side to the other.
     if (b.kind === 'tower') {
       const post = transform(b, b.rotation, 0.3, 0.3), lookout = routine<Folk['role']>(b.id, 'archer', [{ ...post, y: plotHeight(b) + platform + 0.02 }], 1, (seed(b.id) >>> 0) % 7 / 7)
@@ -80,12 +166,11 @@ export function desertFolk(w: World): Folk[] {
     }
     // Two spear bearers pace the yard of their hall until the alarm sounds.
     if (b.kind === 'spearHall') for (const s of [-1, 1]) {
-      const at = (u: number, v: number): Spot => ({ ...transform(b, b.rotation, u, v), y: plotHeight(b) + 0.14 })
-      const guard = routine<Folk['role']>(b.id, 'knight', [at(s * 1.5, 2.3)], 1, s > 0 ? 0.4 : 0)
+      const guard = routine<Folk['role']>(b.id, 'knight', [floor(b, s * 1.5, 2.3)], 1, s > 0 ? 0.4 : 0)
       guard.wait(6, 'watch', b.rotation)
-      guard.walk(at(s * 0.5, 2.3))
+      guard.walk(floor(b, s * 0.5, 2.3))
       guard.wait(4, 'watch', b.rotation)
-      guard.walk(at(s * 1.5, 2.3))
+      guard.walk(floor(b, s * 1.5, 2.3))
       folk.push({ ...guard.finish(), armed: true, look: 'guard' })
     }
   }

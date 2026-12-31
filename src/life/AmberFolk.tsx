@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { DoubleSide, Object3D, type InstancedMesh } from 'three'
 import { useGame } from '../store'
 import { ActorLod, drawLod, instanceFade } from './actorLod'
-import { camelLegs, camelModel, cane, desertPeople, hip, lookNames, looks, sunSpear, type Look } from './desertFigures'
+import { basket, camelLegs, camelModel, cane, desertPeople, hip, lookNames, looks, sunSpear, type Look } from './desertFigures'
 import { camelsInTrain, camelTrains, desertFolk, type Folk } from './desertFolk'
 import { underAttack } from './GoronLife'
 import { battlePose, type Raids } from './raids'
@@ -14,33 +14,34 @@ import { sample, type Routine } from './routines'
 export const desertCrowd: Pick<ReturnType<typeof sample>, 'x' | 'y' | 'z' | 'heading' | 'activity'>[] = []
 
 function Crowd({ folk, look, raids }: { folk: Folk[]; look: Look; raids: Raids }) {
-  const count = folk.length, armed = look === 'guard', holds = armed || look === 'elder', { tall, wide } = looks[look]
-  const model = useMemo(() => ({ ...desertPeople(look), spear: look === 'elder' ? cane() : sunSpear() }), [look])
+  const count = folk.length, holds = look === 'guard' || look === 'elder', { tall, wide } = looks[look]
+  const model = useMemo(() => ({ ...desertPeople(look), spear: look === 'elder' ? cane() : sunSpear(), basket: basket() }), [look])
   useEffect(() => () => { for (const part of Object.values(model)) part.dispose() }, [model])
   const body = useRef<InstancedMesh>(null!), far = useRef<InstancedMesh>(null!), arms = useRef<InstancedMesh>(null!)
-  const legs = useRef<InstancedMesh>(null!), spears = useRef<InstancedMesh>(null!)
+  const legs = useRef<InstancedMesh>(null!), spears = useRef<InstancedMesh>(null!), baskets = useRef<InstancedMesh>(null!)
   const farArms = useRef<InstancedMesh>(null!), farLegs = useRef<InstancedMesh>(null!)
   const lod = useMemo(() => new ActorLod(), [])
   const root = useMemo(() => new Object3D(), []), limb = useMemo(() => new Object3D(), [])
   const shelter = useRef(0)
   useFrame(({ clock, camera, size }, dt) => {
-    // Everyone without a spear hides when the alarm sounds.
-    const alarm = !armed && underAttack(raids) ? 1 : 0
+    // Everyone who doesn't fight hides when the alarm sounds.
+    const alarm = underAttack(raids) ? 1 : 0
     shelter.current += Math.max(-dt * 1.4, Math.min(dt * 1.4, alarm - shelter.current))
     lod.setView(camera.projectionMatrix, camera.matrixWorldInverse, size.height, dt)
     const t = clock.elapsedTime
     // Homes and workplaces disappear with whoever carries them.
     const { action } = useGame.getState(), moving = action.mode === 'build' ? action.moving : undefined
     for (const mesh of [body, far, arms, farArms, legs, farLegs]) mesh.current.count = 0
-    let n = 0
+    let n = 0, carried = 0
     for (const [i, person] of folk.entries()) {
       const fighter = raids.poses.get(person as unknown as Routine), day = sample(person, t), p = fighter ? battlePose(day, fighter) : day
-      if (shelter.current >= 1 || (fighter && !fighter.hp) || (!fighter && raids.buildingScale(person.owner) < 0.6)) continue
+      const hiding = person.armed ? 0 : shelter.current
+      if (hiding >= 1 || (fighter && !fighter.hp) || (!fighter && raids.buildingScale(person.owner) < 0.6)) continue
       if (moving && person.owner === moving) continue
       desertCrowd.push(p)
       const jab = fighter ? Math.sin(Math.PI * fighter.swing / 0.32) : 0, walking = p.activity === 'walk', working = p.activity === 'work'
       const beat = walking ? Math.sin(p.stride * 3.6 / tall + i) : working ? Math.sin(t * 3 + i) : 0
-      const breath = 0.012 * Math.sin(t * 2.1 + i * 1.7), build = (0.95 + (i * 7 % 5) * 0.025) * (1 - shelter.current), scale = build * tall
+      const breath = 0.012 * Math.sin(t * 2.1 + i * 1.7), build = (0.95 + (i * 7 % 5) * 0.025) * (1 - hiding), scale = build * tall
       root.position.set(p.x, p.y + scale * (hip + 0.035 * Math.abs(walking ? beat : 0) + breath), p.z)
       root.rotation.set(working ? 0.12 + 0.05 * beat : 0.04, p.heading, 0, 'YXZ')
       root.scale.set(build * wide, scale, build * wide)
@@ -48,13 +49,13 @@ function Crowd({ folk, look, raids }: { folk: Folk[]; look: Look; raids: Raids }
       const fade = lod.detail(person, p.x, root.position.y + 0.27, p.z, 1.78)
       drawLod(body.current, far.current, fade, root.matrix)
       for (let j = 0; j < 2; j++) {
-        const s = j * 2 - 1, grip = holds && j === 1
+        const s = j * 2 - 1, grip = holds && j === 1, laden = person.basket && j === 0
         limb.position.set(s * 0.11, 0, 0)
         limb.rotation.set(working ? 0 : s * 0.4 * beat, 0, 0)
         limb.updateMatrix()
         drawLod(legs.current, farLegs.current, fade, limb.matrix.premultiply(root.matrix))
         limb.position.set(s * 0.28, 0.42, 0)
-        limb.rotation.set(grip ? -1.02 - jab * 0.65 : working ? -1 + s * beat * 0.4 : -s * beat * 0.39, 0, s * 0.16)
+        limb.rotation.set(grip ? -1.02 - jab * 0.65 : laden ? -0.75 + 0.04 * beat : working ? -1 + s * beat * 0.4 : -s * beat * 0.39, 0, s * 0.16)
         limb.updateMatrix()
         drawLod(arms.current, farArms.current, fade, limb.matrix.premultiply(root.matrix))
       }
@@ -64,10 +65,18 @@ function Crowd({ folk, look, raids }: { folk: Folk[]; look: Look; raids: Raids }
         limb.updateMatrix()
         spears.current.setMatrixAt(n, limb.matrix.premultiply(root.matrix))
       }
+      if (person.basket) {
+        // It hangs from the left hand and swings a little with every step.
+        limb.position.set(-0.37, 0.02, 0.39)
+        limb.rotation.set(walking ? 0.12 * beat : 0, 0.5, 0)
+        limb.updateMatrix()
+        baskets.current.setMatrixAt(carried++, limb.matrix.premultiply(root.matrix))
+      }
       n++
     }
+    baskets.current.count = carried
     spears.current.count = holds ? n : 0
-    for (const mesh of [body, far, arms, farArms, legs, farLegs, spears]) mesh.current.instanceMatrix.needsUpdate = true
+    for (const mesh of [body, far, arms, farArms, legs, farLegs, spears, baskets]) mesh.current.instanceMatrix.needsUpdate = true
   })
   return <>
     {([[far, model.distant], [body, model.body]] as const).map(([ref, geometry], i) =>
@@ -79,6 +88,9 @@ function Crowd({ folk, look, raids }: { folk: Folk[]; look: Look; raids: Raids }
         <surfaceMaterial onBeforeCompile={instanceFade} kind="cloth" vertexColors />
       </instancedMesh>)}
     <instancedMesh ref={spears} args={[model.spear, undefined, count]} frustumCulled={false}>
+      <surfaceMaterial kind="cloth" vertexColors side={DoubleSide} />
+    </instancedMesh>
+    <instancedMesh ref={baskets} args={[model.basket, undefined, count]} frustumCulled={false}>
       <surfaceMaterial kind="cloth" vertexColors side={DoubleSide} />
     </instancedMesh>
   </>

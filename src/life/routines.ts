@@ -51,6 +51,7 @@ export type Routine<R extends string = Role> = {
   phase: number
   scale: number
   guardSide?: number
+  sentry?: boolean
   stroll?: { start: number; turn: number; end: number }
   delivery?: { cargo: 'produce' | 'catch' | 'log'; pickup: number; dropoff: number }
   gardenGate?: Spot

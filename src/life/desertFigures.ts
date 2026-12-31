@@ -193,6 +193,23 @@ export function cane() {
   return b.geometry()
 }
 
+// A woven basket that hangs from the hand by its handle, with the day's purchases on top.
+export function basket() {
+  const b = new Batch(), n = 9, even = () => 0.5
+  b.column(0, -0.46, 0, 0.13, 0.185, 0.2, n, '#b98046')
+  b.column(0, -0.37, 0, 0.17, 0.18, 0.04, n, '#a83235')
+  b.column(0, -0.27, 0, 0.195, 0.195, 0.035, n, '#8a5632')
+  for (let i = 0; i < 6; i++) {
+    const at = (k: number, z: number): Point => [0.18 * Math.cos(k * Math.PI / 6), -0.25 + 0.26 * Math.sin(k * Math.PI / 6), z]
+    for (const z of [-0.022, 0.022]) b.quad(at(i, z), at(i + 1, z), [at(i + 1, z)[0] * 0.86, at(i + 1, z)[1] - 0.025, z], [at(i, z)[0] * 0.86, at(i, z)[1] - 0.025, z], '#8a5632')
+    b.quad(at(i, -0.022), at(i, 0.022), at(i + 1, 0.022), at(i + 1, -0.022), '#b98046')
+  }
+  // Oranges, dates and a roll of cloth.
+  for (const [x, z, c] of [[-0.07, 0.07, '#f0892c'], [0.03, 0.1, '#e8b52c'], [-0.1, -0.05, '#8c3b2a']] as const) b.blob(x, -0.22, z, 0.07, 0.07, 0.07, 6, c, even)
+  b.box(0.08, -0.2, -0.05, 0.09, 0.11, 0.2, '#239dd1')
+  return b.geometry()
+}
+
 export function sunSpear() {
   const b = new Batch()
   b.column(0, -1.06, 0, 0.04, 0.04, 2.51, 7, '#7d4a2b')

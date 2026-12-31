@@ -957,7 +957,7 @@ export class Raids {
         if (range <= 1.3) this.hit(f, enemy, forge)
         else {
           if (f.retry <= 0) {
-            const step = this.desert ? doorstep(field, person.owner, f) : undefined
+            const step = this.desert || this.rito ? doorstep(field, person.owner, f) : undefined
             f.path = this.way(field, step ?? f, enemy, false, this.lake ? person.owner : '')
             if (step && f.path.length) f.path.unshift(step)
             f.retry = f.path.length ? 0.65 : 2

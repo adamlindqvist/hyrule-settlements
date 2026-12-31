@@ -1,143 +1,69 @@
-import { CameraPanel } from './CameraPanel'
+import { Menu } from './Menu'
 import { Toolbar } from './build/Toolbar'
 import { itemName } from './build/planning'
-import { useEffect, useRef, useState } from 'react'
-import { followSpell, orbit, reset, target, visitFortress, visitMeadow, visitVolcano, zoom } from './input'
-import { mapNames, maps, type MapId } from './maps'
+import { useRef } from 'react'
+import { followSpell, orbit, reset, toggleOverhead, visitVolcano, zoom } from './input'
+import { mapNames, type MapId } from './maps'
 import { travel, useGame } from './store'
 import { Powers } from './Powers'
 import { RaidPanel } from './RaidPanel'
 import { GameIcon } from './GameIcon'
 import { degree } from './view'
 
-function TiltControl() {
+// A tap looks straight down and back again. A drag tilts by hand, which two
+// fingers cannot do while they pan during drawing.
+function TiltButton() {
   const drag = useRef<{ id: number; y: number; moved: boolean } | null>(null)
+  const dragged = useRef(false)
   return (
-    <div className="tilt jewel" role="group" aria-label="Luta kameran">
-      {[1, -1].map((sign) => (
-        <button
-          key={sign}
-          aria-label={sign === 1 ? 'Luta mot fågelperspektiv' : 'Luta mot horisonten'}
-          title="Dra uppåt eller nedåt för att luta kameran"
-          onPointerDown={(e) => {
-            if (e.button !== 0 || !e.isPrimary) return
-            e.currentTarget.setPointerCapture(e.pointerId)
-            drag.current = { id: e.pointerId, y: e.clientY, moved: false }
-          }}
-          onPointerMove={(e) => {
-            const p = drag.current
-            if (!p || p.id !== e.pointerId) return
-            const dy = p.y - e.clientY
-            if (!p.moved && Math.abs(dy) < 4) return
-            p.moved = true
-            p.y = e.clientY
-            orbit(0, dy * degree * 0.4)
-          }}
-          onPointerUp={(e) => {
-            const p = drag.current
-            if (p?.id !== e.pointerId) return
-            if (!p.moved) orbit(0, sign * 5 * degree)
-            drag.current = null
-          }}
-          onLostPointerCapture={(e) => {
-            if (drag.current?.id === e.pointerId) drag.current = null
-          }}
-          onClick={(e) => {
-            if (e.detail === 0) orbit(0, sign * 5 * degree)
-          }}
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d={sign === 1 ? 'M5 15l7-7 7 7' : 'M5 9l7 7 7-7'} />
-          </svg>
-        </button>
-      ))}
-    </div>
+    <button
+      className="tilt jewel"
+      aria-label="Se uppifrån eller från sidan"
+      title="Se uppifrån eller från sidan. Dra uppåt eller nedåt för att luta."
+      onPointerDown={(e) => {
+        dragged.current = false
+        if (e.button !== 0 || !e.isPrimary) return
+        e.currentTarget.setPointerCapture(e.pointerId)
+        drag.current = { id: e.pointerId, y: e.clientY, moved: false }
+      }}
+      onPointerMove={(e) => {
+        const p = drag.current
+        if (!p || p.id !== e.pointerId) return
+        const dy = p.y - e.clientY
+        if (!p.moved && Math.abs(dy) < 6) return
+        p.moved = dragged.current = true
+        p.y = e.clientY
+        orbit(0, dy * degree * 0.4)
+      }}
+      onLostPointerCapture={() => { drag.current = null }}
+      onClick={() => {
+        if (!dragged.current) toggleOverhead()
+        dragged.current = false
+      }}
+    >
+      <GameIcon name="bird" />
+    </button>
   )
 }
 
-function Compass() {
+// The way home, with a needle on the rim that keeps pointing north.
+function HomeButton() {
   return (
-    <button
-      aria-label="Vänd kameran mot norr"
-      className="compass"
-      title="Vänd kameran mot norr"
-      onClick={() => (target.heading = Math.round(target.heading / (2 * Math.PI)) * Math.PI * 2)}
-    >
-      <svg viewBox="-54 -54 108 108" aria-hidden="true">
-        <circle r="46" fill="#123432" fillOpacity=".87" stroke="#ffe6a4" strokeWidth="2" />
-        <circle r="42.5" stroke="#daba79" fill="none" strokeWidth=".8" />
+    <button className="home jewel" title="Hem (R)" aria-label="Tillbaka hem" onClick={reset}>
+      <svg viewBox="-50 -50 100 100" aria-hidden="true">
         <g id="compass-ring">
-          {Array.from({ length: 48 }, (_, i) => (
-            <path
-              key={i}
-              transform={'rotate(' + i * 7.5 + ')'}
-              d={i % 6 === 0 ? 'M0 -43l2 5h-4z' : 'M-.5 -42h1v3h-1z'}
-              fill="#efd993"
-            />
-          ))}
-          <g fill="#fff4cc" fontWeight="600" fontSize="13" textAnchor="middle">
-            <text y="-25">N</text>
-            <text x="30" y="4">
-              Ö
-            </text>
-            <text y="34">S</text>
-            <text x="-30" y="4">
-              V
-            </text>
-          </g>
-          <path d="M0-19 4-4 21 0 4 4 0 19-4 4-21 0-4-4Z" fill="#d2b778" />
-          <path d="m0-23 7 23-7 22-7-22Z" fill="#fff1bb" stroke="#182d30" strokeWidth="1.25" />
-          <path d="M0-23 7 0H-7Z" fill="#ff7152" />
-          <path d="M0-23 7 0H0Z" fill="#d44931" />
-          <path d="M0 22-7 0H0Z" fill="#caaa77" />
-          <circle r="3.25" fill="#193a34" stroke="#ffedaa" strokeWidth="1.6" />
+          <path d="M0-49 9-33Q0-37-9-33Z" fill="#ff7152" stroke="#46261c" strokeWidth="2" />
         </g>
-        {[0, 90, 180, 270].map((x) => (
-          <path key={x} transform={'rotate(' + x + ')'} d="M0-53 4-46 0-42-4-46Z" fill="#fbe4a4" />
-        ))}
+        <g stroke="#46261c" strokeWidth="3" strokeLinejoin="round">
+          <path fill="#fff1be" d="M-16-2h32v23h-32z" />
+          <path fill="#ee5540" d="M-25 0 0-23 25 0l-6 6L0-11-19 6Z" />
+          <path fill="#92502a" d="M-5 21V7H5v14" />
+        </g>
       </svg>
     </button>
   )
 }
 
-const waterHelp = ['Vatten', 'Välj Skapa vatten eller Återställ mark. Välj radie och dra över marken. Bekräfta med ✓ eller avbryt med ×.']
-const desktop = [
-  waterHelp,
-  ['Panorera', 'Dra i marken eller använd W A S D'],
-  ['Rotera', 'Håll ned höger musknapp och dra i sidled eller använd Q / E'],
-  ['Luta', 'Håll ned höger musknapp och dra uppåt eller nedåt eller använd ↑ / ↓'],
-  ['Zooma', 'Rulla med mushjulet'],
-  ['Placera', 'Dra ut en byggnad och släpp när den är grön'],
-  ['Justera', 'Dra byggnaden för att flytta. Klicka på den för att rotera 90°'],
-  ['Väg och mur', 'Dra fritt. Dra tillbaka längs linjen för att sudda. Fäst på ger exakta anslutningar. Ångra tar bort senaste draget.'],
-  ['Väg', 'Välj bredd och dra. Dra mellan stränder för en bro. Markera en väg för att ändra bredd.'],
-  ['Korsningar', 'Överlappande vägar bildar en gemensam yta. Tryck igen för att välja nästa väg.'],
-  ['Bygga i Zora', 'Hus och vägar går att bygga både på land och på vatten. En väg blir en bro när den når vattnet.'],
-  ['Bygga i Rito Village', 'Dra en väg mellan två klipphyllor så blir den en hängbro. Är höjdskillnaden för stor går det inte. Vägar över glaciärälven blir också broar. En pilverkstad gör tornvakternas pilar starkare.'],
-  ['Bygga i Gerudo', 'Dra en väg över sandfloden så blir den en bro. Husen står på fast mark, även uppe på mesorna.'],
-  ['Mur', 'Dra för att måla en mur och bekräfta. Dra ut en port eller ett vakttorn på muren.'],
-  ['Hantera', 'Klicka på en byggnad, en väg, ett träd eller en sten'],
-  ['Ångra', '⌘ Z eller Ctrl Z'],
-  ['Återställ vy', 'Tryck på R eller på återställningsknappen'],
-]
-const touch = [
-  waterHelp,
-  ['Panorera', 'Dra med två fingrar när du målar vatten, väg eller mur, annars med ett finger'],
-  ['Rotera', 'Vrid med två fingrar'],
-  ['Luta', 'Dra pilarna bredvid kompassen uppåt eller nedåt'],
-  ['Zooma', 'För ihop eller isär två fingrar'],
-  ['Placera', 'Dra ut en byggnad och släpp när den är grön'],
-  ['Justera', 'Dra byggnaden för att flytta. Tryck på den för att rotera 90°'],
-  ['Väg och mur', 'Dra fritt. Dra tillbaka längs linjen för att sudda. Fäst på ger exakta anslutningar. Ångra tar bort senaste draget.'],
-  ['Väg', 'Välj bredd och dra. Dra mellan stränder för en bro. Markera en väg för att ändra bredd.'],
-  ['Korsningar', 'Överlappande vägar bildar en gemensam yta. Tryck igen för att välja nästa väg.'],
-  ['Bygga i Zora', 'Hus och vägar går att bygga både på land och på vatten. En väg blir en bro när den når vattnet.'],
-  ['Bygga i Rito Village', 'Dra en väg mellan två klipphyllor så blir den en hängbro. Är höjdskillnaden för stor går det inte. Vägar över glaciärälven blir också broar. En pilverkstad gör tornvakternas pilar starkare.'],
-  ['Bygga i Gerudo', 'Dra en väg över sandfloden så blir den en bro. Husen står på fast mark, även uppe på mesorna.'],
-  ['Mur', 'Dra för att måla en mur och bekräfta. Dra ut en port eller ett vakttorn på muren.'],
-  ['Hantera', 'Tryck på en byggnad, en väg, ett träd eller en sten'],
-  ['Återställ vy', 'Tryck på återställningsknappen'],
-]
 function VolcanoNotice() {
   const goron = useGame(s => s.activeMap === 'goron')
   const stage = useGame(s => s.eruption)
@@ -167,103 +93,37 @@ function go(map: MapId) {
   travel(map, window.innerWidth / window.innerHeight)
 }
 
+const mapIcons = { hyrule: 'castle', goron: 'volcano', zora: 'brush', desert: 'sun', rito: 'snow' } as const
+
 function TravelArrows() {
   const map = useGame(s => s.activeMap)
-  const idle = useGame(s => !s.help && !s.paletteOpen && !s.selection && !s.aimPower && !s.choosingRaid &&
+  const idle = useGame(s => (!s.raidStatus || s.raidStatus.phase === 'quiet') && !s.help && !s.paletteOpen && !s.selection && !s.aimPower && !s.choosingRaid &&
     s.action.mode === 'explore')
   if (!idle) return null
   const destinations: MapId[] = map === 'hyrule' ? ['goron', 'zora', 'desert', 'rito'] : ['hyrule']
   return <div role="group" aria-label="Res mellan kartor">
     {destinations.map(id => (
-      <button key={id} id={`travel-${id}`} className="travel jewel" onClick={() => go(id)}>
-        Gå till {mapNames[id]}
+      <button key={id} id={`travel-${id}`} className="travel jewel" aria-label={`Åk till ${mapNames[id]}`} onClick={() => go(id)}>
+        <GameIcon name={mapIcons[id]} />
+        {mapNames[id]}
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7" /></svg>
       </button>
     ))}
   </div>
 }
 
-function Controls() {
-  const map = useGame(s => s.activeMap)
-  const show = useGame((s) => s.showHelp)
-  const ref = useRef<HTMLDialogElement>(null)
-  const [page, setPage] = useState<'help' | 'parents' | 'reset'>('help')
-  const resetWorld = useGame((s) => s.resetWorld)
-  useEffect(() => {
-    const d = ref.current!
-    d.showModal()
-    return () => d.close()
-  }, [])
+function MapButton() {
+  const show = useGame(s => s.showHelp)
+  const place = mapNames[useGame(s => s.activeMap)]
   return (
-    <dialog
-      ref={ref}
-      aria-labelledby="help-title"
-      onCancel={() => show(false)}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) show(false)
-      }}
-    >
-      <div className="sheet">
-        <button className="close" aria-label="Stäng menyn" onClick={() => show(false)}>
-          ×
-        </button>
-        <img src={`${import.meta.env.BASE_URL}crest.svg`} alt="" width="58" />
-        {page === 'reset' ? (
-          <>
-            <h2 id="help-title">Återställ världen?</h2>
-            <p>Alla fyra kartorna återställs. Alla byggnader och vägar tas bort. Träd och stenar återställs. Ångrahistoriken och alla segrar nollställs.</p>
-            <div className="choices">
-              <button onClick={() => setPage('parents')}>Avbryt</button>
-              <button className="danger jewel" onClick={resetWorld}>
-                Återställ världen
-              </button>
-            </div>
-          </>
-        ) : page === 'parents' ? (
-          <>
-            <h2 id="help-title">Föräldrameny</h2>
-            <CameraPanel />
-            <button className="reset-world" onClick={() => setPage('reset')}>
-              Återställ världen…
-            </button>
-            <button className="menu-link jewel" onClick={() => setPage('help')}>Tillbaka</button>
-          </>
-        ) : (
-          <>
-            <h2 id="help-title">Spelkontroller</h2>
-            <button className="menu-link jewel" onClick={() => setPage('parents')}>Föräldrameny</button>
-            {map === 'hyrule' && <button className="menu-link jewel" onClick={() => {
-              visitMeadow()
-              show(false)
-            }}>Visa södra ängarna</button>}
-            <button className="menu-link jewel" onClick={() => {
-              visitFortress(window.innerWidth / window.innerHeight)
-              show(false)
-            }}><GameIcon name="castle" />Visa Ganondorfs borg</button>
-            {maps.filter(id => id !== map).map(id => (
-              <button key={id} className="menu-link jewel" onClick={() => go(id)}>
-                <GameIcon name={id === 'goron' ? 'volcano' : id === 'hyrule' ? 'castle' : id === 'rito' ? 'snow' : id === 'desert' ? 'sun' : 'brush'} />
-                Gå till {mapNames[id]}
-              </button>
-            ))}
-            <dl>
-              {(matchMedia('(pointer:coarse)').matches ? touch : desktop).map(([name, value]) => (
-                <div key={name}>
-                  <dt>{name}</dt>
-                  <dd>{value}</dd>
-                </div>
-              ))}
-            </dl>
-          </>
-        )}
-      </div>
-    </dialog>
+    <button className="map-button jewel" aria-label={`Karta. Du är i ${place}.`} title="Karta och meny" onClick={() => show(true)}>
+      <GameIcon name="map" /><span>{place}</span>
+    </button>
   )
 }
 
 export function Hud() {
   const help = useGame((s) => s.help)
-  const show = useGame((s) => s.showHelp)
   const selectionName = useGame(({ selection, action }) => {
     if (!selection) return ''
     if (selection.kind === 'road' && action.mode === 'resize')
@@ -277,19 +137,8 @@ export function Hud() {
   return (
     <>
       <div className="orientation">
-        <TiltControl />
-        <Compass />
-        <button
-          title="Återställ vy (R)"
-          aria-label="Återställ vy"
-          className="reset jewel"
-          onClick={reset}
-        >
-          <svg viewBox="0 0 32 32">
-            <path d="M5 13A11.5 11.5 0 1 1 7 23M4.6 5v8.4H13" />
-            <path d="m16 11 4 5-4 5-4-5Z" fill="currentColor" stroke="none" />
-          </svg>
-        </button>
+        <TiltButton />
+        <HomeButton />
       </div>
       <TravelArrows />
       {(map === 'hyrule' || map === 'goron') && <VolcanoNotice />}
@@ -298,18 +147,7 @@ export function Hud() {
       <Toolbar />
       {!editing && (
         <>
-          <button
-            title="Spelkontroller"
-            aria-label="Spelkontroller"
-            className="controls jewel"
-            onClick={() => show(true)}
-          >
-            <svg viewBox="0 0 32 28" aria-hidden="true">
-              <path d="M12 6C8 3 5 5 3.5 10 2 15 .5 22 4 23.2c3.4 1.2 5.2-4.1 8-4.1h8c2.8 0 4.6 5.3 8 4.1 3.5-1.2 2-8.2.5-13.2C27 5 24 3 20 6Z" />
-              <path d="M7.5 12h6m-3-3v6" />
-              <path strokeWidth="3.4" d="M20 13.5h.02M24 10.5h.02" />
-            </svg>
-          </button>
+          <MapButton />
           <nav aria-label="Kamera">
             <div className="zoom jewel">
               <button title="Zooma ut" aria-label="Zooma ut" onClick={() => zoom(1.25)}>
@@ -332,7 +170,7 @@ export function Hud() {
           {selectionName}
         </div>
       )}
-      {help && <Controls />}
+      {help && <Menu />}
     </>
   )
 }

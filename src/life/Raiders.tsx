@@ -1,6 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
 import { createTrolls, drawRaiders } from './ForestLife'
+import { FallenMonsters } from './FallenMonsters'
 import { FrozenMonsters } from './FrozenMonsters'
 import type { Raids } from './raids'
 import { RaidTriumph } from './RaidTriumph'
@@ -21,6 +22,7 @@ export function Raiders({ raids }: { raids: Raids }) {
   })
   return <group>
     <FrozenMonsters raids={raids} />
+    <FallenMonsters raids={raids} />
     <RaidTriumph raids={raids} />
     {cast.meshes.map(mesh => <primitive key={mesh.uuid} object={mesh} />)}
   </group>

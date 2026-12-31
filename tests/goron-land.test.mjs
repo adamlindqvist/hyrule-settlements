@@ -5,7 +5,7 @@ import { emptyWorld } from '../src/build/planning.ts'
 import { viewPose } from '../src/view.ts'
 import { fieldEdge, LIMIT, SOUTH } from '../src/world/field.ts'
 import { coneHeight, goronLandModel } from '../src/world/goronLandModel.ts'
-import { bankWidth, bones, crater, hearthPlace, hollows, landHeight, landRocks, lavaGap, lavaLevel, regionAt, regions, springLevel, springs, streams } from '../src/world/goronLand.ts'
+import { bankWidth, bones, crater, hearthPlace, hollows, landHeight, landRocks, lavaGap, lavaLevel, regions, springLevel, springs, streams } from '../src/world/goronLand.ts'
 
 const model = goronLandModel()
 
@@ -13,10 +13,8 @@ test('the landscape is as large as Hyrule Field, with every region in its own pl
   const box = (model.ground.computeBoundingBox(), model.ground.boundingBox)
   assert.ok(box.min.x < -LIMIT - 60 && box.max.x > LIMIT + 60 && box.min.z < -LIMIT - 60 && box.max.z > SOUTH + 60)
   for (const r of regions) {
-    assert.equal(regionAt(r.x, r.z), r)
     assert.ok(fieldEdge(r.x, r.z) < 0 && lavaGap(r.x, r.z) > 8, r.name)
   }
-  assert.equal(regionAt(hearthPlace.x, hearthPlace.z).name, 'Eldslätten')
   const { x, z } = arrival('goron')
   assert.ok(fieldEdge(x, z) < 0)
 })

@@ -1,3 +1,4 @@
+import { army } from './army.mjs'
 import { oldOutpost } from './old-desert.mjs'
 import { beforeEach, test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -25,7 +26,7 @@ function build(list, base = oldOutpost()) {
     return installBuilding(w, b)
   }, base)
 }
-const wave = { kinds: ['regular', 'runner', 'brute'], size: 'medium' }
+const wave = army(['regular', 'runner', 'brute'], 8)
 // Fight until the outcome is known. Look in on every step.
 function fight(w, seed, choice = wave, watch = () => {}) {
   const raids = new Raids(random(seed), false, false, true), people = desertFolk(w).filter(p => p.armed)
@@ -52,7 +53,7 @@ test('raiders come over firm ground, and a town with only its sentries falls and
 })
 
 test('the four sentries fight, and turn back a small band but not a larger one', () => {
-  const w = starterOutpost(), seeds = [1, 2, 3, 4, 5, 6], small = { ...wave, size: 'small' }
+  const w = starterOutpost(), seeds = [1, 2, 3, 4, 5, 6], small = wave.slice(0, 3)
   const wins = size => seeds.filter(seed => fight(w, seed, size).victory).length
   let struck = 0
   fight(w, 1, small, r => {
@@ -72,7 +73,7 @@ test('sentries and spear bearers leave the terraces they guard and run out to fi
   const w = build([['sunHall', -34, 36], ['spearHall', -70, 40]], emptyOutpost()), from = new Map(), away = new Set()
   for (const seed of [1, 2, 3]) {
     from.clear()
-    fight(w, seed, { ...wave, size: 'small' }, r => {
+    fight(w, seed, wave.slice(0, 3), r => {
       for (const [person, f] of r.poses) {
         if (!from.has(person)) from.set(person, { x: f.x, z: f.z })
         if (distance(f, from.get(person)) > 3) away.add(person.owner + person.sentry)
@@ -84,7 +85,7 @@ test('sentries and spear bearers leave the terraces they guard and run out to fi
 
 test('mirrors and spear bearers each turn the battle', () => {
   const mirrors = [['mirrorTower', -28, 24], ['mirrorTower', -74, 22]], spears = [['spearHall', -34, 36], ['spearHall', -74, 30]]
-  const small = { ...wave, size: 'small' }
+  const small = wave.slice(0, 3)
   for (const seed of [3, 8]) {
     assert.ok(fight(build(mirrors), seed).victory, `mirrors ${seed}`)
     assert.ok(fight(build(spears), seed, small).victory, `spears ${seed}`)
@@ -133,7 +134,7 @@ test('a glassworks makes the mirrors stronger, and a well house heals the spear 
 test('raiders cut off by the sand give up instead of standing still', () => {
   const w = build([['domeHome', -30, 20], ['domeHome', 34, -20]], emptyOutpost())
   let time = 0
-  const raids = fight(w, 4, { kinds: ['regular'], size: 'small' }, () => { time += 0.05 })
+  const raids = fight(w, 4, army(['regular'], 3), () => { time += 0.05 })
   assert.ok(raids.phase === 'repair' || raids.phase === 'triumph')
   assert.ok(time < 150, String(time))
 })

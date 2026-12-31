@@ -19,15 +19,6 @@ export const regions = [
   { name: 'Gamla kratrar', x: -56, z: 98, radius: 42 },
   { name: 'Askdynerna', x: 56, z: 108, radius: 44 },
 ] as const
-// The region whose middle is relatively closest.
-export function regionAt(x: number, z: number) {
-  let best: typeof regions[number] = regions[0], near = Infinity
-  for (const r of regions) {
-    const d = Math.hypot(x - r.x, z - r.z) / r.radius
-    if (d < near) [best, near] = [r, d]
-  }
-  return best
-}
 
 // Old craters with a wall around a level floor. Each has one way in.
 export const hollows = [

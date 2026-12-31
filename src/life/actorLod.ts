@@ -42,10 +42,18 @@ function dither(shader: Shader, declaration: string) {
     }`)
 }
 
+// Beaten monsters flash white (negative doom), then darken with a violet rim.
 export function instanceFade(shader: Shader) {
-  shader.vertexShader = 'attribute float detailWeight; flat varying float lodFade;\n' +
-    shader.vertexShader.replace('#include <project_vertex>', 'lodFade = detailWeight;\n#include <project_vertex>')
-  dither(shader, 'flat varying float lodFade;')
+  shader.vertexShader = 'attribute vec2 detailWeight; flat varying float lodFade; flat varying float doom;\n' +
+    shader.vertexShader.replace('#include <project_vertex>', 'lodFade = detailWeight.x;\ndoom = detailWeight.y;\n#include <project_vertex>')
+  dither(shader, 'flat varying float lodFade; flat varying float doom;')
+  shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+    if (doom < 0.) outgoingLight = mix(outgoingLight, vec3(2.6, 2.3, 1.9), -doom);
+    else if (doom > 0.) {
+      float rim = pow(1. - abs(dot(normal, normalize(vViewPosition))), 2.);
+      outgoingLight = mix(outgoingLight, outgoingLight * .16 + vec3(.05, .01, .1) + rim * vec3(.55, .09, 1.05), doom);
+    }
+    #include <opaque_fragment>`)
 }
 
 export function uniformFade(weight: { value: number }) {
@@ -55,18 +63,18 @@ export function uniformFade(weight: { value: number }) {
   }
 }
 
-function append(mesh: InstancedMesh, matrix: Matrix4, weight: number) {
+function append(mesh: InstancedMesh, matrix: Matrix4, weight: number, doom: number) {
   let attribute = mesh.geometry.getAttribute('detailWeight')
   if (!attribute) {
-    attribute = new InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count), 1)
+    attribute = new InstancedBufferAttribute(new Float32Array(2 * mesh.instanceMatrix.count), 2)
     mesh.geometry.setAttribute('detailWeight', attribute)
   }
   if (!mesh.count) attribute.needsUpdate = true
-  attribute.setX(mesh.count, weight)
+  attribute.setXY(mesh.count, weight, doom)
   mesh.setMatrixAt(mesh.count++, matrix)
 }
 
-export function drawLod(near: InstancedMesh, far: InstancedMesh, fade: number, matrix: Matrix4) {
-  if (fade > 0) append(near, matrix, fade)
-  if (fade < 1) append(far, matrix, fade - 1)
+export function drawLod(near: InstancedMesh, far: InstancedMesh, fade: number, matrix: Matrix4, doom = 0) {
+  if (fade > 0) append(near, matrix, fade, doom)
+  if (fade < 1) append(far, matrix, fade - 1, doom)
 }

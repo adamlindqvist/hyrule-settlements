@@ -1,3 +1,4 @@
+import { advanceFallen, throwDistance, type Fallen } from './defeat.ts'
 import { IceTowers } from './iceTowers.ts'
 import { SunMirrors } from './sunMirrors.ts'
 import { contactTime, giantContact, recoveryEnd, type Strike } from './stoneGiant.ts'
@@ -21,7 +22,7 @@ import {
   type Point,
   type World,
 } from '../build/planning.ts'
-import { chosenWave, type RaidChoice, planWave, raiderTypes, villageSize, type RaiderType } from './waves.ts'
+import { chosenWave, planWave, raiderTypes, villageSize, type RaiderType } from './waves.ts'
 import { bank, channel, currentGround, height, LIMIT, lookout, smooth, stairs, stairHeight, fieldEdge } from '../world/field.ts'
 import { sample, type Routine } from './routines.ts'
 
@@ -147,6 +148,11 @@ const waterline = (f: Fighter) => currentGround()?.pier === undefined || f.role 
   : raiderTypes[(f as Raider).kind].scale >= 2 ? -0.8 : raftHeight
 export const afloat = (f: Fighter) => currentGround()?.pier !== undefined && f.y < 0.7 && bank(f.x, f.z) < -0.2
 
+function levelAt(w: World, f: Fighter, p: Point = f) {
+  const deck = deckAt(w, p)
+  return deck === undefined ? Math.max(waterline(f), ground(p)) : deck + 0.018
+}
+
 function stepAlongPath(w: World, f: Fighter, budget: number) {
   const p = f.path[0]
   if (!p) return 0
@@ -156,8 +162,7 @@ function stepAlongPath(w: World, f: Fighter, budget: number) {
     f.heading = facing(f, p)
     f.x += ((p.x - f.x) * step) / d
     f.z += ((p.z - f.z) * step) / d
-    const deck = deckAt(w, f)
-    const level = deck === undefined ? Math.max(waterline(f), ground(f)) : deck + 0.018
+    const level = levelAt(w, f)
     // In a town on the water the ways cross at different heights. Climb and dive in stride.
     const reach = currentGround()?.pier === undefined ? Infinity : step * 2.5
     f.y += Math.max(-reach, Math.min(reach, level - f.y))
@@ -299,6 +304,8 @@ export class Raids {
   readonly mirrors = new SunMirrors()
   private polished: string[] = []
   effects: Effect[] = []
+  // Beaten monsters on their way out. They no longer take part in the battle.
+  fallen: Fallen[] = []
 
   private tickCatapults(dt: number) {
     if (!this.catapults.engines.size && !this.catapults.shots.length) return
@@ -308,7 +315,7 @@ export class Raids {
       for (const t of enemies) {
         if (!t.hp || t.gateDelay) continue
         const d = distance(t, point)
-        if (d <= impactRadius) this.damageRaider(t, d <= 1.9 ? 1.85 : .85)
+        if (d <= impactRadius) this.damageRaider(t, d <= 1.9 ? 1.85 : .85, point)
       }
     })
   }
@@ -329,10 +336,30 @@ export class Raids {
     return true
   }
 
-  private damageRaider(t: Raider, damage: number) {
+  private damageRaider(t: Raider, damage: number, from?: Point) {
     t.hp = Math.max(0, t.hp - damage / t.maxHealth)
     const { x, y, z } = t
-    this.effects.push({ x, y, z, age: 0, kind: t.hp || t === this.boss ? 'hit' : 'smoke' })
+    this.effects.push({ x, y, z, age: 0, kind: 'hit' })
+    if (!t.hp) this.fell(t, from)
+  }
+
+  // Throw a beaten monster away from the blow, or backwards when it came from above.
+  private fell(t: Raider, from?: Point, age = 0) {
+    const push = from && distance(from, t) > 0.1 ? facing(from, t) : t.heading + Math.PI
+    const { x, y, z } = t
+    const start = { x, y, z }
+    const w = this.battlefield ?? this.world
+    const land = transform(t, push, 0, throwDistance(t.kind))
+    const to = { ...land, y: w ? levelAt(w, t, land) : y }
+    // Fall on the spot rather than into a house or over the edge of a cliff.
+    if (w && (w.buildings.some(b => contains(b, land, 0.4)) || (!t.gliding && Math.abs(to.y - y) > 1.6)))
+      Object.assign(to, { x, z, y: levelAt(w, t) })
+    t.gliding = false
+    t.frozen = 0
+    t.strike = undefined
+    t.swing = 0
+    t.path = []
+    this.fallen.push({ raider: t, age, from: start, to: t.kind === 'ganondorf' ? start : to, push })
   }
 
   private advancePowers(dt: number) {
@@ -348,7 +375,7 @@ export class Raids {
       if (e.age < flight) continue
       e.landed = true
       for (const t of this.trolls) {
-        if (t.hp && !t.gateDelay && distance(t, e) <= blastRadius) this.damageRaider(t, 1.1)
+        if (t.hp && !t.gateDelay && distance(t, e) <= blastRadius) this.damageRaider(t, 1.1, e)
       }
     }
   }
@@ -588,10 +615,10 @@ export class Raids {
     }
   }
 
-  startNow(w: World, choice?: RaidChoice) {
+  startNow(w: World, army?: RaiderType[]) {
     if (!this.canRaid || !villageSize(w)) return false
-    if (choice && !choice.kinds.length) return false
-    this.prepare(w, choice)
+    if (army && !army.length) return false
+    this.prepare(w, army)
     return this.trolls.length > 0
   }
 
@@ -627,10 +654,10 @@ export class Raids {
     if (t.x <= stairs.foot) t.y = stairHeight(t.x) + 0.045
   }
 
-  private prepare(w: World, choice?: RaidChoice) {
+  private prepare(w: World, army?: RaiderType[]) {
     // Keep the base roll stable so a lucky roll cannot erase an earned increase.
     this.sizeRoll ??= this.rand()
-    const { types, split } = choice ? chosenWave(choice) : planWave(villageSize(w), this.rand, this.wins, this.sizeRoll)
+    const { types, split } = army ? chosenWave(army) : planWave(villageSize(w), this.rand, this.wins, this.sizeRoll)
     if (this.away) for (const [i, kind] of types.entries()) if (kind === 'ganondorf') types[i] = 'stone'
     const angle = this.rand() * Math.PI * 2
     const party: Raider[] = []
@@ -723,6 +750,7 @@ export class Raids {
     }
     if (party.length === types.length && party.length) {
       this.trolls = party
+      this.fallen = []
       this.cooldowns = { lightning: 0, fireball: 0 }
       this.phase = 'warning'
       this.remaining = warningDuration
@@ -744,9 +772,11 @@ export class Raids {
     const { x, y, z } = victim
     if (ranged)
       this.effects.push({ x, y, z, age: 0, kind: magic ? 'magic' : 'bolt', from: { x: f.x, y: f.y, z: f.z } })
-    const escaped = !victim.hp && victim === this.boss
-    const kind = !victim.hp && !escaped ? 'smoke' : magic && !this.away ? 'magic' : 'hit'
-    this.effects.push({ x, y, z, age: ranged ? -0.25 : 0, kind })
+    const raider = victim.role === 'troll'
+    const kind = !victim.hp && !raider ? 'smoke' : magic && !this.away ? 'magic' : 'hit'
+    const age = ranged ? -0.25 : 0
+    this.effects.push({ x, y, z, age, kind })
+    if (!victim.hp && raider) this.fell(victim as Raider, f, age)
   }
 
   private castOrb(t: Raider, p: Spot, target: Fighter | string) {
@@ -779,6 +809,7 @@ export class Raids {
   }
 
   tick(w: World, people: Routine[], time: number, dt: number) {
+    this.fallen = advanceFallen(this.fallen, dt)
     this.tickRaid(w, people, time, dt)
     // Wait for the middle of the peace. An empty meadow has no clock running.
     if (this.size && this.eruption.due && this.remaining <= this.peaceDuration / 2) this.erupt(w)

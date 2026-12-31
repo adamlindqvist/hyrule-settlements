@@ -16,14 +16,6 @@ export const regions = [
   { name: 'Stenporten', x: -53, z: 114, radius: 37 },
   { name: 'Söderskogen', x: 67, z: 124, radius: 38 },
 ]
-export function regionAt(x: number, z: number) {
-  let best = regions[0], near = Infinity
-  for (const r of regions) {
-    const d = Math.hypot(x - r.x, z - r.z) / r.radius
-    if (d < near) [best, near] = [r, d]
-  }
-  return best
-}
 
 // A glacier feeds the main channel and a hanging valley from the west.
 // The river forks around a grassy island before it reaches the southern pass.

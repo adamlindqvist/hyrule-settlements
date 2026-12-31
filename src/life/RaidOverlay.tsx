@@ -18,7 +18,7 @@ function updateControls(raids: Raids) {
   if (eruption !== stage) useGame.setState({ eruption: stage })
   const { canRaid } = raids
   if (!!startRaid !== canRaid)
-    useGame.setState({ startRaid: canRaid ? choice => raids.startNow(siteOf(useGame.getState()), choice) : null })
+    useGame.setState({ startRaid: canRaid ? army => raids.startNow(siteOf(useGame.getState()), army) : null })
   if (!!startEruption !== raids.canErupt)
     useGame.setState({ startEruption: raids.canErupt ? () => raids.erupt(useGame.getState().world) : null })
 }

@@ -47,6 +47,26 @@ const pictures = {
     <path fill="#68b63d" d="M17 18Q16 12 10 9q6 0 9 4 0-7 5-11l-1 11q3-4 8-4-6 4-8 9Z"/>
     <path stroke="#f6c37c" strokeWidth="2" d="m8 26 2 1m4 3h.1"/>
   </>,
+  map: <>
+    <path fill={cream} d="m2 9 12-5 12 5 12-5v27l-12 5-12-5-12 5Z"/>
+    <path fill="#8ec657" stroke="none" d="m4 11 9-4v13q-5 5-9 4Z"/>
+    <path fill="#54b9dc" stroke="none" d="m27 11 9-4v14q-6 1-9-3Z"/>
+    <path strokeWidth="1.3" d="M14 4v27M26 9v27"/>
+    <path stroke={red} strokeWidth="2.6" strokeDasharray="3 4" d="M8 28q6-8 13-7"/>
+    <path stroke={red} strokeWidth="3.4" d="m27 21 7 7m0-7-7 7"/>
+  </>,
+  bird: <>
+    <path fill="#bfe6f5" d="m16 24-4 10 8-3 8 3-4-10Z"/>
+    <path fill="#54b9dc" d="M1 25Q3 8 13 9q5 1 7 6 2-5 7-6 10-1 12 16-6-6-12-4-3 6-7 6t-7-6Q7 19 1 25Z"/>
+    <path fill={cream} d="M20 8q5 0 5 7 0 9-5 13-5-4-5-13 0-7 5-7Z"/>
+    <path fill={gold} d="m17 10 3-7 3 7q-3 2-6 0Z"/>
+  </>,
+  dice: <>
+    <path fill={cream} d="M20 3 36 11v18l-16 8-16-8V11Z"/>
+    <path fill="#e0c891" stroke="none" d="m21 20 14-7v15l-14 7Z"/>
+    <path fill="none" d="m4 11 16 8 16-8M20 19v18"/>
+    <path stroke={red} strokeWidth="4.600" d="M20 11h.1M9 18h.1M15 29h.1M12 23.500h.1M31 18h.1M25 29h.1"/>
+  </>,
   hammer,
   build: <>{house}<g transform="translate(13 11) scale(.71)">{hammer}</g></>,
   castle: <>

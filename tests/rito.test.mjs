@@ -1,3 +1,4 @@
+import { army } from './army.mjs'
 import { beforeEach, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -16,7 +17,7 @@ import { arrival } from '../src/maps.ts'
 import { readSave } from '../src/save.ts'
 import { flushSave, siteOf, travel, useGame, victories } from '../src/store.ts'
 import { bank, height, random } from '../src/world/field.ts'
-import { blizzard, iceGap, landGrowth, ledges, mill, ramp, regionAt, regions, rim, summit } from '../src/world/ritoLand.ts'
+import { blizzard, iceGap, landGrowth, ledges, mill, ramp, regions, rim, summit } from '../src/world/ritoLand.ts'
 import { hub, meadow, ritoLandModel } from '../src/world/ritoLandModel.ts'
 
 const game = useGame.getState
@@ -47,9 +48,6 @@ function finite(...meshes) {
 }
 
 test('the valley, glacier, island and return pass share one seeded landscape', () => {
-  const { x, z } = arrival('rito')
-  assert.equal(regionAt(x, z).name, 'Vindberget')
-  for (const r of regions) assert.equal(regionAt(r.x, r.z), r)
   const model = ritoLandModel()
   finite(model.ice, model.ground, model.crags, model.landmarks, model.horizon, model.peaks, model.sails)
   assert.deepEqual(model.growth, landGrowth())
@@ -286,7 +284,7 @@ test('a mixed raid lands at the town, frost freezes attackers and sentries defen
   const w = build([['tower', -34, 6], ['fletcher', -18, 32], ['wingHall', -18, 22], ['frostSpire', -26, 3]])
   const guards = ritoFolk(w).filter(p => p.role === 'archer' || p.role === 'knight')
   r.tick(w, guards, 0, 0.1)
-  assert.ok(r.startNow(w, { kinds: ['regular'], size: 'small' }))
+  assert.ok(r.startNow(w, army(['regular'], 3)))
   const gliders = r.trolls.filter(t => t.gliding)
   assert.equal(gliders.length, 2)
   assert.ok(gliders.every(t => t.y > height(t.x, t.z) + 10))
@@ -335,7 +333,7 @@ test('an unguarded roost rests until challenged and recovers after defeat', () =
   const peace = r.remaining
   r.tick(w, [], 1, 1)
   assert.equal(r.remaining, peace)
-  assert.ok(r.startNow(w, { kinds: ['regular'], size: 'small' }))
+  assert.ok(r.startNow(w, army(['regular'], 3)))
   for (let t = 0; t < 180 && r.phase !== 'quiet'; t += 0.1) r.tick(w, [], t, 0.1)
   assert.equal(r.wins, 0)
   assert.equal(r.phase, 'quiet')

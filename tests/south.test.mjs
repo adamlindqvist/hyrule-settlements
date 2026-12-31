@@ -1,14 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { checkRoad, checkWall, emptyWorld } from '../src/build/planning.ts'
-import { pickBuilding, visitMeadow } from '../src/input.ts'
+import { pickBuilding, target } from '../src/input.ts'
 import { readSave } from '../src/save.ts'
 import { flushSave, useGame } from '../src/store.ts'
 import { LIMIT, SOUTH, waterDistance, waterPoint } from '../src/world/field.ts'
 
-test('the meadow view starts on buildable land and southern edits survive a reload', t => {
+test('the southern meadow is buildable land and southern edits survive a reload', t => {
   const game = useGame.getState()
-  visitMeadow()
+  Object.assign(target, { x: -14, z: SOUTH - 32, distance: 56, pitch: 0.55, fov: 55, heading: Math.PI })
   pickBuilding('cottage')
   game.confirm()
   const pond = { x: -42, z: 134 }

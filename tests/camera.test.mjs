@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { BoxGeometry, DoubleSide, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene } from 'three'
 import { modelGeometry } from '../src/build/models.ts'
 import { emptyWorld, footing, overlap, overWater } from '../src/build/planning.ts'
-import { bindInput, home, orbit, pan, reset, target, visitZora, zoom } from '../src/input.ts'
+import { bindInput, home, orbit, pan, reset, target, toggleOverhead, villageCentre, visitZora, zoom } from '../src/input.ts'
 import { beacon, cameraFloor, northBluff, height, LIMIT, landscape, WORLD_SEED } from '../src/world/field.ts'
 import { readSave } from '../src/save.ts'
 import { useGame } from '../src/store.ts'
@@ -83,6 +83,23 @@ test('camera stays inside its limits and reset takes the short route to north', 
   assert.equal(target.distance, limits.distance[1])
   reset()
   assert.deepEqual(target, { ...home, heading: Math.PI * 2 })
+})
+test('home finds the busiest part of the village and the bird button looks down and back', () => {
+  assert.equal(villageCentre([]), undefined)
+  const { x, z } = villageCentre([{ x: -80, z: 0 }, { x: 40, z: 40 }, { x: 50, z: 40 }])
+  assert.deepEqual([x, z], [45, 40])
+  const { pitch } = target
+  toggleOverhead()
+  assert.ok(target.pitch > 1.2)
+  toggleOverhead()
+  assert.equal(target.pitch, pitch)
+})
+test('going home keeps a road that is being drawn', () => {
+  const game = useGame.getState
+  game().choose('road')
+  reset()
+  assert.equal(game().action.mode, 'road')
+  game().cancel()
 })
 for (const input of ['mouse', 'touch']) {
   test(`a ${input} tap closes the build menu while panning keeps it open`, () => {

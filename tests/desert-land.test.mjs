@@ -5,7 +5,7 @@ import { emptyWorld } from '../src/build/planning.ts'
 import { viewPose } from '../src/view.ts'
 import { fieldEdge, LIMIT, SOUTH } from '../src/world/field.ts'
 import { desertLandModel, amberModel, boulderModel, cactusModel, glassModel, palmModel, shrubModel, spireModel } from '../src/world/desertLandModel.ts'
-import { bankWidth, dial, drift, landFeatures, landGrowth, landHeight, mesas, oases, poolGap, regionAt, regions, relics, sandGap, streams, sunRing } from '../src/world/desertLand.ts'
+import { bankWidth, dial, drift, landFeatures, landGrowth, landHeight, mesas, oases, poolGap, regions, relics, sandGap, streams, sunRing } from '../src/world/desertLand.ts'
 
 const model = desertLandModel()
 
@@ -13,10 +13,8 @@ test('the desert is as large as Hyrule Field, with every region in its own place
   const box = (model.ground.computeBoundingBox(), model.ground.boundingBox)
   assert.ok(box.min.x < -LIMIT - 60 && box.max.x > LIMIT + 60 && box.min.z < -LIMIT - 60 && box.max.z > SOUTH + 60)
   for (const r of regions) {
-    assert.equal(regionAt(r.x, r.z).name, r.name)
     assert.ok(fieldEdge(r.x, r.z) < 0 && sandGap(r.x, r.z) > 8, r.name)
   }
-  assert.equal(regionAt(dial.x, dial.z).name, 'Soluret')
   const { x, z } = arrival('desert')
   assert.ok(fieldEdge(x, z) < 0)
 })

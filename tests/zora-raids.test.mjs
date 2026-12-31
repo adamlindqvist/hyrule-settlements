@@ -1,3 +1,4 @@
+import { army } from './army.mjs'
 import { beforeEach, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { contains, distance, inspect, installBuilding, wallBetween } from '../src/build/planning.ts'
@@ -24,7 +25,7 @@ function build(list, base = starterTown()) {
     return installBuilding(w, b)
   }, base)
 }
-const wave = { kinds: ['regular', 'runner', 'brute'], size: 'medium' }
+const wave = army(['regular', 'runner', 'brute'], 8)
 const defenders = w => lakeFolk(w).filter(p => p.armed)
 // Fight until the outcome is known. Look in on every step.
 function fight(w, seed, choice = wave, watch = () => {}) {
@@ -120,7 +121,7 @@ test('swimmers find a way under walls but never through a house', () => {
 test('large monsters wade, a big raid comes from two sides, and Ganondorf stays in Hyrule', () => {
   const w = build([['tower', 14, 38], ['spring', 34, 18]])
   let giant
-  const raids = fight(w, 3, { kinds: ['stone', 'hinox', 'regular'], size: 'large' }, r => {
+  const raids = fight(w, 3, army(['stone', 'hinox', 'regular'], 18), r => {
     giant ??= r.trolls.find(t => t.kind === 'stone' && bank(t.x, t.z) < -1.5)?.y
   })
   assert.ok(raids.trolls.length <= 18)

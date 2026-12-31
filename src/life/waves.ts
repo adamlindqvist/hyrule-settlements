@@ -14,19 +14,49 @@ export type RaiderType = keyof typeof raiderTypes
 export const trollKinds = ['regular', 'runner', 'brute', 'chief'] as const
 export const bossKinds = ['ganondorf', 'stone', 'hinox'] as const
 export const portraitKinds = [...trollKinds, 'stone', 'hinox'] as const
-export type RaidChoice = { kinds: RaiderType[]; size: 'small' | 'medium' | 'large' }
+export const armyLimit = 18
+export const armySizes = { small: 3, medium: 8, large: armyLimit }
+const isBoss = (kind: RaiderType) => bossKinds.some(boss => boss === kind)
 
-// The same lineup drives the picture buttons and the live attack.
-export function chosenWave({ kinds, size }: RaidChoice) {
-  const types: RaiderType[] = bossKinds.filter(kind => kinds.includes(kind))
-  const trolls = trollKinds.filter(kind => kinds.includes(kind))
-  if (!types.length && !trolls.length) return { types, split: false }
-  const small = trolls.length ? Math.max(3, trolls.length + types.length) : types.length
-  const count = size === 'small' ? small : size === 'medium' ? 8 : 18
-  // Bosses without selected troops get a green escort in the two larger formations.
-  if (!trolls.length) trolls.push('regular')
-  for (let i = 0; types.length < count; i++) types.push(trolls[i % trolls.length])
-  return { types, split: size === 'large' }
+// One more in line. When every place is taken, someone of the most common other kind
+// makes room, and the bosses are the last to go. There is only one of each boss.
+export function enlist(army: RaiderType[], kind: RaiderType, size = armyLimit) {
+  if (isBoss(kind) && army.includes(kind)) return army
+  if (army.length < size) return [...army, kind]
+  const weight = (other: RaiderType) => other === kind ? 0 : isBoss(other) ? 0.5 : army.filter(k => k === other).length
+  const most = Math.max(...army.map(weight))
+  if (!most) return army
+  const place = army.reduce((last, other, i) => weight(other) === most ? i : last, 0)
+  return army.map((other, i) => i === place ? kind : other)
+}
+
+// The bosses lead the way, and a big army comes from two sides.
+export function chosenWave(army: RaiderType[]) {
+  const types: RaiderType[] = [...bossKinds.filter(kind => army.includes(kind)), ...army.filter(kind => !isBoss(kind))].slice(0, armyLimit)
+  return { types, split: types.length >= 12 }
+}
+
+// Fill up with more of the troops already in line. When it shrinks, the copies leave
+// first, so that a monster someone picked stays for as long as there is room.
+export function resizeArmy(army: RaiderType[], size: number) {
+  const next = [...army]
+  const troops = [...new Set(army.filter(kind => !isBoss(kind)))]
+  if (!troops.length) troops.push('regular')
+  for (let i = 0; next.length < size; i++) next.push(troops[i % troops.length])
+  while (next.length > size) {
+    let copy = next.length - 1
+    while (copy > 0 && next.indexOf(next[copy]) === copy) copy--
+    next.splice(copy || next.length - 1, 1)
+  }
+  return next
+}
+
+// Three to ten monsters unless a size is given, now and then with a boss.
+export function surpriseArmy(rand: () => number, bosses: readonly RaiderType[], count = 3 + Math.floor(rand() * 8)) {
+  const pick = <T,>(from: readonly T[]) => from[Math.floor(rand() * from.length)]
+  const army: RaiderType[] = rand() < 0.4 ? [pick(bosses)] : []
+  while (army.length < count) army.push(pick(trollKinds))
+  return army
 }
 
 export const bossThreshold = 12

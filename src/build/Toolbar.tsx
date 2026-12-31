@@ -1,13 +1,9 @@
 import { GameIcon } from '../GameIcon'
 import { cartRoutes } from '../life/cartRoutes'
 import { reachable } from '../life/forestry'
-import { memo, useEffect, useMemo, useState } from 'react'
-import * as volcanic from '../world/goronLand'
-import * as lakes from '../world/zoraLand'
-import * as snow from '../world/ritoLand'
-import * as sands from '../world/desertLand'
+import { memo, useMemo, useState } from 'react'
 import type { MapId } from '../maps'
-import { pickBuilding, target } from '../input'
+import { pickBuilding } from '../input'
 import { historyOf, siteOf, useGame } from '../store'
 import { alreadyBuilt, categories, goronCategories, roadWidths, nameOf, hasBridge, itemName, boatCount, berths, canEnchant, hasMagic, isFort, zoraCategories, desertCategories, ritoCategories, spells, type Tool } from './planning'
 import { useThumbnails } from './thumbnails'
@@ -16,7 +12,7 @@ import axeUrl from './axe.svg'
 const paths = {
   check: 'M5 15l7 7L26 7',
   cancel: 'M7 7l16 16M23 7 7 23',
-  rotate: 'M5 12A11 11 0 1 1 7 22 M4 4v9h9',
+  rotate: 'M4 13A11 11 0 0 1 24 9M25 3v7h-7M26 17A11 11 0 0 1 6 21M5 27v-7h7',
   undo: 'M3 12l8-8M3 12l8 8M4 12h13q10 0 10 12',
   snap: 'M5 6v11a10 10 0 0 0 20 0V6h-6v11a4 4 0 0 1-8 0V6z M5 11h6m8 0h6',
   remove: 'M4 8h22M11 7V4h8v3M7 9l2 18h12l2-18M13 13v9m4-9v9',
@@ -141,18 +137,6 @@ const Palette = memo(function Palette({ tool, groups = categories }: { tool?: To
     </section>
   )
 })
-// The landscape is large. Name the place in view.
-const places = { rito: { land: snow, icon: 'snow' }, zora: { land: lakes, icon: 'brush' }, goron: { land: volcanic, icon: 'volcano' }, desert: { land: sands, icon: 'sun' } } as const
-function RegionName({ map }: { map: Exclude<MapId, 'hyrule'> }) {
-  const { land: { regionAt }, icon } = places[map]
-  const [name, setName] = useState<string>(() => regionAt(target.x, target.z).name)
-  useEffect(() => {
-    const timer = setInterval(() => setName(regionAt(target.x, target.z).name), 250)
-    return () => clearInterval(timer)
-  }, [regionAt])
-  return <div className="magnet jewel goron-count" role="status"><GameIcon name={icon} />{name}</div>
-}
-
 const waterTools = { brush: 'Skapa vatten', erase: 'Återställ mark' } as const
 
 function WaterControls() {
@@ -307,15 +291,14 @@ export function Toolbar() {
           <Icon type="undo" />
         </button>
       )}
-      {map !== 'hyrule' ? <RegionName key={'place-' + map} map={map} /> : <button
-        className="magnet jewel"
-        aria-pressed={snap}
-        onClick={toggleSnap}
-        title="Slå på eller av automatisk inpassning"
-      >
-        <Icon type="snap" />
-        Fäst {snap ? 'på' : 'av'}
-      </button>}
+      {tool && !dragging && tool !== 'water' && tool !== 'rail' && (
+        <button className="magnet jewel" role="switch" aria-checked={snap} onClick={toggleSnap}
+          title="Med magneten på fäster hus, vägar och murar i varandra">
+          <Icon type="snap" />
+          <span>Magnet</span>
+          <i aria-hidden="true" />
+        </button>
+      )}
       {tool && (
         <div className={problem && !partial ? 'hint jewel bad' : 'hint jewel'} role="status">
           {partial ? <Icon type="check" /> : placementBlocked ? <Icon type="cancel" /> : <GameIcon name={moving || mode !== 'build' || !ready ? 'hand' : 'build'} />}
@@ -372,9 +355,8 @@ export function Toolbar() {
         <div className="hint jewel bad" role="status">{problem}</div>
       )}
       {selection ? (
-        <div className="management jewel" role="group" aria-label="Hantera markerat föremål">
-          {'rotation' in selection && <GameIcon name="hand" />}
-          {selection.kind === 'road' && !selection.rail ? <RoadWidths /> : <span>{itemName(selection)}</span>}
+        <div className="management jewel" role="group" aria-label={`Hantera ${itemName(selection)}`}>
+          {selection.kind === 'road' && !selection.rail && <RoadWidths />}
           {selection.kind === 'crystalSpire' && <strong><GameIcon name="magic" /> Magi i byn</strong>}
           {building && map === 'hyrule' && canEnchant(building, magic) && (
             <button className="magic" aria-pressed={building.enchanted} onClick={useGame.getState().enchant}
@@ -422,11 +404,11 @@ export function Toolbar() {
             </button>
           )}
           <button
-            aria-label={mode === 'resize' ? 'Avbryt' : 'Avmarkera'}
-            className={mode === 'resize' ? 'danger' : undefined}
+            aria-label={mode === 'resize' ? 'Avbryt' : 'Klar'}
+            className={mode === 'resize' ? 'danger' : 'done'}
             onClick={cancel}
           >
-            <Icon type="cancel" />
+            <Icon type={mode === 'resize' ? 'cancel' : 'check'} />
           </button>
         </div>
       ) : map !== 'hyrule' ? <Palette key={'tools-' + map} tool={tool} groups={{ goron: goronCategories, zora: zoraCategories, desert: desertCategories, rito: ritoCategories }[map]} /> : (

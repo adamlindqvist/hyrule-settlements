@@ -60,55 +60,6 @@ button:focus-visible {
     filter: brightness(1.18);
   }
 }
-header {
-  display: grid;
-  justify-items: center;
-  position: absolute;
-  top: max(env(safe-area-inset-top), 2.6vh);
-  left: max(env(safe-area-inset-left), var(--gutter));
-  pointer-events: none;
-  filter: drop-shadow(0 2px 3px #142f48a1);
-  font-size: clamp(30px, min(3.1vw, 4.75vh), 52px);
-}
-header img {
-  width: 2.08em;
-}
-h1,
-h2 {
-  font-size: 1em;
-  line-height: 1.05;
-  font-weight: 600;
-  letter-spacing: -0.03em;
-  margin: 0.06em 0 0.22em;
-}
-.place {
-  display: flex;
-  align-items: center;
-  text-transform: uppercase;
-  gap: 1em;
-  font-size: 0.365em;
-  letter-spacing: 0.195em;
-  line-height: 1;
-}
-.place span {
-  width: 3.3em;
-  background: linear-gradient(to right, transparent, #ffedb9);
-  height: 1.5px;
-  position: relative;
-}
-.place span:after {
-  content: '';
-  position: absolute;
-  background: #fff0c2;
-  right: 0;
-  top: 50%;
-  width: 0.36em;
-  height: 0.36em;
-  transform: translateY(-50%) rotate(45deg);
-}
-.place span:last-child {
-  transform: rotate(180deg);
-}
 .orientation {
   display: flex;
   align-items: center;
@@ -117,49 +68,10 @@ h2 {
   top: max(2.7vh, env(safe-area-inset-top));
   right: max(2.1vw, env(safe-area-inset-right));
 }
-.tilt.jewel {
-  display: grid;
-  height: auto;
-  position: relative;
-}
-.tilt button {
-  width: 44px;
-  height: 44px;
-  cursor: ns-resize;
-  touch-action: none;
-}
-.tilt svg {
-  width: 22px;
-}
-.tilt::after {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 10px;
-  right: 10px;
-  height: 1px;
-  background: #ffe6a480;
-  pointer-events: none;
-}
-.compass {
-  width: clamp(92px, 12.4vh, 126px);
-  filter: drop-shadow(0 3px 4px #112c4159);
-}
-.compass svg {
-  width: 100%;
-  overflow: visible;
-}
-.controls,
 nav {
   position: absolute;
   display: flex;
   align-items: center;
-}
-.controls {
-  left: max(env(safe-area-inset-left), var(--gutter));
-  top: max(2.7vh, env(safe-area-inset-top));
-  width: var(--size);
-  justify-content: center;
 }
 nav {
   right: max(env(safe-area-inset-right), var(--gutter));
@@ -188,15 +100,9 @@ nav {
   align-items: center;
   padding: 0 5px;
 }
-.zoom button,
-.reset {
+.zoom button {
   height: var(--size);
   width: var(--size);
-}
-.reset {
-  position: absolute;
-  top: calc(100% + 10px);
-  right: calc((clamp(92px, 12.4vh, 126px) - var(--size)) / 2);
 }
 .zoom svg {
   width: calc(var(--size) * 0.44);
@@ -231,79 +137,6 @@ nav {
   background: #ffe6a4;
   transform: rotate(45deg);
 }
-dialog {
-  color: inherit;
-  background: #14372ff7;
-  border: 2px solid #f6da9a;
-  border-radius: 20px;
-  padding: 0;
-  box-shadow:
-    0 12px 48px #132a3266,
-    inset 0 0 0 5px #14372f,
-    inset 0 0 0 6px #ebce893d;
-  width: min(440px, 90vw);
-  overscroll-behavior: contain;
-}
-dialog::backdrop {
-  background: #0d25284d;
-}
-.sheet {
-  text-align: center;
-  padding: 28px 32px;
-}
-h2 {
-  font-size: 32px;
-  margin: 0.2em 0 0.6em;
-}
-.close {
-  position: absolute;
-  right: 10px;
-  top: 10px;
-  font-size: 30px;
-  width: 44px;
-  height: 44px;
-}
-dl {
-  margin: 0;
-  text-align: left;
-}
-dl div {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0.68em 0;
-  border-top: 1px solid #f5da992e;
-  gap: 16px;
-}
-dt {
-  font-size: 19px;
-  color: #ffdd91;
-  white-space: nowrap;
-}
-dd {
-  text-align: right;
-  font:
-    15px/1.35 system-ui,
-    sans-serif;
-  margin: 0;
-}
-@media (max-height: 550px), (max-width: 620px) {
-  header {
-    font-size: 25px;
-  }
-  .compass {
-    width: 75px;
-  }
-  .sheet {
-    padding: 14px 22px;
-  }
-  .sheet img {
-    display: none;
-  }
-  dl div {
-    padding: 0.37em 0;
-  }
-}
 #root::after {
   content: '';
   position: absolute;
@@ -312,9 +145,7 @@ dd {
   background: radial-gradient(ellipse 42% 33% at top left, #153b713b, transparent 90%);
   z-index: 0;
 }
-header,
 .orientation,
-.controls,
 nav {
   z-index: 1;
 }
@@ -631,25 +462,6 @@ button:disabled {
   font-size: 19px;
   white-space: nowrap;
 }
-.magnet {
-  position: absolute;
-  z-index: 2;
-  left: calc(max(env(safe-area-inset-left), var(--gutter)) + var(--size) + 10px);
-  top: max(2.7vh, env(safe-area-inset-top));
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 16px;
-  font-size: 19px;
-  white-space: nowrap;
-}
-.magnet[aria-pressed='true'] {
-  color: #ffe18a;
-}
-.magnet svg {
-  width: 25px;
-  transform: rotate(32deg);
-}
 .turn-problem {
   position: absolute;
   bottom: calc(100% + 12px);
@@ -689,12 +501,6 @@ button:disabled {
   padding: 0 1em;
   font-size: clamp(17px, 1.55vw, 22px);
   gap: 0.65em;
-}
-.management span {
-  color: #ffdb87;
-  white-space: nowrap;
-  padding-right: 0.8em;
-  border-right: 1px solid #ffdc8c61;
 }
 .management button {
   gap: 0.38em;
@@ -778,7 +584,6 @@ button:disabled {
   gap: 4px;
 }
 @media (max-width: 860px) {
-  .management:has(.magic, strong .game-icon) > :is(.game-icon, span) { display: none; }
   .management:has(.magic, strong .game-icon) :is(.turn, .remove) {
     font-size: 0;
     padding: 0;
@@ -786,33 +591,6 @@ button:disabled {
   }
   .management:has(.magic, strong .game-icon) :is(.turn, .remove) svg { width: 26px; }
   .management .magic { padding: 0 6px; }
-}
-.reset-world {
-  margin: 14px auto 0;
-  color: #ffbd97;
-  text-decoration: underline;
-  text-underline-offset: 4px;
-  min-height: 40px;
-  font-size: 18px;
-}
-.choices {
-  justify-content: center;
-  gap: 24px;
-  margin-top: 22px;
-}
-.choices button {
-  padding: 0 20px;
-  font-size: 18px;
-}
-dialog {
-  touch-action: pan-y;
-  max-height: 88dvh;
-}
-.sheet {
-  touch-action: pan-y;
-}
-.sheet p {
-  font-size: 19px;
 }
 @media (max-width: 1280px) {
   :root {
@@ -857,9 +635,6 @@ dialog {
     padding: 0 8px;
     height: calc(var(--size) + 8px);
   }
-  .management span {
-    display: none;
-  }
 }
 @media (min-width: 740px) and (orientation: portrait) {
   .hint {
@@ -869,68 +644,7 @@ dialog {
   }
 }
 
-.menu-link {
-  display: block;
-  padding: 0 24px;
-  font-size: 19px;
-  margin: 12px auto 20px;
-}
-.view-settings {
-  font-size: 18px;
-}
-.view-settings h3 {
-  color: #ffe3a2;
-  border-bottom: 1px solid #ffeab048;
-  padding-bottom: 10px;
-  margin: 0 0 8px;
-}
-.view-settings label,
-.view-angles {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.view-settings label {
-  flex-wrap: wrap;
-}
-.view-settings output {
-  color: #ffe2a0;
-  font-variant-numeric: tabular-nums;
-}
-.view-settings input {
-  width: 100%;
-  height: 34px;
-  margin: 0 0 4px;
-  cursor: pointer;
-  accent-color: #ffda84;
-  touch-action: none;
-}
-.view-angles {
-  gap: 5px;
-  border-top: 1px solid #ffeab048;
-  padding-top: 10px;
-}
-.view-angles button {
-  flex: 1;
-  min-height: 44px;
-  font-size: 16px;
-  border: 1px solid #ffdc9277;
-  border-radius: 13px;
-  padding: 0 9px;
-  background: #f5dc8c12;
-}
 @media (max-width: 500px) {
-  .magnet {
-    gap: 4px;
-    font-size: 15px;
-    padding: 0 9px;
-  }
-  .magnet svg {
-    width: 19px;
-  }
-  .reset {
-    right: 14px;
-  }
   .management .turn { padding: 0 6px; }
   .management .boats { font-size: 0; gap: 0; }
   .management .boats :is(button, b) { font-size: 17px; }
@@ -1055,7 +769,7 @@ svg.game-icon {
   stroke-linecap: round;
   stroke-width: 1.7;
 }
-.menu-link:has(.game-icon), .management .boats button {
+.management .boats button {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1066,56 +780,6 @@ svg.game-icon {
 .boats svg.game-icon { width: 23px; }
 svg.action-check { color: #a7ff91; stroke-width: 4; }
 svg.action-cancel { color: #ff9986; stroke-width: 3.5; }
-#raid-panel {
-  position: absolute;
-  z-index: 3;
-  left: 50%;
-  top: max(10px, env(safe-area-inset-top));
-  transform: translateX(-50%);
-  display: grid;
-  width: 192px;
-  height: auto;
-  border-radius: 26px;
-  padding: 3px 6px 6px;
-  font-size: 19px;
-  text-shadow: 0 1px 2px #351609;
-  font-variant-numeric: tabular-nums;
-}
-.raid-clock, .raid-start, .raid-enemies, .raid-result {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  white-space: nowrap;
-}
-.raid-clock { height: 37px; }
-.raid-clock .game-icon { width: 26px; }
-.sand { display: grid; place-items: center; margin-left: 9px; }
-.sand svg { grid-area: 1 / 1; width: 32px; color: #ffd76f; transform: rotate(-90deg); }
-.sand .game-icon { width: 19px; transform: none; }
-.raid-start, .raid-enemies {
-  border-radius: 28px;
-  border: 2px solid #ffda7f;
-  min-height: 52px;
-  background: linear-gradient(#c54b32, #8b241a);
-  font-size: 22px;
-  box-shadow: inset 0 -3px #520e115e;
-}
-.raid-start .game-icon { width: 41px; height: 41px; }
-.raid-enemies { font-size: 17px; gap: 3px; }
-.raid-portrait { width: 35px; height: 35px; overflow: hidden; border-radius: 50%; background: #441c24; }
-.raid-portrait img { width: 184px; max-width: none; margin: -10px 0 0 -103px; display: block; }
-.direction {
-  background: #ffe071;
-  width: 20px;
-  height: 20px;
-  clip-path: polygon(0 0,100% 50%,0 100%,24% 50%);
-  transform: rotate(var(--direction-0,0rad));
-}
-.direction.second { transform: rotate(var(--direction-1,0rad)); }
-#raid-panel:not([data-split]) .second { display: none; }
-.raid-result { flex-wrap: wrap; min-height: 52px; color: #ffdf82; gap: 0 4px; }
-.raid-result small { width: 100%; text-align: center; }
 :root:has(#raid-panel) .hint { top: auto; bottom: calc(var(--bottom) + var(--tray-h) + 10px); }
 @media (min-width: 981px) and (orientation: landscape) {
   :root:has(#raid-panel) .hint:has(~ .width-tray) {
@@ -1125,28 +789,6 @@ svg.action-cancel { color: #ff9986; stroke-width: 3.5; }
 @media (max-width: 980px), (orientation: portrait) {
   :root:has(#raid-panel) .hint { bottom: calc(var(--bottom) + var(--tray-h) + var(--size) + 18px); }
 }
-@media (max-width: 810px) {
-  :root:has(#raid-panel) .magnet { width: 52px; font-size: 0; gap: 0; }
-  :root:has(#raid-panel) .goron-count { justify-content: center; padding: 0; }
-  :root:has(#raid-panel) .goron-count svg { display: block; width: 32px; margin: 0; }
-  :root:has(#raid-panel) .compass { width: 60px; }
-  :root:has(#raid-panel) .orientation { gap: 2px; }
-}
-@media (max-width: 590px) {
-  #raid-panel { top: calc(max(2.7vh, env(safe-area-inset-top)) + 107px); }
-  :root:has(#raid-panel) .controls, :root:has(#raid-panel) .magnet { height: 52px; width: 52px; }
-  :root:has(#raid-panel) .magnet { left: calc(max(env(safe-area-inset-left), var(--gutter)) + 58px); }
-  :root:has(#raid-panel) .reset { position: static; width: 52px; height: 52px; }
-  .management:has(.boats) > .game-icon { display: none; }
-  .management:has(.boats) :is(.remove,.turn) svg { width: 26px; }
-  .management:has(.boats) :is(.remove,.turn) { font-size: 0; gap: 0; padding: 0; }
-}
-@media (max-height: 500px) and (max-width: 590px) {
-  #raid-panel { top: max(4px, env(safe-area-inset-top)); width: 154px; font-size: 15px; }
-  .raid-start, .raid-enemies { font-size: 15px; }
-  :root:has(#raid-panel) .reset { position: absolute; top: 96px; right: 0; }
-}
-
 #placement-blocked {
   position: absolute;
   top: 0;
@@ -1235,15 +877,6 @@ svg.action-cancel { color: #ff9986; stroke-width: 3.5; }
 .volcano-notice .game-icon { width: 34px; }
 .volcano-start.jewel { background: linear-gradient(#c54b32, #8b241a); font-size: 21px; }
 
-.goron-count svg { transform: none; }
-@media (max-width: 600px) {
-  .goron-count { padding: 0 10px; font-size: 15px; }
-  .goron-count svg { display: none; }
-}
-@media (max-width: 368px) {
-  .goron-count { top: calc(max(2.7vh, env(safe-area-inset-top)) + var(--size) + 10px); left: var(--gutter); height: 38px; }
-}
-
 /* Shown only when the address contains ?fps. */
 .frame-stats {
   position: fixed;
@@ -1259,4 +892,165 @@ svg.action-cancel { color: #ff9986; stroke-width: 3.5; }
   text-align: right;
   white-space: pre;
   pointer-events: none;
+}
+
+/* One thing in each corner: the map, the raid, the view, the last change and the zoom. */
+.map-button,
+.magnet {
+  position: absolute;
+  z-index: 2;
+  left: max(env(safe-area-inset-left), var(--gutter));
+  top: max(2.7vh, env(safe-area-inset-top));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 20px 0 13px;
+  font-size: 20px;
+  white-space: nowrap;
+}
+.jewel svg.game-icon { stroke-width: 1.7; }
+.map-button svg.game-icon { width: 38px; height: 38px; }
+.magnet svg {
+  width: 25px;
+  transform: rotate(32deg);
+}
+.magnet i, .switch i {
+  flex: none;
+  width: 42px;
+  padding: 3px;
+  box-sizing: border-box;
+  border-radius: 20px;
+  background: #0b211d;
+  box-shadow: inset 0 0 0 1px #fff3cb99;
+}
+.magnet i::after, .switch i::after {
+  content: '';
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff3cb;
+  transition: translate 150ms;
+}
+[role='switch'][aria-checked='true'] > i { background: #4b9a35; }
+[role='switch'][aria-checked='true'] > i::after { translate: 18px 0; background: white; }
+.orientation .jewel {
+  width: var(--size);
+  padding: 0;
+}
+.tilt.jewel {
+  cursor: ns-resize;
+  touch-action: none;
+}
+.tilt svg.game-icon { width: 40px; height: 40px; }
+.home.jewel svg {
+  width: calc(var(--size) - 8px);
+  overflow: visible;
+}
+.management .done svg { color: #a7ff91; stroke-width: 4; }
+
+/* A button that can be pressed now says so without words. */
+.edit .accept:enabled { animation: ready 1.3s ease-in-out infinite alternate; }
+@keyframes ready {
+  to { box-shadow: 0 0 0 6px #a7ff9155, 0 0 22px 4px #a7ff91; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .edit .accept:enabled { animation: none; box-shadow: 0 0 0 5px #a7ff9177; }
+  .magnet i::after, .switch i::after, .raid-road > span { transition: none; }
+}
+
+#raid-panel {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  top: max(10px, env(safe-area-inset-top));
+  transform: translateX(-50%);
+  display: grid;
+  width: 252px;
+  height: auto;
+  border-radius: 26px;
+  padding: 3px 6px 6px;
+  font-size: 19px;
+  text-shadow: 0 1px 2px #351609;
+  font-variant-numeric: tabular-nums;
+}
+.raid-clock, .raid-start, .raid-enemies, .raid-result {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.raid-clock { height: 40px; padding: 0 9px; gap: 9px; }
+.raid-wins { color: #ffdf82; }
+.raid-track { flex: 1; display: flex; align-items: center; gap: 13px; padding-left: 12px; }
+.raid-track > .game-icon { width: 27px; height: 27px; }
+.raid-road { flex: 1; position: relative; height: 0; border-top: 4px dotted #ffe6a499; }
+.raid-road > span {
+  position: absolute;
+  top: -2px;
+  translate: -50% -50%;
+  display: grid;
+  transition: left 1s linear;
+}
+.raid-road .game-icon { width: 27px; height: 27px; }
+.raid-time { font-size: 16px; opacity: 0.8; }
+.raid-start, .raid-enemies {
+  border-radius: 28px;
+  border: 2px solid #ffda7f;
+  min-height: 52px;
+  background: linear-gradient(#c54b32, #8b241a);
+  font-size: 22px;
+  box-shadow: inset 0 -3px #520e115e;
+}
+.raid-start .game-icon { width: 41px; height: 41px; }
+.raid-enemies { font-size: 20px; gap: 6px; }
+.raid-portrait { width: 35px; height: 35px; overflow: hidden; border-radius: 50%; background: #441c24; }
+.raid-portrait img { width: 184px; max-width: none; margin: -10px 0 0 -103px; display: block; }
+.direction {
+  background: #ffe071;
+  width: 20px;
+  height: 20px;
+  clip-path: polygon(0 0,100% 50%,0 100%,24% 50%);
+  transform: rotate(var(--direction-0,0rad));
+}
+.direction.second { transform: rotate(var(--direction-1,0rad)); }
+#raid-panel:not([data-split]) .second { display: none; }
+.raid-result { flex-wrap: wrap; min-height: 52px; color: #ffdf82; gap: 0 4px; }
+.raid-result small { width: 100%; text-align: center; }
+
+.travel.jewel { padding: 0 13px 0 8px; }
+.travel.jewel svg.game-icon { width: 30px; height: 30px; rotate: none; }
+
+@media (max-width: 860px) {
+  .map-button { padding: 0; width: var(--size); justify-content: center; }
+  .map-button span { position: absolute; opacity: 0; pointer-events: none; }
+  .magnet { padding: 0 12px; }
+  .magnet span { display: none; }
+}
+@media (max-width: 590px) {
+  .orientation { gap: 6px; right: max(var(--gutter), env(safe-area-inset-right)); }
+  .raid-time { display: none; }
+  /* Between the corner buttons, which leave more room on the left. */
+  #raid-panel {
+    left: calc(var(--gutter) + var(--size) + 8px);
+    right: calc(var(--gutter) + 2 * var(--size) + 14px);
+    width: auto;
+    transform: none;
+    padding: 1px 4px 4px;
+  }
+  .raid-clock { gap: 5px; padding: 0 5px; }
+  .raid-start, .raid-enemies { font-size: 18px; }
+  .raid-start .game-icon { width: 34px; height: 34px; }
+  .raid-result { font-size: 17px; }
+  .raid-result .game-icon { width: 26px; height: 26px; }
+  .magnet { gap: 6px; }
+  :root:has(.magnet) #raid-panel { top: calc(max(2.7vh, env(safe-area-inset-top)) + var(--size) + 10px); left: 50%; right: auto; width: 186px; transform: translateX(-50%); }
+}
+@media (max-width: 370px) {
+  #raid-panel { top: calc(max(2.7vh, env(safe-area-inset-top)) + var(--size) + 10px); left: 50%; right: auto; width: 186px; transform: translateX(-50%); }
+}
+@media (max-width: 500px) {
+  .management:has(.boats) :is(.remove, .turn) { font-size: 0; gap: 0; padding: 0; }
+  .management:has(.boats) :is(.remove, .turn) svg { width: 26px; }
 }

@@ -41,23 +41,23 @@ Loggers carry logs back to the sawmill rack and replant felled trees. Saplings m
 
 ## Build a village
 
-The building area spans 200 × 250 world units. Choose **Spelkontroller → Visa södra ängarna** to look south across the river and the new clearings. A gold and orange line marks its edge on land and water while the build menu or a tool is open. The ground outside is shaded red. When drawing a road, a red cross marks the first change between green and red. Confirm to build all green stretches in one undoable step. Red stretches are skipped, including incomplete crossings. Widening an existing road still requires the whole road to fit. Keep the entire footprint of a building, wall or road inside the line.
+The building area spans 200 × 250 world units. A gold and orange line marks its edge on land and water while the build menu or a tool is open. The ground outside is shaded red. When drawing a road, a red cross marks the first change between green and red. Confirm to build all green stretches in one undoable step. Red stretches are skipped, including incomplete crossings. Widening an existing road still requires the whole road to fit. Keep the entire footprint of a building, wall or road inside the line.
 
 Choose **Bostäder**, **Byliv**, **Vägar & Vatten** or **Försvar** in the bottom toolbar. Tap the map, tap the same category again or press Escape to close it. Panning keeps it open. The toolbar fades out while you drag a building and returns to the same category after you release it.
 
 1. Drag a house, blacksmith, well, farm or market square from the bottom toolbar onto the meadow. The preview follows your finger or pointer. Release on a green site to build immediately. Drag back onto the toolbar to cancel. A short tap on a thumbnail still previews the building at the camera's focus. Drag that preview and release to build, or use the checkmark.
 2. A green footprint indicates a valid site. The marker on the front shows the entrance. Buildings can stand on gentle slopes. A red preview explains what's in the way. Trees and rocks under a valid building or wall preview disappear temporarily. Building clears the site. Cancelling restores the scenery, and Undo after building restores the whole previous scene.
-3. Choose **Vägar & Vatten → Grusväg** and pick **Stig** (0.6×), **Grusväg** (1×) or **Landsväg** (2×). Drag to draw. Roads and walls follow 22.5° increments even with **Fäst av**. Turn during a stroke to add corners. With **Fäst på**, nearby connections take priority over the angle. You can change its width until you confirm. Release and drag again to continue from the last endpoint. Undo (Ctrl/⌘ Z) removes one stroke at a time. Confirm to finish.
-4. With **Fäst på**, buildings align to roads and nearby fronts. If a plot is occupied, the preview looks for free space nearby. Tap the same house again after building to try the space beside it. Draw past entrances to connect a road to them, even with a quick swipe. Switch to **Fäst av** for exact placement.
+3. Choose **Vägar & Vatten → Grusväg** and pick **Stig** (0.6×), **Grusväg** (1×) or **Landsväg** (2×). Drag to draw. Roads and walls follow 22.5° increments even with **Magnet** off. Turn during a stroke to add corners. With **Magnet** on, nearby connections take priority over the angle. You can change its width until you confirm. Release and drag again to continue from the last endpoint. Undo (Ctrl/⌘ Z) removes one stroke at a time. Confirm to finish.
+4. With **Magnet** on, buildings align to roads and nearby fronts. If a plot is occupied, the preview looks for free space nearby. Tap the same house again after building to try the space beside it. Draw past entrances to connect a road to them, even with a quick swipe. Switch **Magnet** off for exact placement.
 5. Drag an existing building directly to move it. Release on an invalid site or interrupt the drag to restore the previous position. Tap the building to open its menu. Each tap on **Rotera** turns it 90° in place if there is room. **Riv** removes it. Select a road to preview a different width along its entire length, including bridges. Confirm a green preview or cancel to keep the original width. You can also remove roads, trees and boulders. Undo reverses the most recent change.
 
-Overlapping dirt roads share a continuous surface. Turn **Fäst** off to paint slightly overlapping strokes side by side for a square or a wider stretch. Tap the same spot again to cycle through the roads at a junction. Each road keeps its own width and can be removed separately.
+Overlapping dirt roads share a continuous surface. Turn **Magnet** off to paint slightly overlapping strokes side by side for a square or a wider stretch. Tap the same spot again to cycle through the roads at a junction. Each road keeps its own width and can be removed separately.
 
 ## Walls, watchtowers and gates
 
 Choose **Försvar → Mur** and drag to paint the wall. Corners follow your stroke. Confirm to build only green stretches. Red sections over roads, buildings, water or the edge of the field are skipped, and fully blocked strokes have no effect on undo history. With snapping on, finish near the starting point to close the perimeter. Drag again to continue from the last endpoint or undo one stroke at a time. After confirmation, Undo still reverses one drag at a time. Tap a section to highlight the entire stroke. **Riv muren** removes the highlighted wall in one step, leaving gates and towers in place. Moving and rotating still affect the individual section.
 
-With **Fäst på**, drag **Vakttorn** to a wall or corner, or **Port** to a straight section of wall or a dirt road. Release to cut the opening. Undo restores the previous wall. Each tower automatically gets one archer, even without barracks. The archer walks around the platform and pauses at each corner to scan the surroundings. The oak doors swing open automatically for approaching villagers and animals from either side. They close after the last one passes. Draw **Grusväg** through the arch from a nearby house to guide residents through the gate.
+With **Magnet** on, drag **Vakttorn** to a wall or corner, or **Port** to a straight section of wall or a dirt road. Release to cut the opening. Undo restores the previous wall. Each tower automatically gets one archer, even without barracks. The archer walks around the platform and pauses at each corner to scan the surroundings. The oak doors swing open automatically for approaching villagers and animals from either side. They close after the last one passes. Draw **Grusväg** through the arch from a nearby house to guide residents through the gate.
 
 [View the watchtowers and gate](docs/fortifications.png)
 
@@ -91,7 +91,7 @@ Villagers and dogs use the deck. Select either the bridge or its approach to rem
 
 ## Harbour and fishing boats
 
-Drag **Vägar & Vatten → Hamn** near the river. With **Fäst på**, the preview finds a nearby stretch of open shoreline and turns the jetty towards deep water. Rocks and trees on the quay and jetty are cleared on placement. The jetty must reach deep water, and it cannot cross a bridge or come too close to another jetty.
+Drag **Vägar & Vatten → Hamn** near the river. With **Magnet** on, the preview finds a nearby stretch of open shoreline and turns the jetty towards deep water. Rocks and trees on the quay and jetty are cleared on placement. The jetty must reach deep water, and it cannot cross a bridge or come too close to another jetty.
 
 Select a harbour and use **− / +** to choose its fishing boats. Two boats tie up at the jetty head, and up to two more lie at anchor beside it where the river is wide enough. Each boat carries a seated fisher who casts a rod at the fishing spot. Each boat leaves its mooring, sails up- or downstream to its own fishing spot, stays a while and rows back. Boats turn before bridges and other jetties. A fishmonger carries the catch from the jetty head to the smokehouse. Undo reverses a change in the number of boats.
 
@@ -115,13 +115,13 @@ When a settlement gets too close, the fire goes out and the residents relocate t
 
 ## Travel between maps
 
-Choose **Gå till Zora**, **Gå till Goron**, **Gå till Gerudo** or **Gå till Rito Village** in Hyrule Field. The buttons appear above miniature views of the other maps and disappear when you turn away. Look east for Zora, northeast for Goron, southwest for the desert and northwest for the mountains of Rito Village. Hyrule Field lies west of Zora, south of Goron and Rito Village, and east of the desert. Choose **Gå till Hyrule Field** to return, or travel directly between maps from **Spelkontroller**. All destinations are available from the start. The circular arrow and **R** reset the view on the current map.
+Press the map button in the top corner and tap a picture to travel. The map shows all five worlds and Ganondorf's castle where they lie around Hyrule Field, with a star for every raid won. Signs also stand above the miniature views of the other maps. Tap one to go there. They disappear when you turn away and during raids. Look east for Zora, northeast for Goron, southwest for the desert and northwest for the mountains of Rito Village. Hyrule Field lies west of Zora, south of Goron and Rito Village, and east of the desert. All destinations are available from the start. The house button and **R** return the camera to the town on the current map.
 
-Travel saves confirmed changes and loads a separate scene. The village raid clock and forestry pause while you are away. The game remembers the last map and keeps a camera and up to 24 undo steps per map in one local save. Older saves migrate automatically. **Återställ världen** resets all five maps.
+Travel saves confirmed changes and loads a separate scene. The village raid clock and forestry pause while you are away. The game remembers the last map and keeps a camera and up to 24 undo steps per map in one local save. Older saves migrate automatically. **Börja om från början** resets all five maps.
 
 ## Zora
 
-Choose **Gå till Zora** to load a land of lakes as large as Hyrule Field. You arrive by Stora sjön, with the pearl on its island and the palace below the great falls on the horizon. The palace is scenery. Explore the pools below the falls, the lily bay, the crystal hills, the rain forest, the coral lagoon and the drowned ruins. The name of the place in view is shown in the top corner.
+Choose **Zora** on the map to load a land of lakes as large as Hyrule Field. You arrive by Stora sjön, with the pearl on its island and the palace below the great falls on the horizon. The palace is scenery. Explore the pools below the falls, the lily bay, the crystal hills, the rain forest, the coral lagoon and the drowned ruins.
 
 Build on land and on water with the same tools as in Hyrule Field. Open **Hem & fiske**, **Magi** or **Borg**, drag a building out and release it when it is green. It stands on piles over the water and on a base of stone on land. Trees and stones make way. Drag a finished building to move it, or select it to rotate or demolish it. Select a tree or a stone to remove it.
 
@@ -152,7 +152,7 @@ Connect the bridge by road to the entrance of a **Marknadstorg**. Two Zora merch
 
 ## Rito Village
 
-Look for the bell suspended between two snowy peaks northwest of Hyrule Field, or choose **Spelkontroller → Gå till Rito Village**. The village climbs from the windmill on Kvarnvallen up the shelves of Vindberget, with homes on seven levels, a council hall halfway up and a post house right below the summit. Six hanging bridges join the shelves in a loop, and a path leads up from the square. Only birds reach the top. The town starts with 27 residents. You can move or remove the starting buildings and edit the roads. Older saves with an untouched starting town get the new one automatically. Edited villages are kept. Buildings that ended up on a cliff move to the closest level ground. Roads and walls on a cliff are removed. Explore the gold larches in the west, the crystal outcrops around Blåisen, the island between the branches of the river and the stone gateway to the south. Snow squalls briefly reduce visibility and speed up the windmills. They leave the village unharmed.
+Look for the bell suspended between two snowy peaks northwest of Hyrule Field, or choose **Rito Village** on the map. The village climbs from the windmill on Kvarnvallen up the shelves of Vindberget, with homes on seven levels, a council hall halfway up and a post house right below the summit. Six hanging bridges join the shelves in a loop, and a path leads up from the square. Only birds reach the top. The town starts with 27 residents. You can move or remove the starting buildings and edit the roads. Older saves with an untouched starting town get the new one automatically. Edited villages are kept. Buildings that ended up on a cliff move to the closest level ground. Roads and walls on a cliff are removed. Explore the gold larches in the west, the crystal outcrops around Blåisen, the island between the branches of the river and the stone gateway to the south. Snow squalls briefly reduce visibility and speed up the windmills. They leave the village unharmed.
 
 [View the village on Vindberget](docs/rito-village.png) · [Meet the seven bird designs](docs/rito-folk.png)
 
@@ -164,7 +164,7 @@ Choose **Välj anfall** to start a raid. Automatic raids start only after the to
 
 ## Gerudo
 
-Choose **Gå till Gerudo** in Hyrule Field, or open it from Spelkontroller. The desert lies to the south-west, where a great ring of stone stands behind the hills. It is a map of its own, as large as Hyrule Field, with its own people and architecture. Enter through the south gate, between the two rows of bazaar stalls. The streets circle a giant sundial and lead to the palace. Four homes, a date garden and a fountain stand inside the walls.
+Choose **Gerudo** on the map. The desert lies to the south-west, where a great ring of stone stands behind the hills. It is a map of its own, as large as Hyrule Field, with its own people and architecture. Enter through the south gate, between the two rows of bazaar stalls. The streets circle a giant sundial and lead to the palace. Four homes, a date garden and a fountain stand inside the walls.
 
 A river of drifting sand runs through a channel in the rock and parts on its way south. A road drawn across it becomes a bridge. There are nine areas to find: oases with palms, red mesas with ramps up to their flat tops, hills of amber, a field of glass, a valley of cacti, a sunken city and long dunes. Houses can stand anywhere on firm ground, also on top of the mesas. Palms and stones make way for them.
 
@@ -180,9 +180,9 @@ Raids follow the same rules as in Goron. A **Spegeltorn** gathers sunlight into 
 
 ## Goron
 
-Choose **Gå till Goron** to load a volcanic landscape as large as Hyrule Field. You arrive by the fire on Eldslätten, with the volcano on the horizon. A river of lava runs through a channel in the ground and parts around an island. Explore the basalt forest, the glowing ore hills, the hot springs, the old craters and the ash dunes. The name of the place in view is shown in the top corner.
+Choose **Goron** on the map to load a volcanic landscape as large as Hyrule Field. You arrive by the fire on Eldslätten, with the volcano on the horizon. A river of lava runs through a channel in the ground and parts around an island. Explore the basalt forest, the glowing ore hills, the hot springs, the old craters and the ash dunes.
 
-Building works as in Hyrule Field. Open **Hem**, **Gruva & smedja** or **Borg** and drag any building onto open ground. Release on green to build. With **Fäst på**, a building slides to the closest place that will do. Stones and basalt pillars make way for it. Drag a finished building to move it, or select it to turn or demolish it. You can also select a stone and take it away.
+Building works as in Hyrule Field. Open **Hem**, **Gruva & smedja** or **Borg** and drag any building onto open ground. Release on green to build. With **Magnet** on, a building slides to the closest place that will do. Stones and basalt pillars make way for it. Drag a finished building to move it, or select it to turn or demolish it. You can also select a stone and take it away.
 
 Choose **Väg** and draw freely in any of the three widths. A road across the lava becomes a basalt bridge from rim to rim. Start and end on firm ground.
 
@@ -205,7 +205,7 @@ A town built inside the volcano in earlier versions moves to the plain around th
 
 ## Ganondorf and the Gerudo desert
 
-Open **Spelkontroller → Visa Ganondorfs borg** to visit the castle, or tap it on the western skyline. It floats above the crater it was torn from, under a slow whirl of violet storm clouds. The sky darkens only while you visit. Ganondorf stands between two guards at the gate and signals when he sends a patrol to raid the village. The camera can travel beyond the western edge of the building area. Use the circular arrow or **R** to return to the meadow.
+Tap **Ganondorf** on the map to visit the castle, or tap it on the western skyline. It floats above the crater it was torn from, under a slow whirl of violet storm clouds. The sky darkens only while you visit. Ganondorf stands between two guards at the gate and signals when he sends a patrol to raid the village. The camera can travel beyond the western edge of the building area. Use the house button or **R** to return to the meadow.
 
 [View Ganondorf with his guards](docs/ganondorf.png) · [See the floating castle and desert](docs/gerudo.png)
 
@@ -223,7 +223,7 @@ From 12 buildings, three lava bombs strike the village. Red rings show where the
 
 ## Monster raids
 
-Once the village has a building, trolls approach after a random five to ten minutes of play. Roads and wall segments do not count toward village size. The banner counts down ten seconds and shows the number of trolls. Each group has a direction arrow and a gold marker above its leader.
+Once the village has a building, trolls approach after a random five to ten minutes of play. Roads and wall segments do not count toward village size. The troll on the banner walks towards the house as the time runs out. During a raid it walks towards the sun, when the night ends. The banner counts down ten seconds and shows the number of trolls. Each group has a direction arrow and a gold marker above its leader.
 
 | Buildings | Usual party size | New arrivals |
 | --- | --- | --- |
@@ -234,7 +234,7 @@ Once the village has a building, trolls approach after a random five to ten minu
 | 21–35 | 8–12 | A Boss Bokoblin can join Ganondorf |
 | 36+ | 12–18 | Larger parties |
 
-Press **Välj anfall** beside the countdown to pause the timer. Tap one or more monster portraits, select a group picture and press **Anfall nu!**. The pictures show the actual lineup. Small groups include one of each selected boss. If you also pick troops, the group has at least three monsters and includes each selection. Larger boss-only selections bring Bokoblin escorts. Stenjätte strikes buildings for triple damage every 2.4 seconds. Hinox heals nearby allies every six seconds while they are hurt. These two bosses appear only when picked. Larger groups have 8 or 18 monsters, regardless of village size or wins. The largest group attempts to attack from two sides.
+Press **Välj anfall** beside the countdown to pause the timer. Every tap on a monster puts one more in line, up to 18. Tap one in the line to send it away. There is only one each of Ganondorf, Stenjätte and Hinox. **Litet**, **Stort** and **Jättestort** make the line 3, 8 or 18 long, using the troops already in it. New picks then swap places with someone in the line. Press the size again to let go of it. **Slumpa** picks monsters at random and keeps the chosen size. Press **Anfall nu!** to begin. The raid is exactly the line you see, regardless of village size or wins. Stenjätte strikes buildings for triple damage every 2.4 seconds. Hinox heals nearby allies every six seconds while they are hurt. These two bosses appear only when picked. An army of 12 or more attempts to attack from two sides.
 
 The table above describes automatic raids. Each village keeps its base roll across saves. Each victory adds one troll to that roll, capped at eight extra trolls or the tier’s maximum base size, whichever is smaller. Defeating all enemies or Ganondorf counts as a win. Timeouts leave the level unchanged. Wins are saved independently of building undo and cleared on world reset.
 
@@ -242,7 +242,7 @@ From 11 buildings, 30% of automatic raids attempt to approach from two sides if 
 
 During battle, close the build menu and tap **Blixt** or **Eldklot**, then tap a highlighted monster. Lightning hits one enemy and recharges in two seconds. A fireball follows its target and explodes among nearby enemies, recharging in four seconds. Missed taps cost nothing. Neither power hurts allies or buildings. Tap the active power again to stop aiming. Dragging and pinching still move the camera.
 
-Knights respond automatically and archers defend from their towers. Walls and gates intercept trolls and take less damage per hit. Red and green bars show remaining health. Defeated characters disappear in a puff of smoke. When a structure collapses, trolls can cross the rubble and attack the next building. The battle clock starts after the warning and counts down from three minutes. Defeating all trolls ends the battle early. When time runs out, survivors stop attacking and run back to the forest.
+Knights respond automatically and archers defend from their towers. Walls and gates intercept trolls and take less damage per hit. Red and green bars show remaining health. A beaten monster flashes white, somersaults away from the blow, lands on its back, darkens and bursts into violet smoke and gold stars. Stenjätte and Hinox sway and topple in a cloud of dust before a larger burst. Ganondorf is engulfed by a burst and then flies home. Reduced motion removes the somersaults, flash and stars. Beaten defenders disappear in a puff of smoke. When a structure collapses, trolls can cross the rubble and attack the next building. The battle clock starts after the warning and counts down from three minutes. Defeating all trolls ends the battle early. When time runs out, survivors stop attacking and run back to the forest.
 
 Smoke and a repair bar mark damaged structures. Ruins stay in place until the battle ends. Repairs start automatically while survivors retreat. Each building recovers at a rate of one full health bar per 30 seconds. All defenders return to their patrols. Raids and damage are temporary and do not change saved buildings or undo history. Reloading starts a new peaceful interval.
 
@@ -255,23 +255,22 @@ Smoke and a repair bar mark damaged structures. Ruins stay in place until the ba
 | Move a building or preview | Drag the building and release | Left drag on the building and release |
 | Zoom | Pinch or spread | Mouse wheel |
 | Rotate camera | Twist with two fingers | Right drag horizontally, Q / E |
-| Tilt | Drag the arrows beside the compass or tap for 5° steps | Right drag vertically, up / down arrows |
+| Tilt | Tap the bird to look straight down and back, or drag it up and down | Right drag vertically, up / down arrows |
 | Select | Tap an object | Click an object |
 | Rotate building | Tap the building, then **Rotera** | Click **Rotera** or press R in preview |
 | Clear selection or cancel | Tap open ground to deselect or × to cancel | Click open ground to deselect or press Escape |
 | Undo | Tap the return arrow | Ctrl Z or ⌘ Z |
-| Face north | Tap the compass | Click the compass |
-| Reset camera | Tap the circular arrow | Click the circular arrow or press R in exploration |
+| Go home | Tap the house. Its red needle points north | Click the house or press R in exploration |
 
-Open **Spelkontroller → Föräldrameny** with the gamepad button to adjust tilt (5°–90°), direction, zoom and field of view (32°–80°). **Low**, **45°** and **Overhead** change only the tilt. Zoom keeps the chosen angle, including in a straight-down view. The camera lifts over nearby obstacles while keeping the chosen zoom.
+Open **För föräldrar → Kamera** from the map to adjust tilt (5°–90°), direction, zoom and field of view (32°–80°). **Low**, **45°** and **Overhead** change only the tilt. Zoom keeps the chosen angle, including in a straight-down view. The camera lifts over nearby obstacles while keeping the chosen zoom.
 
-Two-finger camera gestures remain available during construction. Outside road and wall drawing, dragging two fingers vertically also tilts the camera. The gamepad button opens the controls guide.
+Two-finger camera gestures remain available during construction. Outside road and wall drawing, dragging two fingers vertically also tilts the camera. Open **Så gör man** on the map for a picture guide, or **För föräldrar → Alla kontroller** for the full list.
 
 ## Local saves
 
 Forestry jobs, confirmed changes, the last 24 edits, world seed, snapping preference and camera are saved in this browser's localStorage under `hyrule-settlements`. Reopen the same URL on the same device to continue. Different devices, browsers, hostnames and ports have independent saves. A warning appears if storage fails. Changes to a preview remain temporary.
 
-**Spelkontroller → Föräldrameny → Återställ världen** asks for confirmation before removing the settlement, raid progress and undo history. This also restores removed natural objects and the original camera.
+**För föräldrar → Börja om från början** resets all five worlds, raid progress and undo history. Hold the red button for 2.5 seconds to confirm. This also restores removed natural objects and the original camera.
 
 ## Project layout
 

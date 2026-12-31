@@ -7,7 +7,7 @@ import { travel, useGame } from '../src/store.ts'
 import { viewPose } from '../src/view.ts'
 import { currentGround, fieldEdge, height, LIMIT, SOUTH } from '../src/world/field.ts'
 import { zoraLandModel } from '../src/world/zoraLandModel.ts'
-import { arch, basin, bluffs, columns, isles, landGrowth, landHeight, lowerFall, palace, pearl, regionAt, regions, shoreGap, streams, terraces, zoraGround } from '../src/world/zoraLand.ts'
+import { arch, basin, bluffs, columns, isles, landGrowth, landHeight, lowerFall, palace, pearl, regions, shoreGap, streams, terraces, zoraGround } from '../src/world/zoraLand.ts'
 
 const model = zoraLandModel()
 
@@ -16,10 +16,8 @@ test('the land of lakes is as large as Hyrule Field, with every region in its ow
   const box = model.ground.boundingBox
   assert.ok(box.min.x < -LIMIT - 60 && box.max.x > LIMIT + 60 && box.min.z < -LIMIT - 60 && box.max.z > SOUTH + 60)
   for (const r of regions) {
-    assert.equal(regionAt(r.x, r.z).name, r.name)
     assert.ok(fieldEdge(r.x, r.z) < 0)
   }
-  assert.equal(regionAt(-22, 14).name, 'Stora sjön')
 })
 
 test('water covers about a third of the map, level and below the land around it', () => {

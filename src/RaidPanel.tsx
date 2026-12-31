@@ -5,6 +5,13 @@ import { bonusPeaceMinutes } from './life/raids'
 import { villageSize } from './life/waves'
 import { siteOf, useGame, victories } from './store'
 
+// Shows the wait as a walk towards a picture, for those who cannot read a clock yet.
+const goals = {
+  quiet: { from: 'troll', to: 'build', label: 'Monstren kommer' },
+  battle: { from: 'troll', to: 'sun', label: 'Natten är slut' },
+  repair: { from: 'hammer', to: 'build', label: 'Byn är hel' },
+} as const
+
 export function RaidPanel() {
   const hasVillage = useGame(s => villageSize(siteOf(s)) > 0)
   const status = useGame(s => s.raidStatus)
@@ -15,21 +22,21 @@ export function RaidPanel() {
   const { phase, seconds, duration, alive, boss, victory, bonus } = status
   const quiet = phase === 'quiet'
   const repair = phase === 'repair'
+  const goal = goals[quiet ? 'quiet' : repair ? 'repair' : 'battle']
   const celebrate = victory && seconds > duration - 4
   const time = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
   return <>
     {open && quiet && start && <RaidMenu start={start} close={() => setOpen(false)} />}
     <section id="raid-panel" className="jewel" data-phase={phase} aria-label="Anfall">
     <div className="raid-clock">
-      <GameIcon name="shield" /> Våg {wins + (victory ? 0 : 1)}
-      <span className="sand">
-        <svg viewBox="0 0 36 36" aria-hidden="true">
-          <circle cx="18" cy="18" r="16" stroke="#ffffff38" />
-          <circle cx="18" cy="18" r="16" pathLength="100" strokeDasharray="100"
-            strokeDashoffset={100 * (1 - Math.min(1, seconds / duration))} />
-        </svg>
-        <GameIcon name="hourglass" />
-      </span>{time}
+      <span className="raid-wins" aria-label={wins === 1 ? '1 seger' : `${wins} segrar`}>★ {wins}</span>
+      <span className="raid-track" role="img" aria-label={`${goal.label} om ${time}`}>
+        <span className="raid-road"><span style={{ left: 100 * (1 - Math.min(1, seconds / duration)) + '%' }}>
+          <GameIcon name={goal.from} />
+        </span></span>
+        <GameIcon name={goal.to} />
+      </span>
+      <span className="raid-time" aria-hidden="true">{time}</span>
     </div>
     {quiet ? <button className="raid-start" disabled={!start} aria-haspopup="dialog" onClick={() => setOpen(true)}>
       <GameIcon name="troll" />Välj anfall

@@ -1,3 +1,4 @@
+import { army } from './army.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Vector3 } from 'three'
@@ -85,7 +86,7 @@ test('engines spread their fire, ignore distant enemies, reload and stop when ru
 test('an automatic shot hits a cluster only on landing and can end a raid', () => {
   const w = { ...emptyWorld(), buildings: [site] }
   const raids = new Raids(() => .5)
-  assert.ok(raids.startNow(w, { kinds: ['regular'], size: 'small' }))
+  assert.ok(raids.startNow(w, army(['regular'], 3)))
   raids.tick(w, [], 0, .1)
   assert.equal(raids.catapults.shots.length, 0)
   for (const [i, t] of raids.trolls.entries()) Object.assign(t, { x: -2 + i * .6, z: 8, path: [] })

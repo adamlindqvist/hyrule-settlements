@@ -1,3 +1,4 @@
+import { army } from './army.mjs'
 import { beforeEach, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { emptyVillage, starterVillage } from '../src/build/goronVillage.ts'
@@ -25,7 +26,7 @@ function build(list, base = starterVillage()) {
     return installBuilding(w, b)
   }, base)
 }
-const wave = { kinds: ['regular', 'runner', 'brute'], size: 'medium' }
+const wave = army(['regular', 'runner', 'brute'], 8)
 // Fight until the outcome is known. Look in on every step.
 function fight(w, seed, choice = wave, watch = () => {}) {
   const raids = new Raids(random(seed), true), people = goronResidents(w).flatMap(r => r.person ?? [])
@@ -93,7 +94,7 @@ test('raiders cut off by the lava give up instead of standing still', () => {
   // One house on the island and one outside, with no bridge between them.
   const w = build([['rockHouse', 0, 14], ['rockHouse', -20, 62]], emptyVillage())
   let time = 0
-  const raids = fight(w, 4, { kinds: ['regular'], size: 'small' }, () => { time += 0.05 })
+  const raids = fight(w, 4, army(['regular'], 3), () => { time += 0.05 })
   assert.ok(raids.phase === 'repair' || raids.phase === 'triumph')
   assert.ok(time < 150, String(time))
 })

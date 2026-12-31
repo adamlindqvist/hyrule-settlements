@@ -71,7 +71,8 @@ function bridge() {
 
 // Render the catalog once through the game's renderer. No extra WebGL contexts
 // or network assets are needed and the thumbnails track future model edits.
-// The towns have no village models. A game that opens there draws only their own.
+// The towns have no village models. A game that opens there draws only their own,
+// and the castle that marks Hyrule Field on the map.
 export function renderCatalog(gl: WebGLRenderer, models?: Record<Tool, BufferGeometry>) {
   const scene = new Scene()
   const sun = new DirectionalLight('#fff0cb', 2.52)
@@ -93,7 +94,7 @@ export function renderCatalog(gl: WebGLRenderer, models?: Record<Tool, BufferGeo
     gl.setClearAlpha(0)
 
     const towns = [...zoraKinds, 'zora-road' as const, 'rail' as const, ...goronModels, ...desertKinds, ...ritoKinds, ...forts]
-    for (const kind of models ? [...tools, 'water', ...towns, ...portraitKinds] as const : [...towns, 'road' as const, ...portraitKinds]) {
+    for (const kind of models ? [...tools, 'water', ...towns, ...portraitKinds] as const : [...towns, 'road' as const, 'castle' as const, ...portraitKinds]) {
       const troll = portraitKinds.find(t => t === kind)
       const geometry = troll === 'stone' ? giantPortrait() : troll === 'hinox' ? hinoxHead()
         : troll ? trollHead(raiderTypes[troll].variant!)

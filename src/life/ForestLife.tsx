@@ -30,6 +30,10 @@ import { trollBody, trollEyes, trollHead, trollLimb, trollWeapon } from './troll
 import { armyHead, armLength } from './armyModels'
 import { armyMotion } from './armyMotion'
 import { ActorLod, drawLod, instanceFade } from './actorLod'
+import { fallPose, type Fallen } from './defeat'
+import { FallenMonsters } from './FallenMonsters'
+
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 
 function seated(activity: string) {
   return activity === 'nap' || activity === 'eat' || activity === 'warm'
@@ -108,6 +112,12 @@ export function createTrolls(capacity: number) {
     root = new Matrix4(),
     upper = new Matrix4(),
     hand = new Matrix4()
+  // Set while a beaten monster is drawn. It carries the standing figure through its fall.
+  let doom = 0
+  let falling = false
+  const tumble = new Matrix4(), turn = new Matrix4(), axis = new Vector3()
+  const drawPart = (high: InstancedMesh, low: InstancedMesh, fade: number, matrix: Matrix4) =>
+    drawLod(high, low, fade, matrix, doom)
   function local(parent: Matrix4, x: number, y: number, z: number, pitch = 0, yaw = 0, roll = 0) {
     pose.position.set(x, y, z)
     pose.rotation.set(pitch, yaw, roll, 'YXZ')
@@ -163,6 +173,7 @@ export function createTrolls(capacity: number) {
     pose.updateMatrix()
     root.copy(pose.matrix)
     if (!fighter?.gliding) shadow.setMatrixAt(shadow.count++, root)
+    if (falling) root.premultiply(tumble)
     // Push off in short, staggered hops. Keep the shadow on the ground.
     const beat = (cheer * 1.65 + i * .31) % 1
     const joy = smooth(0, .35, Math.min(cheer, cheerDuration - cheer))
@@ -173,14 +184,14 @@ export function createTrolls(capacity: number) {
       look * 0.25 + (motion?.twist ?? 0), motion?.roll ?? 0.07 * wave))
     const fade = lod.detail(fighter ?? person, p.x, y + .8*scale, p.z, 1.65*scale)
     const high = near.trolls[v], low = far.trolls[v]
-    drawLod(high.body, low.body, fade, upper)
+    drawPart(high.body, low.body, fade, upper)
     const face = local(upper, 0, v === 6 ? .73 : .663, v === 6 || v === 5 ? .275 : .097, -lean + nap * 0.68 + bite * 0.17 + (motion?.nod ?? 0), look - (motion?.twist ?? 0) * .55, 0.2 * nap)
     if (v === raiderTypes.regular.variant && nap >= .55)
-      drawLod(near.sleepingBokoblin, far.sleepingBokoblin, fade, face)
-    else drawLod(high.head, low.head, fade, face)
+      drawPart(near.sleepingBokoblin, far.sleepingBokoblin, fade, face)
+    else drawPart(high.head, low.head, fade, face)
     if (v < 3 && nap < 0.55) eyes.setMatrixAt(eyes.count++, face)
     for (const s of [-1, 1]) {
-      drawLod(high.legs, low.legs, fade,
+      drawPart(high.legs, low.legs, fade,
         local(root, s * (v === 5 ? .263 : .148), hip, 0, s * (motion?.leg ?? wave * 0.57) - sit * 1.41, s * sit * 0.34, s * 0.13),
       )
       const reach = 0.46 + s * (motion?.pump ?? wave * 0.51) + sit * 0.57 + warm * (0.55 + 0.1 * breath)
@@ -195,10 +206,10 @@ export function createTrolls(capacity: number) {
         s === 1 && motion ? motion.yaw : -s * (0.11 * warm + 0.27 * eat + 0.5 * salute),
         s * (fighter ? .32 : .16),
       )
-      drawLod(high.arms, low.arms, fade, arm)
+      drawPart(high.arms, low.arms, fade, arm)
       if (motion && high.weapon && low.weapon && s === 1) {
         hand.copy(arm)
-        drawLod(high.weapon, low.weapon, fade, local(hand, 0, -armLength(v), .045, motion.wrist))
+        drawPart(high.weapon, low.weapon, fade, local(hand, 0, -armLength(v), .045, motion.wrist))
       }
       if (s === 1 && eat > 0.2) {
         hand.copy(arm)
@@ -206,8 +217,28 @@ export function createTrolls(capacity: number) {
       }
     }
   }
+  // Turn the body about its waist, away from the blow.
+  function drawFallen(fallen: Fallen, paint: (joy: number) => void) {
+    const { raider: t, push, age } = fallen
+    const p = fallPose(fallen, reducedMotion.matches)
+    if (!p.visible) return
+    axis.set(Math.cos(push), 0, -Math.sin(push))
+    tumble.makeTranslation(t.x, t.y + p.middle, t.z)
+      .multiply(turn.makeRotationAxis(axis, p.turn))
+      .multiply(turn.makeRotationY(p.sway * 2))
+      .multiply(turn.makeRotationZ(p.sway))
+      .multiply(turn.makeScale(p.swell, p.swell, p.swell))
+      .multiply(turn.makeTranslation(-t.x, -t.y - .8 * raiderTypes[t.kind].scale, -t.z))
+    doom = p.doom
+    falling = true
+    // Giants throw up their arms as they go over.
+    paint(.8 * smooth(0, .4, age))
+    falling = false
+    doom = 0
+  }
   return {
     meshes,
+    drawFallen,
     drawHinox(f: Raider, time: number, joy: number) {
       const fade = lod.detail(f, f.x, f.y + 2, f.z, 1.85 * raiderTypes.hinox.scale)
       pose.position.set(f.x, f.y, f.z)
@@ -219,15 +250,16 @@ export function createTrolls(capacity: number) {
       const strike = Math.sin(Math.PI * f.swing / .32)
       const breath = Math.sin(time * 2.2)
       shadow.setMatrixAt(shadow.count++, local(root, 0, .01, 0).scale(hinoxShadow))
+      if (falling) root.premultiply(tumble)
       upper.copy(local(root, 0, .464 + .039 * Math.abs(step) + .009 * breath, 0,
         .07 + .12 * strike, .105 * step - .29 * strike, .055 * step))
-      drawLod(near.torso, far.torso, fade, upper)
-      drawLod(near.cyclops, far.cyclops, fade, local(upper, 0, .966, .41, -.32 + .035 * breath, -.12 * step))
+      drawPart(near.torso, far.torso, fade, upper)
+      drawPart(near.cyclops, far.cyclops, fade, local(upper, 0, .966, .41, -.32 + .035 * breath, -.12 * step))
       for (const side of [-1, 1]) {
         const swing = side * step
-        drawLod(near.boots, far.boots, fade, local(root, side * .257, .468 + .093 * Math.max(0, swing),
+        drawPart(near.boots, far.boots, fade, local(root, side * .257, .468 + .093 * Math.max(0, swing),
           .219 * swing, 0, side * .17))
-        drawLod(near.hands, far.hands, fade, local(upper, side * shoulder, .884, 0,
+        drawPart(near.hands, far.hands, fade, local(upper, side * shoulder, .884, 0,
           -.084 - 2.25 * joy - swing * .31 - (side === 1 ? 1.44 : -.32) * strike, 0, side * (.248 + .021 * breath)))
       }
     },
@@ -242,13 +274,14 @@ export function createTrolls(capacity: number) {
       const step = f.walking ? Math.sin(f.stride * 2.45) : 0
       const body = giantPose(step, f.strike)
       shadow.setMatrixAt(shadow.count++, local(root, 0, .01, 0).scale(shadowScale))
+      if (falling) root.premultiply(tumble)
       upper.copy(local(root, 0, body.y, 0, 0, body.yaw, body.roll))
-      drawLod(near.slab, far.slab, fade, upper)
+      drawPart(near.slab, far.slab, fade, upper)
       for (const side of [-1, 1]) {
         const swing = side * step
-        drawLod(near.feet, far.feet, fade, local(root, side * .32, hipHeight + .1 * Math.max(0, swing), .21 * swing))
+        drawPart(near.feet, far.feet, fade, local(root, side * .32, hipHeight + .1 * Math.max(0, swing), .21 * swing))
         const arm = body.arm(side)
-        drawLod(near.fists, far.fists, fade, local(upper, side * shoulderWidth, -.08, 0, arm.pitch - 2.1 * joy, 0, arm.roll))
+        drawPart(near.fists, far.fists, fade, local(upper, side * shoulderWidth, -.08, 0, arm.pitch - 2.1 * joy, 0, arm.roll))
       }
     },
     setView(projection: Matrix4, inverse: Matrix4, height: number, dt: number) {
@@ -279,6 +312,15 @@ export function drawRaiders(cast: ReturnType<typeof createTrolls>, raids: Raids,
     else if (f.kind === 'hinox') cast.drawHinox(f, time, joy)
     else if (variant !== null) cast.draw(raiders[variant], time, i, f, undefined, cheer)
   })
+  for (const fallen of raids.fallen) {
+    const { raider } = fallen
+    const variant = raiderTypes[raider.kind].variant
+    cast.drawFallen(fallen, arms => {
+      if (raider.kind === 'stone') cast.drawGiant(raider, arms)
+      else if (raider.kind === 'hinox') cast.drawHinox(raider, time, arms)
+      else if (variant !== null) cast.draw(raiders[variant], time, 0, raider)
+    })
+  }
 }
 
 export function ForestLife({ raids }: { raids: Raids }) {
@@ -308,6 +350,7 @@ export function ForestLife({ raids }: { raids: Raids }) {
   return (
     <group>
       <FrozenMonsters raids={raids} />
+      <FallenMonsters raids={raids} />
       <RaidTriumph raids={raids} />
       {sites.map((site) => (
         <Campsite key={site.id} site={site} lit={occupied.includes(site)} />

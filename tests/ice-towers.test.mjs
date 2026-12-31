@@ -1,3 +1,4 @@
+import { army } from './army.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { emptyWorld } from '../src/build/planning.ts'
@@ -30,7 +31,7 @@ test('ice pauses movement and attack cooldown on impact, then the monster resume
   function advance(frames) {
     for (let i = 0; i < frames; i++) raids.tick(world, [], time += .05, .05)
   }
-  raids.startNow(world, { kinds: ['regular'], size: 'small' })
+  raids.startNow(world, army(['regular'], 3))
   advance(2)
   assert.equal(raids.ice.shots.length, 0)
   const t = raids.trolls[0]

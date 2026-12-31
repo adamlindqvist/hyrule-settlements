@@ -189,7 +189,7 @@ type State = {
   aimPower: import('./life/powers').Power | null
   castPower: ((power: import('./life/powers').Power, x: number, y: number) => void) | null
   choosingRaid: boolean
-  startRaid: ((choice: import('./life/waves').RaidChoice) => boolean) | null
+  startRaid: ((army: import('./life/waves').RaiderType[]) => boolean) | null
   volcanoRest: number
   eruption: import('./life/eruption').Stage | null
   startEruption: (() => boolean) | null
@@ -237,7 +237,7 @@ export const siteOf = (s: Pick<State, 'activeMap' | 'world' | Away>) => s.active
 // What has been done on the open map, and what can be undone there.
 const stacks = { goron: 'goronHistory', zora: 'zoraHistory', desert: 'desertHistory', rito: 'ritoHistory' } as const
 export const historyOf = (s: State) => s.activeMap === 'hyrule' ? s.history : s[stacks[s.activeMap]]
-const winsOf = { hyrule: 'raidWins', goron: 'goronWins', zora: 'zoraWins', desert: 'desertWins', rito: 'ritoWins' } as const
+export const winsOf = { hyrule: 'raidWins', goron: 'goronWins', zora: 'zoraWins', desert: 'desertWins', rito: 'ritoWins' } as const
 export const victories = (s: State) => s[winsOf[s.activeMap]]
 const id = () => Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8)
 export const useGame = create<State>((set, get) => {

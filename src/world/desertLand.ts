@@ -22,15 +22,6 @@ export const regions = [
   { name: 'Sjunkna staden', x: -60, z: 106, radius: 36 },
   { name: 'Sjungande dynerna', x: 48, z: 116, radius: 42 },
 ] as const
-// The region whose middle is relatively closest.
-export function regionAt(x: number, z: number): { name: string } {
-  let best: typeof regions[number] = regions[0], near = Infinity
-  for (const r of regions) {
-    const d = Math.hypot(x - r.x, z - r.z) / r.radius
-    if (d < near) [best, near] = [r, d]
-  }
-  return best
-}
 
 // The sand pours down from the plateau, meets a second stream from the west and parts
 // into two on its way south.

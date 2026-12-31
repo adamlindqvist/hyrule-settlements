@@ -79,9 +79,8 @@ export function travelLabel(p: Vector3, width: number, height: number, margin: n
   const x = (1 + p.x) * width / 2, y = (1 - p.y) * height / 2
   const inset = Math.min(margin, width / 2)
   let left = clamp(x, inset, width - inset)
-  // Keep the compass, map name and bottom toolbar usable in narrow views.
-  const right = left + inset > width - 190
-  const top = right ? 215 : left - inset < 285 ? 115 : 34
+  // Keep the buttons in the corners and the bottom toolbar usable in narrow views.
+  const top = left + inset > width - 190 || left - inset < 285 ? 115 : 34
   const bottom = height - (width < 981 ? 154 : 108)
   let cy = clamp(y < top + 36 ? y + 42 : y - 38, Math.min(top, height * 0.49), Math.max(height * 0.51, bottom))
   if (raid && cy < raid.bottom + 30 && left + inset > raid.left && left - inset < raid.right) {

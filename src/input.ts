@@ -1,26 +1,39 @@
 import { PerspectiveCamera, Raycaster, Scene, Vector2, Vector3 } from 'three'
-import { clamp, height, lookout, SOUTH } from './world/field.ts'
+import { clamp, height, lookout } from './world/field.ts'
 import { arrival, focusOnMap } from './maps.ts'
 import { siteOf, travel, useGame } from './store.ts'
 
 import { isTower, floorAt, footprint, openPlot, pierLevel, type Model, type Point, type Road, type World } from './build/planning.ts'
 import { home, target } from './save.ts'
-import { limits } from './view.ts'
+import { degree, limits } from './view.ts'
 import { ride } from './spellRide.ts'
 import { taps, type CastleToy } from './life/castleFun.ts'
 export { home, target }
+// The village stands where the player chose to build it. Find its busiest spot.
+export function villageCentre(buildings: Point[]) {
+  let centre: Point | undefined, most = 0
+  for (const b of buildings) {
+    const near = buildings.filter(o => Math.hypot(o.x - b.x, o.z - b.z) < 28)
+    if (near.length <= most) continue
+    most = near.length
+    const mean = (axis: 'x' | 'z') => near.reduce((sum, o) => sum + o[axis], 0) / most
+    centre = { x: mean('x'), z: mean('z') }
+  }
+  return centre && { ...centre, distance: 46 }
+}
 export function reset() {
   const map = useGame.getState().activeMap
-  const view = arrival(map, typeof window === 'undefined' ? 1 : window.innerWidth / window.innerHeight || 1)
+  const view = { ...arrival(map, typeof window === 'undefined' ? 1 : window.innerWidth / window.innerHeight || 1),
+    ...(map === 'hyrule' && villageCentre(useGame.getState().world.buildings)) }
   const turn = view.heading - target.heading
   Object.assign(target, view, { heading: view.heading + Math.round(-turn / (2 * Math.PI)) * 2 * Math.PI })
-  useGame.getState().cancel()
+  // Looking around must not throw away a road or a house that is being placed.
+  if (useGame.getState().action.mode === 'explore') useGame.getState().cancel()
 }
-export function visitMeadow() {
-  const turn = Math.PI - target.heading
-  Object.assign(target, { x: -14, z: SOUTH - 32, distance: 56, pitch: 0.55, fov: 55,
-    heading: target.heading + Math.atan2(Math.sin(turn), Math.cos(turn)) })
-  useGame.getState().cancel()
+// Look down on the town, or back towards the horizon.
+export function toggleOverhead() {
+  const { pitch } = arrival(useGame.getState().activeMap)
+  target.pitch = target.pitch > 55 * degree ? pitch : 80 * degree
 }
 export function visitFortress(aspect = 1) {
   travel('hyrule')

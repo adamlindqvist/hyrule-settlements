@@ -43,8 +43,8 @@ test('only transitioning actors occupy both batches, with matching poses', () =>
   drawLod(high, low, 1, pose.identity())
   assert.equal(high.count, 2)
   assert.equal(low.count, 2)
-  assert.deepEqual([...high.geometry.getAttribute('detailWeight').array], [.25, 1])
-  assert.deepEqual([...low.geometry.getAttribute('detailWeight').array], [-1, -.75])
+  assert.deepEqual([...high.geometry.getAttribute('detailWeight').array], [.25, 0, 1, 0])
+  assert.deepEqual([...low.geometry.getAttribute('detailWeight').array], [-1, 0, -.75, 0])
   assert.deepEqual(high.instanceMatrix.array.slice(0, 16), low.instanceMatrix.array.slice(16))
 })
 

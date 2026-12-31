@@ -86,15 +86,6 @@ export function shoreGap(x: number, z: number) {
   for (const i of isles) best = -blend(-best, Math.hypot(x - i.x, z - i.z) - i.radius, 3)
   return best + 0.55 * Math.sin(x * 0.31 - z * 0.23) + 0.35 * Math.cos(x * 0.19 + z * 0.47)
 }
-export function regionAt(x: number, z: number): { name: string } {
-  let best: { name: string } = regions[0], near = Infinity
-  for (const r of regions) {
-    const d = Math.hypot(x - r.x, z - r.z) / r.radius
-    if (d < near) [best, near] = [r, d]
-  }
-  const lake = greatLake.some(l => Math.hypot((x - l.x) / l.rx, (z - l.z) / l.rz) < 1)
-  return lake && shoreGap(x, z) < 0 ? { name: 'Stora sjön' } : best
-}
 
 // Pools of clear water step down the slopes on either side of the fall.
 export const terraces = [

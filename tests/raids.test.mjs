@@ -1,5 +1,6 @@
+import { army } from './army.mjs'
 import { hinoxHead, hinoxParts } from '../src/life/hinox.ts'
-import { planWave, villageSize, raiderTypes } from '../src/life/waves.ts'
+import { chosenWave, enlist, planWave, resizeArmy, surpriseArmy, villageSize, raiderTypes } from '../src/life/waves.ts'
 import { giantContact, giantPose, contactTime, recoveryEnd, giantPortrait, giantParts } from '../src/life/stoneGiant.ts'
 import { trollHead, trollBody } from '../src/life/trollModels.ts'
 import { test } from 'node:test'
@@ -73,13 +74,14 @@ for (const kind of ['tower', 'barracks']) {
     const { raids, advance } = simulation(kind)
     raids.remaining = 0
     const effects = new Set()
-    let injured = false
+    let injured = false, fell = false
     advance(48, (r) => {
       for (const e of r.effects) effects.add(e.kind)
+      if (r.fallen.length) fell = true
       if (r.trolls.some((t) => t.hp < 1)) injured = true
     })
     assert.ok(injured)
-    assert.ok(effects.has('hit') && effects.has('smoke'))
+    assert.ok(effects.has('hit') && fell)
     assert.equal(effects.has('bolt'), kind === 'tower')
     assert.equal(raids.trolls.length, 0)
     assert.equal(raids.defenders.size, 0)
@@ -195,11 +197,23 @@ test('runner, brute and chief have different pace and endurance', () => {
   }
 })
 
+test('a size fills the line with its own troops and lets the copies go first', () => {
+  assert.deepEqual(resizeArmy([], 3), ['regular', 'regular', 'regular'])
+  assert.deepEqual(resizeArmy(['hinox'], 3), ['hinox', 'regular', 'regular'])
+  const big = resizeArmy(['runner', 'ganondorf', 'brute'], 18)
+  assert.equal(big.length, 18)
+  assert.deepEqual(big.slice(0, 5), ['runner', 'ganondorf', 'brute', 'runner', 'brute'])
+  assert.equal(big.filter(k => k === 'ganondorf').length, 1)
+  assert.deepEqual(resizeArmy(big, 3), ['runner', 'ganondorf', 'brute'])
+  assert.deepEqual(resizeArmy(['chief', 'stone', 'hinox', 'brute'], 3), ['chief', 'stone', 'hinox'])
+  assert.equal(surpriseArmy(Math.random, ['stone'], 18).length, 18)
+})
+
 for (const kinds of [null, ['ganondorf', 'regular']]) {
   test(`last ruin triggers celebration, castle march and rebuilding with ${kinds ?? 'forest raiders'}`, () => {
     const { raids, world, advance } = simulation('cottage', 'cottage')
     const original = structuredClone(world)
-    raids.startNow(world, kinds && { kinds, size: 'small' })
+    raids.startNow(world, kinds && army(kinds, 3))
     for (let i = 0; i < 1800 && raids.phase !== 'triumph'; i++) advance(.05)
     assert.equal(raids.phase, 'triumph')
     assert.equal(raids.remaining, 4.5)
@@ -342,35 +356,53 @@ test('free repairs finish independently for mixed damage after the same raid', (
   assert.equal(raids.phase, 'quiet')
 })
 
-test('manual raids use exactly the illustrated party even at high wins in a tiny village', () => {
-  for (const [size, count] of [['small', 3], ['medium', 8], ['large', 18]]) {
+test('manual raids use exactly the chosen army even at high wins in a tiny village', () => {
+  for (const count of [1, 3, 8, 18]) {
     const { world, raids, advance } = simulation('cottage')
     raids.wins = 50
     advance(0.1)
-    assert.ok(raids.startNow(world, { kinds: ['runner', 'brute'], size }))
-    assert.equal(raids.status.alive, count)
-    assert.deepEqual(raids.trolls.map(t => t.kind), Array.from({ length: count }, (_, i) => i % 2 ? 'brute' : 'runner'))
-    assert.equal(raids.startNow(world, { kinds: ['chief'], size }), false)
+    const chosen = army(['runner', 'brute'], count)
+    assert.ok(raids.startNow(world, chosen))
+    assert.deepEqual(raids.trolls.map(t => t.kind), chosen)
+    assert.equal(raids.startNow(world, ['chief']), false)
+  }
+})
+
+test('an army holds one of each boss, puts them first and has room for eighteen', () => {
+  assert.deepEqual(enlist(['regular'], 'ganondorf'), ['regular', 'ganondorf'])
+  const full = Array(18).fill('regular'), alone = ['ganondorf']
+  assert.equal(enlist(alone, 'ganondorf'), alone)
+  assert.equal(enlist(full, 'regular'), full)
+  assert.deepEqual(enlist(full, 'hinox'), [...full.slice(1), 'hinox'])
+  // With a chosen size, newcomers take over from the most common kind and bosses last.
+  assert.deepEqual(enlist(['regular', 'hinox', 'regular'], 'runner', 3), ['regular', 'hinox', 'runner'])
+  assert.deepEqual(enlist(['regular', 'hinox', 'runner'], 'runner', 3), ['runner', 'hinox', 'runner'])
+  assert.deepEqual(enlist(['runner', 'hinox', 'runner'], 'runner', 3), ['runner', 'runner', 'runner'])
+  assert.deepEqual(chosenWave(['regular', 'hinox', 'chief', 'ganondorf', 'hinox']).types, ['ganondorf', 'hinox', 'regular', 'chief'])
+  for (const roll of [0, 0.3, 0.5, 0.999]) {
+    const surprise = surpriseArmy(() => roll, ['stone', 'hinox'])
+    assert.ok(surprise.length >= 3 && surprise.length <= 10 && !surprise.includes('ganondorf'))
+    assert.deepEqual(chosenWave(surprise).types, surprise)
   }
 })
 
 test('custom raids support a lone boss, a mixed party and every individual troll', () => {
-  for (const [kinds, size, count] of [
-    [['stone'], 'small', 1],
-    [['hinox'], 'small', 1],
-    [['stone', 'hinox'], 'small', 2],
-    [['stone', 'hinox', 'regular'], 'large', 18],
-    [Object.keys(raiderTypes), 'small', 7],
-    [['ganondorf'], 'small', 1],
-    [['ganondorf'], 'medium', 8],
-    [['regular', 'runner', 'chief', 'brute', 'ganondorf'], 'small', 5],
-    [['brute', 'ganondorf'], 'large', 18],
-    ...['chief', 'regular', 'runner', 'brute'].map(kind => [[kind], 'large', 18]),
+  for (const [kinds, count] of [
+    [['stone'], 1],
+    [['hinox'], 1],
+    [['stone', 'hinox'], 2],
+    [['stone', 'hinox', 'regular'], 18],
+    [Object.keys(raiderTypes), 7],
+    [['ganondorf'], 1],
+    [['ganondorf'], 8],
+    [['regular', 'runner', 'chief', 'brute', 'ganondorf'], 5],
+    [['brute', 'ganondorf'], 18],
+    ...['chief', 'regular', 'runner', 'brute'].map(kind => [[kind], 18]),
   ]) {
     const { world, raids, advance } = simulation('cottage')
     advance(0.1)
-    assert.equal(raids.startNow(world, { kinds: [], size }), false)
-    assert.ok(raids.startNow(world, { kinds, size }))
+    assert.equal(raids.startNow(world, []), false)
+    assert.ok(raids.startNow(world, army(kinds, count)))
     assert.equal(raids.status.alive, count)
     const party = raids.trolls.map(t => t.kind)
     for (const boss of ['stone', 'hinox', 'ganondorf'])
@@ -411,7 +443,7 @@ test('giant winds up overhead, lands at ground level and returns to rest', () =>
 test('stone giant takes a long swing between triple hits and ice stops the next hit', () => {
   const { world, raids, advance } = simulation('cottage')
   advance(.1)
-  assert.ok(raids.startNow(world, { kinds: ['stone'], size: 'small' }))
+  assert.ok(raids.startNow(world, ['stone']))
   const giant = raids.trolls[0]
   Object.assign(giant, { x: -3, z: -2.25, path: [{ x: -3, z: -5 }], cooldown: 0 })
   raids.remaining = .01
@@ -448,7 +480,7 @@ test('Hinox portrait and animated parts have valid vertex data', () => {
 test('hinox heals nearby living allies only, pauses in ice and waits between pulses', () => {
   const { world, raids, advance } = simulation('cottage')
   advance(.1)
-  assert.ok(raids.startNow(world, { kinds: ['hinox'], size: 'medium' }))
+  assert.ok(raids.startNow(world, army(['hinox'], 8)))
   const [hinox, near, far, dead] = raids.trolls
   for (const t of raids.trolls) Object.assign(t, { x: 0, z: 8, path: [] })
   hinox.hp = near.hp = far.hp = .5
@@ -470,7 +502,7 @@ test('hinox heals nearby living allies only, pauses in ice and waits between pul
 test('lightning targets one raider and fireballs land once without hurting the village', () => {
   const { world, raids, advance } = simulation('cottage')
   advance(0.1)
-  raids.startNow(world, { kinds: ['brute'], size: 'medium' })
+  raids.startNow(world, army(['brute'], 8))
   const [a, b, c, far] = raids.trolls
   assert.equal(raids.cast('lightning', a), false)
   raids.remaining = .01
@@ -501,7 +533,7 @@ test('lightning targets one raider and fireballs land once without hurting the v
 test('magic can win a boss raid and never works during retreat', () => {
   const { world, raids, advance } = simulation('cottage')
   advance(.1)
-  raids.startNow(world, { kinds: ['ganondorf'], size: 'small' })
+  raids.startNow(world, ['ganondorf'])
   const boss = raids.boss
   advance(10.1)
   assert.ok(raids.cast('lightning', boss))

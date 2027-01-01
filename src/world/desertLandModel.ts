@@ -292,7 +292,7 @@ export function boulderModel(variant: number) {
   return b.geometry()
 }
 // Pointed crystals on a foot of rock. `glow` holds what shines.
-function cluster(seed: number, foot: string, colors: [string, string], list: number[][], sides: number) {
+export function cluster(seed: number, foot: string, colors: [string, string], list: number[][], sides: number) {
   const b = new Batch(), light = new Batch(), rand = random(seed)
   b.blob(0, 0.1, 0, 1.1, 0.7, 0.95, 8, foot, rand)
   for (const [x, z, h, r, u, v] of list) {

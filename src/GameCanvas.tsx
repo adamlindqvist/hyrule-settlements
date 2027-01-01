@@ -26,6 +26,8 @@ import { LakeFolk } from './life/LakeFolk'
 import { SnowFolk } from './life/SnowFolk'
 import { SnowTown } from './build/SnowTown'
 import { RitoLand } from './world/SnowLand'
+import { ShadowLand } from './world/DuskLand'
+import { ShadowTown } from './build/DuskTown'
 import { AmberLand } from './world/AmberLand'
 import { AmberTown } from './build/AmberTown'
 import { AmberFolk } from './life/AmberFolk'
@@ -152,6 +154,9 @@ function WorldScene({ prepared, raids }: { prepared: PreparedWorld; raids: Raids
         <AmberFolk raids={raids} />
         <Raiders raids={raids} />
         <RaidOverlay raids={raids} />
+      </> : prepared.map === 'shadow' ? <>
+        <ShadowLand model={prepared.dark} />
+        <ShadowTown raids={raids} />
       </> : <>
         <VolcanicLand model={prepared.land} eruption={raids.eruption} />
         <GoronVillage raids={raids} />

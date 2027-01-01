@@ -33,7 +33,7 @@ const courses = [
   { width: 3.9, points: [[10, 26], [26, 42], [44, 52], [60, 67], [78, 72], [96, 84], [116, 88], [146, 98]] },
 ]
 export type Reach = Spot & { width: number }
-const smoothed = (points: number[][], width: number): Reach[] => points.slice(1).flatMap((_, i) => Array.from({ length: 7 }, (_, k) => {
+export const smoothed = (points: number[][], width: number): Reach[] => points.slice(1).flatMap((_, i) => Array.from({ length: 7 }, (_, k) => {
   const p = (j: number) => points[clamp(i + j, 0, points.length - 1)], t = k / 7
   const at = (n: number) => 0.5 * (2 * p(0)[n] + (p(1)[n] - p(-1)[n]) * t + (2 * p(-1)[n] - 5 * p(0)[n] + 4 * p(1)[n] - p(2)[n]) * t * t +
     (3 * p(0)[n] - p(-1)[n] - 3 * p(1)[n] + p(2)[n]) * t ** 3)
@@ -42,8 +42,8 @@ const smoothed = (points: number[][], width: number): Reach[] => points.slice(1)
 export const streams = courses.map(c => smoothed(c.points, c.width))
 
 const ripple = (x: number, z: number) => 0.32 * Math.sin(x * 0.42 - z * 0.31) + 0.22 * Math.cos(x * 0.23 + z * 0.57)
-// Distance to the nearest edge of the drifting sand, negative in it.
-export function sandGap(x: number, z: number) {
+// Distance to the nearest bank of any of the streams, negative between the banks.
+export function streamGap(streams: Reach[][], x: number, z: number) {
   let best = Infinity
   for (const line of streams) for (let i = 1; i < line.length; i++) {
     const a = line[i - 1], b = line[i], dx = b.x - a.x, dz = b.z - a.z
@@ -53,8 +53,10 @@ export function sandGap(x: number, z: number) {
     const square = px * px + pz * pz, limit = best + w
     if (square < limit * limit) best = Math.min(best, Math.sqrt(square) - w)
   }
-  return best + ripple(x, z)
+  return best
 }
+// Distance to the nearest edge of the drifting sand, negative in it.
+export const sandGap = (x: number, z: number) => streamGap(streams, x, z) + ripple(x, z)
 // Which way the sand drifts. Nearby reaches share the say, so that streams merge smoothly.
 export function drift(x: number, z: number) {
   let u = 0, v = 0
@@ -72,18 +74,30 @@ export const oases = [
   { x: 54, z: 0, rx: 17, rz: 11 }, { x: 41, z: 8, rx: 8, rz: 6 }, { x: -44, z: 52, rx: 10.5, rz: 6.5 },
   { x: -28, z: -80, rx: 4.4, rz: 3.4 }, { x: 78, z: 120, rx: 5.4, rz: 4 }, { x: -86, z: 128, rx: 5.6, rz: 4.4 },
 ]
-// Distance to the nearest shore of an oasis, negative in the water.
-export function poolGap(x: number, z: number) {
+export function shoreGap(pools: typeof oases, x: number, z: number) {
   let best = Infinity
-  for (const p of oases) {
+  for (const p of pools) {
     const u = (x - p.x) / p.rx, v = (z - p.z) / p.rz, k = Math.hypot(u, v)
     best = Math.min(best, k < 0.05 ? -Math.min(p.rx, p.rz) : k * (k - 1) / Math.hypot(u / p.rx, v / p.rz))
   }
+  return best
+}
+// Distance to the nearest shore of an oasis, negative in the water.
+export function poolGap(x: number, z: number) {
+  const best = shoreGap(oases, x, z)
   return best < 30 ? best + 1.4 * ripple(x, z) : best
 }
 
-// Flat-topped mesas with a ramp on the side that `door` faces.
-export const mesas = [
+// A flat-topped mesa with a ramp on the side that `door` faces, raised from the ground at `h`.
+export type Mesa = Spot & { radius: number; top: number; door: number }
+export function raiseMesa(h: number, c: Mesa, x: number, z: number) {
+  const dx = x - c.x, dz = z - c.z, r = Math.hypot(dx, dz)
+  if (r > c.radius + 24) return h
+  const turn = Math.atan2(dx, dz) - c.door, open = Math.exp(-((Math.atan2(Math.sin(turn), Math.cos(turn)) / 0.6) ** 2))
+  const edge = c.radius + 0.7 * Math.sin(5 * turn) + 0.45 * Math.sin(11 * turn)
+  return lerp(c.top + 0.1 * Math.sin(x * 0.7 + z * 0.5), h, smooth(edge, edge + lerp(3.2, 21, open), r))
+}
+export const mesas: Mesa[] = [
   { x: -70, z: -78, radius: 13, top: 12, door: 0.9 },
   { x: -36, z: -56, radius: 7.5, top: 8.6, door: -2.2 },
   { x: -90, z: -52, radius: 7, top: 9.4, door: 1.7 },
@@ -114,13 +128,7 @@ export function landHeight(x: number, z: number, sand = sandGap(x, z), pool = po
   // The ground around the sundial and the great oasis is nearly level.
   h = lerp(h, 3.2, 0.9 * (1 - smooth(16, 32, Math.hypot(x - dial.x, z - dial.z))))
   h = lerp(h, 2.6, 0.85 * (1 - smooth(8, 22, pool)))
-  for (const c of mesas) {
-    const dx = x - c.x, dz = z - c.z, r = Math.hypot(dx, dz)
-    if (r > c.radius + 24) continue
-    const turn = Math.atan2(dx, dz) - c.door, open = Math.exp(-((Math.atan2(Math.sin(turn), Math.cos(turn)) / 0.6) ** 2))
-    const edge = c.radius + 0.7 * Math.sin(5 * turn) + 0.45 * Math.sin(11 * turn)
-    h = lerp(c.top + 0.1 * Math.sin(x * 0.7 + z * 0.5), h, smooth(edge, edge + lerp(3.2, 21, open), r))
-  }
+  for (const c of mesas) h = raiseMesa(h, c, x, z)
   // Highlands close off the map, except for a valley in the east that leads back to Hyrule.
   // The plateau of the ring rises in the north.
   const edge = fieldEdge(x, z)

@@ -25,7 +25,7 @@ function wing() {
   return b.geometry()
 }
 
-function Bats() {
+export function Bats() {
   const mesh = useRef<InstancedMesh>(null!)
   const geometry = useMemo(wing, [])
   const pose = useMemo(() => new Object3D(), [])
@@ -74,7 +74,7 @@ function Bats() {
 
 const stones = 22
 // Broken pieces of the desert keep circling the island, clear of the bridge.
-function Stones() {
+export function Stones() {
   const mesh = useRef<InstancedMesh>(null!)
   const pose = useMemo(() => new Object3D(), [])
   const { geometry, orbits } = useMemo(() => {

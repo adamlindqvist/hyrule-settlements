@@ -53,6 +53,7 @@ export const roof = {
   shellHouse: 5.3, villa: 7.6, fishPool: 3.2, fishMarket: 4.4, boatHouse: 4.7, crystalSpire: 7.5, spring: 5.8, lakeTower: 13,
   nestHome: 5.8, loftHome: 8, windHall: 10, skyMarket: 5, postRoost: 8.6, grainMill: 9.5, herbLodge: 5.6, fletcher: 5.6, wingHall: 6.2, frostSpire: 9,
   domeHome: 5.6, windHome: 8.6, travelTent: 4.6, sunHall: 10.6, bazaar: 5, camelYard: 4, dateGarden: 5.4, glassHouse: 6.6, amberMine: 5, wellHouse: 4.8, spearHall: 6, mirrorTower: 9.2,
+  bokoHut: 5.6, mobHouse: 6.2, trollCave: 6.2, shadowKeep: 12.5, nightMarket: 5.2, witchHut: 7.4, boarPen: 4.2, gloomGarden: 4.6, darkForge: 7.6, crystalMine: 5.6, warCamp: 6.4, eyeTower: 9.6,
 }
 const tops = new WeakMap<Structure, number>()
 
@@ -74,8 +75,8 @@ export function viewPose(view: View, focusY: number, world: World, surface?: Lan
   }
   let y = Math.max(base, focusY + distance * Math.sin(pitch))
   // The bridges between the cliffs of Rito Village hang highest of all.
-  // Those in Goron and the desert reach from rim to rim, higher up than those over water.
-  if (y < (map === 'rito' ? 28 : map === 'goron' || map === 'desert' ? 12 : 4.2)) {
+  // Those in Goron, the desert and Ganondorf's land reach from rim to rim, higher up than those over water.
+  if (y < (map === 'rito' ? 28 : map === 'goron' || map === 'desert' || map === 'shadow' ? 12 : 4.2)) {
     for (const p of bridgeSections(world)) {
       const reach = p.radius + 2.26
       if (Math.abs(p.x - x) > reach || Math.abs(p.z - z) > reach) continue

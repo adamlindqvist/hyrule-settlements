@@ -5,6 +5,7 @@ import { fieldPosition, meadowBlend, passCentre, ridgeHeight } from './fieldPass
 import { landHeight as desertHeight, sunRing } from './desertLand.ts'
 import { crater, landHeight as goronHeight } from './goronLand.ts'
 import { palace, landHeight as zoraHeight } from './zoraLand.ts'
+import { landHeight as shadowHeight } from './shadowLand.ts'
 import type { Point } from './geometry.ts'
 
 // Fit the landscapes to the openings in the surrounding hills. Compress depth
@@ -48,6 +49,7 @@ const valleys = {
   zora: { place: (across: number, depth: number) => [-depth, passCentre.zora + across], height: zoraHeight },
   goron: { place: (across: number, depth: number) => [passCentre.goron + across, depth], height: goronHeight },
   desert: { place: (across: number, depth: number) => [depth, passCentre.desert - across], height: desertHeight },
+  shadow: { place: (across: number, depth: number) => [depth, passCentre.shadow - across], height: shadowHeight },
 }
 export type Neighbour = keyof typeof valleys
 export function toField(from: Neighbour): Projection {
@@ -68,9 +70,12 @@ export const destinations = {
   goron: toMountain(crater.x, crater.y, crater.z),
   zora: toLake(palace.x, 64, palace.z),
   desert: toDesert(sunRing.x, sunRing.y, sunRing.z),
+  // His land begins behind the castle that floats in the west.
+  shadow: [fortress.x, fortress.y + 26, fortress.z] as Point,
   fromZora: toField('zora')(0, 28, -110),
   fromGoron: toField('goron')(0, 28, -110),
   fromDesert: toField('desert')(0, 28, -110),
+  fromShadow: toField('shadow')(0, 28, -110),
 }
 
 // Use the projected landmark itself for visibility, before making room for the label.

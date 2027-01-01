@@ -170,7 +170,7 @@ export type Ground = {
   // Where a road hangs in ropes instead of resting on posts.
   gorge?: (x: number, z: number) => boolean
   // The colours of a road and of its shoulders, and what bridges are built of.
-  paving?: { road: Shade; edge: Shade; bridge: 'timber' | 'cedar' }
+  paving?: { road: Shade; edge: Shade; bridge: 'timber' | 'cedar' | 'bone' }
 }
 type Shade = [number, number, number]
 let ground: Ground | null = null

@@ -115,9 +115,9 @@ When a settlement gets too close, the fire goes out and the residents relocate t
 
 ## Travel between maps
 
-Press the map button in the top corner and tap a picture to travel. The map shows all five worlds and Ganondorf's castle where they lie around Hyrule Field, with a star for every raid won. Signs also stand above the miniature views of the other maps. Tap one to go there. They disappear when you turn away and during raids. Look east for Zora, northeast for Goron, southwest for the desert and northwest for the mountains of Rito Village. Hyrule Field lies west of Zora, south of Goron and Rito Village, and east of the desert. All destinations are available from the start. The house button and **R** return the camera to the town on the current map.
+Press the map button in the top corner and tap a picture to travel. The map shows all six worlds where they lie around Hyrule Field, with a star for every raid won. Signs also stand above the miniature views of the other maps. Tap one to go there. They disappear when you turn away and during raids. Look east for Zora, northeast for Goron, southwest for the desert, west for Ganondorf's land and northwest for the mountains of Rito Village. Hyrule Field lies west of Zora, south of Goron and Rito Village, and east of the desert and Ganondorf's land. All destinations are available from the start. The house button and **R** return the camera to the town on the current map.
 
-Travel saves confirmed changes and loads a separate scene. The village raid clock and forestry pause while you are away. The game remembers the last map and keeps a camera and up to 24 undo steps per map in one local save. Older saves migrate automatically. **Börja om från början** resets all five maps.
+Travel saves confirmed changes and loads a separate scene. The village raid clock and forestry pause while you are away. The game remembers the last map and keeps a camera and up to 24 undo steps per map in one local save. Older saves migrate automatically. **Börja om från början** resets all six maps.
 
 ## Zora
 
@@ -203,9 +203,19 @@ Every home brings a resident who walks to work, to the fire or to a neighbour, a
 
 A town built inside the volcano in earlier versions moves to the plain around the fire. Every house comes along.
 
+## Ganondorf's land
+
+Choose **Ganondorf** on the map, or the sign beside the castle on Hyrule Field's western skyline. Here you build the other side's town. The castle hangs in its storm to the north, and a river of malice runs from the crater below it, past the town and around a giant sword stuck in the ground. Explore the thorn forest, the crystal heights, the poison swamp, the dead forest and the burial mounds. The road east crosses the malice on a bridge of bone and passes two stone guardians on its way to Hyrule.
+
+The town starts around a violet fire, with a keep, homes, a night market and a wall towards Hyrule. Everything can be moved or removed. **Hem** has homes for Bokoblins, Moblins and trolls, and the keep. **Byliv** has a night market, a witch's hut, a boar pen, a mushroom garden, a forge and a crystal mine. **Borg** has walls, towers, gates, a war camp and a tower with an eye that looks around. **Väg** draws roads and bridges.
+
+This world has its landscape and buildings so far. It has no residents and no raids yet, and its gates stay closed.
+
+[View Ganondorf's town](docs/ganondorf-town.png)
+
 ## Ganondorf and the Gerudo desert
 
-Tap **Ganondorf** on the map to visit the castle, or tap it on the western skyline. It floats above the crater it was torn from, under a slow whirl of violet storm clouds. The sky darkens only while you visit. Ganondorf stands between two guards at the gate and signals when he sends a patrol to raid the village. The camera can travel beyond the western edge of the building area. Use the house button or **R** to return to the meadow.
+Tap the castle on the western skyline of Hyrule Field to visit it. It floats above the crater it was torn from, under a slow whirl of violet storm clouds. The sky darkens only while you visit. Ganondorf stands between two guards at the gate and signals when he sends a patrol to raid the village. The camera can travel beyond the western edge of the building area. Use the house button or **R** to return to the meadow.
 
 [View Ganondorf with his guards](docs/ganondorf.png) · [See the floating castle and desert](docs/gerudo.png)
 
@@ -270,7 +280,7 @@ Two-finger camera gestures remain available during construction. Outside road an
 
 Forestry jobs, confirmed changes, the last 24 edits, world seed, snapping preference and camera are saved in this browser's localStorage under `hyrule-settlements`. Reopen the same URL on the same device to continue. Different devices, browsers, hostnames and ports have independent saves. A warning appears if storage fails. Changes to a preview remain temporary.
 
-**För föräldrar → Börja om från början** resets all five worlds, raid progress and undo history. Hold the red button for 2.5 seconds to confirm. This also restores removed natural objects and the original camera.
+**För föräldrar → Börja om från början** resets all six worlds, raid progress and undo history. Hold the red button for 2.5 seconds to confirm. This also restores removed natural objects and the original camera.
 
 ## Project layout
 

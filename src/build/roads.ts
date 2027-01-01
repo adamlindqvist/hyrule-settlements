@@ -43,11 +43,13 @@ const timber = { boards: ['#cf8a49', '#e4a95c', '#d89951', '#c7803e', '#e7ae65']
 // Timber would burn over the lava. The Gorons lay slabs of basalt instead.
 const basalt = { boards: ['#7d626b', '#8b6d74', '#75596a', '#93757a', '#6d545f'], oak: '#54404a', dark: '#362931', trim: '#9a7468', rail: '#a98474', cap: '#2c2128', roof: '#8b2f1f' }
 const cedar = { boards: ['#b36a3e', '#c17949', '#d38c54', '#bb6d49'], oak: '#713d2d', dark: '#432c32', trim: '#20616a', rail: '#edf8ff', cap: '#b8343d', roof: '#236275' }
+// Black timber and bones, over the malice.
+const bones = { boards: ['#76586a', '#846477', '#6a4e62', '#8b6a7a'], oak: '#4f3a52', dark: '#33273f', trim: '#a06a45', rail: '#eadbc0', cap: '#d8c4a6', roof: '#7d2540' }
 const amber = new Color('#ffd15a').multiplyScalar(2.4)
 
 export function bridge(batch: Batch, line: Section[], start: number, end: number) {
   const ground = currentGround(), material = ground?.paving?.bridge
-  const { boards, oak, dark, trim, rail: handrail, cap, roof } = material === 'cedar' ? cedar : ground && !material ? basalt : timber
+  const { boards, oak, dark, trim, rail: handrail, cap, roof } = material === 'cedar' ? cedar : material === 'bone' ? bones : ground && !material ? basalt : timber
   const radius = line[start].radius
   const rail = radius - 0.13
   const bays = Math.max(1, Math.round((end - start) / 8))

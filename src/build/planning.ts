@@ -5,6 +5,7 @@ import { CatmullRomCurve3, Vector3 } from 'three'
 import { GORON_SEED, landFeatures } from '../world/goronLand.ts'
 import * as lakes from '../world/zoraLand.ts'
 import * as rito from '../world/ritoLand.ts'
+import * as shadow from '../world/shadowLand.ts'
 import * as desert from '../world/desertLand.ts'
 import { bank, channel, clamp, currentGround, height, landscape, lerp, smooth, LIMIT, SOUTH, fieldEdge, riverBank, terrainRevision, waterPoint, waterSize, WORLD_SEED, zora, type Feature } from '../world/field.ts'
 
@@ -30,6 +31,8 @@ export type Model =
   | ZoraKind
   | DesertKind
   | RitoKind
+  | ShadowKind
+export type ShadowKind = 'bokoHut' | 'mobHouse' | 'trollCave' | 'shadowKeep' | 'nightMarket' | 'witchHut' | 'boarPen' | 'gloomGarden' | 'darkForge' | 'crystalMine' | 'warCamp' | 'eyeTower'
 export type RitoKind = 'nestHome' | 'loftHome' | 'windHall' | 'skyMarket' | 'postRoost' | 'grainMill' | 'herbLodge' | 'fletcher' | 'wingHall' | 'frostSpire'
 export type DesertKind = 'domeHome' | 'windHome' | 'travelTent' | 'sunHall' | 'bazaar' | 'camelYard' | 'dateGarden' | 'glassHouse' | 'amberMine' | 'wellHouse' | 'spearHall' | 'mirrorTower'
 export type GoronModel = 'rockHouse' | 'caveHome' | 'chiefHall' | 'hotSpring' | 'stoneMine' | 'ironMine' | 'lavaForge' | 'oreMill' | 'guardHall' | 'cannonTower'
@@ -129,6 +132,19 @@ export const catalog = {
   wellHouse: definition('wellHouse', 'Brunnshus', 4.8, 4.8, 3),
   spearHall: definition('spearHall', 'Spjuthall', 6.8, 5.8, 3),
   mirrorTower: definition('mirrorTower', 'Spegeltorn', 4.8, 4.8, 3),
+  // Ganondorf's monsters build with bones, hides, rough timber and black stone.
+  bokoHut: definition('bokoHut', 'Bokoblinkoja', 5.6, 5.2, 3),
+  mobHouse: definition('mobHouse', 'Moblinhus', 6.4, 5.6, 3),
+  trollCave: definition('trollCave', 'Trollgrotta', 7, 6, 3),
+  shadowKeep: definition('shadowKeep', 'Skuggborg', 10, 8.6, 3),
+  nightMarket: definition('nightMarket', 'Nattmarknad', 8, 6.2, 3),
+  witchHut: definition('witchHut', 'Häxstuga', 6, 5.6, 3),
+  boarPen: definition('boarPen', 'Vildsvinsgård', 7.6, 6.4, 3),
+  gloomGarden: definition('gloomGarden', 'Svampodling', 7, 6, 3),
+  darkForge: definition('darkForge', 'Skuggsmedja', 6.6, 6, 3),
+  crystalMine: definition('crystalMine', 'Kristallgruva', 6.4, 5.2, 3),
+  warCamp: definition('warCamp', 'Monsterkasern', 7.2, 6, 3),
+  eyeTower: definition('eyeTower', 'Ögontorn', 4.8, 4.8, 3),
 }
 // These follow the same rules on both maps, but look different on each.
 type FortTool = 'road' | 'rail' | 'wall' | 'tower' | 'gate'
@@ -165,6 +181,14 @@ export const desertCategories: { name: string; icon: Tool; items: (DesertKind | 
 ]
 export const desertKinds = desertCategories.flatMap(c => c.items).filter((kind): kind is DesertKind => kind !== 'road' && !isFort(kind))
 export const isDesertKind = (kind: string): kind is DesertKind => desertKinds.includes(kind as DesertKind)
+export const shadowCategories: { name: string; icon: Tool; items: (ShadowKind | Exclude<FortTool, 'rail'>)[] }[] = [
+  { name: 'Hem', icon: 'bokoHut', items: ['bokoHut', 'mobHouse', 'trollCave', 'shadowKeep'] },
+  { name: 'Byliv', icon: 'nightMarket', items: ['nightMarket', 'witchHut', 'boarPen', 'gloomGarden', 'darkForge', 'crystalMine'] },
+  { name: 'Borg', icon: 'tower', items: ['wall', 'tower', 'gate', 'warCamp', 'eyeTower'] },
+  { name: 'Väg', icon: 'road', items: ['road'] },
+]
+export const shadowKinds = shadowCategories.flatMap(c => c.items).filter((kind): kind is ShadowKind => kind !== 'road' && !isFort(kind))
+export const isShadowKind = (kind: string): kind is ShadowKind => shadowKinds.includes(kind as ShadowKind)
 export const categories = [
   { name: 'Bostäder', icon: 'cottage', items: ['cottage', 'manor', 'linkHouse', 'castle'] },
   { name: 'Byliv', icon: 'farm', items: ['farm', 'well', 'forge', 'market', 'sawmill'] },
@@ -394,7 +418,7 @@ export function itemName(item: Item) {
 
 const seedCache = new Map<number, Feature[]>()
 export function features(seed: number) {
-  if (!seedCache.has(seed)) seedCache.set(seed, seed === GORON_SEED ? landFeatures() : seed === lakes.ZORA_SEED ? lakes.landFeatures() : seed === desert.DESERT_SEED ? desert.landFeatures() : seed === rito.RITO_SEED ? rito.landFeatures() : landscape(seed))
+  if (!seedCache.has(seed)) seedCache.set(seed, seed === GORON_SEED ? landFeatures() : seed === lakes.ZORA_SEED ? lakes.landFeatures() : seed === desert.DESERT_SEED ? desert.landFeatures() : seed === rito.RITO_SEED ? rito.landFeatures() : seed === shadow.SHADOW_SEED ? shadow.landFeatures() : landscape(seed))
   return seedCache.get(seed)!
 }
 // Keyed by what has been cleared, which copies of the same village share.

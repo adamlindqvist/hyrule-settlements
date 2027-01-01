@@ -9,6 +9,7 @@ import { projectGeometry, toRito, type Neighbour } from './travel.ts'
 import { goronLandModel } from './goronLandModel.ts'
 import { landscapeArt } from './landscapeGeometry.ts'
 import { zoraLandModel } from './zoraLandModel.ts'
+import { shadowLandModel } from './shadowLandModel.ts'
 import { zoraModel } from './zoraModel.ts'
 
 function returnView(from: Neighbour, world: World, land: LandscapeSurface) {
@@ -34,6 +35,10 @@ export function prepareWorld(map: MapId, saves?: { world: World }) {
   if (map === 'rito') {
     const snow = ritoLandModel()
     return { map, snow, ...returnView(map, saves?.world ?? emptyWorld(), snow.surface) } as const
+  }
+  if (map === 'shadow') {
+    const dark = shadowLandModel()
+    return { map, dark, ...returnView(map, saves?.world ?? emptyWorld(), dark.surface) } as const
   }
   const landmarks = landscapeArt(), keep = fortressModel(), skyline = zoraModel('skyline')
   const parts = [...lakeMiniature(), ...desertMiniature()]

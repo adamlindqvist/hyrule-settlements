@@ -17,8 +17,16 @@ import { VolcanoSmoke } from './VolcanoSmoke'
 
 type Shader = { vertexShader: string; fragmentShader: string; uniforms: Record<string, { value: unknown }> }
 
+// The colours run from the cool edge of the melt to its hot middle, and from dark crust to warm.
+type Melt = { cool: string; hot: string; crust: string; warm: string; seam: string; bank: string }
+export const melts = {
+  lava: { cool: '1.5, .17, .008', hot: '3.7, 1.25, .07', crust: '.05, .017, .016', warm: '.36, .035, .012', seam: '1.3, .15, .006', bank: '.10, .02, .012' },
+  malice: { cool: '.3, .012, .72', hot: '1.05, .12, 2.1', crust: '.04, .012, .07', warm: '.2, .02, .34', seam: '.5, .04, 1.05', bank: '.06, .012, .1' },
+  poison: { cool: '.03, .22, .08', hot: '.3, .95, .2', crust: '.015, .09, .05', warm: '.05, .3, .1', seam: '.12, .5, .12', bank: '.02, .07, .04' },
+} satisfies Record<string, Melt>
+
 // Plates of cooling crust drift along on the melt, with bright seams between them.
-function molten(shader: Shader, time: { value: number }) {
+export function molten(shader: Shader, time: { value: number }, melt: Melt = melts.lava) {
   shader.uniforms.flowTime = time
   shader.vertexShader = 'attribute float depth; varying float vDepth; varying vec2 vPlace;\n' + shader.vertexShader
     .replace('#include <begin_vertex>', '#include <begin_vertex>\nvDepth = depth; vPlace = position.xz;')
@@ -60,13 +68,13 @@ function molten(shader: Shader, time: { value: number }) {
     float edge = crust.x - .07 - .34 * open;
     float covered = smoothstep(0., .13, edge);
     float streak = cloud(bent * vec2(1.3, .3));
-    vec3 melt = mix(vec3(1.5, .17, .008), vec3(3.7, 1.25, .07), smoothstep(.34, .74, streak * .7 + open * .38));
-    vec3 shell = mix(vec3(.05, .017, .016), vec3(.36, .035, .012), .8 * crust.y * mid) * (.7 + .6 * streak);
+    vec3 melt = mix(vec3(${melt.cool}), vec3(${melt.hot}), smoothstep(.34, .74, streak * .7 + open * .38));
+    vec3 shell = mix(vec3(${melt.crust}), vec3(${melt.warm}), .8 * crust.y * mid) * (.7 + .6 * streak);
     // Heat shines up along the rim of every plate.
-    shell += vec3(1.3, .15, .006) * (1. - smoothstep(0., .34, edge));
+    shell += vec3(${melt.seam}) * (1. - smoothstep(0., .34, edge));
     vec3 c = mix(melt, shell, covered);
     // The banks shade the lava below them, and cool its edge.
-    c = mix(vec3(.10, .02, .012), c, .25 + .75 * smoothstep(-.1, .9, vDepth));
+    c = mix(vec3(${melt.bank}), c, .25 + .75 * smoothstep(-.1, .9, vDepth));
     diffuseColor.rgb = c;`)
 }
 

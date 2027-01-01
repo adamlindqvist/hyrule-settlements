@@ -7,6 +7,7 @@ import { fortGate, fortTower, fortWall } from './goronFort'
 import { goronStructure } from './goronModels'
 import { snowGate, snowTower, snowWall } from './ritoModels'
 import { sunGate, sunTower, sunWall } from './desertFort'
+import { shadowGate, shadowTower, shadowWall } from './shadowFort'
 import { pearlGate, pearlTower, pearlWall } from './zoraFort'
 import { modelGeometry } from './models'
 import {
@@ -24,7 +25,7 @@ import {
   type WebGLRenderer,
 } from 'three'
 import { pearlBridge } from './zoraBridge'
-import { goronModels, isGoronModel, zoraKinds, desertKinds, ritoKinds, tools, type Tool } from './planning'
+import { goronModels, isGoronModel, zoraKinds, desertKinds, ritoKinds, shadowKinds, tools, type Tool } from './planning'
 import { Batch } from '../world/geometry'
 import { create } from 'zustand'
 
@@ -34,6 +35,7 @@ const fortModels = {
   'rito-wall': () => snowWall(sampleWall), 'rito-tower': snowTower, 'rito-gate': snowGate,
   'goron-wall': () => fortWall(sampleWall, true), 'goron-tower': () => fortTower(true), 'goron-gate': () => fortGate(true),
   'desert-wall': () => sunWall(sampleWall, true), 'desert-tower': () => sunTower(true), 'desert-gate': () => sunGate(true),
+  'shadow-wall': () => shadowWall(sampleWall, true), 'shadow-tower': () => shadowTower(true), 'shadow-gate': () => shadowGate(true),
   'zora-wall': () => pearlWall(sampleWall, true, () => 0, () => false),
   'zora-tower': () => pearlTower(false, true), 'zora-gate': () => pearlGate(false, true),
 }
@@ -93,7 +95,7 @@ export function renderCatalog(gl: WebGLRenderer, models?: Record<Tool, BufferGeo
   try {
     gl.setClearAlpha(0)
 
-    const towns = [...zoraKinds, 'zora-road' as const, 'rail' as const, ...goronModels, ...desertKinds, ...ritoKinds, ...forts]
+    const towns = [...zoraKinds, 'zora-road' as const, 'rail' as const, ...goronModels, ...desertKinds, ...ritoKinds, ...shadowKinds, ...forts]
     for (const kind of models ? [...tools, 'water', ...towns, ...portraitKinds] as const : [...towns, 'road' as const, 'castle' as const, ...portraitKinds]) {
       const troll = portraitKinds.find(t => t === kind)
       const geometry = troll === 'stone' ? giantPortrait() : troll === 'hinox' ? hinoxHead()
@@ -103,7 +105,7 @@ export function renderCatalog(gl: WebGLRenderer, models?: Record<Tool, BufferGeo
       const mesh = new Mesh(geometry, mat)
       scene.add(mesh)
       if (troll) camera.position.set(troll === 'runner' || troll === 'brute' ? -23 : -4, 2, 21)
-      else camera.position.set(-12, kind === 'road' || kind === 'rail' || kind === 'water' || kind === 'zora-road' ? 27 : kind === 'farm' || kind === 'fishPool' || kind === 'camelYard' ? 16 : 10, 21)
+      else camera.position.set(-12, kind === 'road' || kind === 'rail' || kind === 'water' || kind === 'zora-road' ? 27 : kind === 'farm' || kind === 'fishPool' || kind === 'camelYard' || kind === 'boarPen' || kind === 'gloomGarden' ? 16 : 10, 21)
       camera.lookAt(0, 0, 0)
       camera.updateMatrixWorld()
       const box = new Box3()

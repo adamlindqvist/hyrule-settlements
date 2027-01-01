@@ -4,7 +4,7 @@ import type { Tool } from './build/planning'
 import { CameraPanel } from './CameraPanel'
 import { GameIcon } from './GameIcon'
 import { HoldButton } from './HoldButton'
-import { reset, visitFortress } from './input'
+import { reset } from './input'
 import { mapNames, maps, type MapId } from './maps'
 import { travel, useGame, winsOf } from './store'
 import { loadLatest, useUpdate } from './update'
@@ -14,7 +14,7 @@ const aspect = () => window.innerWidth / window.innerHeight
 
 // One building from each world, drawn like the ones in the build menu.
 const sights: Record<MapId, Tool> = {
-  hyrule: 'castle', zora: 'villa', goron: 'chiefHall', desert: 'sunHall', rito: 'windHall',
+  hyrule: 'castle', zora: 'villa', goron: 'chiefHall', desert: 'sunHall', rito: 'windHall', shadow: 'shadowKeep',
 }
 
 function Place({ id, name, here, wins = 0, picture, onClick }: {
@@ -35,7 +35,6 @@ function Place({ id, name, here, wins = 0, picture, onClick }: {
 // The worlds lie as they do around Hyrule Field, so the map agrees with the horizon.
 function WorldMap({ close }: { close: () => void }) {
   const current = useGame(s => s.activeMap)
-  const inFortress = useGame(s => s.inFortress)
   // The scene behind cannot win a raid without closing this first.
   const game = useGame.getState()
   const images = useThumbnails(s => s.images)
@@ -45,7 +44,7 @@ function WorldMap({ close }: { close: () => void }) {
         <path d="M150 150 50 50M150 150 250 50M150 150H250M150 150 50 250M150 150H50" />
       </svg>
       {maps.map(id => (
-        <Place key={id} id={id} name={mapNames[id]} here={id === current && !inFortress} wins={game[winsOf[id]]}
+        <Place key={id} id={id} name={mapNames[id]} here={id === current} wins={game[winsOf[id]]}
           picture={images[sights[id]] ? <img src={images[sights[id]]} alt="" draggable={false} /> : <GameIcon name="castle" />}
           onClick={() => {
             if (id === current) reset()
@@ -53,12 +52,6 @@ function WorldMap({ close }: { close: () => void }) {
             close()
           }} />
       ))}
-      <Place id="fortress" name="Ganondorf" here={inFortress}
-        picture={<img src={import.meta.env.BASE_URL + 'ganondorf.png'} alt="" draggable={false} />}
-        onClick={() => {
-          visitFortress(aspect())
-          close()
-        }} />
     </div>
   )
 }
@@ -189,7 +182,7 @@ export function Menu() {
         </> : page === 'guide' ? <Guide />
           : page === 'parents' ? <Parents startOver={() => setPage('reset')} />
           : <>
-            <p>Alla fem världar börjar om. Allt som är byggt och alla segrar försvinner, och det går inte att ångra.</p>
+            <p>Alla sex världar börjar om. Allt som är byggt och alla segrar försvinner, och det går inte att ångra.</p>
             <div className="choices">
               <button className="jewel" onClick={() => setPage('parents')}>Avbryt</button>
               <HoldButton onHold={resetWorld}>Håll in för att börja om</HoldButton>

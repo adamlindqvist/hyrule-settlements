@@ -94,14 +94,14 @@ function go(map: MapId) {
   travel(map, window.innerWidth / window.innerHeight)
 }
 
-const mapIcons = { hyrule: 'castle', goron: 'volcano', zora: 'brush', desert: 'sun', rito: 'snow' } as const
+const mapIcons = { hyrule: 'castle', goron: 'volcano', zora: 'brush', desert: 'sun', rito: 'snow', shadow: 'magic' } as const
 
 function TravelArrows() {
   const map = useGame(s => s.activeMap)
   const idle = useGame(s => (!s.raidStatus || s.raidStatus.phase === 'quiet') && !s.help && !s.paletteOpen && !s.selection && !s.aimPower && !s.choosingRaid &&
     s.action.mode === 'explore')
   if (!idle) return null
-  const destinations: MapId[] = map === 'hyrule' ? ['goron', 'zora', 'desert', 'rito'] : ['hyrule']
+  const destinations: MapId[] = map === 'hyrule' ? ['goron', 'zora', 'desert', 'rito', 'shadow'] : ['hyrule']
   return <div role="group" aria-label="Res mellan kartor">
     {destinations.map(id => (
       <button key={id} id={`travel-${id}`} className="travel jewel" aria-label={`Åk till ${mapNames[id]}`} onClick={() => go(id)}>

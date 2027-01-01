@@ -153,6 +153,22 @@ Från Hyrule syns en klocka mellan snötopparna i nordväst. Dalen tillbaka till
 - Under anfall glidflyger en del av trupperna över isen och landar vid första muren eller byggnaden. Pilverkstaden fördubblar tornvakternas skada. Frosttornet fryser fiender, Vinggardet skickar två vakter och Örtstugan läker försvarare i närheten.
 - Byn, ångrahistoriken och segrarna sparas i `rito`, `ritoHistory` och `ritoWins`. Den gamla tvåhusbyn får startstaden om husen står orörda och byn saknar röjningar, vägar och ångrasteg. Egna byggen behålls. Se `tests/rito.test.mjs` och `tests/maps.test.mjs`.
 
+## Ganondorf – en sjätte karta i väster
+
+Påbörjad 2027-01-01 på spelarens begäran. **Rollerna är ombytta:** spelaren bygger upp Ganondorfs stad, och de vanliga fienderna försvarar den. De som anfaller är Hyrule, Gerudo, Zora och Goron. Spelaren bad om att börja med miljö och byggnader. Den delen är klar. Se [staden](ganondorf-town.png).
+
+- `src/world/shadowLand.ts` beskriver marken: hatfloden från kratern under slottet, giftpölarna, klipporna, Jättesvärdet, stenvakterna och åtta områden. Hatfloden följer samma regler som lavan. Kartans id i koden är `shadow`.
+- `src/world/shadowLandModel.ts` bygger modellerna och `DuskLand.tsx` visar dem. Slottet hänger utanför kartan i norr. Dalen till Hyrule ligger i öster.
+- `src/build/shadowTown.ts` ger startbyn, `shadowModels.ts` de tolv husen, `shadowFort.ts` murar, torn och portar, och `DuskTown.tsx` visar allt. Ögat på Ögontornet rör sig för sig självt.
+- Byn, ångrahistoriken och segrarna sparas i `shadow`, `shadowHistory` och `shadowWins`. Äldre sparningar får startbyn.
+- På resekartan har världen tagit slottets plats i väster. Slottet i Hyrule besöks genom att man trycker på det vid horisonten.
+- Växternas ordning i `landGrowth` får inte ändras, eftersom sparningarna hänvisar till deras nummer. Se `tests/shadow.test.mjs`.
+
+**Nästa steg:**
+
+1. Invånare: fienderna bor i husen, handlar på Nattmarknaden och går vakt. Portarna är stängda tills någon kan gå igenom dem (`nobody` i `DuskTown.tsx`).
+2. Omvända anfall: Hyrule, Gerudo, Zora och Goron anfaller, och fienderna försvarar. Krigslägret, Ögontornet och tornen får sina roller i striden.
+
 ## Etapp 6 – handel, allianser och gemensamma fördelar
 
 **Mål.** Städerna ska kunna hjälpa varandra trots att bara en karta är aktiv. Börja med att kartlägga befintliga effekter i `src/life/caravanRoute.ts`, `src/life/zoraGuard.ts` och `src/life/raids.ts`.

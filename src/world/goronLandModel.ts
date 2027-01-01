@@ -156,24 +156,27 @@ export function landHorizon() {
     const width = 17 + rand() * 20, h = (far ? 30 : 17) + rand() * 28
     // Leave the view of the volcano open, and the way back to Hyrule.
     if (Math.hypot(x - crater.x, z - crater.z) < 118 + width || (z > SOUTH && Math.abs(x - 38) < 26 + width)) continue
-    // A ragged massif. Every corner of every ring is pushed out of line.
-    const sides = 11, layers = [[1, 0], [0.74, 0.3], [0.5, 0.56], [0.27, 0.8], [0.09, 0.97]], lean = (rand() - 0.5) * width * 0.5
-    const spurs = Array.from({ length: sides }, () => 0.72 + 0.56 * rand())
-    let below: Point[] = []
-    for (const [k, [r, t]] of layers.entries()) {
-      const ring = spurs.map((spur, m): Point => {
-        const turn = (m + 0.35 * (rand() - 0.5)) * tau / sides, out = width * r * (1 + (spur - 1) * (1.3 - t)) * (0.9 + 0.2 * rand())
-        return [x + lean * t + out * Math.sin(turn), h * t * (0.9 + 0.22 * rand()) - (k ? 0 : 3), z + out * Math.cos(turn)]
-      })
-      for (let m = 0; m < sides; m++) {
-        const n = (m + 1) % sides, color = colors[(i + Math.floor(spurs[m] * 7) + (k > 2 ? 1 : 0)) % 4]
-        if (k) b.quad(below[m], below[n], ring[n], ring[m], color)
-        if (k === layers.length - 1) b.tri(ring[m], ring[n], [x + lean, h, z], color)
-      }
-      below = ring
-    }
+    massif(b, rand, x, z, width, h, (spur, k) => colors[(i + Math.floor(spur * 7) + (k > 2 ? 1 : 0)) % 4])
   }
   return b.geometry()
+}
+// A ragged massif. Every corner of every ring is pushed out of line.
+export function massif(b: Batch, rand: () => number, x: number, z: number, width: number, h: number, paint: (spur: number, layer: number) => string,
+  layers = [[1, 0], [0.74, 0.3], [0.5, 0.56], [0.27, 0.8], [0.09, 0.97]]) {
+  const sides = 11, lean = (rand() - 0.5) * width * 0.5, spurs = Array.from({ length: sides }, () => 0.72 + 0.56 * rand())
+  let below: Point[] = []
+  for (const [k, [r, t]] of layers.entries()) {
+    const ring = spurs.map((spur, m): Point => {
+      const turn = (m + 0.35 * (rand() - 0.5)) * tau / sides, out = width * r * (1 + (spur - 1) * (1.3 - t)) * (0.9 + 0.2 * rand())
+      return [x + lean * t + out * Math.sin(turn), h * t * (0.9 + 0.22 * rand()) - (k ? 0 : 3), z + out * Math.cos(turn)]
+    })
+    for (let m = 0; m < sides; m++) {
+      const n = (m + 1) % sides, color = paint(spurs[m], k)
+      if (k) b.quad(below[m], below[n], ring[n], ring[m], color)
+      if (k === layers.length - 1) b.tri(ring[m], ring[n], [x + lean, h, z], color)
+    }
+    below = ring
+  }
 }
 
 // A hexagonal pillar with a cluster of shorter ones leaning on it.
@@ -208,8 +211,8 @@ export function oreModel() {
   return { stone: b.geometry(), glow: light.geometry() }
 }
 
-// A rounded bar along a path, for bones and arches.
-function tube(b: Batch, path: Point[], radii: number[], sides: number, colors: string[]) {
+// A rounded bar along a path, for bones, branches and arches.
+export function tube(b: Batch, path: Point[], radii: number[], sides: number, colors: string[]) {
   const ring = (i: number): Point[] => {
     const a = path[Math.max(0, i - 1)], c = path[Math.min(path.length - 1, i + 1)], [x, y, z] = path[i]
     const l = Math.hypot(c[0] - a[0], c[1] - a[1], c[2] - a[2]) || 1, d = [(c[0] - a[0]) / l, (c[1] - a[1]) / l, (c[2] - a[2]) / l]

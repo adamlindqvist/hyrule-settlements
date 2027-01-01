@@ -42,8 +42,8 @@ export function fortressModel() {
       const w = wide * (0.82 + rand() * 0.34)
       rock.column(x, -1.6 - h, z, w * 0.16, w * 0.78, h * 0.6, 6, i % 2 ? '#352b42' : '#3f3249')
       rock.column(x, -1.6 - h * 0.4, z, w * 0.78, w, h * 0.4, 6, i % 2 ? '#4a3a50' : '#54404f')
-      // A torn layer of the red desert is left under the rim.
-      if (long < 7) rock.column(x, -1.9, z, w * 1.02, w * 0.98, 1.1, 6, i % 2 ? '#9a5040' : '#b06247')
+      // A torn layer of the ashen ground is left under the rim.
+      if (long < 7) rock.column(x, -1.9, z, w * 1.02, w * 0.98, 1.1, 6, i % 2 ? '#5f4a68' : '#705a7a')
     }
   }
   for (let i = 0; i < 13; i++) {
@@ -56,13 +56,13 @@ export function fortressModel() {
     lights.column(x, top, z, w, w * 0.6, h * 0.5, 5, violet)
   }
 
-  // Slabs of the desert floor lean away from the crater, with magic seeping out.
+  // Slabs of the ground lean away from the crater, with magic seeping out.
   for (let i = 0; i < 24; i++) {
     const a = ((i + rand() * 0.6) * tau) / 24, r = 23 + rand() * 5
     const [x, , z] = outer(0, 0, 0, r, a)
     const w = 1.2 + rand() * 1.7, h = 2.8 + rand() * 3.4
     const y = ground(x, z) - 1.2
-    rock.column(x, y, z, w * 1.25, w * 0.72, h, 5, i % 2 ? '#a4523c' : '#b9613f', 0.3 * h * Math.sin(a), 0.3 * h * Math.cos(a))
+    rock.column(x, y, z, w * 1.25, w * 0.72, h, 5, i % 2 ? '#4f4464' : '#62547a', 0.3 * h * Math.sin(a), 0.3 * h * Math.cos(a))
     if (i % 3) continue
     const [u, , v] = outer(0, 0, 0, 10 + rand() * 7, a)
     shard(u, ground(u, v) - 0.4, v, 0.45 + rand() * 0.4, 2.4 + rand() * 2.2, 0.5 * Math.sin(a), 0.5 * Math.cos(a))
@@ -209,7 +209,7 @@ export function fortressModel() {
   lights.box(0, 11, 9.16, 1.45, 1.45, 0.16, '#ff5a86', Math.PI / 4)
   b.box(0, 11, 9.28, 0.28, 1.3, 0.1, basalt)
 
-  // Wind-carved sandstone buttes beyond the dunes.
+  // Black fangs beyond the lake of malice.
   for (let i = 0; i < 13; i++) {
     const x = (rand() - 0.5) * 150
     const z = -46 - rand() * 36
@@ -219,11 +219,10 @@ export function fortressModel() {
     const profile = Array.from({ length: 9 }, () => 0.74 + rand() * 0.47)
     for (const [y, radius, color] of [
       [0, 1.9, ''],
-      [h + 5, 1.04, '#c9683b'],
-      [h + 8, 1, '#e78d4b'],
-      [h + 8.6, 1.06, '#f4b162'],
-      [h + 11, 0.92, '#c8603a'],
-      [h + 11, 0, '#faa959'],
+      [h * 0.5 + 2, 1.15, '#40355a'],
+      [h + 5, 0.68, '#504370'],
+      [h + 11, 0.34, '#5d4e80'],
+      [h + 18, 0, '#75649a'],
     ] as const) {
       const ring = profile.map((v, j) => outer(x, y - base, z, r * v * radius, (j * tau) / 9))
       if (previous.length)
@@ -234,7 +233,7 @@ export function fortressModel() {
       previous = ring
     }
   }
-  // Carry the same folds through the strata, narrowing to broken, sunlit peaks.
+  // Carry the same folds all the way up, narrowing to sharp peaks of basalt.
   for (const [x, z, radius, summit] of fortressPeaks) {
     const folds = Array.from({ length: 10 }, () => ({
       width: 0.72 + rand() * 0.37,
@@ -245,14 +244,11 @@ export function fortressModel() {
     let previous: Point[] = []
     for (const [level, scale, color] of [
       [0, 1, ''],
-      [0.34, 0.69, '#a6543c'],
-      [0.56, 0.55, '#bd6040'],
-      [0.61, 0.54, '#ef9955'],
-      [0.74, 0.46, '#b2573b'],
-      [0.78, crown + 0.09, '#db8048'],
-      [0.93, crown, '#b65b39'],
-      [0.97, crown * 1.04, '#e99754'],
-      [1, 0, '#fbae63'],
+      [0.2, 0.74, '#3d3350'],
+      [0.42, 0.52, '#4d4164'],
+      [0.64, 0.34, '#443859'],
+      [0.84, 0.12 + crown * 0.3, '#5b4d76'],
+      [1, 0, '#71609a'],
     ] as const) {
       const ring = folds.map(({ width, rise }, i) =>
         outer(

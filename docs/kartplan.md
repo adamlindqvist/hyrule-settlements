@@ -161,6 +161,7 @@ Påbörjad 2027-01-01 på spelarens begäran. **Rollerna är ombytta:** spelaren
 - `src/world/shadowLandModel.ts` bygger modellerna och `DuskLand.tsx` visar dem. Slottet hänger utanför kartan i norr. Dalen till Hyrule ligger i öster.
 - `src/build/shadowTown.ts` ger startbyn, `shadowModels.ts` de tolv husen, `shadowFort.ts` murar, torn och portar, och `DuskTown.tsx` visar allt. Ögat på Ögontornet rör sig för sig självt.
 - Byn, ångrahistoriken och segrarna sparas i `shadow`, `shadowHistory` och `shadowWins`. Äldre sparningar får startbyn.
+- Från Hyrule syns landet i väster: gräset övergår i aska, och ondskan rinner ut mellan svarta berg. `westMalice` i `src/world/field.ts` ger flodens lopp, `westPassModel.ts` bygger modellerna och `WestPass.tsx` visar dem. Växterna och väktarna är samma som på den egna kartan. Sanden i väster, som fanns före Gerudos egen karta, är borta. Se [vyn från Hyrule](ganondorf-west.png).
 - På resekartan har världen tagit slottets plats i väster. Slottet i Hyrule besöks genom att man trycker på det vid horisonten.
 - Växternas ordning i `landGrowth` får inte ändras, eftersom sparningarna hänvisar till deras nummer. Se `tests/shadow.test.mjs`.
 

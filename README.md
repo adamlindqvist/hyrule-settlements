@@ -215,15 +215,15 @@ The monsters live here. Bokoblins and Moblins go to work and shop at the market,
 
 [View Ganondorf's town](docs/ganondorf-town.png)
 
-## Ganondorf and the Gerudo desert
+## Ganondorf and the western pass
 
-Tap the castle on the western skyline of Hyrule Field to visit it. It floats above the crater it was torn from, under a slow whirl of violet storm clouds. The sky darkens only while you visit. Ganondorf stands between two guards at the gate and signals when he sends a patrol to raid the village. The camera can travel beyond the western edge of the building area. Use the house button or **R** to return to the meadow.
+Tap the castle on the western skyline of Hyrule Field to visit it. It floats above the crater it was torn from, under a slow whirl of violet storm clouds. His land begins where the grass turns to ash. Malice runs out of the crater between black peaks and two stone guardians, with crystals, thorns and dead trees around it. The sky darkens only while you visit. Ganondorf stands between two guards at the gate and signals when he sends a patrol to raid the village. The camera can travel beyond the western edge of the building area. Use the house button or **R** to return to the meadow.
 
-[View Ganondorf with his guards](docs/ganondorf.png) · [See the floating castle and desert](docs/gerudo.png)
+[View Ganondorf with his guards](docs/ganondorf.png) · [See the floating castle and his land](docs/ganondorf-west.png)
 
 Tap the sleeping guard, the towers or Ganondorf himself to see how they react. Lightning always swells and fades softly, at least three seconds apart, and is left out with reduced motion.
 
-From 12 buildings, a magic bridge lights up stone by stone during the warning, and Ganondorf leads his escort down to the desert. The bridge goes out when everyone is home. They hurry through the pass, then slow down for battle. His castle pulses red during the ten-second warning and his portrait appears in the banner. He fires dark energy orbs at defenders and buildings from a distance. Defeat him and he runs back through the pass and up the bridge, the remaining trolls retreat and the next automatic raid is delayed by five extra minutes (10–15 minutes of peace after repairs). A timeout gives the usual 5–10 minutes.
+From 12 buildings, a magic bridge lights up stone by stone during the warning, and Ganondorf leads his escort down to the pass. The bridge goes out when everyone is home. They hurry through the pass, then slow down for battle. His castle pulses red during the ten-second warning and his portrait appears in the banner. He fires dark energy orbs at defenders and buildings from a distance. Defeat him and he runs back through the pass and up the bridge, the remaining trolls retreat and the next automatic raid is delayed by five extra minutes (10–15 minutes of peace after repairs). A timeout gives the usual 5–10 minutes.
 
 ## Volcanic eruptions
 

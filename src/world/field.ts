@@ -42,7 +42,7 @@ export const beacon = { x: -57, z: -LIMIT - 32 }
 export const fortress = { x: -158, z: 10, y: 27, terrace: 16, radius: 19 }
 export const lookout = { x: fortress.x + fortress.terrace, z: fortress.z, y: fortress.y + 0.045 }
 
-// The magic bridge comes down from the terrace to the desert pass during raids.
+// The magic bridge comes down from the terrace to the western pass during raids.
 export const stairs = { foot: fortress.x + 52, top: fortress.x + 18.6, count: 46 }
 
 export function stairHeight(x: number) {
@@ -50,7 +50,7 @@ export function stairHeight(x: number) {
   return lerp(height(stairs.foot, fortress.z), fortress.y, progress)
 }
 
-// Two sandstone ridges flank the pass. Offsets are measured from the keep
+// Two ridges of basalt flank the pass. Offsets are measured from the keep
 // towards screen right and towards the village when looking west.
 export const fortressPeaks = [
   // side, forward, base radius, summit elevation
@@ -68,6 +68,15 @@ export const fortressPeaks = [
 
 export function desert(x: number, z: number) {
   return ground ? 0 : meadowDesert(x, z)
+}
+// Ganondorf's land begins in the west, where the grass dies. His castle hangs over a lake
+// of malice, which runs out between the peaks towards the meadow. Negative inside.
+export const maliceLevel = 1.05
+export function westMalice(x: number, z: number) {
+  const lake = Math.hypot(x - fortress.x, z - fortress.z) - 11
+  const end = Math.hypot((x + 116) * 0.8, z - fortress.z) - 4.6
+  const across = Math.abs(z - fortress.z - 2.2 * Math.sin((x + 116) * 0.2)) - 3.3
+  return Math.min(lake, end, Math.max(across, x + 116, fortress.x - x))
 }
 export function meadowDesert(x: number, z: number) {
   return smooth(80, 95, -x + 2 * Math.sin(z * 0.18)) * (1 - smooth(48, 87, Math.abs(z - fortress.z)))
@@ -246,6 +255,7 @@ export function meadowHeight(x: number, z: number, lake = painted(x, z)) {
     // The crater under the island, with a low rim thrown up around it.
     const r = Math.hypot(x - fortress.x, z - fortress.z)
     h = lerp(0.9, h, smooth(8, 25, r)) + 2.6 * Math.exp(-(((r - 27) / 4.5) ** 2))
+    if (x < -102) h = lerp(0.55, h, smooth(-1.5, 4.5, westMalice(x, z)))
   }
   // Keep the decorative rock shelves above the surrounding hills.
   const bluff = smooth(21, 38, Math.hypot(x - northBluff.x, z - northBluff.z))

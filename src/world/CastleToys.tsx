@@ -92,7 +92,7 @@ export function Stones() {
     }
   }, [])
   useEffect(() => {
-    const colors = ['#5a4660', '#473850', '#a4573f'].map(c => new Color(c))
+    const colors = ['#5a4660', '#473850', '#7b6594'].map(c => new Color(c))
     for (let i = 0; i < stones; i++) mesh.current.setColorAt(i, colors[i % 3])
     return () => geometry.dispose()
   }, [geometry])

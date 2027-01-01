@@ -161,7 +161,7 @@ test('the return flight follows the terrain and reaches the lookout continuously
   assert.equal(raids.returningBoss, undefined)
 })
 
-test('the fortress terrace stays clear of the desert dunes', () => {
+test('the fortress terrace stays clear of the hills of ash', () => {
   for (let dx = -12; dx <= 12; dx++) {
     for (let dz = -12; dz <= 12; dz++) {
       if (Math.hypot(dx, dz) > 12) continue
@@ -170,7 +170,7 @@ test('the fortress terrace stays clear of the desert dunes', () => {
   }
 })
 
-test('the camera clears the sandstone peaks and the pass in front of Ganondorf stays open', () => {
+test('the camera clears the black peaks and the pass in front of Ganondorf stays open', () => {
   for (const [side, forward, radius, summit] of fortressPeaks) {
     const x = fortress.x + forward
     assert.ok(x + radius * 1.1 < -LIMIT)

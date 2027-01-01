@@ -36,6 +36,7 @@ import { Invaders } from './life/Invaders'
 import { Rafts } from './life/Rafts'
 import { LakeFishers } from './life/LakeFishers'
 import { Fortress } from './world/Fortress'
+import { WestPass } from './world/WestPass'
 import { prepareWorld, type PreparedWorld } from './world/prepare'
 import { renderCatalog, useThumbnails } from './build/thumbnails'
 import { ConstructionEffect } from './build/ConstructionEffect'
@@ -99,7 +100,7 @@ function Hyrule({ prepared, raids }: {
   raids: Raids
 }) {
   const water = useGame(s => s.world.water)
-  const { landmarks, keep, skyline } = prepared
+  const { landmarks, keep, west, skyline } = prepared
   const terrain = useMemo(() => ground(), [water])
   const surface = useMemo(() => landscapeSurface(terrain, landmarks, keep.rock, skyline, prepared.distant),
     [terrain, landmarks, keep, skyline, prepared.distant])
@@ -108,6 +109,7 @@ function Hyrule({ prepared, raids }: {
     <Landscape raids={raids} terrain={terrain} surface={surface} />
     <Landmarks {...landmarks} eruption={raids.eruption} />
     <ZoraDomain model={skyline} />
+    <WestPass model={west} />
     <Fortress raids={raids} model={keep} />
     <Ganondorf raids={raids} />
     <Settlement raids={raids} />

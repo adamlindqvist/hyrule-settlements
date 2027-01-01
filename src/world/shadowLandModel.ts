@@ -138,7 +138,7 @@ export function castleModel() {
 }
 
 // A boar on two legs, in armour, leaning on its spear.
-function guardian() {
+export function guardian() {
   const b = new Batch(), light = new Batch(), even = () => 0.5
   b.column(0, -1, 0, 2.5, 2.3, 1.5, 8, basalt[2])
   b.column(0, 0.5, 0, 2.1, 1.9, 0.5, 8, basalt[3])

@@ -1,13 +1,15 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useThumbnails } from './build/thumbnails'
 import { GameIcon } from './GameIcon'
-import { armyLimit, armySizes, bossKinds, enlist, resizeArmy, surpriseArmy, type RaiderType } from './life/waves'
+import { armyLimit, armySizes, enlist, heroes, monsters, resizeArmy, surpriseArmy, type RaiderType } from './life/waves'
 import { useGame } from './store'
 import './raidMenu.css'
 
 // From the smallest to the most dangerous.
-const monsters = ['regular', 'runner', 'brute', 'chief', 'hinox', 'stone', 'ganondorf'] as const
-const names = { stone: 'Stenjätte', hinox: 'Hinox', regular: 'Bokoblin', runner: 'Lizalfos', brute: 'Moblin', chief: 'Boss Bokoblin', ganondorf: 'Ganondorf' }
+const ranks = ['regular', 'runner', 'brute', 'chief', 'hinox', 'stone', 'ganondorf'] as const
+const heroRanks = ['knight', 'gerudo', 'zora', 'goron', 'captain', 'link'] as const
+const names = { stone: 'Stenjätte', hinox: 'Hinox', regular: 'Bokoblin', runner: 'Lizalfos', brute: 'Moblin', chief: 'Boss Bokoblin', ganondorf: 'Ganondorf',
+  knight: 'Riddare', gerudo: 'Gerudo', zora: 'Zora', goron: 'Goron', captain: 'Riddarkapten', link: 'Link' }
 const sizes = [['Litet', armySizes.small], ['Stort', armySizes.medium], ['Jättestort', armySizes.large]] as const
 type Member = { id: number; kind: RaiderType }
 
@@ -19,6 +21,7 @@ export function RaidMenu({ start, close }: { start: (army: RaiderType[]) => bool
   const images = useThumbnails(s => s.images)
   // Ganondorf never leaves Hyrule.
   const away = useGame(s => s.activeMap !== 'hyrule')
+  const shadow = useGame(s => s.activeMap === 'shadow'), side = shadow ? heroes : monsters, foe = shadow ? 'shield' : 'troll'
   const [line, setLine] = useState<Member[]>([])
   // A chosen size holds until it is pressed again or someone is sent away.
   const [size, setSize] = useState<number>()
@@ -67,7 +70,7 @@ export function RaidMenu({ start, close }: { start: (army: RaiderType[]) => bool
         </button>
       </div>
       <div className="raid-picks" role="group" aria-labelledby="raid-title">
-        {monsters.filter(kind => !away || kind !== 'ganondorf').map(kind => {
+        {(shadow ? heroRanks : ranks).filter(kind => !away || kind !== 'ganondorf').map(kind => {
           const count = army.filter(k => k === kind).length
           return <button key={kind} data-kind={kind} data-picked={count > 0} disabled={enlist(army, kind, size) === army}
             aria-label={`Lägg till ${names[kind]}${count ? `, ${count} med` : ''}`}
@@ -80,11 +83,11 @@ export function RaidMenu({ start, close }: { start: (army: RaiderType[]) => bool
       </div>
       <div className="raid-sizes" role="group" aria-label="Hur stort anfall?">
         {sizes.map(([name, count], i) => (
-          <button key={count} aria-pressed={count === size} aria-label={`${name}, ${count} monster`} onClick={() => {
+          <button key={count} aria-pressed={count === size} aria-label={`${name}, ${count} ${shadow ? 'hjältar' : 'monster'}`} onClick={() => {
             setSize(count === size ? undefined : count)
-            if (count !== size) change(resizeArmy(army, count))
+            if (count !== size) change(resizeArmy(army, count, side))
           }}>
-            <span>{Array.from({ length: i + 1 }, (_, k) => <GameIcon key={k} name="troll" />)}</span>
+            <span>{Array.from({ length: i + 1 }, (_, k) => <GameIcon key={k} name={foe} />)}</span>
             {name}
           </button>
         ))}
@@ -97,12 +100,12 @@ export function RaidMenu({ start, close }: { start: (army: RaiderType[]) => bool
           }}>
             <img src={portrait(kind)} alt="" draggable={false} />
           </button>
-        )) : <p><GameIcon name="hand" />Tryck på monstren!</p>}
+        )) : <p><GameIcon name="hand" />{shadow ? 'Tryck på hjältarna!' : 'Tryck på monstren!'}</p>}
       </div>
       {failed && <p role="alert">Ingen väg till byn. Prova igen!</p>}
       <div className="raid-go">
         <button className="raid-dice jewel" onClick={() =>
-          change(surpriseArmy(Math.random, bossKinds.filter(kind => !away || kind !== 'ganondorf'), size))}>
+          change(surpriseArmy(Math.random, side.bosses.filter(kind => !away || kind !== 'ganondorf'), size, side.troops))}>
           <GameIcon name="dice" />Slumpa
         </button>
         <button className="raid-launch" disabled={!line.length} onClick={launch}>

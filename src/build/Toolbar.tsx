@@ -5,7 +5,7 @@ import { memo, useMemo, useState } from 'react'
 import type { MapId } from '../maps'
 import { pickBuilding } from '../input'
 import { historyOf, siteOf, useGame } from '../store'
-import { alreadyBuilt, categories, goronCategories, roadWidths, nameOf, hasBridge, itemName, boatCount, berths, canEnchant, hasMagic, isFort, zoraCategories, desertCategories, ritoCategories, spells, type Tool } from './planning'
+import { alreadyBuilt, categories, goronCategories, roadWidths, nameOf, hasBridge, itemName, boatCount, berths, canEnchant, hasMagic, isFort, zoraCategories, desertCategories, ritoCategories, shadowCategories, spells, type Tool } from './planning'
 import { useThumbnails } from './thumbnails'
 import axeUrl from './axe.svg'
 
@@ -43,11 +43,12 @@ const shortNames: Partial<Record<Tool, string>> = { market: 'Torg', linkHouse: '
   rockHouse: 'Bostad', caveHome: 'Grotta', chiefHall: 'Hövding', lavaForge: 'Smedja', road: 'Väg',
   shellHouse: 'Bostad', villa: 'Villa', fishMarket: 'Fisktorg',
   grainMill: 'Kvarn', fletcher: 'Pilar', wingHall: 'Garde',
-  travelTent: 'Tält', sunHall: 'Palats', camelYard: 'Kameler', dateGarden: 'Dadlar', amberMine: 'Bärnsten', wellHouse: 'Brunn', mirrorTower: 'Spegel' }
+  travelTent: 'Tält', sunHall: 'Palats', camelYard: 'Kameler', dateGarden: 'Dadlar', amberMine: 'Bärnsten', wellHouse: 'Brunn', mirrorTower: 'Spegel',
+  bokoHut: 'Koja', mobHouse: 'Moblin', trollCave: 'Grotta', shadowKeep: 'Skuggborg', nightMarket: 'Marknad', boarPen: 'Vildsvin', gloomGarden: 'Svampar', darkForge: 'Smedja', crystalMine: 'Kristall', warCamp: 'Kasern', eyeTower: 'Öga' }
 // The other maps have fewer tools, and pictures of their own for what they share.
 const styles = new Map<unknown, { name: Exclude<MapId, 'hyrule'>; look: string }>([[goronCategories, { name: 'goron', look: ' goron-palette' }],
   [zoraCategories, { name: 'zora', look: ' goron-palette zora-palette' }], [ritoCategories, { name: 'rito', look: ' goron-palette rito-palette' }],
-  [desertCategories, { name: 'desert', look: ' goron-palette desert-palette' }]])
+  [desertCategories, { name: 'desert', look: ' goron-palette desert-palette' }], [shadowCategories, { name: 'shadow', look: ' goron-palette shadow-palette' }]])
 
 const Palette = memo(function Palette({ tool, groups = categories }: { tool?: Tool | 'water'; groups?: { name: string; icon: Tool; items: Tool[] }[] }) {
   const [category, setCategory] = useState(groups[0])
@@ -411,7 +412,7 @@ export function Toolbar() {
             <Icon type={mode === 'resize' ? 'cancel' : 'check'} />
           </button>
         </div>
-      ) : map !== 'hyrule' ? <Palette key={'tools-' + map} tool={tool} groups={{ goron: goronCategories, zora: zoraCategories, desert: desertCategories, rito: ritoCategories }[map]} /> : (
+      ) : map !== 'hyrule' ? <Palette key={'tools-' + map} tool={tool} groups={{ goron: goronCategories, zora: zoraCategories, desert: desertCategories, rito: ritoCategories, shadow: shadowCategories }[map]} /> : (
         <Palette tool={tool} />
       )}
     </>

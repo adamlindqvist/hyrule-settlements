@@ -115,9 +115,9 @@ When a settlement gets too close, the fire goes out and the residents relocate t
 
 ## Travel between maps
 
-Press the map button in the top corner and tap a picture to travel. The map shows all five worlds and Ganondorf's castle where they lie around Hyrule Field, with a star for every raid won. Signs also stand above the miniature views of the other maps. Tap one to go there. They disappear when you turn away and during raids. Look east for Zora, northeast for Goron, southwest for the desert and northwest for the mountains of Rito Village. Hyrule Field lies west of Zora, south of Goron and Rito Village, and east of the desert. All destinations are available from the start. The house button and **R** return the camera to the town on the current map.
+Press the map button in the top corner and tap a picture to travel. The map shows all six worlds where they lie around Hyrule Field, with a star for every raid won. Signs also stand above the miniature views of the other maps. Tap one to go there. They disappear when you turn away and during raids. Look east for Zora, northeast for Goron, southwest for the desert, west for Ganondorf's land and northwest for the mountains of Rito Village. Hyrule Field lies west of Zora, south of Goron and Rito Village, and east of the desert and Ganondorf's land. All destinations are available from the start. The house button and **R** return the camera to the town on the current map.
 
-Travel saves confirmed changes and loads a separate scene. The village raid clock and forestry pause while you are away. The game remembers the last map and keeps a camera and up to 24 undo steps per map in one local save. Older saves migrate automatically. **Börja om från början** resets all five maps.
+Travel saves confirmed changes and loads a separate scene. The village raid clock and forestry pause while you are away. The game remembers the last map and keeps a camera and up to 24 undo steps per map in one local save. Older saves migrate automatically. **Börja om från början** resets all six maps.
 
 ## Zora
 
@@ -203,15 +203,27 @@ Every home brings a resident who walks to work, to the fire or to a neighbour, a
 
 A town built inside the volcano in earlier versions moves to the plain around the fire. Every house comes along.
 
-## Ganondorf and the Gerudo desert
+## Ganondorf's land
 
-Tap **Ganondorf** on the map to visit the castle, or tap it on the western skyline. It floats above the crater it was torn from, under a slow whirl of violet storm clouds. The sky darkens only while you visit. Ganondorf stands between two guards at the gate and signals when he sends a patrol to raid the village. The camera can travel beyond the western edge of the building area. Use the house button or **R** to return to the meadow.
+Choose **Ganondorf** on the map, or the sign beside the castle on Hyrule Field's western skyline. Here you build the other side's town. The castle hangs in its storm to the north, and a river of malice runs from the crater below it, past the town and around a giant sword stuck in the ground. Explore the thorn forest, the crystal heights, the poison swamp, the dead forest and the burial mounds. The road east crosses the malice on a bridge of bone and passes two stone guardians on its way to Hyrule.
 
-[View Ganondorf with his guards](docs/ganondorf.png) · [See the floating castle and desert](docs/gerudo.png)
+The town starts around a violet fire, with a keep, homes, a night market and a wall towards Hyrule. Everything can be moved or removed. **Hem** has homes for Bokoblins, Moblins and trolls, and the keep. **Byliv** has a night market, a witch's hut, a boar pen, a mushroom garden, a forge and a crystal mine. **Borg** has walls, towers, gates, a war camp and a tower with an eye that looks around. **Väg** draws roads and bridges.
+
+The monsters live here. Bokoblins and Moblins go to work and shop at the market, three warm themselves by the fire, Lizalfos keep watch in the towers and Ganondorf walks between his keep and the square. The first troll cave houses Hinox and the second Stenjätte.
+
+**The raids are reversed.** Knights of Hyrule, Gerudo, Zora and Goron attack, each from the direction of their own land. A small town meets one people at a time, and a larger one meets several at once. From 12 buildings a knight captain leads them. At the alarm the Bokoblins and Moblins with a job in the militia take up arms, and the others hide. Guards at the gate and the war camp fight at full strength. Ganondorf throws dark orbs, Hinox heals those around him and Stenjätte strikes everyone in front of it. The eye tower burns one attacker at a time, and the witch's hut heals defenders nearby. A dark forge strengthens weapons, and a crystal mine strengthens the eye and the lookouts. Press **Välj anfall** to pick the attackers yourself. There you can also send Link along, who is faster and hits harder than the captain. He never comes on his own. Automatic raids wait until the town has a tower, an eye tower or a war camp.
+
+[View Ganondorf's town](docs/ganondorf-town.png)
+
+## Ganondorf and the western pass
+
+Tap the castle on the western skyline of Hyrule Field to visit it. It floats above the crater it was torn from, under a slow whirl of violet storm clouds. His land begins where the grass turns to ash. Malice runs out of the crater between black peaks and two stone guardians, with crystals, thorns and dead trees around it. The sky darkens only while you visit. Ganondorf stands between two guards at the gate and signals when he sends a patrol to raid the village. The camera can travel beyond the western edge of the building area. Use the house button or **R** to return to the meadow.
+
+[View Ganondorf with his guards](docs/ganondorf.png) · [See the floating castle and his land](docs/ganondorf-west.png)
 
 Tap the sleeping guard, the towers or Ganondorf himself to see how they react. Lightning always swells and fades softly, at least three seconds apart, and is left out with reduced motion.
 
-From 12 buildings, a magic bridge lights up stone by stone during the warning, and Ganondorf leads his escort down to the desert. The bridge goes out when everyone is home. They hurry through the pass, then slow down for battle. His castle pulses red during the ten-second warning and his portrait appears in the banner. He fires dark energy orbs at defenders and buildings from a distance. Defeat him and he runs back through the pass and up the bridge, the remaining trolls retreat and the next automatic raid is delayed by five extra minutes (10–15 minutes of peace after repairs). A timeout gives the usual 5–10 minutes.
+From 12 buildings, a magic bridge lights up stone by stone during the warning, and Ganondorf leads his escort down to the pass. The bridge goes out when everyone is home. They hurry through the pass, then slow down for battle. His castle pulses red during the ten-second warning and his portrait appears in the banner. He fires dark energy orbs at defenders and buildings from a distance. Defeat him and he runs back through the pass and up the bridge, the remaining trolls retreat and the next automatic raid is delayed by five extra minutes (10–15 minutes of peace after repairs). A timeout gives the usual 5–10 minutes.
 
 ## Volcanic eruptions
 
@@ -270,7 +282,7 @@ Two-finger camera gestures remain available during construction. Outside road an
 
 Forestry jobs, confirmed changes, the last 24 edits, world seed, snapping preference and camera are saved in this browser's localStorage under `hyrule-settlements`. Reopen the same URL on the same device to continue. Different devices, browsers, hostnames and ports have independent saves. A warning appears if storage fails. Changes to a preview remain temporary.
 
-**För föräldrar → Börja om från början** resets all five worlds, raid progress and undo history. Hold the red button for 2.5 seconds to confirm. This also restores removed natural objects and the original camera.
+**För föräldrar → Börja om från början** resets all six worlds, raid progress and undo history. Hold the red button for 2.5 seconds to confirm. This also restores removed natural objects and the original camera.
 
 ## Project layout
 

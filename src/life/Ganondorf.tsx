@@ -7,7 +7,7 @@ import { shared } from '../render/shared'
 import { bossMove, moveDuration, taps } from './castleFun'
 import { lookout, smooth } from '../world/field'
 import { crater, gesture } from './eruption'
-import { cheerDuration, warningDuration, type Raids } from './raids'
+import { cheerDuration, warningDuration, type Fighter, type Raids } from './raids'
 import { raiderTypes } from './waves'
 import { capeLength, elbowY, ganondorfModel, stance } from './ganondorfModel'
 
@@ -64,7 +64,9 @@ function auraMaterial() {
   })
 }
 
-export function Ganondorf({ raids }: { raids: Raids }) {
+// In his own town he is a resident like the others, and `host` says where he is.
+export type Host = Pick<Fighter, 'x' | 'y' | 'z' | 'heading' | 'walking' | 'stride' | 'swing' | 'hp'>
+export function Ganondorf({ raids, host, size: build = raiderTypes.ganondorf.scale }: { raids: Raids; host?: Host; size?: number }) {
   const lod = useMemo(() => new ActorLod(), [])
   const { flow, levels, aura, wisps } = useMemo(() => {
     const flow = { value: 0 }
@@ -106,12 +108,13 @@ export function Ganondorf({ raids }: { raids: Raids }) {
   )
   useFrame(({ clock, camera, size }, dt) => {
     const t = clock.elapsedTime
-    const boss = raids.boss
-    const runner = raids.returningBoss
+    const boss = host ?? raids.boss
+    const runner = host ? undefined : raids.returningBoss
     const actor = runner ?? boss
     const p = actor ?? lookout
     lod.setView(camera.projectionMatrix, camera.matrixWorldInverse, size.height, dt)
-    const scale = raiderTypes.ganondorf.scale
+    const scale = build
+    root.current.visible = !host || host.hp > 0
     const fade = lod.detail(root.current, p.x, p.y + scale, p.z, 1.83 * scale)
     const [far, near] = levels
     near.weight.value = fade
@@ -149,13 +152,13 @@ export function Ganondorf({ raids }: { raids: Raids }) {
       figure.rotation.y += Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - Math.exp(-9 * dt))
     } else figure.rotation.y = turn
     const ring = move.stamp && step > 0.66 ? (step - 0.66) / 0.34 : 0
-    const landing = boss && raids.phase === 'warning' ? smooth(0, 0.45, 0.45 - raids.remaining) : 0
+    const landing = boss && !host && raids.phase === 'warning' ? smooth(0, 0.45, 0.45 - raids.remaining) : 0
     wave.current.scale.setScalar(0.4 + 1.5 * ring + 1.8 * landing)
     ;(wave.current.material as unknown as { opacity: number }).opacity = 0.8 * move.stamp * Math.sin(Math.PI * ring) + 0.6 * Math.sin(Math.PI * landing)
     const breath = Math.sin(t * 2.4)
-    const cheer = raids.cheerAge
+    const cheer = host ? 0 : raids.cheerAge
     const triumph = smooth(.15, .95, Math.min(cheer, cheerDuration - cheer))
-    const walking = boss?.walking && (raids.phase === 'battle' || raids.phase === 'march')
+    const walking = boss?.walking && (host || raids.phase === 'battle' || raids.phase === 'march')
     walk.current += ((walking ? 1 : 0) - walk.current) * (1 - Math.exp(-12 * dt))
     const stride = boss ? walk.current * Math.sin(boss.stride * 2.1) : 0
     const cast = boss ? Math.sin((Math.PI * boss.swing) / 0.32) : 0
@@ -182,7 +185,7 @@ export function Ganondorf({ raids }: { raids: Raids }) {
     legs.current.children[1].rotation.x = 0.12 * glide + stride * 0.41 - (foot ? 0.95 * lift : 0)
   })
   return (
-    <group ref={root} rotation-y={Math.PI / 2} scale={raiderTypes.ganondorf.scale}>
+    <group ref={root} rotation-y={Math.PI / 2} scale={build}>
       <group ref={airborne}>
         <group ref={chest} position-y={0.79}>
           {part('torso')}

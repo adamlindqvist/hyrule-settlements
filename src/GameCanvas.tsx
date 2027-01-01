@@ -26,12 +26,17 @@ import { LakeFolk } from './life/LakeFolk'
 import { SnowFolk } from './life/SnowFolk'
 import { SnowTown } from './build/SnowTown'
 import { RitoLand } from './world/SnowLand'
+import { ShadowLand } from './world/DuskLand'
+import { ShadowTown } from './build/DuskTown'
 import { AmberLand } from './world/AmberLand'
 import { AmberTown } from './build/AmberTown'
 import { AmberFolk } from './life/AmberFolk'
+import { DuskFolk } from './life/DuskFolk'
+import { Invaders } from './life/Invaders'
 import { Rafts } from './life/Rafts'
 import { LakeFishers } from './life/LakeFishers'
 import { Fortress } from './world/Fortress'
+import { WestPass } from './world/WestPass'
 import { prepareWorld, type PreparedWorld } from './world/prepare'
 import { renderCatalog, useThumbnails } from './build/thumbnails'
 import { ConstructionEffect } from './build/ConstructionEffect'
@@ -95,7 +100,7 @@ function Hyrule({ prepared, raids }: {
   raids: Raids
 }) {
   const water = useGame(s => s.world.water)
-  const { landmarks, keep, skyline } = prepared
+  const { landmarks, keep, west, skyline } = prepared
   const terrain = useMemo(() => ground(), [water])
   const surface = useMemo(() => landscapeSurface(terrain, landmarks, keep.rock, skyline, prepared.distant),
     [terrain, landmarks, keep, skyline, prepared.distant])
@@ -104,6 +109,7 @@ function Hyrule({ prepared, raids }: {
     <Landscape raids={raids} terrain={terrain} surface={surface} />
     <Landmarks {...landmarks} eruption={raids.eruption} />
     <ZoraDomain model={skyline} />
+    <WestPass model={west} />
     <Fortress raids={raids} model={keep} />
     <Ganondorf raids={raids} />
     <Settlement raids={raids} />
@@ -152,6 +158,12 @@ function WorldScene({ prepared, raids }: { prepared: PreparedWorld; raids: Raids
         <AmberFolk raids={raids} />
         <Raiders raids={raids} />
         <RaidOverlay raids={raids} />
+      </> : prepared.map === 'shadow' ? <>
+        <ShadowLand model={prepared.dark} />
+        <ShadowTown raids={raids} />
+        <DuskFolk raids={raids} />
+        <Invaders raids={raids} />
+        <RaidOverlay raids={raids} />
       </> : <>
         <VolcanicLand model={prepared.land} eruption={raids.eruption} />
         <GoronVillage raids={raids} />
@@ -170,7 +182,7 @@ export function GameCanvas() {
   // Simulations pause when their scene unmounts. They contain no GPU assets.
   const simulations = useMemo(() => new Map<MapId, Raids>(), [])
   const raids = useMemo(() => {
-    if (!simulations.has(map)) simulations.set(map, new Raids(Math.random, map === 'goron', map === 'zora', map === 'desert', map === 'rito'))
+    if (!simulations.has(map)) simulations.set(map, new Raids(Math.random, map === 'goron', map === 'zora', map === 'desert', map === 'rito', map === 'shadow'))
     return simulations.get(map)!
   }, [simulations, map])
   const [prepared, setPrepared] = useState<PreparedWorld>()

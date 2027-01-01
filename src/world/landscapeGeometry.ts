@@ -2,13 +2,13 @@ import { volcanoModel } from './goronLandModel.ts'
 import { ritoView, desertView, projectGeometry, toMountain } from './travel.ts'
 import { BufferGeometry, Color, Float32BufferAttribute } from 'three'
 import { Batch, outer, tau, type Point } from './geometry.ts'
-import { bank, basinDistance, beacon, fortress, northBluff, meadowDesert, height, LIMIT, SOUTH, fieldEdge, random, riverBank, smooth, waterSize, zoraBasin, volcano as crater } from './field.ts'
+import { bank, basinDistance, beacon, fortress, northBluff, meadowDesert, westMalice, height, LIMIT, SOUTH, fieldEdge, random, riverBank, smooth, waterSize, zoraBasin, volcano as crater } from './field.ts'
 
 const lime = new Color('#b5d752'),
   lawn = new Color('#91c440'),
   deep = new Color('#57ac52')
 const hay = new Color('#dfd45a')
-const dune = new Color('#f4ba61')
+const straw = new Color('#b8a468'), ash = new Color('#8d7a8c'), gloom = new Color('#57486a'), char = new Color('#33273f')
 const sand = new Color('#efd387'),
   edge = new Color('#dfefae')
 
@@ -18,14 +18,19 @@ export function groundColor(paint: Color, x: number, z: number, y: number, d: nu
     0.24 * Math.cos(x * 0.18 + z * 0.135) +
     0.17 * Math.sin(z * 0.39 - x * 0.21) +
     0.09 * Math.cos(x * 0.6 - z * 0.5)
-  return paint
+  paint
     .copy(lawn)
     .lerp(lime, light * 0.87)
     .lerp(deep, smooth(1, 8, y) * 0.76 + 0.18 * smooth(20, 65, Math.hypot(x, z)))
     .lerp(hay, smooth(98, 120, z) * (0.32 + 0.34 * light))
     .lerp(sand, 1 - smooth(0.5, 1.42, d))
     .lerp(edge, 1 - smooth(-0.32, 0.19, d))
-    .lerp(dune, meadowDesert(x, z))
+  const dead = meadowDesert(x, z)
+  if (!dead) return paint
+  // The grass dries out, and then there is only ash, darker the closer it lies to the castle.
+  paint.lerp(straw, smooth(0, 0.45, dead)).lerp(ash, smooth(0.35, 1, dead) * (0.86 + 0.14 * light))
+    .lerp(gloom, smooth(98, 138, -x) * (0.5 + 0.4 * light))
+  return x < -102 ? paint.lerp(char, 0.85 * (1 - smooth(0.5, 4, westMalice(x, z)))) : paint
 }
 
 const fine = (LIMIT + 2) * 2
@@ -155,7 +160,7 @@ export function landscapeArt() {
       // Keep the lava valley and its summit clear of the old ridges.
       if (x > 18 && z < -100 && Math.abs(x - crater.x) < 47 + r)
         reach = Math.max(reach, 236 + r)
-      const mesa = x < -106 && Math.abs(z - 10) < 96
+      const dark = x < -106 && Math.abs(z - 10) < 96
       // Leave open desert around the floating island as well.
       if (Math.hypot(x - fortress.x, z - fortress.z) < r * 1.44 + 30) {
         const wide = 1.44 * (r = Math.min(r, 27)) + 30
@@ -174,9 +179,9 @@ export function landscapeArt() {
         9,
         [
           [r, -4, ''],
-          [r * 0.51, h * 0.54, mesa ? '#cb7047' : j ? '#448878' : '#466291'],
-          [r * 0.29, h * 0.77, mesa ? '#eb9a58' : j ? '#628b83' : '#6385ac'],
-          [0, h, mesa ? '#efb366' : j ? '#549b78' : h > 32 ? '#e4f6fd' : '#6084ac'],
+          [r * 0.51, h * 0.54, dark ? '#51436a' : j ? '#448878' : '#466291'],
+          [r * 0.29, h * 0.77, dark ? '#63527f' : j ? '#628b83' : '#6385ac'],
+          [0, h, dark ? '#7a679a' : j ? '#549b78' : h > 32 ? '#e4f6fd' : '#6084ac'],
         ],
         0.44,
       )

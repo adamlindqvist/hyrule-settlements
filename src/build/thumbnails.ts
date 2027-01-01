@@ -1,5 +1,10 @@
 import { hinoxHead } from '../life/hinox'
 import { giantPortrait } from '../life/stoneGiant'
+import { desertPeople } from '../life/desertFigures'
+import { figure } from '../life/figures'
+import { goronFigures } from '../life/goronFigures'
+import { residents } from '../life/zoraFigures'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { trollHead } from '../life/trollModels'
 import { raiderTypes, portraitKinds } from '../life/waves'
 import { SurfaceMaterial } from '../render/SurfaceMaterial'
@@ -7,6 +12,7 @@ import { fortGate, fortTower, fortWall } from './goronFort'
 import { goronStructure } from './goronModels'
 import { snowGate, snowTower, snowWall } from './ritoModels'
 import { sunGate, sunTower, sunWall } from './desertFort'
+import { shadowGate, shadowTower, shadowWall } from './shadowFort'
 import { pearlGate, pearlTower, pearlWall } from './zoraFort'
 import { modelGeometry } from './models'
 import {
@@ -24,7 +30,7 @@ import {
   type WebGLRenderer,
 } from 'three'
 import { pearlBridge } from './zoraBridge'
-import { goronModels, isGoronModel, zoraKinds, desertKinds, ritoKinds, tools, type Tool } from './planning'
+import { goronModels, isGoronModel, zoraKinds, desertKinds, ritoKinds, shadowKinds, tools, type Tool } from './planning'
 import { Batch } from '../world/geometry'
 import { create } from 'zustand'
 
@@ -34,12 +40,13 @@ const fortModels = {
   'rito-wall': () => snowWall(sampleWall), 'rito-tower': snowTower, 'rito-gate': snowGate,
   'goron-wall': () => fortWall(sampleWall, true), 'goron-tower': () => fortTower(true), 'goron-gate': () => fortGate(true),
   'desert-wall': () => sunWall(sampleWall, true), 'desert-tower': () => sunTower(true), 'desert-gate': () => sunGate(true),
+  'shadow-wall': () => shadowWall(sampleWall, true), 'shadow-tower': () => shadowTower(true), 'shadow-gate': () => shadowGate(true),
   'zora-wall': () => pearlWall(sampleWall, true, () => 0, () => false),
   'zora-tower': () => pearlTower(false, true), 'zora-gate': () => pearlGate(false, true),
 }
 type Fort = keyof typeof fortModels
 const forts = Object.keys(fortModels) as Fort[]
-type Thumbnails = Partial<Record<typeof portraitKinds[number] | Tool | 'water' | 'zora-road' | Fort, string>>
+type Thumbnails = Partial<Record<typeof portraitKinds[number] | keyof typeof heroModels | Tool | 'water' | 'zora-road' | Fort, string>>
 export const useThumbnails = create<{ images: Thumbnails }>(() => ({ images: {} }))
 
 function pond() {
@@ -58,6 +65,14 @@ function pond() {
   b.column(0.8, 0.3, 0.99, 0.21, 0.12, 0.18, 5, '#cec6aa')
   return b.geometry()
 }
+
+// Those who attack Ganondorf's town are the soldiers of the other maps.
+const heroModels = {
+  knight: () => figure('knight'), captain: () => figure('royalGuard'), link: () => figure('link'),
+  gerudo: () => desertPeople('guard').body, zora: () => residents(true).body,
+  goron: () => { const { body, guard } = goronFigures(); return mergeGeometries([body, guard]) },
+}
+const heroNames = Object.keys(heroModels) as (keyof typeof heroModels)[]
 
 // A short stretch of a bridge in Zora.
 function bridge() {
@@ -93,17 +108,19 @@ export function renderCatalog(gl: WebGLRenderer, models?: Record<Tool, BufferGeo
   try {
     gl.setClearAlpha(0)
 
-    const towns = [...zoraKinds, 'zora-road' as const, 'rail' as const, ...goronModels, ...desertKinds, ...ritoKinds, ...forts]
-    for (const kind of models ? [...tools, 'water', ...towns, ...portraitKinds] as const : [...towns, 'road' as const, 'castle' as const, ...portraitKinds]) {
+    const towns = [...zoraKinds, 'zora-road' as const, 'rail' as const, ...goronModels, ...desertKinds, ...ritoKinds, ...shadowKinds, ...forts]
+    for (const kind of models ? [...tools, 'water', ...towns, ...portraitKinds, ...heroNames] as const : [...towns, 'road' as const, 'castle' as const, ...portraitKinds, ...heroNames]) {
       const troll = portraitKinds.find(t => t === kind)
-      const geometry = troll === 'stone' ? giantPortrait() : troll === 'hinox' ? hinoxHead()
+      const hero = heroNames.find(h => h === kind)
+      const geometry = hero ? heroModels[hero]() : troll === 'stone' ? giantPortrait() : troll === 'hinox' ? hinoxHead()
         : troll ? trollHead(raiderTypes[troll].variant!)
         : kind === 'water' ? pond() : kind === 'zora-road' ? bridge() : isGoronModel(kind) ? goronStructure(kind).shell : Object.hasOwn(fortModels, kind) ? fortModels[kind as Fort]().shell : kind === 'rail' || (kind === 'road' && !models) ? modelGeometry(kind) : models && Object.hasOwn(models, kind)
         ? models[kind as Tool].clone() : modelGeometry(kind as Tool)
       const mesh = new Mesh(geometry, mat)
       scene.add(mesh)
       if (troll) camera.position.set(troll === 'runner' || troll === 'brute' ? -23 : -4, 2, 21)
-      else camera.position.set(-12, kind === 'road' || kind === 'rail' || kind === 'water' || kind === 'zora-road' ? 27 : kind === 'farm' || kind === 'fishPool' || kind === 'camelYard' ? 16 : 10, 21)
+      else if (hero) camera.position.set(-6, 3, 21)
+      else camera.position.set(-12, kind === 'road' || kind === 'rail' || kind === 'water' || kind === 'zora-road' ? 27 : kind === 'farm' || kind === 'fishPool' || kind === 'camelYard' || kind === 'boarPen' || kind === 'gloomGarden' ? 16 : 10, 21)
       camera.lookAt(0, 0, 0)
       camera.updateMatrixWorld()
       const box = new Box3()
@@ -111,7 +128,7 @@ export function renderCatalog(gl: WebGLRenderer, models?: Record<Tool, BufferGeo
       const positions = mesh.geometry.getAttribute('position')
       for (let i = 0; i < positions.count; i++) {
         vertex.fromBufferAttribute(positions, i)
-        if (!troll) vertex.y = Math.max(-0.08, vertex.y)
+        if (!troll && !hero) vertex.y = Math.max(-0.08, vertex.y)
         positions.setY(i, vertex.y)
         box.expandByPoint(vertex.applyMatrix4(camera.matrixWorldInverse))
       }

@@ -25,7 +25,7 @@ function wing() {
   return b.geometry()
 }
 
-function Bats() {
+export function Bats() {
   const mesh = useRef<InstancedMesh>(null!)
   const geometry = useMemo(wing, [])
   const pose = useMemo(() => new Object3D(), [])
@@ -74,7 +74,7 @@ function Bats() {
 
 const stones = 22
 // Broken pieces of the desert keep circling the island, clear of the bridge.
-function Stones() {
+export function Stones() {
   const mesh = useRef<InstancedMesh>(null!)
   const pose = useMemo(() => new Object3D(), [])
   const { geometry, orbits } = useMemo(() => {
@@ -92,7 +92,7 @@ function Stones() {
     }
   }, [])
   useEffect(() => {
-    const colors = ['#5a4660', '#473850', '#a4573f'].map(c => new Color(c))
+    const colors = ['#5a4660', '#473850', '#7b6594'].map(c => new Color(c))
     for (let i = 0; i < stones; i++) mesh.current.setColorAt(i, colors[i % 3])
     return () => geometry.dispose()
   }, [geometry])

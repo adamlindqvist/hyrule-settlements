@@ -22,7 +22,7 @@ import {
   type Point,
   type World,
 } from '../build/planning.ts'
-import { chosenWave, planWave, raiderTypes, villageSize, type RaiderType } from './waves.ts'
+import { chosenWave, heroWave, homeland, planHeroes, planWave, raiderTypes, villageSize, type RaiderType } from './waves.ts'
 import { bank, channel, currentGround, height, LIMIT, lookout, smooth, stairs, stairHeight, fieldEdge } from '../world/field.ts'
 import { sample, type Routine } from './routines.ts'
 
@@ -57,13 +57,16 @@ export type Fighter = Spot & {
   retry: number
   swing: number
   contactIn?: number
+  // Monsters that defend their own town. The largest take up more room and reach further.
+  troop?: RaiderType
+  slam?: Strike
+  lastHand?: number
 }
 export type Raider = Fighter & {
   kind: RaiderType
   gliding?: boolean
   frozen?: number
   strike?: Strike & { target: string | Fighter }
-  lastHand?: number
   healIn?: number
   marchSpeed?: number
   gateDelay?: number
@@ -87,6 +90,12 @@ const giantReach = 3.05
 // Sentries come free with a gate or a palace. They turn back a small band, but a town
 // that expects more than that still needs defences of its own.
 const sentryPower = 0.5
+// How hard each monster hits when it defends Ganondorf's town, compared to a knight.
+const might: Partial<Record<RaiderType, number>> = { runner: 0.6, regular: 0.65, brute: 0.8, chief: 1, hinox: 1.1, stone: 2, ganondorf: 1.3 }
+const girth = (f: Fighter) => f.troop ? Math.max(0, raiderTypes[f.troop].scale - 1) * 0.72 : 0
+// The heroes hit harder than monsters do, since a whole town of monsters meets them.
+const heroPower = 3.2
+const orbRange = 11
 
 // Face the closest surface, even at the far end of a long wall.
 function strikePoint(t: Point, b: Structure) {
@@ -200,7 +209,7 @@ function glide(t: Raider, dt: number) {
 function nearest(list: Fighter[], p: Point, range: number) {
   let found: Fighter | undefined
   for (const f of list) {
-    const d = distance(f, p)
+    const d = distance(f, p) - girth(f)
     if (f.hp > 0 && d <= range) {
       found = f
       range = d
@@ -552,17 +561,20 @@ export class Raids {
   readonly lake: boolean
   readonly desert: boolean
   readonly rito: boolean
-  constructor(rand = Math.random, mountain = false, lake = false, desert = false, rito = false) {
+  // In Ganondorf's town the sides have changed places: the monsters defend it.
+  readonly shadow: boolean
+  constructor(rand = Math.random, mountain = false, lake = false, desert = false, rito = false, shadow = false) {
     this.rand = rand
     this.mountain = mountain
     this.lake = lake
     this.desert = desert
     this.rito = rito
+    this.shadow = shadow
     this.remaining = this.peaceInterval()
   }
 
   private get away() {
-    return this.mountain || this.lake || this.desert || this.rito
+    return this.mountain || this.lake || this.desert || this.rito || this.shadow
   }
   // In Zora both sides cross the water as easily as the land.
   private way(w: World, start: Point, goal: Point, raid: boolean, owner = '') {
@@ -657,9 +669,12 @@ export class Raids {
   private prepare(w: World, army?: RaiderType[]) {
     // Keep the base roll stable so a lucky roll cannot erase an earned increase.
     this.sizeRoll ??= this.rand()
-    const { types, split } = army ? chosenWave(army) : planWave(villageSize(w), this.rand, this.wins, this.sizeRoll)
+    const { types, split } = army ? (this.shadow ? heroWave : chosenWave)(army)
+      : (this.shadow ? planHeroes : planWave)(villageSize(w), this.rand, this.wins, this.sizeRoll)
     if (this.away) for (const [i, kind] of types.entries()) if (kind === 'ganondorf') types[i] = 'stone'
-    const angle = this.rand() * Math.PI * 2
+    // Everyone who attacks Ganondorf's town comes from the direction of their own.
+    const from = (kind: RaiderType) => homeland(kind) + (this.rand() - 0.5) * 0.5
+    const angle = this.shadow && types.length ? from(types[0]) : this.rand() * Math.PI * 2
     const party: Raider[] = []
     // Look outward from an edge of the village, so a dense town centre
     // cannot block the entire wave. Leave gaps for trees and riverbanks.
@@ -698,6 +713,7 @@ export class Raids {
             const kind = types[party.length]
             party.push({
               ...fighter('troll', p, facing(p, goal)),
+              ...(this.shadow && { power: kind === 'link' ? heroPower * 1.9 : kind === 'captain' ? heroPower * 1.6 : heroPower }),
               ...(gliding && { gliding, y: Math.max(0, ground(p)) + 11 }),
               ...(wet && { y: raiderTypes[kind].scale >= 2 ? -0.8 : raftHeight }),
               path,
@@ -745,7 +761,7 @@ export class Raids {
       escort(types.length)
     } else {
       addGroup(0, mainCount, angle)
-      if (split) addGroup(1, types.length, angle + Math.PI)
+      if (split) addGroup(1, types.length, this.shadow ? from(types[mainCount]) : angle + Math.PI)
       if (party.length < types.length) addGroup(0, types.length, angle + Math.PI / 2)
     }
     if (party.length === types.length && party.length) {
@@ -779,7 +795,23 @@ export class Raids {
     if (!victim.hp && raider) this.fell(victim as Raider, f, age)
   }
 
-  private castOrb(t: Raider, p: Spot, target: Fighter | string) {
+  // The stone giant brings down a fist on everyone in front of it.
+  private smash(f: Fighter, dt: number) {
+    const strike = f.slam!, before = strike.age
+    strike.age += dt
+    if (before < contactTime && strike.age >= contactTime) {
+      const fist = giantContact(strike.hand).multiplyScalar(raiderTypes.stone.scale)
+      const point = transform(f, f.heading, fist.x, fist.z)
+      this.effects.push({ ...point, y: f.y, kind: 'impact', age: 0 })
+      for (const t of this.trolls)
+        if (t.hp && distance(t, point) <= 2.1) this.damageRaider(t, 0.34 * (f.power ?? 1), f)
+    }
+    if (strike.age < recoveryEnd) return
+    f.slam = undefined
+    f.cooldown = 0.5
+  }
+
+  private castOrb(t: Fighter, p: Spot, target: Fighter | string) {
     t.heading = facing(t, p)
     if (t.cooldown > 0) return
     t.swing = 0.32
@@ -789,7 +821,7 @@ export class Raids {
   }
 
   private damageBuilding(b: World['buildings'][number], power: number) {
-    const fortified = b.kind === 'wall' || b.kind === 'gate' || isTower(b.kind) || b.kind === 'cannonTower' || b.kind === 'mirrorTower' || b.kind === 'frostSpire'
+    const fortified = b.kind === 'wall' || b.kind === 'gate' || isTower(b.kind) || b.kind === 'cannonTower' || b.kind === 'mirrorTower' || b.kind === 'eyeTower' || b.kind === 'frostSpire'
     let impact = power * (fortified ? 4 : 10)
     if (b.enchanted && b.kind === 'wall') impact /= 2
     if (b.enchanted && b.kind === 'castle' && this.shield(b.id)) {
@@ -829,23 +861,24 @@ export class Raids {
         this.ice.sync(w.buildings)
         this.catapults.sync(w.buildings)
         this.mirrors.sync(w.buildings)
-        this.polished = w.buildings.filter(b => b.kind === 'glassHouse').map(b => b.id)
+        this.polished = w.buildings.filter(b => b.kind === 'glassHouse' || b.kind === 'crystalMine').map(b => b.id)
         this.forges = []
         this.magicTowers.clear()
         for (const b of w.buildings) {
           // Hammers from a lava forge hit harder without any magic.
-          if (b.kind === 'lavaForge') this.forges.push(b.id)
+          if (b.kind === 'lavaForge' || b.kind === 'darkForge') this.forges.push(b.id)
           if (!b.enchanted) continue
           if (b.kind === 'forge') this.forges.push(b.id)
           if (b.kind === 'tower') this.magicTowers.add(b.id)
         }
-        // Crystal spires in Zora and fletchers in Rito strengthen every lookout.
-        if ((this.lake && w.buildings.some(b => b.kind === 'crystalSpire')) || (this.rito && w.buildings.some(b => b.kind === 'fletcher')))
+        // Crystal spires in Zora, fletchers in Rito and the crystal mine strengthen every lookout.
+        if ((this.lake && w.buildings.some(b => b.kind === 'crystalSpire')) || (this.rito && w.buildings.some(b => b.kind === 'fletcher')) ||
+          (this.shadow && this.polished.length))
           for (const b of w.buildings) if (b.kind === 'tower') this.magicTowers.add(b.id)
       }
       this.world = { ...w }
       this.size = villageSize(w)
-      this.defended = w.buildings.some(b => b.kind === 'tower' || b.kind === 'cannonTower' || b.kind === 'guardHall' || b.kind === 'spearHall' || b.kind === 'mirrorTower' || b.kind === 'wingHall' || b.kind === 'frostSpire')
+      this.defended = w.buildings.some(b => b.kind === 'tower' || b.kind === 'cannonTower' || b.kind === 'guardHall' || b.kind === 'spearHall' || b.kind === 'mirrorTower' || b.kind === 'wingHall' || b.kind === 'frostSpire' || b.kind === 'warCamp' || b.kind === 'eyeTower')
       for (const id of this.damage.keys())
         if (!w.buildings.some((b) => b.id === id)) {
           this.damage.delete(id)
@@ -956,7 +989,11 @@ export class Raids {
       const p = sample(person, person.guardSide ? 0 : time)
       const known = this.defenders.get(key), f = known ?? fighter(role, p, p.heading)
       // Gorons are made of sterner stuff, and the spear warriors of Zora wear armour.
-      if (!known && person.sentry) f.power = sentryPower
+      if (!known && person.troop) {
+        f.troop = person.troop
+        f.power = might[f.troop]! * (person.sentry ? sentryPower : 1)
+        f.maxHealth = raiderTypes[f.troop].health * 0.8
+      } else if (!known && person.sentry) f.power = sentryPower
       else if (!known && this.away && role === 'knight') f.maxHealth = this.desert ? 1.4 : 1.8
       active.set(key, f)
       this.poses.set(person, f)
@@ -982,13 +1019,31 @@ export class Raids {
       } else {
         knights.push(f)
         f.contactIn = undefined
-        if (!enemy) continue
+        if (!enemy) {
+          f.slam = undefined
+          continue
+        }
         const range = distance(f, enemy)
         if (this.mountain && role === 'knight') f.contactIn = Math.max(f.cooldown, (range - 1.3) / 2.85)
-        if (range <= 1.3) this.hit(f, enemy, forge)
+        if (f.slam) {
+          this.smash(f, dt)
+          continue
+        }
+        if (f.troop === 'ganondorf' && range <= orbRange) {
+          this.castOrb(f, enemy, enemy)
+          continue
+        }
+        if (range <= 1.3 + girth(f)) {
+          if (f.troop !== 'stone') this.hit(f, enemy, forge)
+          else if (f.cooldown <= 0) {
+            f.heading = facing(f, enemy)
+            f.lastHand = -(f.lastHand ?? -1)
+            f.slam = { age: 0, hand: f.lastHand }
+          }
+        }
         else {
           if (f.retry <= 0) {
-            const step = this.desert || this.rito ? doorstep(field, person.owner, f) : undefined
+            const step = this.desert || this.rito || this.shadow ? doorstep(field, person.owner, f) : undefined
             f.path = this.way(field, step ?? f, enemy, false, this.lake ? person.owner : '')
             if (step && f.path.length) f.path.unshift(step)
             f.retry = f.path.length ? 0.65 : 2
@@ -1030,9 +1085,10 @@ export class Raids {
     this.healingIn -= dt
     if (this.healingIn <= 0) {
       this.healingIn = 2
-      const wells = field.buildings.filter(b => b.kind === 'hotSpring' || b.kind === 'wellHouse' || b.kind === 'herbLodge' || (this.lake && b.kind === 'spring') || (b.enchanted && b.kind === 'well'))
+      const wells = field.buildings.filter(b => b.kind === 'hotSpring' || b.kind === 'wellHouse' || b.kind === 'herbLodge' || (this.lake && b.kind === 'spring') || b.kind === 'witchHut' || (b.enchanted && b.kind === 'well'))
+      const healer = [...active.values()].find(f => f.hp && f.troop === 'hinox')
       for (const f of active.values()) {
-        if (!f.hp || f.hp >= 1 || !wells.some(b => distance(b, f) <= 12)) continue
+        if (!f.hp || f.hp >= 1 || !(wells.some(b => distance(b, f) <= 12) || (healer && healer !== f && distance(healer, f) <= 8))) continue
         f.hp = Math.min(1, f.hp + 0.12)
         this.effects.push({ x: f.x, y: f.y + 1, z: f.z, age: 0, kind: 'heal' })
       }
@@ -1051,6 +1107,9 @@ export class Raids {
         const b = field.buildings.find((b) => b.id === victim && !this.ruins.has(b.id))
         if (!b || !contains(b, e, 0.1)) continue
         if (this.damageBuilding(b, 3)) collapsed = true
+      } else if (victim.role === 'troll') {
+        if (victim.hp) this.damageRaider(victim as Raider, forge ? 0.7 : 0.5)
+        continue
       } else {
         if (!victim.hp || !knights.includes(victim)) continue
         victim.hp = Math.max(0, victim.hp - 0.38 / victim.maxHealth)

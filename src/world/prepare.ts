@@ -3,12 +3,14 @@ import { desertMiniature, fieldMiniature, lakeMiniature } from './miniatureModel
 import { miniatureSurface, type LandscapeSurface } from './surface.ts'
 import type { MapId } from '../maps.ts'
 import { fortressModel } from './fortressModel.ts'
+import { westPassModel } from './westPassModel.ts'
 import { desertLandModel } from './desertLandModel.ts'
 import { ritoLandModel, bellPeaks } from './ritoLandModel.ts'
 import { projectGeometry, toRito, type Neighbour } from './travel.ts'
 import { goronLandModel } from './goronLandModel.ts'
 import { landscapeArt } from './landscapeGeometry.ts'
 import { zoraLandModel } from './zoraLandModel.ts'
+import { shadowLandModel } from './shadowLandModel.ts'
 import { zoraModel } from './zoraModel.ts'
 
 function returnView(from: Neighbour, world: World, land: LandscapeSurface) {
@@ -35,10 +37,14 @@ export function prepareWorld(map: MapId, saves?: { world: World }) {
     const snow = ritoLandModel()
     return { map, snow, ...returnView(map, saves?.world ?? emptyWorld(), snow.surface) } as const
   }
-  const landmarks = landscapeArt(), keep = fortressModel(), skyline = zoraModel('skyline')
+  if (map === 'shadow') {
+    const dark = shadowLandModel()
+    return { map, dark, ...returnView(map, saves?.world ?? emptyWorld(), dark.surface) } as const
+  }
+  const landmarks = landscapeArt(), keep = fortressModel(), west = westPassModel(), skyline = zoraModel('skyline')
   const parts = [...lakeMiniature(), ...desertMiniature()]
   parts.push({ geometry: projectGeometry(bellPeaks(), toRito), material: 'land' })
   parts.push({ geometry: landmarks.fall, material: 'lava' })
-  return { map, landmarks, keep, skyline, parts, distant: miniatureSurface(parts) } as const
+  return { map, landmarks, keep, west, skyline, parts, distant: miniatureSurface([...parts, { geometry: west.stone }, { geometry: west.peaks }]) } as const
 }
 export type PreparedWorld = ReturnType<typeof prepareWorld>

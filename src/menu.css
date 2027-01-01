@@ -85,7 +85,7 @@ dialog::backdrop { background: #0d25284d; }
 }
 .place[data-place='rito'] { grid-area: 1 / 1; }
 .place[data-place='goron'] { grid-area: 1 / 3; }
-.place[data-place='fortress'] { grid-area: 2 / 1; }
+.place[data-place='shadow'] { grid-area: 2 / 1; }
 .place[data-place='hyrule'] { grid-area: 2 / 2; }
 .place[data-place='zora'] { grid-area: 2 / 3; }
 .place[data-place='desert'] { grid-area: 3 / 1; }

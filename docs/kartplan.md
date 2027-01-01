@@ -153,6 +153,25 @@ Från Hyrule syns en klocka mellan snötopparna i nordväst. Dalen tillbaka till
 - Under anfall glidflyger en del av trupperna över isen och landar vid första muren eller byggnaden. Pilverkstaden fördubblar tornvakternas skada. Frosttornet fryser fiender, Vinggardet skickar två vakter och Örtstugan läker försvarare i närheten.
 - Byn, ångrahistoriken och segrarna sparas i `rito`, `ritoHistory` och `ritoWins`. Den gamla tvåhusbyn får startstaden om husen står orörda och byn saknar röjningar, vägar och ångrasteg. Egna byggen behålls. Se `tests/rito.test.mjs` och `tests/maps.test.mjs`.
 
+## Ganondorf – en sjätte karta i väster
+
+Påbörjad 2027-01-01 på spelarens begäran. **Rollerna är ombytta:** spelaren bygger upp Ganondorfs stad, och de vanliga fienderna försvarar den. De som anfaller är Hyrule, Gerudo, Zora och Goron. Miljö och byggnader byggdes först, sedan invånarna och de omvända anfallen. Se [staden](ganondorf-town.png).
+
+- `src/world/shadowLand.ts` beskriver marken: hatfloden från kratern under slottet, giftpölarna, klipporna, Jättesvärdet, stenvakterna och åtta områden. Hatfloden följer samma regler som lavan. Kartans id i koden är `shadow`.
+- `src/world/shadowLandModel.ts` bygger modellerna och `DuskLand.tsx` visar dem. Slottet hänger utanför kartan i norr. Dalen till Hyrule ligger i öster.
+- `src/build/shadowTown.ts` ger startbyn, `shadowModels.ts` de tolv husen, `shadowFort.ts` murar, torn och portar, och `DuskTown.tsx` visar allt. Ögat på Ögontornet rör sig för sig självt.
+- Byn, ångrahistoriken och segrarna sparas i `shadow`, `shadowHistory` och `shadowWins`. Äldre sparningar får startbyn.
+- Från Hyrule syns landet i väster: gräset övergår i aska, och ondskan rinner ut mellan svarta berg. `westMalice` i `src/world/field.ts` ger flodens lopp, `westPassModel.ts` bygger modellerna och `WestPass.tsx` visar dem. Växterna och väktarna är samma som på den egna kartan. Sanden i väster, som fanns före Gerudos egen karta, är borta. Se [vyn från Hyrule](ganondorf-west.png).
+- På resekartan har världen tagit slottets plats i väster. Slottet i Hyrule besöks genom att man trycker på det vid horisonten.
+- Växternas ordning i `landGrowth` får inte ändras, eftersom sparningarna hänvisar till deras nummer. Se `tests/shadow.test.mjs`.
+
+- `src/life/shadowFolk.ts` räknar ut vilka monster som bor var. `duty` skiljer vakterna (alltid beväpnade, full styrka) från milisen (arbetar på dagen, halv styrka). Övriga gömmer sig vid larm. `DuskFolk.tsx` ritar dem med figurerna från `ForestLife.tsx` och driver anfallen. Ganondorf ritas av `Ganondorf.tsx` via `host`.
+- Anfallen använder `Raids` med flaggan `shadow`. Listan `trolls` innehåller alltid anfallarna, här alltså hjältarna. Försvararna har `troop`, som ger hälsa, styrka (`might`) och räckvidd.
+- `heroKinds`, `heroWave`, `planHeroes` och `homeland` i `src/life/waves.ts` bestämmer vilka som kommer och varifrån. `Invaders.tsx` ritar dem med figurerna från de andra kartorna. Riddarkaptenen är slottsvakten i större format. Link följer bara med när man väljer honom i anfallsmenyn eller när Slumpa drar honom. Besegrade hjältar försvinner hem i ett stjärnmoln (`escapes` i `defeat.ts`).
+- Styrkan är avvägd med startstaden. Den klarar små och medelstora anfall men får skador. Mot 18 hjältar förlorar den ungefär varannan gång eller oftare. `heroPower` i `raids.ts` är den enklaste ratten att vrida på.
+
+**Möjliga nästa steg:** egna hjältar från Rito, vildsvin som rids i strid och ett eget ljud för larmet.
+
 ## Etapp 6 – handel, allianser och gemensamma fördelar
 
 **Mål.** Städerna ska kunna hjälpa varandra trots att bara en karta är aktiv. Börja med att kartlägga befintliga effekter i `src/life/caravanRoute.ts`, `src/life/zoraGuard.ts` och `src/life/raids.ts`.

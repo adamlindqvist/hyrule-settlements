@@ -14,6 +14,7 @@ import { floorAt } from './build/planning'
 const returnPoints = {
   zora: destinations.fromZora, goron: destinations.fromGoron,
   desert: destinations.fromDesert, rito: destinations.fromRito,
+  shadow: destinations.fromShadow,
 }
 const focus = (x: number, z: number) => currentGround() ? Math.max(1, height(x, z)) : focusHeight(x, z)
 const viewKeys = Object.keys(home) as (keyof typeof home)[]
@@ -138,6 +139,7 @@ export function CameraController({ surface, eruption }: { surface: LandscapeSurf
       placeArrow('travel-rito', markerPoint.current.set(...destinations.rito), camera, size.width, size.height)
       placeArrow('travel-goron', markerPoint.current.set(...destinations.goron), camera, size.width, size.height)
       placeArrow('travel-desert', markerPoint.current.set(...destinations.desert), camera, size.width, size.height)
+      placeArrow('travel-shadow', markerPoint.current.set(...destinations.shadow), camera, size.width, size.height)
       placeArrow('travel-zora', markerPoint.current.set(...destinations.zora), camera, size.width, size.height)
     } else {
       const field = returnPoints[activeMap]

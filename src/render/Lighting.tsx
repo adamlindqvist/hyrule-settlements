@@ -18,6 +18,8 @@ const snowHaze = new Color('#b6d6ef')
 const blueHaze = new Color('#82c4f8'), redHaze = new Color('#c4574d')
 const ashlight = new Color('#ffa873'), ashHaze = new Color('#9c6463')
 const stormlight = new Color('#c9b4ff'), stormHaze = new Color('#5b4287')
+// A little lighter than at the castle, so that the town stays easy to read.
+const landDusk = 0.62
 const resolution = budget.shadow
 // Redrawing the shadow map takes longer than a whole frame on a tablet, so each
 // district has a fixed one. Panning within a district never redraws it.
@@ -45,11 +47,12 @@ export function Lighting({ raids }: { raids: Raids }) {
   const district = useRef<keyof typeof districts | null>(null)
   const ticks = useRef(0)
   const bearing = useRef(0)
-  const storm = useRef(0)
+  // It is always dusk in Ganondorf's own land.
+  const storm = useRef(useGame.getState().activeMap === 'shadow' ? landDusk : 0)
 
   useFrame(({ camera, size, clock }, delta) => {
     // On Goron's red ground the full light of the blood moon would hide the attackers.
-    const t = bloodMoonIntensity(raids) * (raids.mountain ? 0.5 : raids.desert ? 0.75 : 1)
+    const t = bloodMoonIntensity(raids) * (raids.mountain ? 0.5 : raids.desert ? 0.75 : raids.shadow ? 0.3 : 1)
     // Choose a spot in view at the warning, then anchor it to the world as the camera turns.
     if (!shared.blood.value && t)
       bearing.current = camera.rotation.y - Math.min(0.39, 0.26 * size.width / size.height)
@@ -64,7 +67,7 @@ export function Lighting({ raids }: { raids: Raids }) {
     shared.eruption.value = ash
     // Dusk falls only for those who visit the castle. The blood moon and the ash
     // already darken the sky, so the storm yields to them.
-    const near = useGame.getState().activeMap !== 'hyrule' ? 0 : stormShade(Math.hypot(target.x - lookout.x, target.z - lookout.z))
+    const near = useGame.getState().activeMap === 'shadow' ? landDusk : useGame.getState().activeMap !== 'hyrule' ? 0 : stormShade(Math.hypot(target.x - lookout.x, target.z - lookout.z))
     storm.current += (near - storm.current) * (1 - Math.exp(-2.2 * Math.min(delta, 0.1)))
     if (Math.abs(near - storm.current) < 0.002) storm.current = near
     const dusk = storm.current * (1 - Math.max(t, ash))

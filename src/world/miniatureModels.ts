@@ -111,11 +111,14 @@ export function desertMiniature() {
 
 export function fieldMiniature(from: Neighbour, world: World) {
   const { parts, add } = scene(toField(from))
-  const { walls, lights } = fortressModel()
-  // Compensate for the compressed width of the desert at the edge.
-  for (const mesh of [walls, lights]) mesh.rotateY(Math.PI / 2).scale(1.75, 1, 1).translate(fortress.x, fortress.y, fortress.z)
-  add('land', walls)
-  add('light', lights)
+  // In his own land, Ganondorf's castle hangs overhead instead.
+  if (from !== 'shadow') {
+    const { walls, lights } = fortressModel()
+    // Compensate for the compressed width of the desert at the edge.
+    for (const mesh of [walls, lights]) mesh.rotateY(Math.PI / 2).scale(1.75, 1, 1).translate(fortress.x, fortress.y, fortress.z)
+    add('land', walls)
+    add('light', lights)
+  }
   add('meadow', meadowSkyline(world))
   return parts
 }

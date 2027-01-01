@@ -16,6 +16,7 @@ import { approach, gardenPath, guardPost } from '../build/castle.ts'
 import { DECK, PIER } from '../build/planning.ts'
 import { height, lerp, random, smooth } from '../world/field.ts'
 
+import type { RaiderType } from './waves.ts'
 export type Role =
   | 'archer'
   | 'knight'
@@ -52,6 +53,8 @@ export type Routine<R extends string = Role> = {
   scale: number
   guardSide?: number
   sentry?: boolean
+  // The kind of monster, for those who defend Ganondorf's town.
+  troop?: RaiderType
   stroll?: { start: number; turn: number; end: number }
   delivery?: { cargo: 'produce' | 'catch' | 'log'; pickup: number; dropoff: number }
   gardenGate?: Spot

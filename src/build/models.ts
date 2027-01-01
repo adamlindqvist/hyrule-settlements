@@ -5,6 +5,9 @@ import { zoraBuilding } from './zoraModels.ts'
 import { goronStructure } from './goronModels.ts'
 import { desertStructure } from './desertModels.ts'
 import { ritoGround } from '../world/ritoLand.ts'
+import { shadowGround } from '../world/shadowLand.ts'
+import { shadowWall } from './shadowFort.ts'
+import { shadowStructure } from './shadowModels.ts'
 import { ritoStructure, snowWall } from './ritoModels.ts'
 import { sunWall } from './desertFort.ts'
 import { trackMesh } from './goronRails.ts'
@@ -14,7 +17,7 @@ import { gem } from './zoraModels.ts'
 import { castle } from './castle.ts'
 import { Batch, tau } from '../world/geometry.ts'
 import { currentGround, random, height } from '../world/field.ts'
-import { isGoronModel, isZoraKind, isDesertKind, isRitoKind, transform, footprint, type Section, type Structure, type Tool } from './planning.ts'
+import { isGoronModel, isZoraKind, isDesertKind, isRitoKind, isShadowKind, transform, footprint, type Section, type Structure, type Tool } from './planning.ts'
 const ashlar = ['#b2a593', '#c4b598', '#a39b93', '#d6c6ab', '#bcb7ab']
 
 const timber = '#794122',
@@ -935,6 +938,7 @@ export function modelGeometry(kind: Tool, closed = true) {
   if (isZoraKind(kind)) return zoraBuilding(kind)
   if (isRitoKind(kind)) return ritoStructure(kind).shell
   if (isDesertKind(kind)) return desertStructure(kind).shell
+  if (isShadowKind(kind)) return shadowStructure(kind).shell
   if (kind === 'rail') return trackMesh(Array.from({ length: 28 }, (_, i): Section => ({ x: i * 0.24 - 3.2, z: 0, nx: 0, nz: 1, deck: 0, radius: 0.6 }))).geometry()
   if (kind === 'catapult') return catapultPreview()
   const b = new Workshop()
@@ -973,6 +977,7 @@ export function boatGeometry() {
 export function wallGeometry(item: Structure) {
   if (currentGround()?.pier !== undefined) return pearlWall(item, true).shell
   if (currentGround() === ritoGround) return snowWall(item).shell
+  if (currentGround() === shadowGround) return shadowWall(item, true).shell
   if (currentGround()) return (currentGround()!.paving ? sunWall : fortWall)(item, true).shell
   const b = new Workshop()
   b.wall(footprint(item).width, (x) => {

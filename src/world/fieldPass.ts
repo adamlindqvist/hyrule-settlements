@@ -4,7 +4,7 @@ import { lerp, riverBank, smooth } from './field.ts'
 // Keep the fine grid on the playable map. In the direction of Hyrule, carry
 // the same mesh past the keep, with enough samples to round off the ridges.
 // Where the valley back to Hyrule opens, across the direction it runs in.
-export const passCentre = { zora: 20, goron: 38, desert: -34, rito: 48 }
+export const passCentre = { zora: 20, goron: 38, desert: -34, rito: 48, shadow: 22 }
 export function terrainAxis(from: number, to: number, pass?: 'west' | 'south' | 'east') {
   const inside = Array.from({ length: 2 * (to - from) + 17 }, (_, i) => from - 4 + i / 2)
   const beyond = Array.from({ length: 15 }, (_, i) => 3 * (i + 1) + 0.42 * i * i)

@@ -1,6 +1,6 @@
 import { army } from './army.mjs'
 import { hinoxHead, hinoxParts } from '../src/life/hinox.ts'
-import { chosenWave, enlist, planWave, resizeArmy, surpriseArmy, villageSize, raiderTypes } from '../src/life/waves.ts'
+import { chosenWave, enlist, isHero, planWave, resizeArmy, surpriseArmy, villageSize, raiderTypes } from '../src/life/waves.ts'
 import { giantContact, giantPose, contactTime, recoveryEnd, giantPortrait, giantParts } from '../src/life/stoneGiant.ts'
 import { trollHead, trollBody } from '../src/life/trollModels.ts'
 import { test } from 'node:test'
@@ -392,7 +392,7 @@ test('custom raids support a lone boss, a mixed party and every individual troll
     [['hinox'], 1],
     [['stone', 'hinox'], 2],
     [['stone', 'hinox', 'regular'], 18],
-    [Object.keys(raiderTypes), 7],
+    [Object.keys(raiderTypes).filter(kind => !isHero(kind)), 7],
     [['ganondorf'], 1],
     [['ganondorf'], 8],
     [['regular', 'runner', 'chief', 'brute', 'ganondorf'], 5],

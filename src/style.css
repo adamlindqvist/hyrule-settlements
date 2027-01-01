@@ -205,7 +205,7 @@ nav {
 .zora-palette .categories {
   grid-template-columns: 1.25fr .8fr .8fr 1.15fr;
 }
-.rito-palette .categories, .desert-palette .categories {
+.rito-palette .categories, .desert-palette .categories, .shadow-palette .categories {
   grid-template-columns: 1fr 1fr 1fr 1fr;
 }
 .options {
@@ -824,6 +824,7 @@ svg.action-cancel { color: #ff9986; stroke-width: 3.5; }
 .map-loading[data-map="goron"] { --sky: #8e402e; }
 .map-loading[data-map="rito"] { --sky: #638eaf; }
 .map-loading[data-map="desert"] { --sky: #a8662c; }
+.map-loading[data-map="shadow"] { --sky: #5b3a86; }
 
 .travel.jewel {
   position: absolute;
@@ -848,6 +849,7 @@ svg.action-cancel { color: #ff9986; stroke-width: 3.5; }
 #travel-zora { background: linear-gradient(#17657ae8, #10314cf5); }
 #travel-rito { background: linear-gradient(#3d83a4ee, #25385bf5); }
 #travel-desert { background: linear-gradient(#b06c28ee, #5d3414f5); }
+#travel-shadow { background: linear-gradient(#6a3f9bee, #2c1b47f5); }
 #travel-goron { background: linear-gradient(#924429eb, #482322f5); }
 
 .volcano-notice.jewel {

@@ -162,14 +162,14 @@ export function campModel(site: Camp) {
   return b.geometry()
 }
 
-export function fireModel() {
+export function fireModel(edge = '#ff6314', core = '#ffdf37') {
   const b = new Batch()
   for (let i = 0; i < 7; i++) {
     const a = (i * tau) / 7,
       x = Math.sin(a) * 0.263,
       z = Math.cos(a) * 0.263
-    b.column(x, 0, z, 0.177, 0, 0.32 + (i % 3) * 0.099, 6, '#ff6314', -x * 0.31, -z * 0.31)
-    b.column(x * 1.29, 0, z * 1.29, 0.134, 0, 0.31, 5, '#ffdf37', 0.047)
+    b.column(x, 0, z, 0.177, 0, 0.32 + (i % 3) * 0.099, 6, edge, -x * 0.31, -z * 0.31)
+    b.column(x * 1.29, 0, z * 1.29, 0.134, 0, 0.31, 5, core, 0.047)
   }
   return b.geometry()
 }

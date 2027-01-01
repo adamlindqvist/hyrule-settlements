@@ -223,6 +223,25 @@ export function sails() {
   return b.geometry()
 }
 
+// Plants baked into one mesh, which can be hidden clump by clump. `roots` lists
+// where each clump stands, and its first vertex.
+export function maskable(g: BufferGeometry, roots: number[]) {
+  const n = g.attributes.position.count
+  g.setIndex(Array.from({ length: n }, (_, i) => i))
+  return {
+    geometry: g,
+    clear(occupied: (x: number, z: number) => boolean) {
+      let count = 0
+      for (let i = 0; i < roots.length; i += 3) {
+        if (occupied(roots[i], roots[i + 1])) continue
+        for (let j = roots[i + 2]; j < (roots[i + 5] ?? n); j++) g.index!.setX(count++, j)
+      }
+      g.setDrawRange(0, count)
+      g.index!.needsUpdate = true
+    },
+  }
+}
+
 // Small patches of alpine grass, gentians and yellow saxifrage. Bake once,
 // then mask individual clumps when the player paves over them.
 export function meadow() {
@@ -249,20 +268,7 @@ export function meadow() {
       }
     }
   }
-  const g = b.geometry(), n = g.attributes.position.count
-  g.setIndex(Array.from({ length: n }, (_, i) => i))
-  return {
-    geometry: g,
-    clear(occupied: (x: number, z: number) => boolean) {
-      let count = 0
-      for (let i = 0; i < roots.length; i += 3) {
-        if (occupied(roots[i], roots[i + 1])) continue
-        for (let j = roots[i + 2]; j < (roots[i + 5] ?? n); j++) g.index!.setX(count++, j)
-      }
-      g.setDrawRange(0, count)
-      g.index!.needsUpdate = true
-    },
-  }
+  return maskable(b.geometry(), roots)
 }
 
 export function growthModel(kind: Growth['kind']) {

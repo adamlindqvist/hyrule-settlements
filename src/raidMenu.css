@@ -24,6 +24,12 @@
 .raid-menu [data-kind='brute'] { --light: #ad5140; }
 .raid-menu [data-kind='chief'] { --light: #86509e; }
 .raid-menu [data-kind='ganondorf'] { --light: #ac7039; }
+.raid-menu [data-kind='knight'] { --light: #4f78ad; }
+.raid-menu [data-kind='captain'] { --light: #86509e; }
+.raid-menu [data-kind='link'] { --light: #4f9147; }
+.raid-menu [data-kind='gerudo'] { --light: #b9772f; }
+.raid-menu [data-kind='zora'] { --light: #2b8fa6; }
+.raid-menu [data-kind='goron'] { --light: #ad5140; }
 .raid-picks button {
   position: relative;
   display: flex;

@@ -1,10 +1,10 @@
 import { home, type View } from './view.ts'
 import { clamp, fortress, LIMIT, SOUTH } from './world/field.ts'
 
-export const maps = ['hyrule', 'zora', 'goron', 'desert', 'rito'] as const
+export const maps = ['hyrule', 'zora', 'goron', 'desert', 'rito', 'shadow'] as const
 export type MapId = typeof maps[number]
 export type Views = Partial<Record<MapId, View>>
-export const mapNames = { hyrule: 'Hyrule Field', zora: 'Zora', goron: 'Goron', desert: 'Gerudo', rito: 'Rito Village' }
+export const mapNames = { hyrule: 'Hyrule Field', zora: 'Zora', goron: 'Goron', desert: 'Gerudo', rito: 'Rito Village', shadow: 'Ganondorf' }
 
 export function arrival(map: MapId, aspect = 1): View {
   if (map === 'goron') return {
@@ -29,6 +29,11 @@ export function arrival(map: MapId, aspect = 1): View {
       x: -52 - 6 * portrait, z: 12, distance: clamp(66 / aspect, 62, 96),
       pitch: 0.36, fov: clamp(60 / aspect, 55, 68), heading: 0.62,
     }
+  }
+  if (map === 'shadow') return {
+    // The violet fire and the keep behind it, under the castle in the storm.
+    x: -21, z: 15, distance: clamp(70 / aspect, 58, 94),
+    pitch: 0.34, fov: clamp(60 / aspect, 55, 68), heading: -0.05,
   }
   return { ...home }
 }

@@ -209,7 +209,9 @@ Choose **Ganondorf** on the map, or the sign beside the castle on Hyrule Field's
 
 The town starts around a violet fire, with a keep, homes, a night market and a wall towards Hyrule. Everything can be moved or removed. **Hem** has homes for Bokoblins, Moblins and trolls, and the keep. **Byliv** has a night market, a witch's hut, a boar pen, a mushroom garden, a forge and a crystal mine. **Borg** has walls, towers, gates, a war camp and a tower with an eye that looks around. **Väg** draws roads and bridges.
 
-This world has its landscape and buildings so far. It has no residents and no raids yet, and its gates stay closed.
+The monsters live here. Bokoblins and Moblins go to work and shop at the market, three warm themselves by the fire, Lizalfos keep watch in the towers and Ganondorf walks between his keep and the square. The first troll cave houses Hinox and the second Stenjätte.
+
+**The raids are reversed.** Knights of Hyrule, Gerudo, Zora and Goron attack, each from the direction of their own land. A small town meets one people at a time, and a larger one meets several at once. From 12 buildings a knight captain leads them. At the alarm the Bokoblins and Moblins with a job in the militia take up arms, and the others hide. Guards at the gate and the war camp fight at full strength. Ganondorf throws dark orbs, Hinox heals those around him and Stenjätte strikes everyone in front of it. The eye tower burns one attacker at a time, and the witch's hut heals defenders nearby. A dark forge strengthens weapons, and a crystal mine strengthens the eye and the lookouts. Press **Välj anfall** to pick the attackers yourself. There you can also send Link along, who is faster and hits harder than the captain. He never comes on his own. Automatic raids wait until the town has a tower, an eye tower or a war camp.
 
 [View Ganondorf's town](docs/ganondorf-town.png)
 

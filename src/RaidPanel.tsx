@@ -16,6 +16,8 @@ export function RaidPanel() {
   const hasVillage = useGame(s => villageSize(siteOf(s)) > 0)
   const status = useGame(s => s.raidStatus)
   const wins = useGame(victories)
+  // In Ganondorf's town it is the heroes who attack.
+  const heroes = useGame(s => s.activeMap === 'shadow'), foe = heroes ? 'shield' : 'troll'
   const start = useGame(s => s.startRaid)
   const [open, setOpen] = useState(false)
   if (!hasVillage || !status) return null
@@ -23,6 +25,7 @@ export function RaidPanel() {
   const quiet = phase === 'quiet'
   const repair = phase === 'repair'
   const goal = goals[quiet ? 'quiet' : repair ? 'repair' : 'battle']
+  const label = !heroes ? goal.label : quiet ? 'Hjältarna kommer' : repair ? 'Staden är hel' : 'Hjältarna ger upp'
   const celebrate = victory && seconds > duration - 4
   const time = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
   return <>
@@ -30,25 +33,25 @@ export function RaidPanel() {
     <section id="raid-panel" className="jewel" data-phase={phase} aria-label="Anfall">
     <div className="raid-clock">
       <span className="raid-wins" aria-label={wins === 1 ? '1 seger' : `${wins} segrar`}>★ {wins}</span>
-      <span className="raid-track" role="img" aria-label={`${goal.label} om ${time}`}>
+      <span className="raid-track" role="img" aria-label={`${label} om ${time}`}>
         <span className="raid-road"><span style={{ left: 100 * (1 - Math.min(1, seconds / duration)) + '%' }}>
-          <GameIcon name={goal.from} />
+          <GameIcon name={repair ? goal.from : foe} />
         </span></span>
         <GameIcon name={goal.to} />
       </span>
       <span className="raid-time" aria-hidden="true">{time}</span>
     </div>
     {quiet ? <button className="raid-start" disabled={!start} aria-haspopup="dialog" onClick={() => setOpen(true)}>
-      <GameIcon name="troll" />Välj anfall
+      <GameIcon name={foe} />Välj anfall
     </button> : phase === 'triumph' || phase === 'march' ? <div className="raid-result" role="status">
-      <GameIcon name="troll" />{phase === 'triumph' ? 'Byn har fallit!' : 'Segermarsch'}
+      <GameIcon name={foe} />{phase === 'triumph' ? heroes ? 'Staden har fallit!' : 'Byn har fallit!' : 'Segermarsch'}
     </div> : repair ? <div className="raid-result" role="status">
-      {celebrate ? <><GameIcon name="shield" />★ Seger! ★</> :
-        <><GameIcon name="hammer" /> {status.repairing ? 'Byn repareras' : 'Anfallet är över'}</>}
+      {celebrate ? <><GameIcon name={heroes ? 'troll' : 'shield'} />★ Seger! ★</> :
+        <><GameIcon name="hammer" /> {status.repairing ? heroes ? 'Staden repareras' : 'Byn repareras' : 'Anfallet är över'}</>}
       {bonus && <small>+{bonusPeaceMinutes} min fred</small>}
     </div> : <div className="raid-enemies">
       <span className="direction" aria-hidden="true" />
-      {boss ? <span className="raid-portrait"><img src={import.meta.env.BASE_URL + 'ganondorf.png'} alt="Ganondorf" /></span> : <GameIcon name="troll" />}
+      {boss ? <span className="raid-portrait"><img src={import.meta.env.BASE_URL + 'ganondorf.png'} alt="Ganondorf" /></span> : <GameIcon name={foe} />}
       {phase === 'warning' ? `Anfall! ×${alive}` : `${alive} kvar`}
       <span className="direction second" aria-hidden="true" />
     </div>}

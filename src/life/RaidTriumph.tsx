@@ -38,17 +38,31 @@ function waveGeometry() {
 }
 
 // Echo the gold scrolls and garnet on the leader's breastplate.
-function standard() {
+function standard(heroes: boolean) {
   const canvas = document.createElement('canvas')
   canvas.width = 384
   canvas.height = 256
   const c = canvas.getContext('2d')!
-  c.fillStyle = '#ae122b'
+  c.fillStyle = heroes ? '#23568f' : '#ae122b'
   c.fillRect(0, 0, 384, 256)
   c.strokeStyle = '#ffcf60'
   c.lineWidth = 6
   c.strokeRect(10, 10, 364, 236)
   c.translate(192, 128)
+  if (heroes) {
+    // A rising sun over two hills, for the allies who march together.
+    c.fillStyle = '#ffcf60'
+    for (let i = 0; i < 9; i++) {
+      c.save()
+      c.rotate(i * Math.PI / 8 - Math.PI / 2)
+      c.fillRect(-5, -92, 10, 32)
+      c.restore()
+    }
+    c.fill(new Path2D('M-50 20 A50 50 0 0 1 50 20Z'))
+    c.fillStyle = '#f2ead2'
+    c.fill(new Path2D('M-130 82 Q-70 -4 0 52 Q70 -4 130 82Z'))
+    return paint(canvas)
+  }
   c.lineWidth = 14
   c.lineJoin = 'round'
   for (const side of [-1, 1]) {
@@ -57,9 +71,27 @@ function standard() {
   }
   c.fillStyle = '#3a0c37'
   c.fill(new Path2D('M0 -49 L26 -18 L0 11 L-26 -18Z'))
+  return paint(canvas)
+}
+function paint(canvas: HTMLCanvasElement) {
   const texture = new CanvasTexture(canvas)
   texture.colorSpace = SRGBColorSpace
   return texture
+}
+
+// Three horns answer each other when the heroes have won.
+function horns(audio: AudioContext) {
+  for (const [i, pitch] of [196, 247, 294].entries()) {
+    const horn = audio.createOscillator(), gain = audio.createGain(), start = audio.currentTime + i * 0.28
+    horn.type = 'triangle'
+    horn.frequency.value = pitch
+    gain.gain.setValueAtTime(0, start)
+    gain.gain.linearRampToValueAtTime(0.09, start + 0.08)
+    gain.gain.linearRampToValueAtTime(0, start + 1.5)
+    horn.connect(gain).connect(audio.destination)
+    horn.start(start)
+    horn.stop(start + 1.5)
+  }
 }
 
 // A short chorus of low voices, unlocked by the first player interaction.
@@ -90,7 +122,7 @@ export function RaidTriumph({ raids }: { raids: Raids }) {
   const wave = useRef<Mesh>(null!)
   const geometry = useMemo(waveGeometry, [])
   useEffect(() => () => geometry.dispose(), [geometry])
-  const texture = useMemo(standard, [])
+  const texture = useMemo(() => standard(raids.shadow), [raids])
   const audio = useRef<AudioContext | null>(null)
   const cheering = useRef(false)
   useEffect(() => {
@@ -109,7 +141,7 @@ export function RaidTriumph({ raids }: { raids: Raids }) {
   }, [texture])
   useFrame(({ clock }) => {
     const { banner, cheerAge, boss, phase } = raids
-    if (phase === 'triumph' && !cheering.current && audio.current?.state === 'running') roar(audio.current)
+    if (phase === 'triumph' && !cheering.current && audio.current?.state === 'running') (raids.shadow ? horns : roar)(audio.current)
     cheering.current = phase === 'triumph'
     flag.current.visible = !!banner
     wave.current.visible = false

@@ -13,20 +13,20 @@ export type Spot = Point & { y: number }
 // Lookouts and spear bearers have the roles that the raids know them by. Only the armed
 // fight. The sentries by the gate and the palace do too, but with less force.
 export type Folk = Routine<'folk' | 'archer' | 'knight'> & { armed?: boolean; look?: Look; basket?: boolean }
-function seed(id: string) {
+export function seed(id: string) {
   let hash = 23
   for (const c of id) hash = Math.imul(hash, 31) ^ c.charCodeAt(0)
   return hash
 }
-const front = (b: Structure, out = 0.9, side = 0): Point => transform(b, b.rotation, side, footprint(b).depth / 2 + out)
+export const front = (b: Structure, out = 0.9, side = 0): Point => transform(b, b.rotation, side, footprint(b).depth / 2 + out)
 const trades: Look[] = ['weaver', 'herder', 'merchant', 'elder']
 const households: Partial<Record<Structure['kind'], number>> = { domeHome: 1, windHome: 2, travelTent: 1, sunHall: 2 }
 const workplaces = ['bazaar', 'glassHouse', 'amberMine', 'dateGarden', 'camelYard', 'wellHouse']
 
-const floor = (b: Structure, u: number, v: number): Spot => ({ ...transform(b, b.rotation, u, v), y: plotHeight(b) + 0.14 })
+export const floor = (b: Structure, u: number, v: number): Spot => ({ ...transform(b, b.rotation, u, v), y: plotHeight(b) + 0.14 })
 
 // Two sentries flank the way in. They look out over the road, each towards her own side.
-function sentries(w: World, b: Structure): Folk[] {
+export function sentries(w: World, b: Structure, centre: Point = dial): Folk[] {
   const watch = (s: number, post: Spot, heading: number, beat?: Spot) => {
     const guard = routine<Folk['role']>(b.id, 'knight', [post], 0.9, 0)
     guard.wait(7, 'watch', heading)
@@ -40,8 +40,8 @@ function sentries(w: World, b: Structure): Folk[] {
     return { ...guard.finish(), armed: true, sentry: true, look: 'guard' as const }
   }
   if (b.kind === 'sunHall') return [-1, 1].map(s => watch(s, floor(b, s * 2.5, 3.5), b.rotation))
-  // A gate can be turned either way, so outside is the side that faces away from the sundial.
-  const ahead = transform(b, b.rotation, 0, 1), behind = transform(b, b.rotation, 0, -1), out = distance(ahead, dial) >= distance(behind, dial) ? 1 : -1
+  // A gate can be turned either way, so outside is the side that faces away from the middle of the town.
+  const ahead = transform(b, b.rotation, 0, 1), behind = transform(b, b.rotation, 0, -1), out = distance(ahead, centre) >= distance(behind, centre) ? 1 : -1
   const at = (u: number, side: number): Spot => {
     const p = transform(b, b.rotation, u, side * 1.75)
     return { ...p, y: (deckAt(w, p) ?? height(p.x, p.z)) + 0.04 }
@@ -59,22 +59,22 @@ function sentries(w: World, b: Structure): Folk[] {
 // Shoppers go from stall to stall with a basket on the arm, and then on to the next bazaar
 // or to a neighbour before they come back for more.
 const stalls = [-2.5, 0, 2.5], shoppers: Look[] = ['weaver', 'herder', 'elder', 'merchant']
-function shopping(w: World, b: Structure, travel: ReturnType<typeof journeys>): Folk[] {
+export function shopping(w: World, b: Structure, travel: ReturnType<typeof journeys>): Folk[] {
   // Nobody climbs a high terrace. There they stay among the stalls.
   const level = (shop: Structure) => {
     const p = front(shop)
     return Math.abs(plotHeight(shop) + 0.1 - height(p.x, p.z)) < 0.7
   }
   let goal: Structure | undefined, path: Spot[] | undefined
-  if (level(b)) for (const next of w.buildings.filter(o => o !== b && !isFort(o.kind) && (o.kind !== 'bazaar' || level(o)))
-    .sort((a, c) => Number(c.kind === 'bazaar') - Number(a.kind === 'bazaar') || distance(a, b) - distance(c, b)).slice(0, 4))
+  if (level(b)) for (const next of w.buildings.filter(o => o !== b && !isFort(o.kind) && (o.kind !== b.kind || level(o)))
+    .sort((a, c) => Number(c.kind === b.kind) - Number(a.kind === b.kind) || distance(a, b) - distance(c, b)).slice(0, 4))
     if (distance(next, b) < 60 && (path = travel(front(b), front(next)))) {
       goal = next
       break
     }
   // Everyone keeps the same time, a quarter of a round apart, so that no two want the same
   // place at a stall. Two bazaars that share their customers take turns.
-  const shift = w.buildings.filter(o => o.kind === 'bazaar').indexOf(b) % 2
+  const shift = w.buildings.filter(o => o.kind === b.kind).indexOf(b) % 2
   return shoppers.map((look, i) => {
     const way = i % 2 ? -1 : 1, lane = 1.75 + (i % 2) * 0.35
     const trip = routine<Folk['role']>(b.id, 'folk', [floor(b, -way * 2.6, 2.95)], 1.35, (i + shift) % 4 / 4)
@@ -94,7 +94,7 @@ function shopping(w: World, b: Structure, travel: ReturnType<typeof journeys>): 
     browse(b)
     if (goal && path) {
       for (const p of path) trip.walk(p)
-      if (goal.kind === 'bazaar') browse(goal)
+      if (goal.kind === b.kind) browse(goal)
       else trip.wait(7, 'rest', goal.rotation + Math.PI)
       for (const p of [...path].reverse()) trip.walk(p)
     } else trip.wait(6, 'rest', b.rotation - way * 0.6)

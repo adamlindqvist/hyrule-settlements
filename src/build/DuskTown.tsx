@@ -2,8 +2,10 @@ import '../render/SurfaceMaterial'
 import { useFrame } from '@react-three/fiber'
 import { memo, useMemo, useRef } from 'react'
 import { DoubleSide, type Group } from 'three'
+import { shadowCrowd } from '../life/DuskFolk'
 import type { Raids } from '../life/raids'
 import { glow } from '../render/glow'
+import { Beam } from './Beam'
 import { RegionalTown } from './RegionalTown'
 import { shadowGate, shadowGrille, shadowTower, shadowWall } from './shadowFort'
 import { eyeHeight, eyeModel, shadowStructure } from './shadowModels'
@@ -12,13 +14,19 @@ import { BuildingPreview } from './Settlement'
 import { Grille, Model, useModel } from './VillageBuildings'
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
-// The eye glances from side to side, and rests in between.
-function Eye({ item }: { item: Structure }) {
+// The eye glances from side to side, and rests in between. In battle it stares at its target.
+function Eye({ item, raids }: { item: Structure; raids: Raids }) {
   const { shell, glow: shine } = useModel(() => {
     const { b, light } = eyeModel()
     return { shell: b.geometry(), glow: light.geometry() }
   }, []), ball = useRef<Group>(null!), view = useRef({ yaw: 0, tilt: 0.1 })
   useFrame(({ clock }, dt) => {
+    const watch = raids.mirrors.towers.get(item.id)
+    if (watch?.target) {
+      view.current = { yaw: watch.yaw - item.rotation, tilt: 0.3 }
+      ball.current.rotation.set(0.3, view.current.yaw, 0, 'YXZ')
+      return
+    }
     if (calm.matches) return
     const t = clock.elapsedTime * 0.4 + item.x, beat = Math.floor(t), v = view.current, ease = 1 - Math.exp(-5 * Math.min(dt, 0.1))
     v.yaw += (1.5 * Math.sin(beat * 2.4 + item.z) - v.yaw) * ease
@@ -34,17 +42,18 @@ function Eye({ item }: { item: Structure }) {
 
 const structure = (kind: Structure['kind'], variant?: number) => kind === 'tower' ? shadowTower(variant === undefined)
   : kind === 'gate' ? shadowGate(variant === undefined) : shadowStructure(kind as ShadowKind, variant, variant === undefined)
-const Building = memo(function Building({ item, variant, selected }: { item: Structure; variant: number; selected: boolean }) {
+const Building = memo(function Building({ item, variant, selected, raids }: { item: Structure; variant: number; selected: boolean; raids: Raids }) {
   const model = useModel(() => structure(item.kind, variant), [item.kind, variant])
   const y = useMemo(() => plotHeight(item), [item])
   return <group position={[item.x, y, item.z]} rotation-y={item.rotation}>
     <Model item={item} {...model} selected={selected} look="auto" />
-    {/* Nobody lives here yet, so there is no one to open for. */}
-    {item.kind === 'gate' && <Grille gate={item} make={shadowGrille} visitors={nobody} />}
-    {item.kind === 'eyeTower' && <Eye item={item} />}
+    {item.kind === 'gate' && <Grille gate={item} make={shadowGrille} visitors={shadowCrowd} />}
+    {item.kind === 'eyeTower' && <>
+      <Eye item={item} raids={raids} />
+      <Beam item={item} floor={y} raids={raids} ray={[2.2, 0.5, 3.4]} spot={[3, 1, 4]} />
+    </>}
   </group>
 })
-const nobody: [] = []
 function Preview({ kind }: { kind: Structure['kind'] }) {
   const { shell } = useModel(() => structure(kind), [kind])
   return <BuildingPreview geometry={shell} />

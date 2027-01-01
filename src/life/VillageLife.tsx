@@ -70,7 +70,7 @@ const sides = [-1, 1]
 
 // One batch per distinct part, shared across every settlement. Poses are
 // composed in local space so a tool follows its hand through the entire swing.
-function createCast(capacity: number) {
+export function createCast(capacity: number) {
   const paint = new SurfaceMaterial({ kind: 'cloth', vertexColors: true, side: DoubleSide })
   const figurePaint = new SurfaceMaterial({ kind: 'cloth', vertexColors: true, side: DoubleSide, onBeforeCompile: instanceFade })
   const shade = new MeshBasicMaterial({

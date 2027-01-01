@@ -3,22 +3,23 @@ import type { Raider } from './raids.ts'
 import { raiderTypes } from './waves.ts'
 
 export const mirrorRange = 25
-export const mirrorHeight = 7.7
+export const mirrorHeight = 7.7, watchHeight = 7.45
 const pulse = 0.25, power = 0.24, polished = 0.38, turning = 2.6
 
 type Mirror = { site: Structure; y: number; yaw: number; heat: number; target?: Raider; lit: boolean }
 
 // A mirror tower gathers the sun on one raider at a time. The beam cannot miss, but the
-// mirror has to turn before it can strike the next one.
+// mirror has to turn before it can strike the next one. The eye on Ganondorf's tower
+// burns in the same way.
 export class SunMirrors {
   towers = new Map<string, Mirror>()
 
   sync(buildings: Structure[]) {
     const next = new Map<string, Mirror>()
     for (const site of buildings) {
-      if (site.kind !== 'mirrorTower') continue
+      if (site.kind !== 'mirrorTower' && site.kind !== 'eyeTower') continue
       const old = this.towers.get(site.id)
-      next.set(site.id, old?.site === site ? old : { site, y: plotHeight(site) + mirrorHeight, yaw: site.rotation, heat: 0, lit: false })
+      next.set(site.id, old?.site === site ? old : { site, y: plotHeight(site) + (site.kind === 'eyeTower' ? watchHeight : mirrorHeight), yaw: site.rotation, heat: 0, lit: false })
     }
     this.towers = next
   }

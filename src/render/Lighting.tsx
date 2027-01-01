@@ -52,7 +52,7 @@ export function Lighting({ raids }: { raids: Raids }) {
 
   useFrame(({ camera, size, clock }, delta) => {
     // On Goron's red ground the full light of the blood moon would hide the attackers.
-    const t = bloodMoonIntensity(raids) * (raids.mountain ? 0.5 : raids.desert ? 0.75 : 1)
+    const t = bloodMoonIntensity(raids) * (raids.mountain ? 0.5 : raids.desert ? 0.75 : raids.shadow ? 0.3 : 1)
     // Choose a spot in view at the warning, then anchor it to the world as the camera turns.
     if (!shared.blood.value && t)
       bearing.current = camera.rotation.y - Math.min(0.39, 0.26 * size.width / size.height)

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { advanceFallen, bursts, fallPose, fallTiming, throwDistance } from '../src/life/defeat.ts'
+import { advanceFallen, bursts, escapes, fallPose, fallTiming, throwDistance } from '../src/life/defeat.ts'
 import { Raids } from '../src/life/raids.ts'
 import { raiderTypes } from '../src/life/waves.ts'
 
@@ -35,7 +35,7 @@ for (const kind of kinds) {
     let last
     for (let age = -.25; age < burst; age += 1 / 120) {
       const pose = fallPose({ raider, age })
-      assert.equal(pose.visible, kind !== 'ganondorf')
+      assert.equal(pose.visible, !escapes(kind))
       assert.ok(pose.middle > 0 && pose.swell > .7)
       if (last) {
         assert.ok(Math.abs(pose.middle - last.middle) < .2)
@@ -45,7 +45,7 @@ for (const kind of kinds) {
     }
     assert.equal(fallPose({ raider, age: burst }).visible, false)
     // Reduced motion still lays the body down, without the somersaults.
-    if (kind !== 'ganondorf') for (const calm of [true, false]) {
+    if (!escapes(kind)) for (const calm of [true, false]) {
       const turn = fallPose({ raider, age: burst - .3 }, calm).turn / (2 * Math.PI)
       assert.ok(Math.abs(turn - Math.floor(turn) - .25) < .02)
     }

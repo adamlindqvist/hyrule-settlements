@@ -60,7 +60,7 @@ const dozer = ((): Troll => {
   return { ...nap.finish(), variant: 1 }
 })()
 
-export function createTrolls(capacity: number) {
+export function createTrolls(capacity: number, giants = 1) {
   const paint = new SurfaceMaterial({ kind: 'cloth', vertexColors: true, side: DoubleSide })
   const figurePaint = new SurfaceMaterial({ kind: 'cloth', vertexColors: true, side: DoubleSide, onBeforeCompile: instanceFade })
   const shade = new MeshBasicMaterial({
@@ -87,10 +87,10 @@ export function createTrolls(capacity: number) {
   function models(near: boolean) {
     const stone = giantParts(near), hinox = hinoxParts(near)
     return {
-      slab: batch(stone.trunk, 1, granite), fists: batch(stone.arm, 2, granite),
-      feet: batch(stone.leg, 2, granite),
-      torso: batch(hinox.body, 1), cyclops: batch(hinoxHead(near), 1),
-      hands: batch(hinox.arm, 2), boots: batch(hinox.leg, 2),
+      slab: batch(stone.trunk, giants, granite), fists: batch(stone.arm, 2 * giants, granite),
+      feet: batch(stone.leg, 2 * giants, granite),
+      torso: batch(hinox.body, giants), cyclops: batch(hinoxHead(near), giants),
+      hands: batch(hinox.arm, 2 * giants), boots: batch(hinox.leg, 2 * giants),
       sleepingBokoblin: batch(armyHead(raiderTypes.regular.variant, near, true)),
       trolls: variants.map(v => ({
         head: batch(trollHead(v, near)), body: batch(trollBody(v, near)),
@@ -128,7 +128,7 @@ export function createTrolls(capacity: number) {
   function draw(person: Troll, time: number, i: number, fighter?: Raider, mood?: ReturnType<typeof guardMood>, cheer = 0) {
     const normal = sample(person, time)
     const p = fighter ? battlePose(normal, fighter) : normal
-    const y = fighter || person.owner === 'fortress' ? p.y : height(p.x, p.z) + 0.035
+    const y = fighter || person.owner === 'fortress' || person.troop ? p.y : height(p.x, p.z) + 0.035
     const scale = fighter ? raiderTypes[fighter.kind].scale : person.scale
     bounds.radius = 1.85 * scale
     bounds.center.set(p.x, y + 0.8 * scale, p.z)

@@ -118,7 +118,7 @@ export function RaidOverlay({ raids }: { raids: Raids }) {
           c.restore()
         }
       }
-      const chief = t.kind === 'chief' || raiderTypes[t.kind].scale >= 2
+      const chief = t.kind === 'chief' || t.kind === 'captain' || t.kind === 'link' || raiderTypes[t.kind].scale >= 2
       const top = project(t.x, t.y + (2.1 + (t.kind === 'ganondorf' ? 0.68 * lift : 0)) * raiderTypes[t.kind].scale, t.z)
       if (t.frozen) drawSnowflake(c, top)
       bar(
@@ -129,7 +129,7 @@ export function RaidOverlay({ raids }: { raids: Raids }) {
       )
     }
     for (const f of raids.defenders.values()) {
-      if (f.hp && (f.hp < 1 || f.cooldown > 0)) bar(project(f.x, f.y + 2.1, f.z), f.hp, '#8be870')
+      if (f.hp && (f.hp < 1 || f.cooldown > 0)) bar(project(f.x, f.y + 2.1 * (f.troop ? raiderTypes[f.troop].scale : 1), f.z), f.hp, '#8be870', f.troop && raiderTypes[f.troop].scale >= 2 ? 60 : 29)
     }
     const { buildings } = siteOf(useGame.getState())
     for (const b of buildings) {

@@ -1,6 +1,6 @@
 import { smooth } from '../world/field.ts'
 import type { Raider } from './raids.ts'
-import { raiderTypes, type RaiderType } from './waves.ts'
+import { isHero, raiderTypes, type RaiderType } from './waves.ts'
 
 type Spot = { x: number; y: number; z: number }
 // `push` is the heading of the final blow. A negative age waits for the arrow to arrive.
@@ -12,11 +12,13 @@ const troop = { fall: 0, land: 0.62, burst: 1.12, end: 2.4 }
 const giant = { fall: 0.5, land: 1.2, burst: 2.05, end: 3.6 }
 // Ganondorf escapes. The blow bursts around him, but he leaves no body behind.
 const escape = { fall: 0, land: 0, burst: 0, end: 1.3 }
-export const fallTiming = (kind: RaiderType) => kind === 'ganondorf' ? escape : isHeavy(kind) ? giant : troop
+// So do the heroes who attack his town. They are whisked home in a cloud of stars.
+export const escapes = (kind: RaiderType) => kind === 'ganondorf' || isHero(kind)
+export const fallTiming = (kind: RaiderType) => escapes(kind) ? escape : isHeavy(kind) ? giant : troop
 
 // How far the middle of the body travels from where it was hit.
 export const throwDistance = (kind: RaiderType) =>
-  kind === 'ganondorf' ? 0 : isHeavy(kind) ? 0.8 * raiderTypes[kind].scale : 1.7 + 0.5 / raiderTypes[kind].scale
+  escapes(kind) ? 0 : isHeavy(kind) ? 0.8 * raiderTypes[kind].scale : 1.7 + 0.5 / raiderTypes[kind].scale
 
 const clamp = (n: number) => Math.max(0, Math.min(1, n))
 const hop = (k: number) => 4 * clamp(k) * (1 - clamp(k))
@@ -51,7 +53,7 @@ export function fallPose({ raider: { kind }, age }: Fallen, calm = false) {
     // Draw a breath, shudder and swell just before the burst.
     swell: 1 + 0.32 * charge ** 3 - 0.1 * hop(charge * 1.4) + (calm ? 0 : 0.04 * charge * Math.sin(age * 70)),
     doom: age < 0 ? 0 : age < 0.2 ? -(1 - age / 0.2) : smooth(land, burst - 0.1, age),
-    visible: kind !== 'ganondorf' && age < burst,
+    visible: !escapes(kind) && age < burst,
   }
 }
 
@@ -74,7 +76,7 @@ export function advanceFallen(fallen: Fallen[], dt: number) {
   for (const f of fallen) {
     f.age += dt
     const { raider: t, from, to, age } = f
-    if (t.kind === 'ganondorf') continue
+    if (escapes(t.kind)) continue
     const { land } = fallTiming(t.kind)
     const { travel } = fallPose(f)
     t.x = from.x + (to.x - from.x) * travel
